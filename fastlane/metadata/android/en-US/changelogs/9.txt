@@ -1,0 +1,10 @@
+Changed:
+
+• **Rust-backed vault key session** — the vault master key, key derivation, header handling, and single-block encryption…
+
+Fixed:
+
+• **Encrypted albums scoped to the active vault** — custom encrypted folders from other vault locations no longer leak…
+
+Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.0
+Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.0.tar.gz

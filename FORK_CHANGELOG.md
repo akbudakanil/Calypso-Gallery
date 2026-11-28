@@ -4,6 +4,18 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+### Changed
+
+- **Rust-backed vault key session** — the vault master key, key derivation, header handling, and single-block encryption now live in an isolated native (Rust) session instead of the JVM heap, reducing key exposure in memory. The `FGVLTENC` v1 container format is unchanged, so existing vaults and the desktop CLI remain fully compatible.
+
+### Fixed
+
+- **Encrypted albums scoped to the active vault** — custom encrypted folders from other vault locations no longer leak into album lists, and albums whose names cannot be decrypted are hidden instead of shown with raw folder names.
+- **Desktop CLI bridge sync** — the CLI bridge now syncs after a password (KDF) rewrap, duplicate bridges are removed, and Windows temporary sync files are cleaned up.
+- **Encrypted album rename dialog** — the rename dialog now uses the themed text input.
+- **Region tile colors and Ultra HDR zoom** — preserved color space and Ultra HDR when zooming into large images.
+
 ## [1.1.2] - 2026-11-28
 ### Changed
 
@@ -164,7 +176,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -173,3 +185,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.1.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.4...1.1.0
 [1.1.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.0...1.1.1
 [1.1.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.1...1.1.2
+[1.2.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...1.2.0
