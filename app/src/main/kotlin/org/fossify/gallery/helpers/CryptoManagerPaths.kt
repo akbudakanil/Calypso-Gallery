@@ -112,3 +112,25 @@ fun CryptoManager.ensureCipherRootDirectory(): File {
 fun CryptoManager.getDefaultVaultRoot(): File {
     return File(getCipherRootDirectory(), SECRETS_DIR_NAME)
 }
+
+internal fun CryptoManager.isSubfolderOfVaultRoot(folder: File, vaultRoot: File): Boolean {
+    val (folderNorm, rootNorm) = listOf(folder, vaultRoot).map { file ->
+        val raw = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+        val forward = raw.trim().replace('\\', '/')
+        if (forward == "/") "/" else forward.trimEnd('/')
+    }
+    if (folderNorm.isEmpty() || rootNorm.isEmpty()) return false
+    return folderNorm.startsWith("$rootNorm/", ignoreCase = true)
+}
+
+internal fun CryptoManager.getScopedEncryptedFolders(context: Context, vaultRoot: File?): List<File> {
+    val root = vaultRoot ?: return emptyList()
+    return context.config.encryptedFolders.mapNotNull { path ->
+        val folder = File(path)
+        if (folder.exists() && folder.isDirectory && isSubfolderOfVaultRoot(folder, root)) {
+            folder
+        } else {
+            null
+        }
+    }
+}

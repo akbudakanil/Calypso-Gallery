@@ -369,10 +369,8 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                             }
                         }
                     }
-                    config.encryptedFolders.forEach { encFolder ->
-                        if (context.getDoesFilePathExist(encFolder, OTGPath)) {
-                            vaultFolders.add(encFolder)
-                        }
+                    CryptoManager.getScopedEncryptedFolders(context, vaultRoot).forEach { encFolder ->
+                        vaultFolders.add(encFolder.absolutePath)
                     }
                 }
                 return vaultFolders.filter {
@@ -614,10 +612,8 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                     }
                 }
             }
-            config.encryptedFolders.forEach { encFolder ->
-                if (context.getDoesFilePathExist(encFolder, OTGPath)) {
-                    foldersToScan.add(encFolder)
-                }
+            CryptoManager.getScopedEncryptedFolders(context, vaultRoot).forEach { encFolder ->
+                foldersToScan.add(encFolder.absolutePath)
             }
         }
 

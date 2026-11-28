@@ -75,6 +75,14 @@ fun CryptoManager.createHiddenPhysicalAlbum(context: Context, originalName: Stri
 }
 
 
+private fun CryptoManager.resolveAlbumDisplayName(folder: File, context: Context): String? {
+    val decryptedName = getDecryptedFolderName(folder, context)
+    if (decryptedName == null && isVaultUnlocked && File(folder, VAULT_SUBFOLDER_META_FILE).exists()) {
+        return null
+    }
+    return decryptedName ?: folder.name
+}
+
 fun CryptoManager.getHiddenPhysicalAlbums(context: Context): List<VaultPhysicalAlbum> {
     val albums = ArrayList<VaultPhysicalAlbum>()
     val vaultRoot = findVaultRoot(context) ?: return emptyList()
@@ -82,9 +90,12 @@ fun CryptoManager.getHiddenPhysicalAlbums(context: Context): List<VaultPhysicalA
     // 1. Vault Root (Main Vault album)
     val rootFiles = vaultRoot.listFiles() ?: emptyArray()
     val rootBinCount = rootFiles.count { isEncryptedFile(it.name) }
+    val secretVaultLabel = runCatching {
+        context.getString(org.fossify.gallery.R.string.secret_vault)
+    }.getOrDefault("Secret Vault")
     albums.add(
         VaultPhysicalAlbum(
-            name = context.getString(org.fossify.gallery.R.string.secret_vault),
+            name = secretVaultLabel,
             fullPath = vaultRoot.absolutePath,
             folder = vaultRoot,
             itemCount = rootBinCount
@@ -101,34 +112,34 @@ fun CryptoManager.getHiddenPhysicalAlbums(context: Context): List<VaultPhysicalA
             return@forEach
         }
 
-        val decryptedName = getDecryptedFolderName(subfolder, context) ?: folderName
-        val binCount = subfolder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
-        albums.add(
-            VaultPhysicalAlbum(
-                name = decryptedName,
-                fullPath = subfolder.absolutePath,
-                folder = subfolder,
-                itemCount = binCount
+        val displayName = resolveAlbumDisplayName(subfolder, context)
+        if (displayName != null) {
+            val binCount = subfolder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
+            albums.add(
+                VaultPhysicalAlbum(
+                    name = displayName,
+                    fullPath = subfolder.absolutePath,
+                    folder = subfolder,
+                    itemCount = binCount
+                )
             )
-        )
+        }
     }
 
-    // 3. Custom external encrypted physical folders from config
-    for (path in context.config.encryptedFolders) {
-        val folder = File(path)
-        if (folder.exists() && folder.isDirectory && folder.absolutePath != vaultRoot.absolutePath) {
-            if (albums.none { it.fullPath == folder.absolutePath }) {
-                val decryptedName = getDecryptedFolderName(folder) ?: folder.name
-                val binCount = folder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
-                albums.add(
-                    VaultPhysicalAlbum(
-                        name = decryptedName,
-                        fullPath = folder.absolutePath,
-                        folder = folder,
-                        itemCount = binCount
-                    )
+    // 3. Custom external encrypted physical folders from config (strictly within active vaultRoot)
+    for (folder in getScopedEncryptedFolders(context, vaultRoot)) {
+        val canInclude = !isVaultRecycleBin(folder) && albums.none { it.fullPath == folder.absolutePath }
+        val displayName = if (canInclude) resolveAlbumDisplayName(folder, context) else null
+        if (displayName != null) {
+            val binCount = folder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
+            albums.add(
+                VaultPhysicalAlbum(
+                    name = displayName,
+                    fullPath = folder.absolutePath,
+                    folder = folder,
+                    itemCount = binCount
                 )
-            }
+            )
         }
     }
 
@@ -258,33 +269,35 @@ fun CryptoManager.getVaultDestinationAlbums(context: Context): List<VaultPhysica
         if (isVaultRecycleBin(subfolder)) return@forEach
         if (subfolder.absolutePath == defaultAlbumPath) return@forEach
 
-        val decryptedName = getDecryptedFolderName(subfolder, context) ?: subfolder.name
-        val binCount = subfolder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
-        otherAlbums.add(
-            VaultPhysicalAlbum(
-                name = decryptedName,
-                fullPath = subfolder.absolutePath,
-                folder = subfolder,
-                itemCount = binCount
+        val displayName = resolveAlbumDisplayName(subfolder, context)
+        if (displayName != null) {
+            val binCount = subfolder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
+            otherAlbums.add(
+                VaultPhysicalAlbum(
+                    name = displayName,
+                    fullPath = subfolder.absolutePath,
+                    folder = subfolder,
+                    itemCount = binCount
+                )
             )
-        )
+        }
     }
 
-    for (path in context.config.encryptedFolders) {
-        val folder = File(path)
-        if (folder.exists() && folder.isDirectory && folder.absolutePath != vaultRoot.absolutePath && folder.absolutePath != defaultAlbumPath) {
-            if (otherAlbums.none { it.fullPath == folder.absolutePath } && albums.none { it.fullPath == folder.absolutePath }) {
-                val decryptedName = getDecryptedFolderName(folder, context) ?: folder.name
-                val binCount = folder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
-                otherAlbums.add(
-                    VaultPhysicalAlbum(
-                        name = decryptedName,
-                        fullPath = folder.absolutePath,
-                        folder = folder,
-                        itemCount = binCount
-                    )
+    for (folder in getScopedEncryptedFolders(context, vaultRoot)) {
+        val alreadyListed = otherAlbums.any { it.fullPath == folder.absolutePath } ||
+            albums.any { it.fullPath == folder.absolutePath }
+        val canInclude = !isVaultRecycleBin(folder) && folder.absolutePath != defaultAlbumPath && !alreadyListed
+        val displayName = if (canInclude) resolveAlbumDisplayName(folder, context) else null
+        if (displayName != null) {
+            val binCount = folder.listFiles()?.count { isEncryptedFile(it.name) } ?: 0
+            otherAlbums.add(
+                VaultPhysicalAlbum(
+                    name = displayName,
+                    fullPath = folder.absolutePath,
+                    folder = folder,
+                    itemCount = binCount
                 )
-            }
+            )
         }
     }
 

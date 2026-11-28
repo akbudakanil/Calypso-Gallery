@@ -304,10 +304,10 @@ fun CryptoManager.selectVaultWithoutUnlock(context: Context, vaultRoot: File): B
     cfg.vaultWrappedKeyData = ""
     cfg.isVaultBiometricEnabled = false
     cfg.vaultBiometricWrappedBundle = ""
+    cfg.encryptedFolders = HashSet()
     clearBiometricKey(context)
     return true
 }
-
 
 fun CryptoManager.clearCachedVaultRoot() {
     cachedVaultRoot = null
@@ -316,7 +316,6 @@ fun CryptoManager.clearCachedVaultRoot() {
     vaultRecycleBinFolder = null
     vaultRecycleBinResolved = false
 }
-
 
 fun CryptoManager.prepareVaultLocationSwitch(context: Context, newVaultRoot: File? = null) {
     val previousPath = normalizeVaultPath(cachedVaultRoot?.absolutePath ?: context.config.vaultRootPath)
@@ -339,6 +338,7 @@ fun CryptoManager.prepareVaultLocationSwitch(context: Context, newVaultRoot: Fil
     cfg.isHiddenPasswordProtectionOn = false
     cfg.temporarilyShowHidden = false
     cfg.temporarilyShowVaultExcluded = false
+    cfg.encryptedFolders = HashSet()
     if (switchingToDifferentVault) {
         runCatching { VirtualAlbumSyncManager.evictHiddenVirtualAlbumsFromDbCache(context) }
     }
@@ -529,8 +529,8 @@ fun CryptoManager.resetStaleVaultState(context: Context) {
     cfg.isVaultBiometricEnabled = false
     cfg.temporarilyShowHidden = false
     cfg.temporarilyShowVaultExcluded = false
+    cfg.encryptedFolders = HashSet()
 }
-
 
 /**
  * The check every user-facing entry point must call (open vault, hide item/album, settings):
@@ -612,9 +612,9 @@ fun CryptoManager.deleteExistingVault(context: Context) {
     context.config.isVaultBiometricEnabled = false
     context.config.temporarilyShowHidden = false
     context.config.temporarilyShowVaultExcluded = false
+    context.config.encryptedFolders = HashSet()
     clearAppImageCaches(context)
 }
-
 
 /** The vault exists if and only if its .vault header (or a legacy vault's content) is on disk. */
 fun CryptoManager.hasExistingVault(context: Context): Boolean = vaultExistsOnDisk(context)

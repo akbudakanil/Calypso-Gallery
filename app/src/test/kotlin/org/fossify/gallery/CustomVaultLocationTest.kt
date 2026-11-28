@@ -67,7 +67,10 @@ import org.fossify.gallery.helpers.findMergeTargetForEncryptFolder
 import org.fossify.gallery.helpers.getAlternativePlainFile
 import org.fossify.gallery.helpers.getDecryptedFolderName
 import org.fossify.gallery.helpers.getDecryptedRawFolderName
+import org.fossify.gallery.helpers.getHiddenPhysicalAlbums
 import org.fossify.gallery.helpers.getOrCreateDefaultHiddenAlbum
+import org.fossify.gallery.helpers.getScopedEncryptedFolders
+import org.fossify.gallery.helpers.getVaultDestinationAlbums
 import org.fossify.gallery.helpers.inspectStandardFilenameConflict
 import org.fossify.gallery.helpers.inspectTransferConflict
 import org.fossify.gallery.helpers.isConfiguredCustomVaultPath
@@ -75,9 +78,11 @@ import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.locateVaultRootOnDisk
 import org.fossify.gallery.helpers.openDecryptedContentStream
 import org.fossify.gallery.helpers.prepareVaultLocationSwitch
+import org.fossify.gallery.helpers.resetStaleVaultState
 import org.fossify.gallery.helpers.resolveExistingVaultInDirectory
 import org.fossify.gallery.helpers.resolvePickedPathToFile
 import org.fossify.gallery.helpers.resolveSyncSourceRoot
+import org.fossify.gallery.helpers.selectVaultWithoutUnlock
 import org.fossify.gallery.helpers.setVaultRootLocation
 import org.fossify.gallery.helpers.syncVaultFromExternalDirectory
 import org.fossify.gallery.helpers.verifyFileIntegrity
@@ -639,6 +644,80 @@ class CustomVaultLocationTest : VaultTestBase() {
             .first { CryptoManager.readMetadata(it)?.originalName == "photo(2).jpg" }
         assertTrue(CryptoManager.verifyFileIntegrity(copy2Imported))
         assertArrayEquals(payload3, CryptoManager.openDecryptedContentStream(copy2Imported)!!.use { it.readBytes() })
+    }
+
+    @Test
+    fun vaultSwitchAndReset_clearStaleEncryptedFolders() {
+        val validHeaderBytes = "FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32)
+        val vaultA = File(tempRoot, "SwitchVaultA/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultA, VAULT_HEADER_FILE).writeBytes(validHeaderBytes)
+        val vaultB = File(tempRoot, "SwitchVaultB/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultB, VAULT_HEADER_FILE).writeBytes(validHeaderBytes)
+
+        CryptoManager.setVaultRootLocation(testContext, vaultA)
+        testContext.config.addEncryptedFolder(File(vaultA, "a1b2c3").absolutePath)
+        assertEquals(1, testContext.config.encryptedFolders.size)
+
+        CryptoManager.prepareVaultLocationSwitch(testContext, vaultB)
+        assertTrue(testContext.config.encryptedFolders.isEmpty())
+
+        testContext.config.addEncryptedFolder(File(vaultA, "d4e5f6").absolutePath)
+        assertTrue(CryptoManager.selectVaultWithoutUnlock(testContext, vaultB))
+        assertTrue(testContext.config.encryptedFolders.isEmpty())
+
+        testContext.config.addEncryptedFolder(File(vaultB, "112233").absolutePath)
+        CryptoManager.resetStaleVaultState(testContext)
+        assertTrue(testContext.config.encryptedFolders.isEmpty())
+    }
+
+    @Test
+    fun vaultAlbumListing_excludesForeignVaultEncryptedFoldersAndUndecryptableMeta() {
+        val random = SecureRandom()
+        val masterKeyA = ByteArray(32).also { random.nextBytes(it) }
+        val masterKeyB = ByteArray(32).also { random.nextBytes(it) }
+
+        val vaultA = File(tempRoot, "VaultA/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultA, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        setMasterKey(masterKeyA)
+        CryptoManager.setVaultRootLocation(testContext, vaultA)
+        val albumInA = CryptoManager.createHiddenPhysicalAlbum(testContext, "SecretA")!!
+
+        val vaultB = File(tempRoot, "VaultB/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultB, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        setMasterKey(masterKeyB)
+        CryptoManager.setVaultRootLocation(testContext, vaultB)
+        val albumInB = CryptoManager.createHiddenPhysicalAlbum(testContext, "SecretB")!!
+
+        val foreignCopiedInB = File(vaultB, "deadbe").apply { mkdirs() }
+        File(albumInA, VAULT_SUBFOLDER_META_FILE).copyTo(
+            File(foreignCopiedInB, VAULT_SUBFOLDER_META_FILE),
+            overwrite = true
+        )
+
+        testContext.config.addEncryptedFolder(albumInA.absolutePath)
+        testContext.config.addEncryptedFolder(albumInB.absolutePath)
+
+        val scoped = CryptoManager.getScopedEncryptedFolders(testContext, vaultB)
+        assertTrue(scoped.any { it.absolutePath == albumInB.absolutePath })
+        assertFalse(scoped.any { it.absolutePath == albumInA.absolutePath })
+
+        val destinationAlbums = CryptoManager.getVaultDestinationAlbums(testContext)
+        assertTrue(destinationAlbums.any { it.name == "SecretB" && it.fullPath == albumInB.absolutePath })
+        assertFalse(destinationAlbums.any { it.fullPath == albumInA.absolutePath || it.name == albumInA.name })
+        assertFalse(
+            destinationAlbums.any {
+                it.fullPath == foreignCopiedInB.absolutePath || it.name == foreignCopiedInB.name
+            }
+        )
+
+        val physicalAlbums = CryptoManager.getHiddenPhysicalAlbums(testContext)
+        assertTrue(physicalAlbums.any { it.name == "SecretB" && it.fullPath == albumInB.absolutePath })
+        assertFalse(physicalAlbums.any { it.fullPath == albumInA.absolutePath || it.name == albumInA.name })
+        assertFalse(
+            physicalAlbums.any {
+                it.fullPath == foreignCopiedInB.absolutePath || it.name == foreignCopiedInB.name
+            }
+        )
     }
 
 }

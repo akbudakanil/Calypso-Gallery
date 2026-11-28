@@ -33,6 +33,7 @@ import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.helpers.findVaultRoot
 import org.fossify.gallery.helpers.getCipherRootDirectory
 import org.fossify.gallery.helpers.getDecryptedFolderName
+import org.fossify.gallery.helpers.getScopedEncryptedFolders
 import org.fossify.gallery.helpers.isDefaultHiddenAlbum
 import org.fossify.gallery.helpers.isEncryptedFolder
 import org.fossify.gallery.helpers.isEncryptedFolderPath
@@ -183,11 +184,8 @@ fun Context.hasExcludedVaultFolders(): Boolean {
             }
         }
     }
-    config.encryptedFolders.forEach { path ->
-        val folder = File(path)
-        if (folder.exists() && folder.isDirectory) {
-            candidates.add(folder)
-        }
+    CryptoManager.getScopedEncryptedFolders(this, vaultRoot).forEach { folder ->
+        candidates.add(folder)
     }
 
     return candidates.any { folder ->
