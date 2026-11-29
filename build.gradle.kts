@@ -12,10 +12,13 @@ plugins {
 // used by the project's own tests, Guava 33.4.0-jre via AGP commons
 // (GHSA-xxph-c9ww-hj94) and httpclient 4.5.6 via httpmime (GHSA-7r82-7xv7-xcpj;
 // already resolved to 4.5.14, pinned explicitly to clear the stale advisory).
+// The Kotlin Gradle plugin is otherwise only transitive via AGP, so pin its currently
+// resolved version explicitly (GHSA-r937-wjx7-w2jp is fixed in 2.4.20; wait for stable).
 // No AGP change, no APK impact.
 buildscript {
     configurations.classpath {
         resolutionStrategy.force(
+            "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10",
             "org.jdom:jdom2:2.0.6.1",
             "org.bitbucket.b_c:jose4j:0.9.6",
             "org.apache.commons:commons-lang3:3.18.0",

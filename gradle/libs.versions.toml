@@ -1,6 +1,4 @@
 [versions]
-#jetbrains
-kotlin = "2.3.10"
 #KSP
 ksp = "2.3.14"
 #Detekt
