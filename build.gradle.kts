@@ -6,14 +6,19 @@ plugins {
 
 // Pin patched releases of vulnerable transitive dependencies on the buildscript classpath.
 // AGP 9.5.3 pulls jdom2 2.0.6 via jetifier-processor (GHSA-2363-cqg2-863c),
-// jose4j 0.9.5 via bundletool (GHSA-3677-xxcr-wjqv) and commons-lang3 3.16.0
-// via commons-compress (GHSA-j288-q9x7-2f5v). No AGP change, no APK impact.
+// jose4j 0.9.5 via bundletool (GHSA-3677-xxcr-wjqv), commons-lang3 3.16.0
+// via commons-compress (GHSA-j288-q9x7-2f5v) and BouncyCastle 1.80.2
+// (GHSA-qp49-qgx5-5m26, patched in 1.85). We align on 1.87, the version already
+// used by the project's own tests. No AGP change, no APK impact.
 buildscript {
     configurations.classpath {
         resolutionStrategy.force(
             "org.jdom:jdom2:2.0.6.1",
             "org.bitbucket.b_c:jose4j:0.9.6",
             "org.apache.commons:commons-lang3:3.18.0",
+            "org.bouncycastle:bcprov-jdk18on:1.87",
+            "org.bouncycastle:bcpkix-jdk18on:1.87",
+            "org.bouncycastle:bcutil-jdk18on:1.87",
         )
     }
 }
