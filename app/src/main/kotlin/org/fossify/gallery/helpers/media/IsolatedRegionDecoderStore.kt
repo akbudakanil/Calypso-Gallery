@@ -3,6 +3,7 @@ package org.fossify.gallery.helpers.media
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.ColorSpace
 import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -22,6 +23,7 @@ object IsolatedRegionDecoderStore {
     private class RegionSession(
         val decoder: BitmapRegionDecoder,
         val ownedPfd: ParcelFileDescriptor? = null,
+        val sourceColorSpace: ColorSpace? = null,
         val lock: Any = Any(),
     )
 
@@ -52,7 +54,8 @@ object IsolatedRegionDecoderStore {
                 runCatching { decoder.recycle() }
                 return IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
             }
-            val sessionId = registerSession(RegionSession(decoder))
+            val sourceCs = probeColorSpaceFromBytes(bytes)
+            val sessionId = registerSession(RegionSession(decoder, sourceColorSpace = sourceCs))
             IsolatedRegionOpenResult(
                 status = IsolatedDecodeResult.STATUS_OK,
                 sessionId = sessionId,
@@ -87,7 +90,8 @@ object IsolatedRegionDecoderStore {
                 runCatching { ownedPfd.close() }
                 IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
             } else {
-                val sessionId = registerSession(RegionSession(safeDecoder, ownedPfd))
+                val sourceCs = probeColorSpaceFromPfd(ownedPfd)
+                val sessionId = registerSession(RegionSession(safeDecoder, ownedPfd, sourceCs))
                 IsolatedRegionOpenResult(
                     status = IsolatedDecodeResult.STATUS_OK,
                     sessionId = sessionId,
@@ -221,6 +225,24 @@ private fun isSeekableRegionPfd(pfd: ParcelFileDescriptor): Boolean {
         Os.lseek(pfd.fileDescriptor, 0L, OsConstants.SEEK_SET)
         true
     }.getOrDefault(false)
+}
+
+private fun probeColorSpaceFromBytes(bytes: ByteArray): ColorSpace? {
+    return runCatching {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        opts.outColorSpace?.takeIf { it.model == ColorSpace.Model.RGB }
+    }.getOrNull()
+}
+
+private fun probeColorSpaceFromPfd(pfd: ParcelFileDescriptor): ColorSpace? {
+    return runCatching {
+        Os.lseek(pfd.fileDescriptor, 0L, OsConstants.SEEK_SET)
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts)
+        Os.lseek(pfd.fileDescriptor, 0L, OsConstants.SEEK_SET)
+        opts.outColorSpace?.takeIf { it.model == ColorSpace.Model.RGB }
+    }.getOrNull()
 }
 
 private fun createRegionDecoderFromBytes(bytes: ByteArray): BitmapRegionDecoder? {
