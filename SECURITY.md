@@ -1,6 +1,6 @@
 # Security Policy
 
-Security fixes target the latest release (`1.0.x`) and `tools/calypso-cli`.
+Security fixes target the latest release (`1.2.x`) and `tools/calypso-cli`.
 
 > [!IMPORTANT]
 > Do not open public GitHub issues, discussions, or PRs for security vulnerabilities.
