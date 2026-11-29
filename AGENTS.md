@@ -104,7 +104,7 @@ Run all checks relevant to the areas you modified:
   ```
 - **Detekt & Android Lint** (when Kotlin/resource structure changes):
   ```powershell
-  .\gradlew.bat :app:detektFossDebug :app:lintFossDebug
+  .\gradlew.bat :app:detekt :app:lintFossDebug
   ```
 - **Desktop CLI syntax & unit tests** (requires Python 3.10–3.13 with `cryptography`, `argon2-cffi`, `tink` installed):
   ```powershell
