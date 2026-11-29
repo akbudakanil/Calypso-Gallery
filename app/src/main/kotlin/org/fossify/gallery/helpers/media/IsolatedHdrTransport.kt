@@ -1,6 +1,7 @@
 package org.fossify.gallery.helpers.media
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.graphics.Gainmap
 import android.os.Build
@@ -44,13 +45,45 @@ object IsolatedHdrTransport {
 
     fun extractColorSpaceId(bitmap: Bitmap): Int {
         val cs = bitmap.colorSpace ?: return COLOR_SPACE_SRGB
+        return directNamedColorSpaceId(cs) ?: matchRgbColorSpaceId(cs) ?: COLOR_SPACE_SRGB
+    }
+
+    internal fun normalizeColorSpaceForTransport(bitmap: Bitmap): Bitmap {
+        val cs = bitmap.colorSpace ?: return bitmap
+        if (cs == ColorSpace.get(ColorSpace.Named.SRGB) || directNamedColorSpaceId(cs) != null) {
+            return bitmap
+        }
+        val targetCs = if (cs.isWideGamut) {
+            ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+        } else {
+            ColorSpace.get(ColorSpace.Named.SRGB)
+        }
+        if (cs == targetCs) return bitmap
+        val dest = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888, true, targetCs)
+        Canvas(dest).drawBitmap(bitmap, 0f, 0f, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && bitmap.hasGainmap()) {
+            bitmap.gainmap?.let { srcGm ->
+                dest.gainmap = Gainmap(srcGm, srcGm.gainmapContents)
+            }
+        }
+        return dest
+    }
+
+    private fun directNamedColorSpaceId(cs: ColorSpace): Int? {
         return when (cs) {
             ColorSpace.get(ColorSpace.Named.DISPLAY_P3) -> COLOR_SPACE_DISPLAY_P3
             ColorSpace.get(ColorSpace.Named.BT2020) -> COLOR_SPACE_BT2020
             ColorSpace.get(ColorSpace.Named.DCI_P3) -> COLOR_SPACE_DCI_P3
             ColorSpace.get(ColorSpace.Named.ADOBE_RGB) -> COLOR_SPACE_ADOBE_RGB
-            else -> COLOR_SPACE_SRGB
+            else -> null
         }
+    }
+
+    private fun matchRgbColorSpaceId(cs: ColorSpace): Int? {
+        val rgb = cs as? ColorSpace.Rgb ?: return null
+        val transfer = rgb.transferParameters ?: return null
+        val matched = ColorSpace.match(rgb.getTransform(), transfer) ?: return null
+        return directNamedColorSpaceId(matched)
     }
 
     fun resolveColorSpace(colorSpaceId: Int): ColorSpace {

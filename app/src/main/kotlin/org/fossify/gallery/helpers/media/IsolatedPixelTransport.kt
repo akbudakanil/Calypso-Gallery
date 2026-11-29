@@ -443,7 +443,8 @@ private fun acquireOrCreatePixelBitmap(
             it.config == Bitmap.Config.ARGB_8888 &&
             it.width == width &&
             it.height == height &&
-            it.isPremultiplied
+            it.isPremultiplied &&
+            it.colorSpace == colorSpace
     }
     return reused ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, true, colorSpace)
 }

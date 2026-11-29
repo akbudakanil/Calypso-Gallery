@@ -113,9 +113,12 @@ object IsolatedRegionDecoderStore {
         val session = lookupSession(sessionId)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
         var tileBitmap: Bitmap? = null
+        var normalizedBitmap: Bitmap? = null
         return try {
             tileBitmap = decodeBitmapFromSession(session, left, top, right, bottom, sampleSize)
-            val bmp = tileBitmap ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+            val rawBmp = tileBitmap ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+            val bmp = IsolatedHdrTransport.normalizeColorSpaceForTransport(rawBmp)
+            normalizedBitmap = bmp
             val packed = IsolatedPixelTransport.packBitmap("calypso-tile", bmp)
                 ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
             IsolatedDecodeResult(
@@ -130,6 +133,9 @@ object IsolatedRegionDecoderStore {
         } catch (_: Throwable) {
             IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         } finally {
+            if (normalizedBitmap != null && normalizedBitmap !== tileBitmap && !normalizedBitmap.isRecycled) {
+                normalizedBitmap.recycle()
+            }
             tileBitmap?.let { if (!it.isRecycled) it.recycle() }
         }
     }

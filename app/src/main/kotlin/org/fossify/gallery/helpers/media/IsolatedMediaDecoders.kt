@@ -307,6 +307,7 @@ private fun encodeStaticResult(
 ): IsolatedDecodeResult {
     var decoded: Bitmap? = null
     var transformed: Bitmap? = null
+    var normalized: Bitmap? = null
     return try {
         decoded = decodeBitmapForFormat(bytes, meta, target.first, target.second, flags)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
@@ -319,15 +320,16 @@ private fun encodeStaticResult(
             target
         }
         transformed = finalizeIsolatedBitmap(decoded, effectiveOrientation, finalTarget)
-        val packed = IsolatedPixelTransport.packBitmap("calypso-dec", transformed)
+        normalized = IsolatedHdrTransport.normalizeColorSpaceForTransport(transformed)
+        val packed = IsolatedPixelTransport.packBitmap("calypso-dec", normalized)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
-        val colorSpaceId = IsolatedHdrTransport.extractColorSpaceId(transformed)
-        val hdrPayload = IsolatedHdrTransport.packGainmapIfRequested(transformed, flags)
+        val colorSpaceId = IsolatedHdrTransport.extractColorSpaceId(normalized)
+        val hdrPayload = IsolatedHdrTransport.packGainmapIfRequested(normalized, flags)
 
         IsolatedDecodeResult(
             status = IsolatedDecodeResult.STATUS_OK,
-            width = transformed.width,
-            height = transformed.height,
+            width = normalized.width,
+            height = normalized.height,
             sourceWidth = meta.width,
             sourceHeight = meta.height,
             rotationDegrees = meta.rotationDegrees,
@@ -338,6 +340,9 @@ private fun encodeStaticResult(
             hdrPayload = hdrPayload,
         )
     } finally {
+        if (normalized != null && normalized !== transformed && !normalized.isRecycled) {
+            normalized.recycle()
+        }
         if (transformed != null && transformed !== decoded && !transformed.isRecycled) {
             transformed.recycle()
         }

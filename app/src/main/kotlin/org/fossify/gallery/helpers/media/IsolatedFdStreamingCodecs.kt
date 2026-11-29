@@ -170,27 +170,32 @@ private object PfdStreamHelpers {
         flags: Int,
     ): IsolatedDecodeResult {
         var transformed: Bitmap? = null
+        var normalized: Bitmap? = null
         return try {
             transformed = finalizeIsolatedBitmap(decoded, effectiveOrientation, finalTarget)
-            val packed = IsolatedPixelTransport.packBitmap("calypso-dec", transformed)
+            normalized = IsolatedHdrTransport.normalizeColorSpaceForTransport(transformed)
+            val packed = IsolatedPixelTransport.packBitmap("calypso-dec", normalized)
             if (packed == null) {
                 IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
             } else {
                 IsolatedDecodeResult(
                     status = IsolatedDecodeResult.STATUS_OK,
-                    width = transformed.width,
-                    height = transformed.height,
+                    width = normalized.width,
+                    height = normalized.height,
                     sourceWidth = srcDims.first,
                     sourceHeight = srcDims.second,
                     rotationDegrees = rotationDegrees,
                     byteCount = packed.byteCount,
                     sharedOutputHandle = packed.sharedOutputHandle,
                     pixelPipePfd = packed.pixelPipePfd,
-                    colorSpaceId = IsolatedHdrTransport.extractColorSpaceId(transformed),
-                    hdrPayload = IsolatedHdrTransport.packGainmapIfRequested(transformed, flags),
+                    colorSpaceId = IsolatedHdrTransport.extractColorSpaceId(normalized),
+                    hdrPayload = IsolatedHdrTransport.packGainmapIfRequested(normalized, flags),
                 )
             }
         } finally {
+            if (normalized != null && normalized !== transformed && !normalized.isRecycled) {
+                normalized.recycle()
+            }
             if (transformed != null && transformed !== decoded && !transformed.isRecycled) {
                 transformed.recycle()
             }
