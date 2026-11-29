@@ -1,0 +1,96 @@
+name: Sync JitPack Commit Pin
+
+on:
+  schedule:
+    # Check weekly on Mondays at 09:00 UTC for new upstream commits
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: library-pin-sync-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Compare pinned commits with upstream HEAD and open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          catalog="gradle/libs.versions.toml"
+          branch="library-pins/$(date +%Y%m%d)"
+
+          declare -A repos=(
+            ["gestureviews"]="FossifyOrg/GestureViews"
+            ["subsamplingScaleImageView"]="FossifyOrg/subsampling-scale-image-view"
+          )
+
+          changed=0
+          summary=""
+          for key in gestureviews subsamplingScaleImageView; do
+            upstream_full=$(git ls-remote "https://github.com/${repos[$key]}.git" HEAD | awk '{print $1}')
+            if [[ -z "$upstream_full" ]]; then
+              echo "::warning::Could not resolve HEAD for ${repos[$key]}"
+              continue
+            fi
+            upstream_short="${upstream_full:0:10}"
+            current=$(grep -E "^${key} = \"" "$catalog" | sed -E 's/^[^"]*"([^"]*)".*$/\1/')
+            echo "$key: pinned=$current upstream=$upstream_short"
+            if [[ "$current" == "$upstream_short" ]]; then
+              continue
+            fi
+            sed -i -E "s|^${key} = \"[^\"]*\"|${key} = \"${upstream_short}\"|" "$catalog"
+            summary+="- \`$key\`: \`$current\` -> \`$upstream_short\` (`${repos[$key]}`)"$'\n'
+            changed=1
+          done
+
+          if [[ "$changed" -eq 0 ]]; then
+            echo "All JitPack pins already match upstream HEAD."
+            exit 0
+          fi
+
+          if git diff --quiet; then
+            echo "No catalog changes detected."
+            exit 0
+          fi
+
+          existing_pr=$(gh pr list --state open --head "$branch" --json number --jq '.[0].number // empty')
+          if [[ -n "$existing_pr" ]]; then
+            echo "PR #$existing_pr already exists for $branch."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add "$catalog"
+          git commit -m "chore(deps): refresh JitPack commit pins"
+          git push -u origin "$branch" --force
+
+          body_file=$(mktemp)
+          {
+            echo "Refresh JitPack commit pins in \`gradle/libs.versions.toml\` to upstream HEAD."
+            echo ""
+            printf '%s' "$summary"
+            echo ""
+            echo "These dependencies have no semver releases or tags, so Dependabot cannot reliably match advisories or open version PRs. Review the upstream commits and run CI before merging."
+            echo ""
+            echo "> **Note:** PRs opened by \`GITHUB_TOKEN\` do not trigger CI automatically. After reviewing, trigger **Actions → CI → Run workflow** on this branch or close/reopen the PR to run checks."
+          } > "$body_file"
+
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "chore(deps): refresh JitPack commit pins" \
+            --body-file "$body_file"
