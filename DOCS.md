@@ -754,5 +754,17 @@ To prevent this while preserving idempotency on repeated operations, deduplicati
 - **Overflow Menu Icon Tinting (`CalypsoOverflowMenuPopup`):**
   - Applies `palette.secondary` consistently across all overflow menu rows, including the Settings item.
 
+## 12. Dependency Update Monitoring
+
+- **Covered by Dependabot:** Gradle (`/`, including `settings.gradle.kts` buildscript classpath and `libs.versions.toml`), Cargo (`rust/calypso-argon2`, `rust/calypso-media`), pip (`tools/calypso-cli`), bundler (`Gemfile`) and GitHub Actions — all weekly.
+- **Alerts vs. PRs:** Security alerts are still generated for ignored dependencies, but `ignore` rules in `.github/dependabot.yml` suppress the fix PR as well as the version PR. Dependencies held back for compatibility (`com.github.bumptech.glide:*` ≥ 5.0.8 needs compileSdk 37; `io.nlopez.compose.rules:detekt` ≥ 0.5.0) therefore need a manual bump after the alert appears.
+- **JitPack commit pins are not semver:** `gestureviews` and `subsamplingScaleImageView` are pinned to upstream commit hashes in `gradle/libs.versions.toml` and have no Maven releases or tags. Advisory matching is unreliable for them. `.github/workflows/library-pin-sync.yml` resolves upstream HEAD weekly and opens a PR when either pin changes; review the upstream commits and run CI before merging.
+- **Manual fallback check:**
+  ```sh
+  git ls-remote https://github.com/FossifyOrg/GestureViews.git HEAD
+  git ls-remote https://github.com/FossifyOrg/subsampling-scale-image-view.git HEAD
+  ```
+  Compare the first 10 characters with the corresponding values in `gradle/libs.versions.toml`.
+
 
 
