@@ -46,7 +46,6 @@ updates:
       prefix-development: "chore"
       include: "scope"
     ignore:
-      - dependency-name: "org.fossify:commons"
       - dependency-name: "io.nlopez.compose.rules:detekt"
         versions: [">= 0.5.0"]
       # Requires compileSdk 37 (project is on compileSdk 36)
