@@ -16,7 +16,7 @@ type HmacSha256 = Hmac<Sha256>;
 
 /// Unseeded OS CSPRNG fill (`getrandom`). Never falls back to a seeded PRNG.
 pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), VaultError> {
-    getrandom::getrandom(buf).map_err(|_| VaultError::RngFailed)
+    getrandom::fill(buf).map_err(|_| VaultError::RngFailed)
 }
 
 pub(crate) fn aes256_gcm_encrypt(
