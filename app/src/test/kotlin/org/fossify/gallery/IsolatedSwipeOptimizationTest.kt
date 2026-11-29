@@ -138,4 +138,25 @@ class IsolatedSwipeOptimizationTest {
         assertFalse(ColorModeHelper.shouldPreferGesturesZoomForHdr(null, true))
         assertTrue(photoFragmentText.contains("shouldPreferGesturesZoomForHdr"))
     }
+
+    @Test
+    fun regionDecoderRefusesCustomIccColorSpaces() {
+        val policyText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/RegionColorSpacePolicy.kt",
+        ).readText()
+        assertTrue(policyText.contains("ColorSpace.Named.DISPLAY_P3"))
+        assertTrue(policyText.contains("colorSpace === ColorSpace.get(it)"))
+        assertTrue(policyText.contains("ColorSpace.Model.RGB"))
+
+        val regionStoreText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedRegionDecoderStore.kt",
+        ).readText()
+        assertEquals(2, regionStoreText.lines().count { "RegionColorSpacePolicy.isSafeForRegionDecoding" in it })
+        assertEquals(2, regionStoreText.lines().count { "IsolatedDecodeResult.STATUS_UNSUPPORTED" in it })
+
+        val clientText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedRegionClient.kt",
+        ).readText()
+        assertTrue(clientText.contains("res.status == IsolatedDecodeResult.STATUS_OK"))
+    }
 }

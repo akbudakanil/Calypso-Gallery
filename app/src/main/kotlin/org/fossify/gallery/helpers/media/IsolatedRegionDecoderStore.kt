@@ -23,7 +23,6 @@ object IsolatedRegionDecoderStore {
     private class RegionSession(
         val decoder: BitmapRegionDecoder,
         val ownedPfd: ParcelFileDescriptor? = null,
-        val sourceColorSpace: ColorSpace? = null,
         val lock: Any = Any(),
     )
 
@@ -50,12 +49,18 @@ object IsolatedRegionDecoderStore {
             val decoder = createRegionDecoderFromBytes(bytes)
                 ?: return IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
 
-            if (!IsolatedFormatSniffer.isValidSourceDimensions(decoder.width, decoder.height)) {
+            val validDimensions = IsolatedFormatSniffer.isValidSourceDimensions(decoder.width, decoder.height)
+            val sourceCs = if (validDimensions) probeColorSpaceFromBytes(bytes) else null
+            if (!validDimensions || !RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs)) {
                 runCatching { decoder.recycle() }
-                return IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
+                val status = if (validDimensions) {
+                    IsolatedDecodeResult.STATUS_UNSUPPORTED
+                } else {
+                    IsolatedDecodeResult.STATUS_TOO_LARGE
+                }
+                return IsolatedRegionOpenResult(status)
             }
-            val sourceCs = probeColorSpaceFromBytes(bytes)
-            val sessionId = registerSession(RegionSession(decoder, sourceColorSpace = sourceCs))
+            val sessionId = registerSession(RegionSession(decoder))
             IsolatedRegionOpenResult(
                 status = IsolatedDecodeResult.STATUS_OK,
                 sessionId = sessionId,
@@ -91,7 +96,12 @@ object IsolatedRegionDecoderStore {
                 IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
             } else {
                 val sourceCs = probeColorSpaceFromPfd(ownedPfd)
-                val sessionId = registerSession(RegionSession(safeDecoder, ownedPfd, sourceCs))
+                if (!RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs)) {
+                    runCatching { safeDecoder.recycle() }
+                    runCatching { ownedPfd.close() }
+                    return IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_UNSUPPORTED)
+                }
+                val sessionId = registerSession(RegionSession(safeDecoder, ownedPfd))
                 IsolatedRegionOpenResult(
                     status = IsolatedDecodeResult.STATUS_OK,
                     sessionId = sessionId,
