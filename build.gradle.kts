@@ -9,7 +9,8 @@ plugins {
 // jose4j 0.9.5 via bundletool (GHSA-3677-xxcr-wjqv), commons-lang3 3.16.0
 // via commons-compress (GHSA-j288-q9x7-2f5v) and BouncyCastle 1.80.2
 // (GHSA-qp49-qgx5-5m26, patched in 1.85). We align on 1.87, the version already
-// used by the project's own tests. No AGP change, no APK impact.
+// used by the project's own tests, and Guava 33.4.0-jre via AGP commons
+// (GHSA-xxph-c9ww-hj94). No AGP change, no APK impact.
 buildscript {
     configurations.classpath {
         resolutionStrategy.force(
@@ -19,6 +20,7 @@ buildscript {
             "org.bouncycastle:bcprov-jdk18on:1.87",
             "org.bouncycastle:bcpkix-jdk18on:1.87",
             "org.bouncycastle:bcutil-jdk18on:1.87",
+            "com.google.guava:guava:33.7.2-jre",
         )
     }
 }
