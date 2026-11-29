@@ -18,7 +18,7 @@ plugins {
 buildscript {
     configurations.classpath {
         resolutionStrategy.force(
-            "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10",
+            "org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21",
             "org.jdom:jdom2:2.0.6.1",
             "org.bitbucket.b_c:jose4j:0.9.6",
             "org.apache.commons:commons-lang3:3.18.0",
