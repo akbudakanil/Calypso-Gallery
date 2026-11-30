@@ -12,6 +12,7 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.signature.ObjectKey
 import org.fossify.commons.extensions.getFileKey
 import org.fossify.gallery.R
+import org.fossify.gallery.extensions.useThumbnailWebpCache
 import org.fossify.gallery.databinding.PortraitPhotoItemBinding
 
 class PortraitPhotosAdapter(val context: Context, val photos: ArrayList<String>, val sideElementWidth: Int, val itemClick: (Int, Int) -> Unit) :
@@ -62,7 +63,7 @@ class PortraitPhotosAdapter(val context: Context, val photos: ArrayList<String>,
                 val isEncrypted = org.fossify.gallery.helpers.CryptoManager.isEncryptedFile(photo)
                 val diskCache = if (isEncrypted) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE
                 val options = RequestOptions()
-                    .signature(ObjectKey(photo.getFileKey()))
+                    .useThumbnailWebpCache(ObjectKey(photo.getFileKey()))
                     .diskCacheStrategy(diskCache)
                     .skipMemoryCache(isEncrypted)
                     .centerCrop()

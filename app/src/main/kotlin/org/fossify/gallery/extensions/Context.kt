@@ -18,9 +18,11 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.DecodeFormat
+import com.bumptech.glide.load.Key
 import com.bumptech.glide.load.MultiTransformation
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.load.resource.bitmap.BitmapEncoder
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.FitCenter
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
@@ -28,6 +30,7 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.signature.ObjectKey
+import java.security.MessageDigest
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getDuration
 import org.fossify.commons.extensions.getFilenameFromPath
@@ -328,6 +331,22 @@ fun Context.getPathLocation(path: String): Int {
     }
 }
 
+private const val THUMBNAIL_CACHE_CODEC_VERSION = "webp-lossy-v1"
+
+private data class ThumbnailCacheSignature(val source: Key) : Key {
+    override fun updateDiskCacheKey(messageDigest: MessageDigest) {
+        source.updateDiskCacheKey(messageDigest)
+        messageDigest.update(THUMBNAIL_CACHE_CODEC_VERSION.toByteArray(Charsets.UTF_8))
+    }
+}
+
+internal fun RequestOptions.useThumbnailWebpCache(sourceSignature: Key): RequestOptions {
+    signature(ThumbnailCacheSignature(sourceSignature))
+    set(BitmapEncoder.COMPRESSION_FORMAT, CompressFormat.WEBP)
+    set(BitmapEncoder.COMPRESSION_QUALITY, 90)
+    return this
+}
+
 @SuppressLint("CheckResult")
 fun Context.loadImageBase(
     path: String,
@@ -341,7 +360,7 @@ fun Context.loadImageBase(
 ) {
     val isEncrypted = CryptoManager.isEncryptedFile(path)
     val options = RequestOptions()
-        .signature(signature)
+        .useThumbnailWebpCache(signature)
         .skipMemoryCache(isEncrypted || skipMemoryCacheAtPaths?.contains(path) == true)
         .priority(Priority.LOW)
         .diskCacheStrategy(if (isEncrypted) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE)

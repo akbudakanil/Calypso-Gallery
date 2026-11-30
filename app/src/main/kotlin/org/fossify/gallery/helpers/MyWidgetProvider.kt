@@ -21,6 +21,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.directoryDB
 import org.fossify.gallery.extensions.getFolderNameFromPath
 import org.fossify.gallery.extensions.widgetsDB
+import org.fossify.gallery.extensions.useThumbnailWebpCache
 import org.fossify.gallery.models.Widget
 
 class MyWidgetProvider : AppWidgetProvider() {
@@ -53,7 +54,7 @@ class MyWidgetProvider : AppWidgetProvider() {
                 val isEncrypted = CryptoManager.isEncryptedFile(path)
                 val diskCache = if (isEncrypted) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE
                 val options = RequestOptions()
-                    .signature(path.getFileSignature())
+                    .useThumbnailWebpCache(path.getFileSignature())
                     .diskCacheStrategy(diskCache)
                     .skipMemoryCache(isEncrypted)
 
