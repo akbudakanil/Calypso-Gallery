@@ -37,6 +37,7 @@ import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityAppearanceBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.refreshFontRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.Config
@@ -109,6 +110,7 @@ class AppearanceActivity : SimpleActivity() {
             NavigationIcon.Arrow,
             topBarColor = getProperBackgroundColor(),
         )
+        binding.root.refreshFontRecursively()
     }
 
     private fun setupFollowSystemRow() {
