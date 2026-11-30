@@ -12,6 +12,8 @@ import android.graphics.ColorSpace
  *
  * Platform-owned named RGB spaces are known to be decoded consistently. Custom ICC spaces must
  * stay on the regular `BitmapFactory` path, which is what the non-deep-zoom viewer already uses.
+ * An embedded ICC v4 profile is rejected even when Android reports a named color space, because
+ * the profile version itself is what some decoders interpret differently.
  */
 internal object RegionColorSpacePolicy {
     private val SAFE_NAMED_SPACES = listOf(
@@ -22,7 +24,8 @@ internal object RegionColorSpacePolicy {
         ColorSpace.Named.ADOBE_RGB,
     )
 
-    fun isSafeForRegionDecoding(colorSpace: ColorSpace?): Boolean {
+    fun isSafeForRegionDecoding(colorSpace: ColorSpace?, hasIccV4Profile: Boolean = false): Boolean {
+        if (hasIccV4Profile) return false
         if (colorSpace == null) return true
         if (colorSpace.model != ColorSpace.Model.RGB) return false
         return SAFE_NAMED_SPACES.any { colorSpace === ColorSpace.get(it) }

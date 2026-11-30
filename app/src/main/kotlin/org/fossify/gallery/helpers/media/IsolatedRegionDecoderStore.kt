@@ -51,7 +51,8 @@ object IsolatedRegionDecoderStore {
 
             val validDimensions = IsolatedFormatSniffer.isValidSourceDimensions(decoder.width, decoder.height)
             val sourceCs = if (validDimensions) probeColorSpaceFromBytes(bytes) else null
-            if (!validDimensions || !RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs)) {
+            val hasIccV4 = if (validDimensions) IccProfileInspector.hasIccV4Profile(bytes) else false
+            if (!validDimensions || !RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs, hasIccV4)) {
                 runCatching { decoder.recycle() }
                 val status = if (validDimensions) {
                     IsolatedDecodeResult.STATUS_UNSUPPORTED
@@ -96,7 +97,8 @@ object IsolatedRegionDecoderStore {
                 IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
             } else {
                 val sourceCs = probeColorSpaceFromPfd(ownedPfd)
-                if (!RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs)) {
+                val hasIccV4 = IccProfileInspector.hasIccV4Profile(ownedPfd)
+                if (!RegionColorSpacePolicy.isSafeForRegionDecoding(sourceCs, hasIccV4)) {
                     runCatching { safeDecoder.recycle() }
                     runCatching { ownedPfd.close() }
                     return IsolatedRegionOpenResult(IsolatedDecodeResult.STATUS_UNSUPPORTED)
