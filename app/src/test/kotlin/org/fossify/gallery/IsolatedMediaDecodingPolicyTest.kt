@@ -406,4 +406,24 @@ class IsolatedMediaDecodingPolicyTest {
         assertTrue(rustAnimText.contains("ApngSession"))
         assertTrue(rustAnimText.contains("WebpAnimSession"))
     }
+
+    @Test
+    fun glideCacheKeysIncludeFileStampAndVideoPreviewsAvoidDiskCache() {
+        val glideLoadersText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedGlideLoaders.kt",
+        ).readText()
+        assertTrue(glideLoadersText.contains("val stamp = file.lastModified()"))
+        assertTrue(glideLoadersText.contains("val stamp = model.lastModified()"))
+        assertTrue(glideLoadersText.contains("File(clean).lastModified()"))
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        assertFalse(videoFragmentText.contains("DiskCacheStrategy.AUTOMATIC"))
+        assertTrue(
+            videoFragmentText.contains(
+                ".diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)",
+            ),
+        )
+    }
 }
