@@ -3,6 +3,8 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+## [1.2.1] - 2026-11-30
 ### Added
 
 - **Automated dependency-pin monitoring** — a scheduled CI workflow now keeps JitPack commit pins in sync, with the dependency-monitoring process documented for maintainers.
@@ -189,7 +191,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -199,3 +201,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.1.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.0...1.1.1
 [1.1.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.1...1.1.2
 [1.2.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...1.2.0
+[1.2.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...1.2.1

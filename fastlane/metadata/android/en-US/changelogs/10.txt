@@ -1,0 +1,10 @@
+Added:
+
+• **Automated dependency-pin monitoring** — a scheduled CI workflow now keeps JitPack commit pins in sync, with the…
+
+Changed:
+
+• **Build and dependency hardening** — pinned patched buildscript-classpath libraries (BouncyCastle 1.87, Guava,…
+
+Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.1
+Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.1.tar.gz
