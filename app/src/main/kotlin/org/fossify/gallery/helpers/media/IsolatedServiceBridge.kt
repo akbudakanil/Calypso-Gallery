@@ -88,6 +88,13 @@ internal object IsolatedServiceBridge {
         return if (channel == IsolatedDecoderChannel.VAULT) vaultChannel else publicChannel
     }
 
+    /**
+     * Monotonic generation of the current decoder connection. A GIF session belongs to the
+     * generation it was opened in: when the isolated process is unbound (or restarted) all of its
+     * sessions die with it, so a previously opened drawable must be reopened instead of restarted.
+     */
+    internal fun connectionEpoch(channel: IsolatedDecoderChannel): Long = channelFor(channel).connectionEpoch()
+
     fun cancelPendingUnbind() {
         publicChannel.cancelPendingUnbind()
         vaultChannel.cancelPendingUnbind()
@@ -177,6 +184,8 @@ internal object IsolatedServiceBridge {
         private val pendingUnbind = Runnable {
             scheduledContext?.let { resetConnection(it) }
         }
+
+        fun connectionEpoch(): Long = connectionGen.get()
 
         fun cancelPendingUnbind() {
             mainHandler?.removeCallbacks(pendingUnbind)

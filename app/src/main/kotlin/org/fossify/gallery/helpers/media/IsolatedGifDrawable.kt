@@ -17,7 +17,7 @@ import java.io.Closeable
 class IsolatedGifDrawable internal constructor(
     appContext: Context,
     sessionId: Long,
-    private val meta: GifMetadata,
+    internal val meta: GifMetadata,
     slots: Array<IsolatedGifBufferTransport.ReadableGifSlot>,
     bitmaps: Array<Bitmap>,
 ) : Drawable(), Animatable, Closeable {
@@ -28,6 +28,7 @@ class IsolatedGifDrawable internal constructor(
         val frameCount: Int,
         val initialDurationMs: Int,
         val channel: IsolatedDecoderChannel = IsolatedDecoderChannel.PUBLIC,
+        val sessionEpoch: Long = 0L,
     )
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)

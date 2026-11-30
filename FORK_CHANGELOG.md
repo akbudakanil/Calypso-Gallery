@@ -4,6 +4,10 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+### Fixed
+
+- **Animated fullscreen playback after background or screen-off** — GIF, APNG and animated WebP sessions are reopened through the isolated decoder when its connection was released while the app was in the background, instead of freezing on the last frame until two swipes recreated the viewer.
+
 ## [1.2.0] - 2026-11-28
 ### Changed
 

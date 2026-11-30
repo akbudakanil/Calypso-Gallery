@@ -76,6 +76,7 @@ import org.fossify.gallery.helpers.media.IsolatedGifClient
 import org.fossify.gallery.helpers.media.IsolatedGifDrawable
 import org.fossify.gallery.helpers.media.IsolatedGlideOptions
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
+import org.fossify.gallery.helpers.media.isSessionCurrent
 import org.fossify.gallery.helpers.media.orientationToDegrees
 import java.io.File
 import kotlin.math.abs
@@ -257,12 +258,7 @@ class PhotoFragment : ViewPagerFragment() {
                 binding.subsamplingView.beGone()
                 loadImage()
             } else if (mIsAnimatedMedia) {
-                val existingGif = mIsolatedGifDrawable
-                if (existingGif == null) {
-                    loadGif()
-                } else {
-                    existingGif.start()
-                }
+                resumeGifPlayback()
             } else if (mIsSubsamplingVisible && mShouldResetImage) {
                 binding.subsamplingView.onGlobalLayout {
                     binding.subsamplingView.resetView()
@@ -336,7 +332,7 @@ class PhotoFragment : ViewPagerFragment() {
         if (mWasInit) {
             if (mIsAnimatedMedia) {
                 if (menuVisible && isResumed) {
-                    mIsolatedGifDrawable?.start()
+                    resumeGifPlayback()
                 } else if (!menuVisible && listener?.isPagerScrolling() != true) {
                     mIsolatedGifDrawable?.stop()
                 }
@@ -351,11 +347,11 @@ class PhotoFragment : ViewPagerFragment() {
         when (state) {
             ViewPager.SCROLL_STATE_DRAGGING -> {
                 mLoadZoomableViewHandler.removeCallbacksAndMessages(null)
-                if (mIsAnimatedMedia && isResumed) mIsolatedGifDrawable?.start()
+                if (mIsAnimatedMedia && isResumed) resumeGifPlayback()
             }
             ViewPager.SCROLL_STATE_IDLE -> {
                 if (mIsAnimatedMedia) {
-                    if (mIsFragmentVisible && isResumed) mIsolatedGifDrawable?.start() else mIsolatedGifDrawable?.stop()
+                    if (mIsFragmentVisible && isResumed) resumeGifPlayback() else mIsolatedGifDrawable?.stop()
                 } else if (mIsFragmentVisible) {
                     if (mPendingColorModeOnIdle) {
                         mPendingColorModeOnIdle = false
@@ -452,6 +448,27 @@ class PhotoFragment : ViewPagerFragment() {
             binding.gesturesView.setImageDrawable(null)
         }
         existing.close()
+    }
+
+    /**
+     * A backgrounded app releases the isolated decoder after a delay, which destroys every GIF
+     * session in that process. Restarting the old drawable then fails forever on frame fetches,
+     * so reopen the session through the normal validated path whenever its connection generation
+     * has changed.
+     */
+    private fun resumeGifPlayback() {
+        if (!mIsAnimatedMedia) return
+        val existing = mIsolatedGifDrawable
+        if (existing == null) {
+            loadGif()
+            return
+        }
+        if (!existing.isSessionCurrent()) {
+            clearIsolatedGifDrawable()
+            loadGif(forceReload = true)
+            return
+        }
+        existing.start()
     }
 
     private fun loadGif(forceReload: Boolean = false) {

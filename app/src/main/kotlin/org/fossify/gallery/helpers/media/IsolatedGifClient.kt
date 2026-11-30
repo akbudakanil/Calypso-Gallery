@@ -250,6 +250,7 @@ object IsolatedGifClient {
                     frameCount = openResult.frameCount.coerceAtLeast(1),
                     initialDurationMs = initialDuration,
                     channel = channel,
+                    sessionEpoch = IsolatedServiceBridge.connectionEpoch(channel),
                 ),
                 slots = arrayOf(slot0, slot1),
                 bitmaps = arrayOf(bitmaps.first, bitmaps.second),
