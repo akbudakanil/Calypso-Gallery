@@ -332,6 +332,7 @@ fun Context.getPathLocation(path: String): Int {
 }
 
 private const val THUMBNAIL_CACHE_CODEC_VERSION = "webp-lossy-v1"
+private const val THUMBNAIL_CACHE_QUALITY = 90
 
 private data class ThumbnailCacheSignature(val source: Key) : Key {
     override fun updateDiskCacheKey(messageDigest: MessageDigest) {
@@ -343,7 +344,7 @@ private data class ThumbnailCacheSignature(val source: Key) : Key {
 internal fun RequestOptions.useThumbnailWebpCache(sourceSignature: Key): RequestOptions {
     signature(ThumbnailCacheSignature(sourceSignature))
     set(BitmapEncoder.COMPRESSION_FORMAT, CompressFormat.WEBP)
-    set(BitmapEncoder.COMPRESSION_QUALITY, 90)
+    set(BitmapEncoder.COMPRESSION_QUALITY, THUMBNAIL_CACHE_QUALITY)
     return this
 }
 
