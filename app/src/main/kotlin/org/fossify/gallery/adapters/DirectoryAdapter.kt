@@ -38,6 +38,7 @@ import org.fossify.commons.extensions.containsNoMedia
 import org.fossify.commons.extensions.convertToBitmap
 import org.fossify.commons.extensions.doesThisOrParentHaveNoMedia
 import org.fossify.commons.extensions.getContrastColor
+import org.fossify.commons.extensions.getFileSignature
 import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getTimeFormat
@@ -2028,7 +2029,7 @@ class DirectoryAdapter(
                     horizontalScroll = scrollHorizontally,
                     cropThumbnails = cropThumbnails,
                     roundCorners = roundedCorners,
-                    signature = directory.getKey(),
+                    signature = directory.tmb.getFileSignature(),
                     onError = {
                         if (dirThumbnail.getTag(R.id.dir_thumbnail) == thumbKey) {
                             dirThumbnail.setTag(R.id.dir_thumbnail, null)
