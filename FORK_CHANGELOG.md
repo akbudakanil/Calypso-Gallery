@@ -3,9 +3,18 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+### Added
+
+- **Automated dependency-pin monitoring** — a scheduled CI workflow now keeps JitPack commit pins in sync, with the dependency-monitoring process documented for maintainers.
+
+### Changed
+
+- **Build and dependency hardening** — pinned patched buildscript-classpath libraries (BouncyCastle 1.87, Guava, commons-lang3, jose4j, jdom2, and httpclient 4.5.14), declared the Kotlin Gradle Plugin version explicitly and upgraded it to 2.4.21, and bumped jose4j (0.9.7), commons-lang3 (3.22.0), and Guava (33.8.0-jre). Dependabot coverage was widened to Fossify commons, the desktop CLI now permits newer Pillow (≥ 13), cryptography (≥ 50.0.2), and argon2-cffi (≥ 25.1) releases, and the native Rust Argon2id crate moved to `getrandom` 0.4.3 (new `fill` API).
+- **Documentation and CI upkeep** — the security policy now tracks the 1.2.x release line, the JitPack pin-sync workflow was added, and the documented Detekt verification task name was corrected.
 
 ### Fixed
 
+- **Color fidelity for custom and embedded ICC profiles** — images carrying custom ICC or ICC v4 profiles (including embedded Display P3) no longer shift color when decoded through the isolated media processes. Color spaces are normalized across the decoder IPC boundary, region tiles probe the source color space, deep zoom is skipped for unsupported custom ICC spaces, and region decoding is rejected for embedded ICC v4 profiles so zoomed tiles match the full-screen image.
 - **Animated fullscreen playback after background or screen-off** — GIF, APNG and animated WebP sessions are reopened through the isolated decoder when its connection was released while the app was in the background, instead of freezing on the last frame until two swipes recreated the viewer.
 
 ## [1.2.0] - 2026-11-28
