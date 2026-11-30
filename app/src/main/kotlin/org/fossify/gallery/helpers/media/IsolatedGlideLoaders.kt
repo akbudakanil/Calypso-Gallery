@@ -135,10 +135,11 @@ class IsolatedStringModelLoader(
         val preferThumb = options.get(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL) == true
         val preferFull = options.get(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT) == true
         val file = File(clean)
+        val stamp = file.lastModified()
         val sig = if (isUriModel) {
             ObjectKey("iso:$model:${targetW}x${targetH}:$flags")
         } else {
-            ObjectKey("iso:${file.absolutePath}:${targetW}x${targetH}:$flags:$preferThumb:$preferFull")
+            ObjectKey("iso:${file.absolutePath}:$stamp:${targetW}x${targetH}:$flags:$preferThumb:$preferFull")
         }
         val spec = IsolatedFetchSpec(
             file = if (isUriModel) null else file,
@@ -179,7 +180,8 @@ class IsolatedFileModelLoader(
         val flags = buildFlags(context, targetW, targetH, options)
         val preferThumb = options.get(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL) == true
         val preferFull = options.get(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT) == true
-        val sig = ObjectKey("iso:${model.absolutePath}:${targetW}x${targetH}:$flags:$preferThumb:$preferFull")
+        val stamp = model.lastModified()
+        val sig = ObjectKey("iso:${model.absolutePath}:$stamp:${targetW}x${targetH}:$flags:$preferThumb:$preferFull")
         val spec = IsolatedFetchSpec(
             file = model,
             uri = null,
@@ -233,8 +235,9 @@ class IsolatedUriModelLoader(
             preferEmbeddedThumbnail = preferThumb,
             preferFullDecryptedContent = preferFull,
         )
+        val stamp = if (isEncryptedFile) ":${File(clean).lastModified()}" else ""
         return ModelLoader.LoadData(
-            ObjectKey("iso:$model:${targetW}x${targetH}:$flags:$preferThumb:$preferFull"),
+            ObjectKey("iso:$model$stamp:${targetW}x${targetH}:$flags:$preferThumb:$preferFull"),
             IsolatedPacketFetcher(context, spec),
         )
     }

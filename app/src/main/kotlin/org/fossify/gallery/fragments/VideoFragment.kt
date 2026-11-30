@@ -607,7 +607,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 mBrightnessSideScroll.beGone()
                 Glide.with(context)
                     .load(mMedium.path)
-                    .diskCacheStrategy(if (isEncrypted) com.bumptech.glide.load.engine.DiskCacheStrategy.NONE else com.bumptech.glide.load.engine.DiskCacheStrategy.AUTOMATIC)
+                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
                     .skipMemoryCache(isEncrypted)
                     .into(videoPreview)
             }
@@ -987,10 +987,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         binding.videoPreview.beVisible()
         Glide.with(this)
             .load(mMedium.path)
-            .diskCacheStrategy(
-                if (isEncrypted) com.bumptech.glide.load.engine.DiskCacheStrategy.NONE
-                else com.bumptech.glide.load.engine.DiskCacheStrategy.AUTOMATIC
-            )
+            .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
             .skipMemoryCache(isEncrypted)
             .let { builder ->
                 if (frameTimeMicros != null) {
