@@ -35,3 +35,10 @@
 
 - **Context:** JPEG XL currently runs via pure-Rust `jxl-oxide (0.12.6)` inside `rust/calypso-media/` capped at `32 MP` (`MAX_JXL_SOURCE_PIXELS`). Both Chromium and Firefox adopted Google's continuously fuzzed pure-Rust `jxl-rs` crate.
 - **Future Goal:** Switch `rust/calypso-media/` from `jxl-oxide` to `jxl-rs` when its crates.io release and API stabilize cleanly for offline `--locked` builds.
+
+## Storage & Performance
+
+### [ ] Evaluate lowering Glide's disk cache cap from 250 MiB to 192 MiB
+
+- **Status (Undecided):** Keep the current 250 MiB default for now. WebP thumbnails reduced storage use substantially, but a lower cap could limit cache growth on devices with little free space.
+- **Trade-off:** 192 MiB lowers the maximum cache by about 58 MiB; it may also cause earlier LRU eviction and more thumbnail/video-frame decoding when revisiting large libraries, especially on older devices. Compare storage use and revisit responsiveness on physical devices before changing the cap. 128 MiB remains a more aggressive option and is not selected.
