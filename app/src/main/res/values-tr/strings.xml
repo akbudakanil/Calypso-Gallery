@@ -358,6 +358,7 @@
     <string name="file_encrypted_successfully">Dosya başarıyla şifrelendi</string>
     <string name="files_encrypted_successfully">Dosyalar başarıyla şifrelendi</string>
     <string name="decrypting_folder">Klasör şifresi çözülüyor…</string>
+    <string name="cleaning_up_source_files">Kaynak dosyalar temizleniyor…</string>
     <string name="folder_decrypted_successfully">Klasör şifresi başarıyla çözüldü</string>
     <string name="file_decrypted_successfully">Dosyanın şifresi başarıyla çözüldü</string>
     <string name="files_decrypted_successfully">Dosyaların şifresi başarıyla çözüldü</string>

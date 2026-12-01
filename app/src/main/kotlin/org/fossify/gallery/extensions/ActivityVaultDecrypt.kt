@@ -24,6 +24,7 @@ import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CopyMovePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DELETE_UI_PROGRESS_INTERVAL_MS
+import org.fossify.gallery.helpers.FolderCryptoProgressTracker
 import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.PickDirectoryMode
 import org.fossify.gallery.helpers.ReferenceBackupManager
@@ -583,26 +584,34 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                     runOnUiThread {
                         progressDialog.updateProgress(0, totalFilesCount)
                     }
-                    var globalProcessed = 0
+                    val progressTracker = FolderCryptoProgressTracker(totalFilesCount)
+                    val cleanupMsg = getString(R.string.cleaning_up_source_files)
                     var allSuccess = true
                     var lastDestination = ""
                     val deferredSkippedFiles = java.util.Collections.synchronizedList(ArrayList<File>())
                     val deferredIdenticalTargets = java.util.Collections.synchronizedMap(LinkedHashMap<String, File>())
 
-                    var lastUiProgressMs = 0L
                     for (folderPath in folderPaths) {
                         if (ForegroundOperationRegistry.isCancelled) {
                             allSuccess = false
                             break
                         }
-                        var folderLastCurrent = 0
+                        progressTracker.beginFolder()
                         val folderOptions = albumOptions.copy(
                             deleteIdenticalSource = false,
                             conflictResolutions = scan.resolutions,
                             skipDuplicateCheck = isStandardMode,
                             precheckedNonIdenticalPaths = scan.nonIdenticalPaths,
                             deferredSkippedSourceCollector = if (isMerge) deferredSkippedFiles else null,
-                            deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null
+                            deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null,
+                            onPhaseProgress = { p ->
+                                progressDialog.publishFolderPhaseProgress(
+                                    tracker = progressTracker,
+                                    rawProgress = p,
+                                    cleanupMessage = cleanupMsg,
+                                    minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
+                                )
+                            }
                         )
                         val result = try {
                             CryptoManager.decryptFolder(
@@ -610,22 +619,7 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                                 folderPath = folderPath,
                                 targetFolderOverride = resolvedTargets[folderPath],
                                 options = folderOptions
-                            ) { current, _ ->
-                                val diff = current - folderLastCurrent
-                                if (diff > 0) {
-                                    globalProcessed += diff
-                                    folderLastCurrent = current
-                                    val now = System.currentTimeMillis()
-                                    if (globalProcessed >= totalFilesCount ||
-                                        now - lastUiProgressMs >= DELETE_UI_PROGRESS_INTERVAL_MS
-                                    ) {
-                                        lastUiProgressMs = now
-                                        runOnUiThread {
-                                            progressDialog.updateProgress(globalProcessed, totalFilesCount)
-                                        }
-                                    }
-                                }
-                            }
+                            )
                         } catch (e: Exception) {
                             if (OperationFaults.isSimulatedAbort(e)) throw e
                             null

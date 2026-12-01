@@ -12,6 +12,9 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogCryptoProgressBinding
+import org.fossify.gallery.helpers.FolderCryptoPhase
+import org.fossify.gallery.helpers.FolderCryptoProgress
+import org.fossify.gallery.helpers.FolderCryptoProgressTracker
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.OperationProgressFormatter
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -85,7 +88,8 @@ class CryptoProgressDialog(
         total: Int,
         barCurrent: Int = current,
         barMax: Int = total,
-        notificationText: String? = null
+        notificationText: String? = null,
+        messageText: String? = null
     ) {
         if (isDismissed) {
             return
@@ -116,11 +120,35 @@ class CryptoProgressDialog(
         )
         activity.runOnUiThread {
             if (isDismissed) return@runOnUiThread
+            if (!messageText.isNullOrEmpty() && binding.cryptoProgressMessage.text != messageText) {
+                binding.cryptoProgressMessage.text = messageText
+            }
             binding.cryptoProgressBar.isIndeterminate = isIndeterminate
             binding.cryptoProgressBar.max = safeBarMax
             binding.cryptoProgressBar.progress = clampedBarCurrent
             binding.cryptoProgressCount.text = countSummary
         }
+    }
+
+    internal fun publishFolderPhaseProgress(
+        tracker: FolderCryptoProgressTracker,
+        rawProgress: FolderCryptoProgress,
+        cleanupMessage: String,
+        minIntervalMs: Long
+    ) {
+        val mapped = tracker.onProgress(rawProgress)
+        val now = System.currentTimeMillis()
+        if (!tracker.shouldPublishUiUpdate(mapped, now, minIntervalMs)) {
+            return
+        }
+        val msg = if (mapped.phase == FolderCryptoPhase.CLEANUP) cleanupMessage else null
+        updateProgress(
+            current = mapped.current,
+            total = mapped.total,
+            barCurrent = mapped.barCurrent,
+            barMax = mapped.barMax,
+            messageText = msg
+        )
     }
 
     fun updateNotifierOnly(

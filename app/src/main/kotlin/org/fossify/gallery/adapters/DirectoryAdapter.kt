@@ -131,6 +131,7 @@ import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CopyMovePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DELETE_UI_PROGRESS_INTERVAL_MS
+import org.fossify.gallery.helpers.FolderCryptoProgressTracker
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -785,43 +786,36 @@ class DirectoryAdapter(
                         activity.runOnUiThread {
                             progressDialog.updateProgress(0, totalFilesCount)
                         }
-                        var globalProcessed = 0
+                        val progressTracker = FolderCryptoProgressTracker(totalFilesCount)
+                        val cleanupMsg = activity.getString(R.string.cleaning_up_source_files)
                         var allSuccess = true
                         val deferredSkippedFiles = java.util.Collections.synchronizedList(ArrayList<File>())
                         val deferredIdenticalTargets = java.util.Collections.synchronizedMap(LinkedHashMap<String, File>())
 
-                        var lastUiProgressMs = 0L
                         for (path in paths) {
                             if (ForegroundOperationRegistry.isCancelled) {
                                 allSuccess = false
                                 break
                             }
-                            var folderLastCurrent = 0
+                            progressTracker.beginFolder()
                             val folderOptions = albumOptions.copy(
                                 deleteIdenticalSource = false,
                                 conflictResolutions = scan.resolutions,
                                 skipDuplicateCheck = isStandardMode,
                                 precheckedNonIdenticalPaths = scan.nonIdenticalPaths,
                                 deferredSkippedSourceCollector = if (isMerge) deferredSkippedFiles else null,
-                                deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null
+                                deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null,
+                                onPhaseProgress = { p ->
+                                    progressDialog.publishFolderPhaseProgress(
+                                        tracker = progressTracker,
+                                        rawProgress = p,
+                                        cleanupMessage = cleanupMsg,
+                                        minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
+                                    )
+                                }
                             )
                             val result = try {
-                                CryptoManager.encryptFolder(activity, path, options = folderOptions) { current, _ ->
-                                    val diff = current - folderLastCurrent
-                                    if (diff > 0) {
-                                        globalProcessed += diff
-                                        folderLastCurrent = current
-                                        val now = System.currentTimeMillis()
-                                        if (globalProcessed >= totalFilesCount ||
-                                            now - lastUiProgressMs >= DELETE_UI_PROGRESS_INTERVAL_MS
-                                        ) {
-                                            lastUiProgressMs = now
-                                            activity.runOnUiThread {
-                                                progressDialog.updateProgress(globalProcessed, totalFilesCount)
-                                            }
-                                        }
-                                    }
-                                }
+                                CryptoManager.encryptFolder(activity, path, options = folderOptions)
                             } catch (e: Exception) {
                                 if (OperationFaults.isSimulatedAbort(e)) throw e
                                 null
@@ -967,16 +961,19 @@ class DirectoryAdapter(
                 activity.runOnUiThread {
                     progressDialog.updateProgress(0, totalFiles)
                 }
-                var lastUiProgressMs = 0L
-                val result = CryptoManager.encryptFolder(activity, path) { current, total ->
-                    val now = System.currentTimeMillis()
-                    if (current == 0 || current >= total || now - lastUiProgressMs >= DELETE_UI_PROGRESS_INTERVAL_MS) {
-                        lastUiProgressMs = now
-                        activity.runOnUiThread {
-                            progressDialog.updateProgress(current, total)
-                        }
+                val progressTracker = FolderCryptoProgressTracker(totalFiles)
+                val cleanupMsg = activity.getString(R.string.cleaning_up_source_files)
+                val folderOptions = CryptoManager.AlbumCryptoOptions(
+                    onPhaseProgress = { p ->
+                        progressDialog.publishFolderPhaseProgress(
+                            tracker = progressTracker,
+                            rawProgress = p,
+                            cleanupMessage = cleanupMsg,
+                            minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
+                        )
                     }
-                }
+                )
+                val result = CryptoManager.encryptFolder(activity, path, options = folderOptions)
                 activity.runOnUiThread {
                     try {
                         progressDialog.dismiss()

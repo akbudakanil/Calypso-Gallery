@@ -204,7 +204,7 @@ private fun CryptoManager.encryptFolderRegistered(
             skippedConflictFiles.add(file)
             options.deferredSkippedSourceCollector?.add(file)
             OperationJournal.markSkipped(itemOperation)
-            onProgress?.invoke(((index + 1) * 7) / 10, total)
+            emitFolderPhaseProgress(options.onPhaseProgress, onProgress, FolderCryptoPhase.TRANSFER, index + 1, total)
             continue
         }
         val enc = encryptFileToDirectory(
@@ -229,7 +229,7 @@ private fun CryptoManager.encryptFolderRegistered(
             failed = true
             break
         }
-        onProgress?.invoke(((index + 1) * 7) / 10, total)
+        emitFolderPhaseProgress(options.onPhaseProgress, onProgress, FolderCryptoPhase.TRANSFER, index + 1, total)
         if (OperationFaults.abortAfterItem(batchOperation, index)) {
             throw java.io.IOException("Fault injection: simulated process death after album item $index")
         }
@@ -257,8 +257,6 @@ private fun CryptoManager.encryptFolderRegistered(
     val wipedFileNames = HashSet<String>(encryptedPairs.size)
     val touchedAlbumIds = LinkedHashSet<Long>()
     var favoritesChanged = false
-    val encBaseProgress = (total * 7) / 10
-    val wipeWeight = total - encBaseProgress
     for ((index, entry) in encryptedPairs.withIndex()) {
         val (sourceFile, encFile, isOverwritten, itemIndex) = entry
         val itemOperation = OperationContext(
@@ -292,12 +290,9 @@ private fun CryptoManager.encryptFolderRegistered(
             options.deferredIdenticalTargetMap?.put(sourceFile.absolutePath, encFile)
             OperationJournal.markSkipped(itemOperation)
         }
-        val wipeProgress = if (encryptedPairs.isNotEmpty()) {
-            encBaseProgress + ((index + 1) * wipeWeight) / encryptedPairs.size
-        } else {
-            total
-        }
-        onProgress?.invoke(wipeProgress, total)
+        emitFolderPhaseProgress(
+            options.onPhaseProgress, onProgress, FolderCryptoPhase.CLEANUP, index + 1, encryptedPairs.size
+        )
     }
     runCatching { syncDir(folder) }
 
@@ -626,7 +621,7 @@ private fun CryptoManager.decryptFolderRegistered(
             skippedConflictFiles.add(file)
             options.deferredSkippedSourceCollector?.add(file)
             OperationJournal.markSkipped(itemOperation)
-            onProgress?.invoke(index + 1, total)
+            emitFolderPhaseProgress(options.onPhaseProgress, onProgress, FolderCryptoPhase.TRANSFER, index + 1, total)
             continue
         }
         val decrypted = decryptFileToDirectory(
@@ -649,7 +644,7 @@ private fun CryptoManager.decryptFolderRegistered(
             failed = true
             break
         }
-        onProgress?.invoke(index + 1, total)
+        emitFolderPhaseProgress(options.onPhaseProgress, onProgress, FolderCryptoPhase.TRANSFER, index + 1, total)
         if (OperationFaults.abortAfterItem(batchOperation, index)) {
             throw java.io.IOException("Fault injection: simulated process death after album item $index")
         }
@@ -673,19 +668,25 @@ private fun CryptoManager.decryptFolderRegistered(
 
     // ALL FILES DECRYPTED! Now delete encrypted files:
     val touchedAlbumIds = LinkedHashSet<Long>()
+    val deletedEncPaths = ArrayList<String>(decryptedPairs.size)
     var favoritesChanged = false
-    for ((encFile, decryptedFile, isOverwritten, itemIndex) in decryptedPairs) {
+    for ((cleanIndex, entry) in decryptedPairs.withIndex()) {
+        val encFile = entry.source
+        val decryptedFile = entry.dest
         val itemOperation = OperationContext(
             operationId = batchOperation.operationId,
-            itemIndex = itemIndex,
+            itemIndex = entry.itemIndex,
             kind = OperationJournal.KIND_DECRYPT,
             batch = batchOperation.batch
         )
-        val isIdenticalPreExisting = !isOverwritten && (decryptedFile.absolutePath in preExistingPlainPaths)
+        val isIdenticalPreExisting = !entry.isOverwritten && (decryptedFile.absolutePath in preExistingPlainPaths)
         if (isIdenticalPreExisting && !options.deleteIdenticalSource) {
             options.deferredSkippedSourceCollector?.add(encFile)
             options.deferredIdenticalTargetMap?.put(encFile.absolutePath, decryptedFile)
             OperationJournal.markSkipped(itemOperation)
+            emitFolderPhaseProgress(
+                options.onPhaseProgress, onProgress, FolderCryptoPhase.CLEANUP, cleanIndex + 1, decryptedPairs.size
+            )
             continue
         }
         val encPath = encFile.absolutePath
@@ -700,10 +701,13 @@ private fun CryptoManager.decryptFolderRegistered(
             if (res.favoritesChanged) favoritesChanged = true
         }
         metadataCache.remove(encPath)
-        runCatching { context.mediaDB.deleteMediumPath(encPath) }
         if (encFile.delete()) {
+            deletedEncPaths.add(encPath)
             OperationJournal.markSourceDeleted(itemOperation)
         }
+        emitFolderPhaseProgress(
+            options.onPhaseProgress, onProgress, FolderCryptoPhase.CLEANUP, cleanIndex + 1, decryptedPairs.size
+        )
     }
     for (albumId in touchedAlbumIds) {
         runCatching { VirtualAlbumSyncManager.saveAlbumToFile(context, albumId) }
@@ -714,6 +718,7 @@ private fun CryptoManager.decryptFolderRegistered(
 
     val hasRemainingEncryptedFiles = folder.listFiles()?.any { it.isFile && isEncryptedFile(it.name) } == true
     if (!hasRemainingEncryptedFiles) {
+        runCatching { context.mediaDB.deleteMediaFromPath(folder.absolutePath.trimEnd('/')) }
         runCatching {
             val contentResolver = context.contentResolver
             val filesUri = MediaStore.Files.getContentUri("external")
@@ -738,6 +743,11 @@ private fun CryptoManager.decryptFolderRegistered(
         runCatching { context.config.replaceExactExcludedFolder(folder.absolutePath, targetFolder.absolutePath) }
         runCatching { context.directoryDB.deleteDirPath(folder.absolutePath) }
         encryptedFolderCache[folder.absolutePath] = false
+    } else if (deletedEncPaths.isNotEmpty()) {
+        runCatching {
+            val db = context.mediaDB
+            deletedEncPaths.forEach { db.deleteMediumPath(it) }
+        }
     }
     encryptedFolderCache[targetFolder.absolutePath] = false
 
