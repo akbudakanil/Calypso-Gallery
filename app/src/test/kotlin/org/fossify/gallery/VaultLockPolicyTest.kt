@@ -7,7 +7,13 @@ import androidx.biometric.BiometricManager
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import org.fossify.commons.helpers.PROTECTION_PIN
+import org.fossify.gallery.activities.MediaActivity
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
+import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
+import org.fossify.gallery.models.Medium
+import org.fossify.gallery.helpers.TYPE_IMAGES
+import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.helpers.BiometricCipherResult
 import org.fossify.gallery.helpers.CliBridgeManager
 import org.fossify.gallery.helpers.CryptoManager
@@ -482,6 +488,76 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
             isUserNotAuthenticatedError = { it is FakeUserNotAuth }
         )
         assertEquals(BiometricCipherResult.TransientError, strongBoxBusy)
+    }
+
+    @Test
+    fun sessionExpiryListenerFiresOnlyOnFullLockNowNotOnImmediateBackgroundWipe() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.temporarilyShowHidden = true
+        CryptoManager.cachedVaultRoot = vaultDir
+
+        val encMedium = Medium(
+            id = 1L,
+            name = "secret.mp4",
+            path = File(vaultDir, "item1.bin").absolutePath,
+            parentPath = vaultDir.absolutePath,
+            modified = 100L,
+            taken = 100L,
+            size = 4096L,
+            type = TYPE_VIDEOS,
+            videoDuration = 12,
+            isFavorite = false,
+            deletedTS = 0L,
+            mediaStoreId = 0L,
+        )
+        val plainMedium = Medium(
+            id = 2L,
+            name = "vacation.jpg",
+            path = File(tempRoot, "DCIM/vacation.jpg").absolutePath,
+            parentPath = File(tempRoot, "DCIM").absolutePath,
+            modified = 200L,
+            taken = 200L,
+            size = 2048L,
+            type = TYPE_IMAGES,
+            videoDuration = 0,
+            isFavorite = false,
+            deletedTS = 0L,
+            mediaStoreId = 1L,
+        )
+
+        var expiredCalls = 0
+        val listener = object : VaultSessionExpiryListener {
+            override fun onVaultSessionExpired() {
+                expiredCalls++
+            }
+        }
+        VaultPlaybackSessionRegistry.registerSessionExpiryListener(listener)
+        try {
+            val vmk = ByteArray(32) { 11 }
+            CryptoManager.installSessionForTesting(vmk)
+            MediaActivity.mMedia = arrayListOf(encMedium)
+
+            // Immediate background wipe clears RAM keys but keeps resumable UI metadata intact
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertFalse(CryptoManager.isVaultUnlocked)
+            assertEquals(0, expiredCalls)
+            assertEquals(1, MediaActivity.mMedia.size)
+
+            // Full 30-min expiry clears encrypted metadata cache and notifies expiry listeners
+            VaultSessionManager.lockNow(testContext)
+            assertEquals(1, expiredCalls)
+            assertTrue(MediaActivity.mMedia.isEmpty())
+
+            // Unencrypted normal gallery listings are never evicted by lockNow()
+            MediaActivity.mMedia = arrayListOf(plainMedium)
+            VaultSessionManager.lockNow(testContext)
+            assertEquals(1, MediaActivity.mMedia.size)
+        } finally {
+            VaultPlaybackSessionRegistry.unregisterSessionExpiryListener(listener)
+            MediaActivity.mMedia = ArrayList()
+        }
     }
 
 }

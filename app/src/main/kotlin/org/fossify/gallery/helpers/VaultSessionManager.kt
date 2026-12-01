@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import org.fossify.gallery.activities.purgeEncryptedStaticMediaCache
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
 
 /**
  * Decides WHEN the unlocked vault keys (master key, KEK, decrypted metadata, image caches) are wiped
@@ -155,7 +157,7 @@ object VaultSessionManager {
                 CryptoManager.metadataCache.isNotEmpty()
             CryptoManager.clearKeys(appContext)
             if (hadVaultSessionData) {
-                CryptoManager.clearAppImageCaches(appContext)
+                runCatching { CryptoManager.clearAppImageCaches(appContext) }
             }
             if (!requiresVaultReauth) {
                 preserveVaultOnSwitch = false
@@ -227,10 +229,12 @@ object VaultSessionManager {
             preserveVaultOnSwitch = false
             CryptoManager.clearKeys(appContext)
             if (hadVaultSessionData) {
-                CryptoManager.clearAppImageCaches(appContext)
+                runCatching { CryptoManager.clearAppImageCaches(appContext) }
             }
             appContext.config.temporarilyShowHidden = false
             appContext.config.temporarilyShowVaultExcluded = false
+            purgeEncryptedStaticMediaCache()
+            VaultPlaybackSessionRegistry.onVaultSessionExpired()
         } catch (_: Throwable) {
         }
     }

@@ -64,12 +64,14 @@ abstract class VaultLockPolicyTestBase {
         CryptoManager.cachedVaultRoot = null
         CryptoManager.vaultRecycleBinFolder = null
         ForegroundOperationRegistry.onStateChanged = null
+        VaultSessionManager.onAppForegrounded(testContext)
         VaultSessionManager.onVaultExited()
     }
 
     @After
     fun tearDown() {
         ForegroundOperationRegistry.onStateChanged = null
+        VaultSessionManager.onAppForegrounded(testContext)
         VaultSessionManager.onVaultExited()
         CryptoManager.clearKeys()
         CryptoManager.cachedVaultRoot = null

@@ -171,6 +171,7 @@ import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
+import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 
 class MediaActivity : SimpleActivity(), MediaOperationsListener {
     override var isSearchBarEnabled = true
@@ -269,6 +270,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mVaultResumeBlob: String? = null
     private var mVaultResume: VaultResumeState? = null
     private var mIsVaultResumePrompting = false
+    private var mVaultExpiryListener: VaultSessionExpiryListener? = null
 
     private val vaultPullGesture by lazy {
         VaultPullGestureHandler(
@@ -344,6 +346,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
 
         updateWidgets()
+        mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
     }
 
     override fun onStart() {
@@ -525,6 +528,21 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         )
     }
 
+    private fun clearVaultGridMetadata() {
+        binding.mediaGrid.adapter = null
+        mMedia = ArrayList()
+        mLoadedInitialPhotos = false
+        mShowLoadingIndicator = true
+    }
+
+    private fun purgeVaultMetadataOnExpiry() {
+        if (isDestroyed || isFinishing || !requiresVaultAccess()) return
+        if (mVaultResume == null) {
+            mVaultResume = buildVaultResumeState()
+        }
+        clearVaultGridMetadata()
+    }
+
     private fun resumeAfterVaultWipe() {
         if (mIsVaultResumePrompting) return
         if (mVaultResume == null) {
@@ -532,10 +550,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
 
         // no stale decrypted thumbnails / names on screen or in RAM while the password is asked for
-        binding.mediaGrid.adapter = null
-        mMedia = ArrayList()
-        mLoadedInitialPhotos = false
-        mShowLoadingIndicator = true
+        clearVaultGridMetadata()
 
         mIsVaultResumePrompting = true
         promptVaultUnlock { success ->
@@ -579,6 +594,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     override fun onDestroy() {
+        unregisterVaultSessionExpiryHook(mVaultExpiryListener)
+        mVaultExpiryListener = null
         mMenuController?.dismiss()
         unregisterFileUpdateListener()
         // only a real exit wipes the vault right away; a system-initiated destroy keeps it until the timeout
