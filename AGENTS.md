@@ -125,3 +125,10 @@ Run all checks relevant to the areas you modified:
 - **Fastlane limits:** Keep `title.txt` ≤ 30 chars, `short_description.txt` ≤ 80 chars, and `full_description.txt` ≤ 4,000 chars across all locales.
 - **Package ID vs Namespace:** Release `APPLICATION_ID` is `com.calypso.gallery` (`gradle.properties`, `fastlane/Appfile`, `AndroidManifest.xml` `<queries>`), while Kotlin `namespace` (`APP_ID`) intentionally stays `org.fossify.gallery`.
 - **F-Droid / FOSS compliance:** Never re-enable `INTERNET`/`ACCESS_NETWORK_STATE`, proprietary SDKs, or `dependenciesInfo { includeInApk = true }`. Keep `rust/calypso-argon2/Cargo.lock` committed and synchronized with `Cargo.toml` for `--locked` offline builds.
+
+---
+
+## 8. Commit Message Conventions
+
+- **Conventional Commits Required:** All commits (including those generated or proposed by AI agents) must follow Conventional Commits format: `<type>(<optional-scope>): <concise imperative summary>` (e.g., `fix(vault): purge decrypted metadata on session expiry`, `perf(media): reduce thumbnail disk cache size`, `docs: track vault streaming evaluations in TODO`).
+- **Release SemVer Alignment:** `.github/workflows/prepare-release-pr.yml` uses `ietf-tools/semver-action` to infer the next version bump from commit prefixes (`feat` → minor, `BREAKING CHANGE` / `!` → major, and `fix`, `bugfix`, `perf`, `refactor`, `test`, `tests`, `chore` → patch; use `docs` or `ci` for documentation/workflow-only changes). Always pick the accurate `<type>` so automated release PRs calculate the right semantic version.
