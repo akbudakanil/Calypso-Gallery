@@ -311,21 +311,26 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
                 canvas.drawCircle(dx, corridorCenterY, r, fillPaint)
             }
         } else {
-            // Right card: rounded rectangular box with 6 fixed ring/dot slots
-            val boxMarginH = dp(10f)
-            val boxH = dp(28f)
-            val boxRadius = dp(8.5f)
-            slotBoxRect.set(
-                left + boxMarginH,
-                corridorCenterY - boxH / 2f,
-                left + cardW - boxMarginH,
-                corridorCenterY + boxH / 2f,
+            // Right card: compact fit-content soft pill capsule with 6 fixed ring/dot slots
+            val isLightBg = AppearancePalette.isLightBackground(palette.background)
+            val pillH = dp(CAPSULE_PREVIEW_HEIGHT_DP)
+            val pillW = minOf(
+                cardW - dp(CAPSULE_PREVIEW_MIN_MARGIN_DP),
+                totalDotsW + dotRadius * 2f + dp(CAPSULE_PREVIEW_PAD_H_DP) * 2f,
             )
-            fillPaint.color = applyAlpha(surfaceColor, panelAlpha)
-            canvas.drawRoundRect(slotBoxRect, boxRadius, boxRadius, fillPaint)
-            strokePaint.strokeWidth = strokePx
-            strokePaint.color = applyAlpha(cardBorderColor, panelAlpha)
-            canvas.drawRoundRect(slotBoxRect, boxRadius, boxRadius, strokePaint)
+            val pillRadius = pillH / 2f
+            slotBoxRect.set(
+                centerX - pillW / 2f,
+                corridorCenterY - pillH / 2f,
+                centerX + pillW / 2f,
+                corridorCenterY + pillH / 2f,
+            )
+            val capsuleAlpha = if (isLightBg) CAPSULE_PREVIEW_LIGHT_ALPHA else CAPSULE_PREVIEW_DARK_ALPHA
+            fillPaint.color = applyAlpha(surfaceColor, panelAlpha * capsuleAlpha)
+            canvas.drawRoundRect(slotBoxRect, pillRadius, pillRadius, fillPaint)
+            strokePaint.strokeWidth = dp(CAPSULE_PREVIEW_BORDER_DP).coerceAtLeast(1f)
+            strokePaint.color = applyAlpha(cardBorderColor, panelAlpha * CAPSULE_PREVIEW_BORDER_ALPHA)
+            canvas.drawRoundRect(slotBoxRect, pillRadius, pillRadius, strokePaint)
 
             val ringStroke = dp(1.35f)
             for (i in 0 until 6) {
@@ -339,13 +344,18 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
                         pulseFactor = sin(pt * Math.PI).toFloat().coerceIn(0f, 1f)
                     }
                 }
-                val r = dotRadius * (1f + 0.52f * pulseFactor)
+                val r = dotRadius * (1f + CAPSULE_PREVIEW_PULSE_GAIN * pulseFactor)
                 if (i < enteredCount) {
                     fillPaint.color = applyAlpha(palette.text, panelAlpha)
                     canvas.drawCircle(dx, corridorCenterY, r, fillPaint)
                 } else {
+                    val isNext = i == enteredCount
+                    val ringAlpha = if (isNext) CAPSULE_PREVIEW_ACTIVE_RING_ALPHA else CAPSULE_PREVIEW_IDLE_RING_ALPHA
                     strokePaint.strokeWidth = ringStroke
-                    strokePaint.color = applyAlpha(palette.secondary, panelAlpha)
+                    strokePaint.color = applyAlpha(
+                        if (isNext) palette.primary else palette.secondary,
+                        panelAlpha * ringAlpha,
+                    )
                     canvas.drawCircle(dx, corridorCenterY, r - ringStroke / 2f, strokePaint)
                 }
             }
@@ -512,6 +522,17 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         const val CHECK_MID_Y = 18.5f
         const val CHECK_END_X = 20f
         const val CHECK_END_Y = 6.5f
+
+        const val CAPSULE_PREVIEW_HEIGHT_DP = 21f
+        const val CAPSULE_PREVIEW_PAD_H_DP = 10f
+        const val CAPSULE_PREVIEW_MIN_MARGIN_DP = 16f
+        const val CAPSULE_PREVIEW_BORDER_DP = 0.85f
+        const val CAPSULE_PREVIEW_LIGHT_ALPHA = 0.90f
+        const val CAPSULE_PREVIEW_DARK_ALPHA = 0.72f
+        const val CAPSULE_PREVIEW_BORDER_ALPHA = 0.78f
+        const val CAPSULE_PREVIEW_IDLE_RING_ALPHA = 0.52f
+        const val CAPSULE_PREVIEW_ACTIVE_RING_ALPHA = 0.82f
+        const val CAPSULE_PREVIEW_PULSE_GAIN = 0.38f
 
         const val START_TYPING_MS = 850f
         const val KEY_INTERVAL_MS = 310f

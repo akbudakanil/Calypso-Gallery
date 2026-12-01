@@ -49,7 +49,7 @@ class VaultAuthInputHelper(
     /** 0 while a new PIN is being defined; otherwise the digit count saved at setup. */
     private val fixedPinLength: Int = maxOf(0, expectedPinLength ?: activity.config.vaultPinLength)
 
-    /** User preference: draw one dot per digit. The view is also hidden for PINs longer than 14. */
+    /** User preference: draw one dot per digit. The view is also hidden for PINs longer than 12. */
     private val showPinDots: Boolean = activity.config.showVaultPinDots
 
     private var pinLength = 0
@@ -188,18 +188,23 @@ class VaultAuthInputHelper(
         // Legacy bullet dots inherit the fullscreen dialog's white text color; tie it to the theme.
         binding.vaultPinDotsLegacy.setTextColor(palette.text)
 
-        // Rounded PIN dots box; empty slots render as dim outlined rings (see 02-vault design)
+        // Compact fit-content PIN capsule (34dp soft pill with adaptive 9.2dp -> 8.0dp slots)
+        val capsuleFillColor = ColorUtils.setAlphaComponent(
+            palette.surface,
+            if (isLightBg) PIN_CAPSULE_LIGHT_ALPHA else PIN_CAPSULE_DARK_ALPHA,
+        )
+        val capsuleBorderColor = ColorUtils.setAlphaComponent(cardBorderColor, PIN_CAPSULE_BORDER_ALPHA)
+        binding.vaultPinDots.background = null
         binding.vaultPinDots.setColors(
             filledColor = palette.text,
             ringFillColor = Color.TRANSPARENT,
-            ringStrokeColor = palette.secondary
+            ringStrokeColor = ColorUtils.setAlphaComponent(palette.secondary, PIN_RING_IDLE_ALPHA),
         )
-        binding.vaultPinDots.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 16f * density
-            setColor(surfaceColor)
-            setStroke(strokePx, cardBorderColor)
-        }
+        binding.vaultPinDots.setCapsuleStyle(
+            capsuleFillColor = capsuleFillColor,
+            capsuleBorderColor = capsuleBorderColor,
+            activeRingColor = ColorUtils.setAlphaComponent(palette.primary, PIN_RING_ACTIVE_ALPHA),
+        )
 
         binding.vaultStatusLabel.setTextColor(palette.text)
         binding.vaultBruteForceHolder.setTextColor(palette.text)
@@ -675,6 +680,11 @@ class VaultAuthInputHelper(
         var lastAuthenticatedPinLength: Int = 0
         private const val DISABLED_TEXT_ALPHA = 0x61
         private const val BUTTON_RIPPLE_ALPHA = 0x1F
+        private const val PIN_CAPSULE_LIGHT_ALPHA = 230
+        private const val PIN_CAPSULE_DARK_ALPHA = 184
+        private const val PIN_CAPSULE_BORDER_ALPHA = 199
+        private const val PIN_RING_IDLE_ALPHA = 133
+        private const val PIN_RING_ACTIVE_ALPHA = 209
         private const val PIN_BUTTON_RIPPLE_RADIUS_DP = 12f
         private const val INITIAL_PIN_CAPACITY = 16
         private const val MIN_PIN_LENGTH = 4
