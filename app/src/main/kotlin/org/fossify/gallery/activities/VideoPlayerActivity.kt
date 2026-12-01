@@ -38,13 +38,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.google.android.material.appbar.AppBarLayout
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
@@ -78,8 +74,6 @@ import org.fossify.gallery.fragments.PlaybackSpeedFragment
 import org.fossify.gallery.helpers.CalypsoToolbarMenuController
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DRAG_THRESHOLD
-import org.fossify.gallery.helpers.EXOPLAYER_MAX_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_MIN_BUFFER_MS
 import org.fossify.gallery.helpers.EncryptedMediaDataSource
 import org.fossify.gallery.helpers.FAST_FORWARD_VIDEO_MS
 import org.fossify.gallery.helpers.GO_TO_NEXT_ITEM
@@ -93,13 +87,13 @@ import org.fossify.gallery.helpers.ROTATE_BY_DEVICE_ROTATION
 import org.fossify.gallery.helpers.ROTATE_BY_SYSTEM_SETTING
 import org.fossify.gallery.helpers.SHOW_NEXT_ITEM
 import org.fossify.gallery.helpers.SHOW_PREV_ITEM
-import org.fossify.gallery.helpers.SeekIndexCacheKey
-import org.fossify.gallery.helpers.SeekableExtractorsFactory
+import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VideoGestureCallbacks
 import org.fossify.gallery.helpers.VideoGestureHelper
 import org.fossify.gallery.helpers.VideoPlaybackUtils
 import org.fossify.gallery.helpers.VideoSpeedUiHelper
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
 import org.fossify.gallery.interfaces.PlaybackSpeedListener
 import kotlin.math.max
 import kotlin.math.min
@@ -108,18 +102,18 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     TextureView.SurfaceTextureListener, PlaybackSpeedListener {
     companion object {
         private const val PLAY_WHEN_READY_DRAG_DELAY = 100L
-        private const val UPDATE_INTERVAL_MS = 250L
         private const val TOUCH_SLOP_DIVIDER = 3
     }
 
-    private var mIsFullscreen = false
-    private var mIsPlaying = false
+    internal var mIsFullscreen = false
+    internal var mIsPlaying = false
     private var mWasVideoStarted = false
-    private var mIsDragged = false
+    internal var mIsDragged = false
     private var mIsOrientationLocked = false
     private var mHasAudio = true
     private var mScreenWidth = 0
-    private var mCurrTime = 0L
+    internal var mCurrTime = 0L
+    internal var mLastDisplayedSecond = -1L
     private var mSkippedToEnd = false
     private var mDuration = 0L
     private var mDragThreshold = 0f
@@ -130,11 +124,15 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mProgressAtDown = 0L
     private var mCloseDownThreshold = 100f
 
-    private var mUri: Uri? = null
-    private var mExoPlayer: ExoPlayer? = null
+    internal var mUri: Uri? = null
+    internal var mExoPlayer: ExoPlayer? = null
+    internal var mEncryptedDataSourceFactory: EncryptedMediaDataSource.Factory? = null
+    internal var mNeedsVaultReload = false
+    internal var mVaultLockListener: VaultLockAwarePlayer? = null
     private var mVideoSize = Point(0, 0)
-    private var mTimerHandler = Handler()
-    private var mPlayWhenReadyHandler = Handler()
+    internal var mTimerHandler = Handler()
+    internal var mPlayWhenReadyHandler = Handler()
+    internal val mTimerRunnable: Runnable by lazy { createProgressTimerRunnable() }
 
     private var mIgnoreCloseDown = false
     private var mTouchSlop = 0
@@ -142,7 +140,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private lateinit var mPlaybackSpeedPill: TextView
     private lateinit var videoGestureHelper: VideoGestureHelper
 
-    private val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
+    internal val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
 
     override val contentHolder: View
         get() = binding.videoPlayerHolder
@@ -189,6 +187,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         }
 
         mOriginalBrightness = window.updateBrightness(config.maxBrightness, mOriginalBrightness)
+        if (VaultSessionManager.isReauthPending()) {
+            return
+        }
+        maybeReloadEncryptedPlayerOnResume()
         mExoPlayer?.repeatMode = if (config.loopVideos) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         updateTextColors(binding.videoPlayerHolder)
     }
@@ -206,10 +208,12 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     override fun onDestroy() {
         super.onDestroy()
         if (!isChangingConfigurations) {
+            unregisterVaultPlaybackLockHook()
             pauseVideo()
-            binding.bottomVideoTimeHolder.videoCurrTime.text = 0.getFormattedDuration()
+            updateDisplayedCurrTime(0L, force = true)
             releaseExoPlayer()
             binding.bottomVideoTimeHolder.videoSeekbar.progress = 0
+            stopProgressTimer()
             mTimerHandler.removeCallbacksAndMessages(null)
             mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
         }
@@ -397,33 +401,16 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         mDragThreshold = DRAG_THRESHOLD * resources.displayMetrics.density
     }
 
-    private fun initExoPlayer() {
-        val rawPath = mUri?.path ?: ""
-        val cachePath = if (mUri?.scheme == null || mUri?.scheme == "file") {
+    internal fun initExoPlayer() {
+        val uri = mUri ?: return
+        val rawPath = uri.path ?: ""
+        val cachePath = if (uri.scheme == null || uri.scheme == "file") {
             rawPath
         } else {
-            mUri?.toString() ?: ""
+            uri.toString()
         }
-        val extractorsFactory = SeekableExtractorsFactory(SeekIndexCacheKey.fromPath(cachePath))
-        val mediaSource: MediaSource = if (CryptoManager.isEncryptedFile(rawPath)) {
-            val factory = EncryptedMediaDataSource.Factory()
-            ProgressiveMediaSource.Factory(factory, extractorsFactory)
-                .createMediaSource(MediaItem.fromUri(mUri!!))
-        } else {
-            val factory = DefaultDataSource.Factory(applicationContext)
-            ProgressiveMediaSource.Factory(factory, extractorsFactory)
-                .createMediaSource(MediaItem.fromUri(mUri!!))
-        }
-
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                EXOPLAYER_MIN_BUFFER_MS,
-                EXOPLAYER_MAX_BUFFER_MS,
-                EXOPLAYER_MIN_BUFFER_MS,
-                EXOPLAYER_MIN_BUFFER_MS
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
+        val (mediaSource, isEncrypted) = createPlayerMediaSource(uri, rawPath, cachePath)
+        val loadControl = buildStandaloneVideoLoadControl(isEncrypted)
 
         mExoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(applicationContext))
@@ -434,7 +421,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             .build()
             .apply {
                 setPlaybackSpeed(config.playbackSpeed)
-                setMediaSource(mediaSource)
+                setMediaSource(mediaSource, mCurrTime.coerceAtLeast(0L))
                 setAudioAttributes(
                     AudioAttributes
                         .Builder()
@@ -448,6 +435,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 initListeners()
             }
 
+        registerVaultPlaybackLockHook(isEncrypted)
         updatePlayerMuteState()
     }
 
@@ -557,18 +545,19 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         mWasVideoStarted = true
         mIsPlaying = true
         mExoPlayer?.playWhenReady = true
+        startProgressTimer()
         syncKeepScreenOn()
     }
 
     private fun pauseVideo() {
+        stopProgressTimer()
         binding.bottomVideoTimeHolder.videoTogglePlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
-        if (mExoPlayer == null) {
-            return
-        }
+        val player = mExoPlayer ?: return
 
         mIsPlaying = false
+        mCurrTime = player.currentPosition.coerceAtLeast(0L)
         if (!didVideoEnd()) {
-            mExoPlayer?.playWhenReady = false
+            player.playWhenReady = false
         }
 
         syncKeepScreenOn()
@@ -607,7 +596,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         mExoPlayer?.seekTo(safeMs)
         val seekbar = binding.bottomVideoTimeHolder.videoSeekbar
         seekbar.progress = VideoPlaybackUtils.toSeekBarProgress(safeMs, seekbar.max)
-        binding.bottomVideoTimeHolder.videoCurrTime.text = safeMs.getFormattedDuration()
+        updateDisplayedCurrTime(safeMs, force = true)
     }
 
     private fun setLastVideoSavedPosition() {
@@ -633,7 +622,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         mCurrTime = completedDuration
         binding.bottomVideoTimeHolder.videoSeekbar.progress =
             binding.bottomVideoTimeHolder.videoSeekbar.max
-        binding.bottomVideoTimeHolder.videoCurrTime.text = completedDuration.getFormattedDuration()
+        updateDisplayedCurrTime(completedDuration, force = true)
         pauseVideo()
     }
 
@@ -714,9 +703,12 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private fun fullscreenToggled(isFullScreen: Boolean) {
         mIsFullscreen = isFullScreen
         if (isFullScreen) {
+            stopProgressTimer()
             hideSystemUI()
         } else {
             showSystemUI()
+            syncVisibleProgressUi(forceText = true)
+            startProgressTimer()
         }
 
         val newAlpha = if (isFullScreen) 0f else 1f
@@ -769,25 +761,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         binding.bottomVideoTimeHolder.videoSeekbar.setOnSeekBarChangeListener(this)
         binding.bottomVideoTimeHolder.videoSeekbar.max = VideoPlaybackUtils.toSeekBarMax(safeDuration)
         binding.bottomVideoTimeHolder.videoDuration.text = safeDuration.getFormattedDuration()
-        binding.bottomVideoTimeHolder.videoCurrTime.text = mCurrTime.getFormattedDuration()
+        updateDisplayedCurrTime(mCurrTime, force = true)
         applyProperHorizontalInsets(binding.bottomVideoTimeHolder.videoTimeHolder)
-        setupTimer()
-    }
-
-    private fun setupTimer() {
-        runOnUiThread(object : Runnable {
-            override fun run() {
-                if (mExoPlayer != null && !mIsDragged && mIsPlaying) {
-                    mCurrTime = mExoPlayer!!.currentPosition.coerceAtLeast(0L)
-                    val seekbar = binding.bottomVideoTimeHolder.videoSeekbar
-                    seekbar.progress = VideoPlaybackUtils.toSeekBarProgress(mCurrTime, seekbar.max)
-                    binding.bottomVideoTimeHolder.videoCurrTime.text =
-                        mCurrTime.getFormattedDuration()
-                }
-
-                mTimerHandler.postDelayed(this, UPDATE_INTERVAL_MS)
-            }
-        })
+        startProgressTimer()
     }
 
     private fun doSkip(forward: Boolean) {
@@ -807,6 +783,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
         if (skipResult.reachedEnd) {
             if (isLooping) {
+                player.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(false))
                 setPosition(0L)
             } else {
                 // ExoPlayer clamps a seek-to-end to the last frame and keeps playing, so drive the
@@ -819,6 +796,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             return
         }
 
+        player.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(false))
         setPosition(skipResult.targetPositionMs)
     }
 
@@ -843,6 +821,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                     )) && binding.videoSurfaceFrame.controller.state.zoom == 1f
                 ) {
                     if (!mIsDragged) {
+                        mExoPlayer?.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(true))
                         arrayOf(
                             binding.bottomVideoTimeHolder.videoCurrTime,
                             binding.bottomVideoTimeHolder.videoSeekbar,
@@ -870,20 +849,27 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 }
             }
 
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val diffX = mTouchDownX - event.rawX
                 val diffY = mTouchDownY - event.rawY
 
                 val downGestureDuration = System.currentTimeMillis() - mTouchDownTime
-                if (config.allowDownGesture && !mIgnoreCloseDown && Math.abs(diffY) > Math.abs(diffX) && diffY < -mCloseDownThreshold &&
-                    downGestureDuration < MAX_CLOSE_DOWN_GESTURE_DURATION &&
+                val isSwipeDown = Math.abs(diffY) > Math.abs(diffX) && diffY < -mCloseDownThreshold
+                val isUnzoomed =
                     kotlin.math.abs(binding.videoSurfaceFrame.controller.state.zoom - 1f) < MAX_ZOOM_EQUALITY_TOLERANCE
-                ) {
+                val isValidCloseSwipe =
+                    isSwipeDown && downGestureDuration < MAX_CLOSE_DOWN_GESTURE_DURATION && isUnzoomed
+                val canCloseDown = event.actionMasked == MotionEvent.ACTION_UP &&
+                    config.allowDownGesture &&
+                    !mIgnoreCloseDown
+                if (canCloseDown && isValidCloseSwipe) {
                     supportFinishAfterTransition()
                 }
 
                 mIgnoreCloseDown = false
                 if (mIsDragged) {
+                    mExoPlayer?.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(false))
+                    setPosition(mCurrTime)
                     if (mIsFullscreen) {
                         arrayOf(
                             binding.bottomVideoTimeHolder.videoCurrTime,
@@ -929,16 +915,27 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         }, PLAY_WHEN_READY_DRAG_DELAY)
     }
 
-    private fun releaseExoPlayer() {
+    internal fun updatePlayPauseIconForLockedTeardown() {
+        binding.bottomVideoTimeHolder.videoTogglePlayPause.setImageResource(
+            org.fossify.commons.R.drawable.ic_play_outline_vector
+        )
+    }
+
+    internal fun releaseExoPlayer() {
         mExoPlayer?.apply {
+            setVideoSurface(null)
             stop()
+            clearMediaItems()
             release()
         }
         mExoPlayer = null
+        mEncryptedDataSourceFactory?.release()
+        mEncryptedDataSourceFactory = null
     }
 
     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
         if (mExoPlayer != null && fromUser) {
+            mExoPlayer?.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(mIsDragged))
             setPosition(progress.toLong())
             resetPlayWhenReady()
         }
@@ -946,19 +943,23 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
     override fun onStartTrackingTouch(seekBar: SeekBar?) {
         mIsDragged = true
+        mExoPlayer?.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(true))
     }
 
     override fun onStopTrackingTouch(seekBar: SeekBar?) {
-        if (mExoPlayer == null)
-            return
+        val wasDragged = mIsDragged
+        mIsDragged = false
+        val player = mExoPlayer ?: return
 
-        if (mIsPlaying) {
-            mExoPlayer!!.playWhenReady = true
-        } else {
-            mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+        mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+        player.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(false))
+        if (wasDragged && seekBar != null) {
+            setPosition(seekBar.progress.toLong())
         }
 
-        mIsDragged = false
+        if (mIsPlaying) {
+            player.playWhenReady = true
+        }
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}

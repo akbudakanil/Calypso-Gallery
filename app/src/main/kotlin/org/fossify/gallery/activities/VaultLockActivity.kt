@@ -143,11 +143,17 @@ class VaultLockActivity : SimpleActivity() {
 
     override fun onResume() {
         super.onResume()
+        haloPulseAnimator?.resume()
         inputHelper.resetBiometricPromptState()
         // The lock screen must never be screenshot-able, even if the user disabled the
         // general blockVaultScreenshots preference.
         applyVaultScreenProtection(true, force = true)
         maybeAutoPromptBiometricUnlock()
+    }
+
+    override fun onPause() {
+        haloPulseAnimator?.pause()
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

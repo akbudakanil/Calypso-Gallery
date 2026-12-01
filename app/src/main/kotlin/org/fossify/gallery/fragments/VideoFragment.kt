@@ -47,7 +47,6 @@ import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.MediaSource
@@ -88,10 +87,6 @@ import org.fossify.gallery.extensions.launchGesturePlayer
 import org.fossify.gallery.extensions.parseFileChannel
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.EXOPLAYER_MAX_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_MIN_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_PLAYBACK_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_REBUFFER_BUFFER_MS
 import org.fossify.gallery.helpers.EncryptedMediaDataSource
 import org.fossify.gallery.helpers.MAX_ZOOM_EQUALITY_TOLERANCE
 import org.fossify.gallery.helpers.MEDIUM
@@ -101,9 +96,12 @@ import org.fossify.gallery.helpers.SeekIndexCacheKey
 import org.fossify.gallery.helpers.SeekableExtractorsFactory
 import org.fossify.gallery.helpers.VIDEO_FRAME_CACHE_TTL_MS
 import org.fossify.gallery.helpers.VIDEO_FRAME_POSITION_TOLERANCE_MS
+import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VideoPlaybackUtils
 import org.fossify.gallery.helpers.VideoSpeedUiHelper
 import org.fossify.gallery.helpers.isVaultMediaPath
+import org.fossify.gallery.helpers.vault.VaultExoLoadControlFactory
+import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
 import org.fossify.gallery.interfaces.PlaybackSpeedListener
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.views.MediaSideScroll
@@ -326,10 +324,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mWasLastPositionRestored = false
     private var mPlayOnPrepared = false
     private var mIsPlayerPrepared = false
-    private var mCurrTime = 0L
+    internal var mCurrTime = 0L
+    private var mLastDisplayedSecond = -1L
     private var mDuration = 0L
     private var mPositionWhenInit = 0L
-    private var mPositionAtPause = 0L
+    internal var mPositionAtPause = 0L
     var mIsPlaying = false
     private var mSkippedToEnd = false
 
@@ -339,15 +338,18 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         var surfaceTexture: SurfaceTexture?,
     )
 
-    private var mExoPlayer: ExoPlayer? = null
-    private var mUsingSharedPlayer = false
+    internal var mExoPlayer: ExoPlayer? = null
+    internal var mUsingSharedPlayer = false
+    internal var mEncryptedDataSourceFactory: EncryptedMediaDataSource.Factory? = null
+    internal var mReloadAfterVaultLock = false
+    internal var mVaultLockListener: VaultLockAwarePlayer? = null
     private var mPlayerListener: Player.Listener? = null
     private var mVideoSurface: Surface? = null
     private var mDeferredSurfaceTexture: SurfaceTexture? = null
     private var mActiveDeferredRelease: DeferredPlayerRelease? = null
     private var mPendingAutoplayOnIdle = false
     private var mPendingInitOnIdle = false
-    private var mPendingFrameCaptureOnIdle = false
+    internal var mPendingFrameCaptureOnIdle = false
     private var mPendingPreviewOnIdle = false
     private var mPendingMetadataProbe = false
     private var mIsCapturingFrame = false
@@ -356,7 +358,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mShownEncryptedCacheGeneration = -1L
     private var mCapturePendingTexture: SurfaceTexture? = null
     private var mPendingCaptureCompletion: (() -> Unit)? = null
-    private var mIsViewDestroyed = false
+    internal var mIsViewDestroyed = false
     private var mVideoSize = Point(1, 1)
     private var mTimerHandler = Handler(Looper.getMainLooper())
 
@@ -395,7 +397,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private lateinit var mVolumeSideScroll: MediaSideScroll
     private lateinit var binding: PagerVideoItemBinding
     private lateinit var mView: View
-    private lateinit var mMedium: Medium
+    internal lateinit var mMedium: Medium
     private lateinit var mConfig: Config
     private var mTextureView: TextureView? = null
     private lateinit var mCurrTimeView: TextView
@@ -699,6 +701,14 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         initTimeHolder()
         storeStateVariables()
 
+        val canReloadVaultPlayer = mReloadAfterVaultLock && mIsFragmentVisible && isEncryptedVideoFile()
+        val isVaultReadyForReload = CryptoManager.isVaultUnlocked &&
+            !VaultSessionManager.isReauthPending() && mExoPlayer == null
+        if (canReloadVaultPlayer && isVaultReadyForReload) {
+            mReloadAfterVaultLock = false
+            initExoPlayer(playOnInit = false)
+        }
+
         // Recovery for a start request that got stranded while the activity was in the
         // background: bring the app back and the video resumes instead of staying black.
         if (mIsFragmentVisible && mIsPlayerPrepared && mPlayOnPrepared &&
@@ -747,6 +757,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onDestroy() {
         super.onDestroy()
         if (activity?.isChangingConfigurations == false) {
+            unregisterVaultPlaybackLockHook()
             cleanup()
         }
     }
@@ -894,7 +905,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putLong(PROGRESS, mCurrTime)
+        val savedPos = mExoPlayer?.currentPosition?.coerceAtLeast(0L) ?: mCurrTime
+        mCurrTime = savedPos
+        outState.putLong(PROGRESS, savedPos)
     }
 
     private fun storeStateVariables() {
@@ -929,12 +942,20 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
     }
 
+    private fun updateDisplayedCurrTime(positionMs: Long, force: Boolean = false) {
+        if (force || VideoPlaybackUtils.shouldUpdateDisplayedSecond(positionMs, mLastDisplayedSecond)) {
+            mLastDisplayedSecond = VideoPlaybackUtils.displayedSecond(positionMs)
+            mCurrTimeView.text = positionMs.getFormattedDuration()
+        }
+    }
+
     private val mTimerRunnable = object : Runnable {
         override fun run() {
-            if (mExoPlayer != null && !mIsDragged && mIsPlaying) {
+            val canRun = VideoPlaybackUtils.shouldRunProgressTimer(mIsPlaying, mIsFullscreen)
+            if (mExoPlayer != null && !mIsDragged && canRun) {
                 mCurrTime = mExoPlayer!!.currentPosition.coerceAtLeast(0L)
                 mSeekBar.progress = VideoPlaybackUtils.toSeekBarProgress(mCurrTime, mSeekBar.max)
-                mCurrTimeView.text = mCurrTime.getFormattedDuration()
+                updateDisplayedCurrTime(mCurrTime)
                 mTimerHandler.postDelayed(this, UPDATE_INTERVAL_MS)
             }
         }
@@ -942,7 +963,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     private fun startTimer() {
         stopTimer()
-        if (mIsPlaying) {
+        if (VideoPlaybackUtils.shouldRunProgressTimer(mIsPlaying, mIsFullscreen)) {
             mTimerHandler.post(mTimerRunnable)
         }
     }
@@ -1138,6 +1159,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
 
         mExoPlayer = null
+        releaseVaultDataSourceFactory()
         mIsPlayerPrepared = false
         mPlayOnPrepared = false
         mPendingPlayStart = false
@@ -1155,6 +1177,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val shouldSkipInit = activity == null || mConfig.gestureVideoPlayer || mIsPanorama || mExoPlayer != null
         if (shouldSkipInit) return
 
+        mReloadAfterVaultLock = false
         val textureView = ensureTextureViewAttached()
 
         // Keep an existing preview drawable or an in-flight default preview request so
@@ -1173,8 +1196,10 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val uri = if (isContentUri) Uri.parse(mMedium.path) else Uri.fromFile(File(mMedium.path))
 
         val extractorsFactory = SeekableExtractorsFactory(SeekIndexCacheKey.fromPath(mMedium.path))
+        releaseVaultDataSourceFactory()
         val mediaSource: MediaSource = if (isEncrypted) {
             val factory = EncryptedMediaDataSource.Factory()
+            mEncryptedDataSourceFactory = factory
             ProgressiveMediaSource.Factory(factory, extractorsFactory)
                 .createMediaSource(MediaItem.fromUri(uri))
         } else {
@@ -1193,7 +1218,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val shouldStartPlayback = playOnInit || (mConfig.autoplayVideos && mIsFragmentVisible)
         mPlayOnPrepared = shouldStartPlayback
 
-        val shared = listener?.acquireSharedExoPlayer(this)
+        val shared = listener?.acquireSharedExoPlayer(this, isEncrypted)
         val player = if (shared != null) {
             mUsingSharedPlayer = true
             shared.apply {
@@ -1204,15 +1229,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             }
         } else {
             mUsingSharedPlayer = false
-            val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(
-                    EXOPLAYER_MIN_BUFFER_MS,
-                    EXOPLAYER_MAX_BUFFER_MS,
-                    EXOPLAYER_PLAYBACK_BUFFER_MS,
-                    EXOPLAYER_REBUFFER_BUFFER_MS
-                )
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build()
+            val loadControl = VaultExoLoadControlFactory.createLoadControl(
+                isEncrypted = isEncrypted,
+                fastStart = true,
+            )
+            if (isEncrypted) registerVaultPlaybackLockHook()
 
             ExoPlayer.Builder(requireContext())
                 // EXACT is required for correct skips: CLOSEST_SYNC snaps to the nearest keyframe,
@@ -1297,7 +1318,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 // Reset progress views when video loops.
                 if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                     mSeekBar.progress = 0
-                    mCurrTimeView.text = 0.getFormattedDuration()
+                    updateDisplayedCurrTime(0L, force = true)
                 }
             }
 
@@ -1458,9 +1479,16 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mTimeHolder.animate().cancel()
         binding.bottomActionsDummy.animate().cancel()
         if (isFullscreen) {
+            stopTimer()
             mTimeHolder.fadeOut(DEFAULT_ANIMATION_DURATION)
             binding.bottomActionsDummy.fadeOut(DEFAULT_ANIMATION_DURATION)
         } else {
+            mExoPlayer?.let { player ->
+                mCurrTime = player.currentPosition.coerceAtLeast(0L)
+                mSeekBar.progress = VideoPlaybackUtils.toSeekBarProgress(mCurrTime, mSeekBar.max)
+                updateDisplayedCurrTime(mCurrTime, force = true)
+            }
+            startTimer()
             binding.bottomActionsDummy.beVisible()
             mTimeHolder.fadeIn(DEFAULT_ANIMATION_DURATION)
         }
@@ -1539,7 +1567,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 if (!mWasPlayerInited) {
                     mPositionWhenInit = newPosition
                 }
-                mExoPlayer?.setSeekParameters(SeekParameters.EXACT)
+                mExoPlayer?.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(mIsDragged))
                 setPosition(newPosition)
             }
 
@@ -1557,6 +1585,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         mExoPlayer!!.playWhenReady = false
         mIsDragged = true
+        mExoPlayer!!.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(true))
     }
 
     override fun onStopTrackingTouch(seekBar: SeekBar) {
@@ -1565,15 +1594,21 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
+        val wasDragged = mIsDragged
+        mIsDragged = false
+
         if (mExoPlayer == null) {
             return
+        }
+
+        mExoPlayer!!.setSeekParameters(VideoPlaybackUtils.seekParametersForScrubState(false))
+        if (wasDragged) {
+            setPosition(seekBar.progress.toLong())
         }
 
         if (mIsPlaying) {
             mExoPlayer!!.playWhenReady = true
         }
-
-        mIsDragged = false
     }
 
     private fun togglePlayPause() {
@@ -1886,7 +1921,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mPositionAtPause = position
     }
 
-    private fun videoEnded(): Boolean {
+    internal fun videoEnded(): Boolean {
         val player = mExoPlayer
         val currentPos = player?.currentPosition ?: 0L
         val duration = VideoPlaybackUtils.effectiveDurationMs(player?.duration ?: C.TIME_UNSET, mDuration)
@@ -1904,7 +1939,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mCurrTime = safeMs
         mExoPlayer?.seekTo(safeMs)
         mSeekBar.progress = VideoPlaybackUtils.toSeekBarProgress(safeMs, mSeekBar.max)
-        mCurrTimeView.text = safeMs.getFormattedDuration()
+        updateDisplayedCurrTime(safeMs, force = true)
 
         if (!mIsPlaying) {
             mPositionAtPause = safeMs
@@ -1994,7 +2029,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                                 setPosition(targetPosition)
                             } else {
                                 mSeekBar.progress = VideoPlaybackUtils.toSeekBarProgress(targetPosition, mSeekBar.max)
-                                mCurrTimeView.text = targetPosition.getFormattedDuration()
+                                updateDisplayedCurrTime(targetPosition, force = true)
                             }
                         }
                     }
@@ -2015,7 +2050,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val currentPos = (mExoPlayer?.currentPosition ?: mCurrTime).coerceAtLeast(0L)
         mCurrTime = currentPos
         mSeekBar.progress = VideoPlaybackUtils.toSeekBarProgress(currentPos, mSeekBar.max)
-        mCurrTimeView.text = currentPos.getFormattedDuration()
+        updateDisplayedCurrTime(currentPos, force = true)
 
         mIsPlayerPrepared = true
         val shouldStart = mPlayOnPrepared || mExoPlayer?.playWhenReady == true
@@ -2057,7 +2092,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             playVideo()
         } else {
             mSeekBar.progress = mSeekBar.max
-            mCurrTimeView.text = completedDuration.getFormattedDuration()
+            updateDisplayedCurrTime(completedDuration, force = true)
             pauseVideo()
         }
     }
@@ -2071,7 +2106,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         releaseExoPlayer(allowDefer = true)
 
         if (mWasFragmentInit) {
-            mCurrTimeView.text = 0.getFormattedDuration()
+            updateDisplayedCurrTime(0L, force = true)
             mSeekBar.progress = 0
             stopTimer()
             mTimerHandler.removeCallbacksAndMessages(null)
@@ -2092,7 +2127,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
     }
 
-    private fun releaseExoPlayer(allowDefer: Boolean = false) {
+    internal fun releaseExoPlayer(allowDefer: Boolean = false) {
         if (mUsingSharedPlayer) {
             detachFromSharedPlayer()
             listener?.releaseSharedExoPlayerOwnership(this)
@@ -2102,7 +2137,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mIsPlayerPrepared = false
         mPlayOnPrepared = false
         mHasRenderedFirstFrame = false
-        val player = mExoPlayer ?: return
+        unregisterVaultPlaybackLockHook()
+        val player = mExoPlayer ?: run {
+            releaseVaultDataSourceFactory()
+            return
+        }
         mPlayerListener?.let { player.removeListener(it) }
         mPlayerListener = null
         val surface = mVideoSurface
@@ -2123,9 +2162,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             try {
                 holder.player.setVideoSurface(null)
                 holder.player.stop()
+                holder.player.clearMediaItems()
                 holder.player.release()
             } catch (_: Throwable) {
             }
+            releaseVaultDataSourceFactory()
             try {
                 holder.surface?.release()
             } catch (_: Throwable) {

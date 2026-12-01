@@ -30,7 +30,6 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
 import androidx.core.graphics.drawable.toDrawable
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.print.PrintHelper
@@ -99,6 +98,8 @@ import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.adapters.MyPagerAdapter
 import org.fossify.gallery.asynctasks.GetMediaAsynctask
+import org.fossify.gallery.fragments.handleVaultLockedTeardown
+import org.fossify.gallery.fragments.isEncryptedVideoFile
 import org.fossify.gallery.databinding.ActivityMediumBinding
 import org.fossify.gallery.dialogs.CryptoProgressDialog
 import org.fossify.gallery.dialogs.DeleteWithRememberDialog
@@ -184,11 +185,11 @@ import org.fossify.gallery.helpers.CopyMovePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DeleteBehaviorHelper
 import org.fossify.gallery.helpers.DeleteOriginType
-import org.fossify.gallery.helpers.EXOPLAYER_MAX_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_MIN_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_PLAYBACK_BUFFER_MS
-import org.fossify.gallery.helpers.EXOPLAYER_REBUFFER_BUFFER_MS
 import org.fossify.gallery.helpers.MediaFetcher
+import org.fossify.gallery.helpers.vault.VaultExoLoadControlFactory
+import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
+import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
+import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.MediaUpdatePolicy
 import org.fossify.gallery.helpers.RandomOrderManager
@@ -296,6 +297,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private val mDeferredPlayerReleases = ArrayList<() -> Unit>()
     private var mSharedExoPlayer: ExoPlayer? = null
     private var mSharedPlayerOwner: VideoFragment? = null
+    private var mSharedExoPlayerIsVault = false
+    private var mVaultLockListener: VaultLockAwarePlayer? = null
+    private var mVaultExpiryListener: VaultSessionExpiryListener? = null
     private var mLastPageVaultProtection: Boolean? = null
     private var mVaultResumeBlob: String? = null
     private var mFavoritePaths = ArrayList<String>()
@@ -335,6 +339,18 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 savedPath = savedInstanceState?.getString(SAVED_PATH).orEmpty()
             )
         }
+
+        val lockListener = object : VaultLockAwarePlayer {
+            override fun onVaultLockedTeardown() {
+                if (mSharedExoPlayerIsVault || mSharedPlayerOwner?.isEncryptedVideoFile() == true) {
+                    mSharedPlayerOwner?.handleVaultLockedTeardown()
+                    destroySharedExoPlayer()
+                }
+            }
+        }
+        mVaultLockListener = lockListener
+        VaultPlaybackSessionRegistry.registerPlayer(lockListener)
+        mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
 
         initFavorites()
     }
@@ -431,6 +447,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     }
 
     override fun onDestroy() {
+        unregisterVaultSessionExpiryHook(mVaultExpiryListener)
+        mVaultExpiryListener = null
+        mVaultLockListener?.let { VaultPlaybackSessionRegistry.unregisterPlayer(it) }
+        mVaultLockListener = null
         mMenuController?.dismiss()
         mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
         flushDeferredPlayerReleases()
@@ -687,10 +707,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
     }
 
-    private fun resumeAfterVaultWipe() {
-        if (mIsVaultResumePrompting) return
-
-        // remember which file was open, then drop the fragments (decrypted bitmaps) and the file list from RAM
+    private fun detachVaultPagerMetadata() {
         val currentPath = getCurrentPath()
         if (currentPath.isNotEmpty()) {
             mPath = currentPath
@@ -702,9 +719,26 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         binding.viewPager.removeOnPageChangeListener(this)
         binding.viewPager.adapter = null
         binding.viewPager.visibility = View.INVISIBLE
+        binding.mediumViewerToolbar.title = ""
         mMediaFiles = ArrayList()
         mHasCachedAlbumMedia = false
         mPrevHashcode = 0
+    }
+
+    private fun purgeVaultMetadataOnExpiry() {
+        if (isDestroyed || isFinishing) return
+        val currentPath = getCurrentPath().ifEmpty { mPath }
+        val requiresVault = CryptoManager.isEncryptedFile(currentPath) || isCurrentDirectoryVaultProtected()
+        if (!requiresVault) return
+        detachVaultPagerMetadata()
+    }
+
+    private fun resumeAfterVaultWipe() {
+        if (mIsVaultResumePrompting) return
+
+        // remember which file was open, then drop the fragments (decrypted bitmaps) and the file list from RAM
+        val currentPath = getCurrentPath()
+        detachVaultPagerMetadata()
 
         mIsVaultResumePrompting = true
         promptVaultUnlock { success ->
@@ -2350,27 +2384,26 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     override fun getVideoPlaybackPosition(path: String) = mVideoPlaybackPositions[path]
 
-    override fun acquireSharedExoPlayer(owner: VideoFragment): ExoPlayer? {
+    override fun acquireSharedExoPlayer(owner: VideoFragment, isEncrypted: Boolean): ExoPlayer? {
         if (isDestroyed || isFinishing) {
             return null
+        }
+        if (mSharedExoPlayer != null && mSharedExoPlayerIsVault != isEncrypted) {
+            destroySharedExoPlayer()
         }
         if (mSharedPlayerOwner != null && mSharedPlayerOwner !== owner) {
             mSharedPlayerOwner?.detachFromSharedPlayer()
         }
         if (mSharedExoPlayer == null) {
-            val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(
-                    EXOPLAYER_MIN_BUFFER_MS,
-                    EXOPLAYER_MAX_BUFFER_MS,
-                    EXOPLAYER_PLAYBACK_BUFFER_MS,
-                    EXOPLAYER_REBUFFER_BUFFER_MS
-                )
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build()
+            val loadControl = VaultExoLoadControlFactory.createLoadControl(
+                isEncrypted = isEncrypted,
+                fastStart = true,
+            )
             mSharedExoPlayer = ExoPlayer.Builder(this)
                 .setSeekParameters(SeekParameters.EXACT)
                 .setLoadControl(loadControl)
                 .build()
+            mSharedExoPlayerIsVault = isEncrypted
         }
         mSharedPlayerOwner = owner
         return mSharedExoPlayer
@@ -2392,9 +2425,14 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun destroySharedExoPlayer() {
         mSharedPlayerOwner?.detachFromSharedPlayer()
         mSharedPlayerOwner = null
-        mSharedExoPlayer?.setVideoSurface(null)
-        mSharedExoPlayer?.release()
+        mSharedExoPlayer?.apply {
+            setVideoSurface(null)
+            stop()
+            clearMediaItems()
+            release()
+        }
         mSharedExoPlayer = null
+        mSharedExoPlayerIsVault = false
     }
 
     override fun shouldKeepScreenOnForContent(): Boolean {

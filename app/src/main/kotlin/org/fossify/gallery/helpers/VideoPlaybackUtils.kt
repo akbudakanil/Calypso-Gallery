@@ -1,7 +1,10 @@
 package org.fossify.gallery.helpers
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.SeekParameters
 import kotlin.math.abs
 
 internal data class VideoSkipResult(
@@ -11,6 +14,29 @@ internal data class VideoSkipResult(
 
 internal object VideoPlaybackUtils {
     private const val MICROSECONDS_PER_MILLISECOND = 1000L
+    private const val MILLIS_PER_SECOND = 1000L
+
+    /**
+     * Returns true when the periodic 250 ms playback progress UI timer should run.
+     * Paused videos and hidden fullscreen controls suspend timer wakeups completely.
+     */
+    fun shouldRunProgressTimer(isPlaying: Boolean, isFullscreen: Boolean): Boolean {
+        return isPlaying && !isFullscreen
+    }
+
+    /**
+     * Converts a playback position in milliseconds into whole elapsed seconds for display caching.
+     */
+    fun displayedSecond(positionMs: Long): Long {
+        return positionMs.coerceAtLeast(0L) / MILLIS_PER_SECOND
+    }
+
+    /**
+     * Returns true only when [positionMs] represents a different displayed second than [lastDisplayedSecond].
+     */
+    fun shouldUpdateDisplayedSecond(positionMs: Long, lastDisplayedSecond: Long): Boolean {
+        return displayedSecond(positionMs) != lastDisplayedSecond
+    }
 
     /**
      * Converts a player or metadata duration in milliseconds into a safe non-negative duration.
@@ -307,5 +333,14 @@ internal object VideoPlaybackUtils {
             return false
         }
         return !hasPreviewDrawable && !isShowingDefaultPreview
+    }
+
+    /**
+     * Returns [SeekParameters.CLOSEST_SYNC] while scrubbing so dragging jumps cleanly to keyframes
+     * without decoding full GOPs, and [SeekParameters.EXACT] once released or during fixed skips.
+     */
+    @OptIn(UnstableApi::class)
+    fun seekParametersForScrubState(isScrubbing: Boolean): SeekParameters {
+        return if (isScrubbing) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT
     }
 }

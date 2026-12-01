@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.extractor.ChunkIndex
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
@@ -732,6 +733,23 @@ class VideoPlaybackAndSeekIndexTest {
             CryptoManager.clearKeys()
             CryptoManager.cachedVaultRoot = null
             tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun scrubSeekParametersUseClosestSyncWhileDraggingAndExactOnRelease() {
+        assertEquals(SeekParameters.CLOSEST_SYNC, VideoPlaybackUtils.seekParametersForScrubState(true))
+        assertEquals(SeekParameters.EXACT, VideoPlaybackUtils.seekParametersForScrubState(false))
+
+        val videoFragmentText = locateAppFile("src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt")
+            .readText()
+        val videoPlayerText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/VideoPlayerActivity.kt")
+            .readText()
+
+        for (source in listOf(videoFragmentText, videoPlayerText)) {
+            assertTrue(source.contains("VideoPlaybackUtils.seekParametersForScrubState(true)"))
+            assertTrue(source.contains("VideoPlaybackUtils.seekParametersForScrubState(mIsDragged)"))
+            assertTrue(source.contains("VideoPlaybackUtils.seekParametersForScrubState(false)"))
         }
     }
 }

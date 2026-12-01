@@ -67,7 +67,7 @@ abstract class ViewPagerFragment : Fragment() {
 
         fun getVideoPlaybackPosition(path: String): Long? = null
 
-        fun acquireSharedExoPlayer(owner: VideoFragment): ExoPlayer? = null
+        fun acquireSharedExoPlayer(owner: VideoFragment, isEncrypted: Boolean = false): ExoPlayer? = null
 
         fun releaseSharedExoPlayerOwnership(owner: VideoFragment) {}
 
