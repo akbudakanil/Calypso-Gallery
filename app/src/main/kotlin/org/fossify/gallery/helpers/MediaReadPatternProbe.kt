@@ -60,7 +60,7 @@ internal class MediaReadPatternProbe {
                 sb.append("$label=${count * 100 / total}% ")
             }
         }
-        Log.i(TAG, sb.toString())
+        runCatching { Log.i(TAG, sb.toString()) }
     }
 
     private fun bucketOf(size: Int): Int {

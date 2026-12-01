@@ -163,6 +163,30 @@ fun CryptoManager.readEmbeddedThumbnailBytes(file: File): ByteArray? {
 }
 
 
+internal fun CryptoManager.openDecryptedPayloadChannel(
+    file: File,
+    preloadedMeta: EncryptedFileMetadata? = null
+): java.nio.channels.SeekableByteChannel? {
+    val meta = preloadedMeta ?: readMetadata(file) ?: return null
+    val fileId = meta.fileId ?: return null
+    val dek = unwrapFileDekFromContainer(file) ?: return null
+    return try {
+        openPayloadChannel(
+            file = file,
+            payloadOffset = meta.payloadOffset,
+            ciphertextLength = meta.ciphertextLength,
+            dek = dek,
+            fileId = fileId,
+            segmentSize = meta.segmentSize
+        )
+    } catch (_: Exception) {
+        null
+    } finally {
+        dek.fill(0)
+    }
+}
+
+
 fun CryptoManager.openDecryptedContentStream(
     file: File,
     startOffset: Long = 0L,
@@ -174,26 +198,16 @@ fun CryptoManager.openDecryptedContentStream(
     }
 
     // Kanonik format her zaman Tink streaming AEAD kullanir; DEK yalnizca bu stream icin cozulur.
-    val fileId = meta.fileId ?: return null
-    val dek = unwrapFileDekFromContainer(file) ?: return null
+    val channel = openDecryptedPayloadChannel(file, meta) ?: return null
     return try {
-        val channel = openPayloadChannel(
-            file = file,
-            payloadOffset = meta.payloadOffset,
-            ciphertextLength = meta.ciphertextLength,
-            dek = dek,
-            fileId = fileId,
-            segmentSize = meta.segmentSize
-        )
         channel.position(startOffset)
         BoundedInputStream(
             java.nio.channels.Channels.newInputStream(channel),
             meta.originalSize - startOffset
         )
     } catch (_: Exception) {
+        runCatching { channel.close() }
         null
-    } finally {
-        dek.fill(0)
     }
 }
 

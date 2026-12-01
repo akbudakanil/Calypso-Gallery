@@ -213,6 +213,9 @@ object CryptoManager {
 
     private fun lockVaultInternal(context: android.content.Context? = null) {
         NativeVaultSession.lockSessionNative()
+        try {
+            org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry.onVaultLocked()
+        } catch (_: Throwable) {}
         metadataCache.clear()
         folderNameCache.clear()
         encryptedFolderCache.clear()
