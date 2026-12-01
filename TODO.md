@@ -87,3 +87,15 @@
 - **Key Considerations:**
   - Keep the app 100% offline and FOSS-compliant: users supply/select local model files from device storage (or external storage) via Settings, with clear model validation, storage usage visibility, and an option to unload/remove the model.
   - Run inference and local embedding indexing strictly on-device, respecting battery/thermal limits and ensuring encrypted vault media are never indexed into unencrypted caches.
+
+## Viewer & UI
+
+### [ ] Hide "Show on map" in viewer overflow menu when photo has no GPS EXIF data
+
+- **Goal:** Only show `menu_show_on_map` inside the viewer "More options" menu ([ViewPagerActivity.kt](app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt) and [PhotoVideoActivity.kt](app/src/main/kotlin/org/fossify/gallery/activities/PhotoVideoActivity.kt)) when the current photo actually contains GPS coordinates, instead of showing it unconditionally and falling back to `unknown_location` in `showFileOnMap()` ([Activity.kt](app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt)).
+- **Performance & Optimization Design:**
+  - **Never block the UI thread:** `refreshMenuItems()` runs on every swipe/page change on the main thread; synchronous `ExifInterface` disk/ContentResolver reads inside `refreshMenuItems()` would cause scroll/swipe jank.
+  - **Fast-path exclusions:** Skip EXIF probing entirely when `isVaultMedium` is true, when `EXTRA_VIEWER_ACTION_SHOW_ON_MAP` / `BOTTOM_ACTION_SHOW_ON_MAP` already hides the overflow item, or when the medium type cannot carry EXIF GPS (e.g. videos, SVG, GIF).
+  - **Bounded in-memory `LruCache`:** Cache `path -> Boolean` in a fixed-size `LruCache` (e.g. 256–500 entries; ~250–350 bytes per entry, ~150–175 KiB max RAM, zero disk footprint).
+  - **Async probe on cache miss:** Temporarily keep `menu_show_on_map.isVisible = false` (or use cached value), probe `ExifInterface.getLatLong()` on a background I/O thread, and update `isVisible` + `controller.syncToolbar()` on the UI thread only if the viewer is still displaying the same path.
+
