@@ -51,6 +51,7 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
     private val lockStemRect = RectF()
     private val lockArcRect = RectF()
     private val lockShacklePath = Path()
+    private val confirmCheckPath = Path()
     private val sweepRect = RectF()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -383,9 +384,13 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
                     "✓" -> {
                         fillPaint.color = applyAlpha(palette.primary, panelAlpha)
                         canvas.drawRoundRect(keyRect, keyRadius, keyRadius, fillPaint)
-                        keyTextPaint.isFakeBoldText = true
-                        keyTextPaint.color = applyAlpha(palette.onPrimary, panelAlpha)
-                        canvas.drawText(label, kx, ky + textBaselineOffset, keyTextPaint)
+                        drawSlimConfirmCheck(
+                            canvas = canvas,
+                            cx = kx,
+                            cy = ky,
+                            sizePx = kh * CONFIRM_ICON_HEIGHT_RATIO,
+                            color = applyAlpha(palette.onPrimary, panelAlpha),
+                        )
                     }
                     else -> {
                         val keyBg = if (isPressed) {
@@ -465,6 +470,26 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         canvas.drawRoundRect(lockStemRect, 1.4f * u, 1.4f * u, fillPaint)
     }
 
+    /** Matches `drawable/ic_check_slim.xml` (`M4 13 l5.5 5.5 L20 6.5` in 24x24 viewport). */
+    private fun drawSlimConfirmCheck(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        sizePx: Float,
+        color: Int,
+    ) {
+        val u = sizePx / CHECK_VIEWPORT_UNITS
+        val ox = cx - CHECK_HALF_UNITS * u
+        val oy = cy - CHECK_HALF_UNITS * u
+        strokePaint.strokeWidth = CHECK_STROKE_WIDTH_UNITS * u
+        strokePaint.color = color
+        confirmCheckPath.reset()
+        confirmCheckPath.moveTo(ox + CHECK_START_X * u, oy + CHECK_START_Y * u)
+        confirmCheckPath.lineTo(ox + CHECK_MID_X * u, oy + CHECK_MID_Y * u)
+        confirmCheckPath.lineTo(ox + CHECK_END_X * u, oy + CHECK_END_Y * u)
+        canvas.drawPath(confirmCheckPath, strokePaint)
+    }
+
     private fun applyAlpha(color: Int, factor: Float): Int {
         val baseAlpha = Color.alpha(color)
         val nextAlpha = (baseAlpha * factor).toInt().coerceIn(0, 255)
@@ -476,6 +501,17 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         const val BASELINE_HEIGHT_DP = 236f
         val PIN_SEQ = arrayOf("2", "5", "8", "0", "4", "9")
         val KEYPAD_LABELS = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓")
+
+        const val CONFIRM_ICON_HEIGHT_RATIO = 26f / 58f
+        const val CHECK_VIEWPORT_UNITS = 24f
+        const val CHECK_HALF_UNITS = 12f
+        const val CHECK_STROKE_WIDTH_UNITS = 1.8f
+        const val CHECK_START_X = 4f
+        const val CHECK_START_Y = 13f
+        const val CHECK_MID_X = 9.5f
+        const val CHECK_MID_Y = 18.5f
+        const val CHECK_END_X = 20f
+        const val CHECK_END_Y = 6.5f
 
         const val START_TYPING_MS = 850f
         const val KEY_INTERVAL_MS = 310f
