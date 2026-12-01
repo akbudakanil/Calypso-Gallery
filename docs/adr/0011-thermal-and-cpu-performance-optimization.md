@@ -1,6 +1,6 @@
 # ADR 0011: Thermal & CPU Performance Analysis and Phase 1–2 Optimizations
 
-- **Status:** Phase 1 & Phase 2 Implemented (0 RAM Cache Preserved); Post-Optimization ADB Verification Pending
+- **Status:** Phase 1 & Phase 2 Implemented and ADB-Verified (0 RAM Cache Preserved)
 - **Date:** 2026-12-02
 - **Goal:** Identify the root causes of device heating during gallery browsing and media playback via privacy-preserving Release-vs-Release ADB A/B benchmarking against upstream Fossify Gallery, document the exact empirical findings, and optimize CPU/GPU/IPC hotspots without weakening [ADR 0009](0009-isolated-media-decoding.md) process isolation, [ADR 0010](0010-rust-native-vault-session-and-key-isolation.md) Rust deterministic zeroization, or the WebP thumbnail disk-cache savings.
 - **Relates to:** [ADR 0002](0002-operational-security-hardening.md), [ADR 0009](0009-isolated-media-decoding.md), [ADR 0010](0010-rust-native-vault-session-and-key-isolation.md)
@@ -142,5 +142,17 @@ To answer this empirically without accessing any user data, a strict **Release-v
 2. **Skip redundant `ExifInterface` parsing on vault `thumb.jpg` (`FLAG_SKIP_EXIF`):** `decodeEncryptedEmbeddedThumbResult` tags internal vault thumbnail decodes with `IsolatedDecodeRequest.FLAG_SKIP_EXIF`, allowing `IsolatedMediaDecoders.decodeAllowedStaticBytes` inside `:vault_decoder` to skip EXIF parsing overhead on internally generated embedded JPEG thumbnails.
 3. **0 RAM Cache Preserved (Deferred Option Documented in `TODO.md`):** Encrypted vault thumbnails remain strictly uncached in both RAM (`skipMemoryCache(true)`) and disk (`DiskCacheStrategy.NONE`) per [ADR 0002](0002-operational-security-hardening.md) §4. The optional bounded zeroizable LRU thumbnail cache tradeoff is documented in `TODO.md`.
 
-### 5.2 Post-Optimization ADB Verification (Pending Release APK Install)
-- Re-run Test 2A (Fullscreen Swipe), Test 3A (Video Playback), Test 4A (Grid Scroll + Random Refresh), and Test 5B (Vault Grid Scroll) on the CI-built FOSS Release APK after installation and record delta CPU, `:media_decoder` PID stability, and thermal readings here.
+### 5.2 Post-Optimization ADB Verification (Release APK A/B Confirmation)
+
+All four target benchmarks were re-run on the CI-built FOSS Release APK on the same physical Android device under the same telemetry-only ADB methodology:
+
+| Test Scenario | Window & Frames | Total / Main CPU | Key Sub-Metrics vs. Baseline | Thermal Delta (CPU / SKIN / Battery) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Test 2A: Fullscreen Swipe + Intensive Shuffle** | `~126.2 s`, `3,876` frames *(+videos hit during shuffle)* | Main `PID 7010`: `+69.59 s` (`55.2%` core) | UI `13.1%`, `RenderThread`+GPU `10.2%`, `glide-source-th` `8.3%`, GC `1.8%`, `50p: 6 ms`, GPU `50p: 2 ms` | CPU `36.4 -> 37.7 °C` (**+1.3 °C** vs `+11.1 °C` baseline) / SKIN `32 -> 35 °C` / Bat `31.9 -> 33.5 °C` |
+| **Test 3A: Unencrypted Video Playback** | `~117.2 s`, `2,839` frames | Main `PID 7010`: `+66.28 s` (**`56.6%`** vs `66.4%` baseline, `90.5%` upstream) | UI **`4.95%`** (vs `6.43%`), GC `+0.09 s`, Jank `0.35%` | CPU `35.4 -> 38.8 °C` / SKIN `33 -> 35 °C` / Bat `32.0 -> 32.2 °C` (**+0.2 °C**) |
+| **Test 4A: Public Grid Scroll + Random Refresh** *(cold WebP cache after decrypt)* | `~92.4 s`, `3,645` frames (`1.78×` baseline) | Main `+112.40 s`, `:media_decoder` (`PID 14966`, zero restarts) `+37.00 s` | `glide-disk-cach`: **`+2.90 s`**; cold-cache write `glide-source-th`: `+63.84 s`; GC **`0.81 ms/frame`** (**-43%**); `50p: 9 ms`, GPU `50p: 4 ms`; exit-shuffle lag eliminated | CPU `36.5 -> 39.8 °C` (cooler than `40.8 °C` baseline & `44.4 °C` upstream) / SKIN `34 -> 38 °C` |
+| **Test 5B: Encrypted Vault Grid Scroll + Random** (`0 RAM cache`) | `~94.3 s`, `3,731` frames | Total **`+117.79 s`** (**`124.9%`** vs `157.0%` baseline); `:vault_decoder` (`PID 31060`) `21.1%` | UI **`16.3%`** (**-27%**), `RenderThread`+GPU `24.0%` (`GPU 50p: 4 ms` vs `10 ms`), `glide-source-th` `56.0%` (vs `65.7%`), GC **`2.17%`** (**-50%**), Jank **`0.24%`** | CPU `38.7 -> 39.8 °C` (**+1.1 °C**, **`13.0 °C` cooler peak** vs `52.8 °C` baseline!) / SKIN `35 -> 37 °C` (**4 °C cooler**) |
+
+**Verification Takeaways:**
+1. Phase 1 + Phase 2 eliminated the `52.8 °C` vault grid thermal spike (`39.8 °C` peak while keeping **0 RAM cache** and full Rust deterministic zeroization), cut vault GC in half, and eliminated fullscreen-exit shuffle stutter.
+2. Observed follow-up polish items during verification (fast-swipe video black cover before layout, 1st-launch crash-recovery prompt suppression behind lock gates/Phase-2 wipes, and `%70/%30` true item counter + batch decrypt DB cleanup) were resolved in the subsequent polish commits.
