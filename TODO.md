@@ -42,13 +42,19 @@
 
 ### [ ] Upgrade static WebP from Option A to Option B (100% pure-Rust static WebP) when `image-webp` gains lossy SIMD
 
-- **Context:** `image-webp (0.2.4)` currently handles all lossless (`VP8L`) WebP, animated WebP playback, and lossy (`VP8 `) WebP up to `4 MP` (`MAX_RUST_LOSSY_WEBP_PIXELS`), while `> 4 MP` valid lossy WebP defers to isolated OS codecs to avoid a ~4–10× slowdown without NEON/SIMD.
-- **Future Goal:** Once upstream `image-webp` ships NEON/SIMD support for lossy WebP, remove `MAX_RUST_LOSSY_WEBP_PIXELS` so all static WebP (`VP8L` + `VP8 `) is decoded 100% in pure Rust.
+- **Context:** `image-webp (0.2.4)` currently handles all lossless (`VP8L`) WebP, animated WebP playback, and lossy (`VP8 `) WebP up to `4 MP` (`MAX_RUST_LOSSY_WEBP_PIXELS`), while `> 4 MP` valid lossy WebP defers to isolated OS codecs (`libwebp` inside `isolatedProcess="true"`).
+- **Security & Thermal Rationale:** Removing the 4 MP fallback eliminates C/C++ `libwebp` memory-corruption exposure (e.g., CVE-2023-4863 class) on large lossy WebP files. However, lifting the cap before ARM64 NEON/SIMD acceleration would cause a ~4–10× slowdown and noticeable CPU heat on large (12–50 MP) lossy WebP images, so staying on Option A until SIMD lands is the right security/thermal balance.
+- **Tracking & Readiness Signals:**
+  - Watch Releases (`Releases only`) on `https://github.com/image-rs/image-webp` (`https://crates.io/crates/image-webp`) for `SIMD`, `NEON`, `aarch64`, or `VP8`/lossy decode speedup notes.
+  - Because `image-webp` favors strict `#![forbid(unsafe_code)]`, it may not add hand-written NEON intrinsics; also watch whether the Rust `image-rs` ecosystem adopts a mature, audited, NEON-accelerated pure-Rust WebP decoder (e.g., `zenwebp` or equivalent) before removing `MAX_RUST_LOSSY_WEBP_PIXELS`.
 
 ### [ ] Evaluate migrating `jxl-oxide` to `jxl-rs` once `jxl-rs` stabilizes on crates.io
 
-- **Context:** JPEG XL currently runs via pure-Rust `jxl-oxide (0.12.6)` inside `rust/calypso-media/` capped at `32 MP` (`MAX_JXL_SOURCE_PIXELS`). Both Chromium and Firefox adopted Google's continuously fuzzed pure-Rust `jxl-rs` crate.
-- **Future Goal:** Switch `rust/calypso-media/` from `jxl-oxide` to `jxl-rs` when its crates.io release and API stabilize cleanly for offline `--locked` builds.
+- **Context:** JPEG XL currently runs via pure-Rust `jxl-oxide (0.12.6)` inside `rust/calypso-media/` capped at `32 MP` (`MAX_JXL_SOURCE_PIXELS`). Both Chromium and Firefox adopted Google's continuously fuzzed (OSS-Fuzz) pure-Rust `jxl-rs` crate, making it the stronger long-term engine for patch velocity, fuzzing coverage against malformed `.jxl` files, and decode speed/thermals.
+- **Tracking & Readiness Signals:**
+  - Watch Releases (`Releases only`) on `https://github.com/libjxl/jxl-rs` and track the pure-Rust `jxl` crate on `https://crates.io/crates/jxl` (not `jpegxl-rs`, which wraps C++ `libjxl`).
+  - Migrate once: (1) public decoder API breaking changes settle (`0.2+` / `1.0` or explicit readiness note), (2) `aarch64-linux-android` compiles cleanly in pure Rust with offline `cargo build --locked` (no external C toolchain), and (3) header/bounds probing and pixel/memory caps match `jxl-oxide`, with acceptable APK binary size impact.
+- **Security Invariants:** `jxl-rs` uses audited `unsafe` blocks on SIMD hot paths; keep `isolatedProcess="true"` sandboxing and the `MAX_JXL_SOURCE_PIXELS` (`32 MP`) DoS/OOM cap intact after migration.
 
 ## Storage & Performance
 
