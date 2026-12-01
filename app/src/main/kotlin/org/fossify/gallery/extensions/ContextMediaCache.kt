@@ -13,7 +13,6 @@ import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.LOCATION_INTERNAL
 import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.RECYCLE_BIN
@@ -28,8 +27,6 @@ import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.helpers.VirtualAlbumSyncManager
-import org.fossify.gallery.helpers.getVaultRecycleBin
-import org.fossify.gallery.helpers.getVaultRecycleBinCount
 import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultMediaPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
@@ -132,30 +129,6 @@ fun Context.getCachedDirectories(
             filteredDirectories = ArrayList(filteredDirectories.filter {
                 isEncryptedVaultAlbum(it.path)
             })
-            if (config.showRecycleBinAtFolders && CryptoManager.isVaultUnlocked) {
-                val binFolder = CryptoManager.getVaultRecycleBin(this)
-                val binCount = CryptoManager.getVaultRecycleBinCount(this)
-                if (binFolder != null && binCount > 0) {
-                    val binDir = Directory(
-                        id = null,
-                        path = binFolder.absolutePath,
-                        tmb = "",
-                        name = getString(org.fossify.commons.R.string.recycle_bin),
-                        mediaCnt = binCount,
-                        modified = binFolder.lastModified(),
-                        taken = binFolder.lastModified(),
-                        size = 0L,
-                        location = LOCATION_INTERNAL,
-                        types = TYPE_IMAGES or TYPE_VIDEOS,
-                        sortValue = ""
-                    )
-                    if (config.showRecycleBinLast) {
-                        filteredDirectories.add(binDir)
-                    } else {
-                        filteredDirectories.add(0, binDir)
-                    }
-                }
-            }
         } else {
             filteredDirectories.removeAll { CryptoManager.isVaultRecycleBinPath(this, it.path) }
         }

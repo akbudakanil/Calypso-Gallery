@@ -9,6 +9,7 @@ import org.fossify.gallery.helpers.vault.VaultContainerWriter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -155,5 +156,43 @@ class VaultContainerWriterTest {
             raf.write(b xor 0x01)
         }
         org.junit.Assert.assertFalse(CryptoManager.verifyFileIntegrity(target, meta))
+    }
+
+    @Test
+    fun readMetadataDoesNotCacheOrCorruptThumbnailBytes() {
+        val payload = ByteArray(1024) { (it * 11 + 2).toByte() }
+        val expectedThumb = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x12, 0x34)
+        val prepared = VaultContainerWriter.prepare(
+            keyId = 1,
+            originalName = "thumb_test.jpg",
+            lastModified = 1_700_000_000_000L,
+            dateTaken = 1_699_000_000_000L,
+            originalSize = payload.size.toLong(),
+            mediaType = 1,
+            videoDuration = 0,
+            thumbnail = expectedThumb
+        )
+        val target = File(tempDir, "thumb_cache.bin")
+        VaultContainerWriter.writeContainer(
+            target = target,
+            prepared = prepared,
+            payloadProvider = { ByteArrayInputStream(payload) }
+        )
+        prepared.wipe()
+        CryptoManager.metadataCache.remove(target.absolutePath)
+
+        val metaWithoutThumb = CryptoManager.readMetadata(target, includeThumbnail = false)!!
+        assertNull(metaWithoutThumb.thumbnailBytes)
+        assertNull(CryptoManager.metadataCache[target.absolutePath]?.thumbnailBytes)
+
+        val firstRead = CryptoManager.readMetadata(target, includeThumbnail = true)!!
+        assertArrayEquals(expectedThumb, firstRead.thumbnailBytes)
+        assertNull(CryptoManager.metadataCache[target.absolutePath]?.thumbnailBytes)
+
+        // Simulate decoder wiping its own returned thumbnail buffer in finally.
+        firstRead.thumbnailBytes!!.fill(0)
+
+        val secondRead = CryptoManager.readMetadata(target, includeThumbnail = true)!!
+        assertArrayEquals(expectedThumb, secondRead.thumbnailBytes)
     }
 }

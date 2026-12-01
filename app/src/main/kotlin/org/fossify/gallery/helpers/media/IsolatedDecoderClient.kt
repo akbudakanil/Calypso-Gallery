@@ -232,7 +232,9 @@ internal object IsolatedDecodeRequestClient {
         val key = "enc:${file.absolutePath}:${file.lastModified()}"
         if (IsolatedDecoderClient.quarantine.isQuarantined(key)) return null
 
-        val meta = runCatching { CryptoManager.readMetadata(file) }.getOrNull() ?: return null
+        val meta = runCatching {
+            CryptoManager.readMetadata(file, includeThumbnail = false)
+        }.getOrNull() ?: return null
         val isVideo = meta.mediaType == TYPE_VIDEOS
         val tryEmbedded = shouldTryEmbeddedThumb(
             isVideo = isVideo,
@@ -242,9 +244,12 @@ internal object IsolatedDecodeRequestClient {
             maxHeight = maxHeight,
         )
         val embedded = if (tryEmbedded) {
+            val thumbBytes = runCatching {
+                CryptoManager.readMetadata(file, includeThumbnail = true)?.thumbnailBytes
+            }.getOrNull()
             decodeEncryptedEmbeddedThumbResult(
                 context = ctx,
-                thumbBytes = meta.thumbnailBytes,
+                thumbBytes = thumbBytes,
                 maxWidth = maxWidth,
                 maxHeight = maxHeight,
                 flags = flags and IsolatedDecodeRequest.FLAG_CENTER_CROP,

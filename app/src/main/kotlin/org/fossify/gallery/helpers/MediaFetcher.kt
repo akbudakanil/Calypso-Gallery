@@ -703,7 +703,7 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 if (!showHidden || !CryptoManager.isVaultUnlocked) {
                     continue
                 }
-                val meta = CryptoManager.readMetadata(file) ?: continue
+                val meta = CryptoManager.readMetadata(file, includeThumbnail = false) ?: continue
                 val encType = meta.mediaType
                 if (encType == TYPE_VIDEOS && (isPickImage || filterMedia and TYPE_VIDEOS == 0)) continue
                 if (encType == TYPE_IMAGES && (isPickVideo || filterMedia and TYPE_IMAGES == 0)) continue

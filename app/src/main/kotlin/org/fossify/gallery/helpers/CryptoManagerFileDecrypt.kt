@@ -241,7 +241,8 @@ fun CryptoManager.decryptFileToDirectory(
 
 fun CryptoManager.getDisplayName(path: String): String {
     if (isEncryptedFile(path)) {
-        readMetadata(File(path))?.originalName?.takeIf { it.isNotEmpty() }?.let { return it }
+        readMetadata(File(path), includeThumbnail = false)
+            ?.originalName?.takeIf { it.isNotEmpty() }?.let { return it }
     }
     return path.getFilenameFromPath()
 }

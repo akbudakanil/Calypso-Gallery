@@ -608,7 +608,7 @@ private fun folderHasMatchingVaultMedia(folder: File, filterMedia: Int): Boolean
     for (child in children) {
         if (!child.isFile) continue
         if (CryptoManager.isEncryptedFile(child.name)) {
-            val meta = CryptoManager.readMetadata(child) ?: continue
+            val meta = CryptoManager.readMetadata(child, includeThumbnail = false) ?: continue
             val matches = when (meta.mediaType) {
                 TYPE_VIDEOS -> filterMedia and TYPE_VIDEOS != 0
                 TYPE_IMAGES -> filterMedia and TYPE_IMAGES != 0

@@ -3034,7 +3034,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     this,
                     binding.directoriesGrid,
                     isPickIntent(intent) || isGetAnyContentIntent(intent),
-                    binding.directoriesRefreshLayout
+                    binding.directoriesRefreshLayout,
+                    showEmptyFolderIcon = true
                 ) {
                     val clickedDir = it as Directory
                     val path = clickedDir.path

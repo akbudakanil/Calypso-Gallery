@@ -180,7 +180,7 @@ internal fun Context.doesVirtualItemMatchDiskFile(
             } else if (item.fileSize <= 0L) {
                 true
             } else {
-                val meta = CryptoManager.readMetadata(file)
+                val meta = CryptoManager.readMetadata(file, includeThumbnail = false)
                 meta != null && (meta.originalSize == item.fileSize || file.length() == item.fileSize)
             }
         }
@@ -263,7 +263,7 @@ fun Context.getVirtualAlbumMedia(
 
             if (CryptoManager.isEncryptedFile(path)) {
                 if (!album.isHidden || !canAccessHidden || !CryptoManager.isVaultUnlocked) continue
-                val meta = CryptoManager.readMetadata(file) ?: continue
+                val meta = CryptoManager.readMetadata(file, includeThumbnail = false) ?: continue
                 result.add(
                     Medium(
                         id = null,

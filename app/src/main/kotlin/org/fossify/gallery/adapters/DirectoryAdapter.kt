@@ -2013,6 +2013,11 @@ class DirectoryAdapter(
                     return@apply
                 }
 
+                dirThumbnail.scaleType = if (cropThumbnails) {
+                    ImageView.ScaleType.CENTER_CROP
+                } else {
+                    ImageView.ScaleType.FIT_CENTER
+                }
                 dirThumbnail.setBackgroundResource(
                     when (roundedCorners) {
                         ROUNDED_CORNERS_SMALL -> R.drawable.placeholder_rounded_small

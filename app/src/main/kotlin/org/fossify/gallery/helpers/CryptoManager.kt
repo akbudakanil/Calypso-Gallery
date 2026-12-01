@@ -569,7 +569,9 @@ object CryptoManager {
         includeThumbnail: Boolean = true,
         cacheResult: Boolean = true
     ): EncryptedFileMetadata? {
-        metadataCache[file.absolutePath]?.let { return it }
+        if (!includeThumbnail) {
+            metadataCache[file.absolutePath]?.let { return it }
+        }
         if (!isVaultUnlocked) return null
         if (!file.exists() || !file.isFile) return null
 
@@ -584,8 +586,13 @@ object CryptoManager {
                     if (version != VaultContainer.VAULT_FORMAT_VERSION) return null
 
                     val meta = readContainerMetadata(dis, version, includeThumbnail) ?: return null
-                    if (cacheResult && includeThumbnail) {
-                        metadataCache[file.absolutePath] = meta
+                    if (cacheResult) {
+                        // Never retain decrypted thumbnail bytes in metadataCache; callers zeroize them.
+                        metadataCache[file.absolutePath] = if (meta.thumbnailBytes != null) {
+                            meta.copy(thumbnailBytes = null)
+                        } else {
+                            meta
+                        }
                     }
                     meta
                 }
