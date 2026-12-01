@@ -2,12 +2,19 @@ package org.fossify.gallery
 
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
+import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultAllocator
+import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EXOPLAYER_PLAYBACK_BUFFER_MS
 import org.fossify.gallery.helpers.EXOPLAYER_VAULT_MAX_BUFFER_MS
@@ -382,5 +389,77 @@ class VaultVideoPlaybackSecurityTest {
         val mediaDimensionsSrc = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/MediaDimensions.kt")
             .readText()
         assertTrue(mediaDimensionsSrc.contains("VaultRandomAccessChannelReader(file)"))
+    }
+
+    @Test
+    fun zeroizingLoadControlDelegatesEveryMedia3LifecycleMethodWithoutThrowing() {
+        val control = VaultExoLoadControlFactory.createLoadControl(isEncrypted = true, fastStart = true)
+        assertTrue(control is ZeroizingLoadControl)
+        val playerId = PlayerId("vault-test-player")
+
+        // Calls that ExoPlayer.Builder.build() and playback preparation invoke immediately
+        control.getBackBufferDurationUs(playerId)
+        control.retainBackBufferFromKeyframe(playerId)
+        control.onPrepared(playerId)
+
+        val allocator = control.getAllocator(playerId)
+        assertTrue(allocator is ZeroizingExoAllocator)
+        assertTrue(allocator is PlayerIdAwareAllocator)
+        (allocator as PlayerIdAwareAllocator).setPlayerId(playerId)
+
+        val stoppedAlloc = allocator.allocate()
+        stoppedAlloc.data.fill(0x5A)
+
+        val timeline: Timeline = SinglePeriodTimeline(
+            10_000_000L,
+            true,
+            false,
+            false,
+            null,
+            MediaItem.Builder().setMediaId("vault-test").build(),
+        )
+        val periodId = MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0))
+        val params = LoadControl.Parameters(
+            playerId,
+            timeline,
+            periodId,
+            0L,
+            0L,
+            1.0f,
+            true,
+            false,
+            C.TIME_UNSET,
+            C.TIME_UNSET,
+        )
+        control.onTracksSelected(params, TrackGroupArray.EMPTY, emptyArray())
+        assertTrue(control.shouldContinueLoading(params))
+        assertFalse(control.shouldStartPlayback(params))
+        val readyParams = LoadControl.Parameters(
+            playerId,
+            timeline,
+            periodId,
+            0L,
+            100_000L,
+            1.0f,
+            true,
+            false,
+            C.TIME_UNSET,
+            C.TIME_UNSET,
+        )
+        assertTrue(control.shouldStartPlayback(readyParams))
+        control.shouldContinuePreloading(playerId, timeline, periodId, 0L)
+
+        // Stopping zeroes tracked in-flight allocations and keeps the player wrapper reusable
+        control.onStopped(playerId)
+        assertTrue(stoppedAlloc.data.all { it == 0.toByte() })
+
+        control.onPrepared(playerId)
+        val reusedAllocator = control.getAllocator(playerId)
+        assertTrue(reusedAllocator === allocator)
+
+        val releasedAlloc = reusedAllocator.allocate()
+        releasedAlloc.data.fill(0x3C)
+        control.onReleased(playerId)
+        assertTrue(releasedAlloc.data.all { it == 0.toByte() })
     }
 }

@@ -1,11 +1,16 @@
 package org.fossify.gallery.helpers.vault
 
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.Allocator
+import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
 import org.fossify.gallery.helpers.EXOPLAYER_MAX_BUFFER_MS
 import org.fossify.gallery.helpers.EXOPLAYER_MIN_BUFFER_MS
 import org.fossify.gallery.helpers.EXOPLAYER_PLAYBACK_BUFFER_MS
@@ -16,19 +21,32 @@ import org.fossify.gallery.helpers.EXOPLAYER_VAULT_TARGET_BUFFER_BYTES
 import java.util.Collections
 import java.util.IdentityHashMap
 
+private fun zeroAllocationSlice(allocation: Allocation, segmentSize: Int) {
+    val start = allocation.offset.coerceIn(0, allocation.data.size)
+    val len = segmentSize.coerceAtLeast(0)
+    val end = minOf(allocation.data.size.toLong(), start.toLong() + len.toLong()).toInt()
+    if (start < end) {
+        allocation.data.fill(0, start, end)
+    }
+}
+
 /**
- * [Allocator] wrapper for encrypted vault playback that deterministically zeroes every
- * [Allocation.data] array on [release] and tracks in-flight allocations so [zeroizeAllTracked]
- * can scrub buffered plaintext bytes when playback stops or the vault locks.
+ * [PlayerIdAwareAllocator] wrapper for encrypted vault playback that deterministically zeroes
+ * every [Allocation.data] slice on [release] and tracks in-flight allocations so
+ * [zeroizeAllTracked] can scrub buffered plaintext bytes when playback stops or the vault locks.
  */
 @UnstableApi
 internal class ZeroizingExoAllocator(
     private val delegate: Allocator,
-) : Allocator {
+) : PlayerIdAwareAllocator {
 
     private val lock = Any()
     private val inFlight: MutableSet<Allocation> =
         Collections.newSetFromMap(IdentityHashMap())
+
+    override fun setPlayerId(playerId: PlayerId) {
+        (delegate as? PlayerIdAwareAllocator)?.setPlayerId(playerId)
+    }
 
     override fun allocate(): Allocation {
         val allocation = delegate.allocate()
@@ -42,17 +60,18 @@ internal class ZeroizingExoAllocator(
         synchronized(lock) {
             inFlight.remove(allocation)
         }
-        allocation.data.fill(0)
+        zeroAllocationSlice(allocation, delegate.individualAllocationLength)
         delegate.release(allocation)
     }
 
     override fun release(allocationNode: Allocator.AllocationNode) {
+        val segmentSize = delegate.individualAllocationLength
         synchronized(lock) {
             var node: Allocator.AllocationNode? = allocationNode
             while (node != null) {
                 val allocation = node.allocation
                 inFlight.remove(allocation)
-                allocation.data.fill(0)
+                zeroAllocationSlice(allocation, segmentSize)
                 node = node.next()
             }
         }
@@ -68,58 +87,84 @@ internal class ZeroizingExoAllocator(
     override fun getIndividualAllocationLength(): Int = delegate.individualAllocationLength
 
     fun zeroizeAllTracked() {
+        val segmentSize = delegate.individualAllocationLength
         val snapshot: List<Allocation>
         synchronized(lock) {
             snapshot = inFlight.toList()
             inFlight.clear()
         }
         for (allocation in snapshot) {
-            allocation.data.fill(0)
+            zeroAllocationSlice(allocation, segmentSize)
         }
         delegate.trim()
     }
 }
 
 /**
- * [LoadControl] wrapper that exposes [ZeroizingExoAllocator] for encrypted vault playback and
- * zeroes any remaining tracked allocations on [onStopped] / [onReleased].
+ * [LoadControl] wrapper that explicitly forwards every Media3 [DefaultLoadControl] lifecycle hook
+ * (avoiding Kotlin interface delegation skipping Java `default` methods) while exposing
+ * [ZeroizingExoAllocator] per [PlayerId] and zeroing tracked buffers on [onStopped] / [onReleased].
  */
 @UnstableApi
 internal class ZeroizingLoadControl(
     private val delegate: DefaultLoadControl,
-) : LoadControl by delegate {
+) : LoadControl {
 
     private val allocatorLock = Any()
-    private var lastDelegateAllocator: Allocator? = null
-    private var wrappedAllocator: ZeroizingExoAllocator? = null
+    private val allocatorsByPlayer = HashMap<PlayerId, ZeroizingExoAllocator>()
+
+    override fun onPrepared(playerId: PlayerId) {
+        delegate.onPrepared(playerId)
+    }
+
+    override fun onTracksSelected(
+        parameters: LoadControl.Parameters,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<ExoTrackSelection?>,
+    ) {
+        delegate.onTracksSelected(parameters, trackGroups, trackSelections)
+    }
 
     override fun onStopped(playerId: PlayerId) {
         delegate.onStopped(playerId)
-        zeroizeCurrentAllocator()
+        synchronized(allocatorLock) { allocatorsByPlayer[playerId] }?.zeroizeAllTracked()
     }
 
     override fun onReleased(playerId: PlayerId) {
         delegate.onReleased(playerId)
-        zeroizeCurrentAllocator()
+        synchronized(allocatorLock) { allocatorsByPlayer.remove(playerId) }?.zeroizeAllTracked()
     }
 
     override fun getAllocator(playerId: PlayerId): Allocator {
         val underlying = delegate.getAllocator(playerId)
         synchronized(allocatorLock) {
-            val current = wrappedAllocator
-            if (current != null && lastDelegateAllocator === underlying) {
-                return current
-            }
-            val created = ZeroizingExoAllocator(underlying)
-            lastDelegateAllocator = underlying
-            wrappedAllocator = created
-            return created
+            return allocatorsByPlayer.getOrPut(playerId) { ZeroizingExoAllocator(underlying) }
         }
     }
 
-    private fun zeroizeCurrentAllocator() {
-        val current = synchronized(allocatorLock) { wrappedAllocator }
-        current?.zeroizeAllTracked()
+    override fun getBackBufferDurationUs(playerId: PlayerId): Long {
+        return delegate.getBackBufferDurationUs(playerId)
+    }
+
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId): Boolean {
+        return delegate.retainBackBufferFromKeyframe(playerId)
+    }
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        return delegate.shouldContinueLoading(parameters)
+    }
+
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        return delegate.shouldStartPlayback(parameters)
+    }
+
+    override fun shouldContinuePreloading(
+        playerId: PlayerId,
+        timeline: Timeline,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+        bufferedDurationUs: Long,
+    ): Boolean {
+        return delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
     }
 }
 
