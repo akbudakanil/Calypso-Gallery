@@ -7,6 +7,14 @@
 - **Status:** The silent `Pictures/` fallback was removed. When an album has no recorded `.origin` or its external SD card / USB OTG location is unavailable, the physical destination folder picker (`FilePickerDialog`) is opened directly so hidden media are never written to the internal `Pictures/` directory without the user's consent.
 - **Future Improvement Idea:** Optionally add an extra restriction toggle under Settings > Encrypted Vault that allows only external storage paths in the destination picker when decrypting from an external vault.
 
+### [ ] Support `.keyx` keyfile for unlocking the encrypted vault
+
+- **Goal:** Allow users to unlock the encrypted vault using a `.keyx` keyfile (either alongside the vault passphrase as two-factor KDF input or as a configured keyfile unlock mechanism), while preserving the `FGVLTENC` v1 security invariants.
+- **Key Considerations:**
+  - Provide a `.keyx` file picker and management flow under Settings → Encrypted Vault and the vault unlock prompt (using SAF / local file selection without adding any network permissions).
+  - Derive/mix keyfile entropy cleanly into the Argon2id/HKDF key-derivation flow, wipe all keyfile buffers (`ByteArray`) in `finally` blocks, and keep sensitive material out of logs and backups.
+  - Evaluate compatibility with the encrypt-only desktop companion CLI (`tools/calypso-cli/`) so `.keyx`-protected vaults can also be targeted during offline desktop encryption if needed.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
@@ -42,3 +50,12 @@
 
 - **Status (Undecided):** Keep the current 250 MiB default for now. WebP thumbnails reduced storage use substantially, but a lower cap could limit cache growth on devices with little free space.
 - **Trade-off:** 192 MiB lowers the maximum cache by about 58 MiB; it may also cause earlier LRU eviction and more thumbnail/video-frame decoding when revisiting large libraries, especially on older devices. Compare storage use and revisit responsiveness on physical devices before changing the cap. 128 MiB remains a more aggressive option and is not selected.
+
+## Search & Local AI Models
+
+### [ ] Add Settings support for user-supplied lightweight visual search models (e.g., EmbeddingGemma)
+
+- **Goal:** Add a Settings section allowing users to import, configure, and manage external lightweight on-device visual/semantic search models (such as EmbeddingGemma) without bundling large model weights in the APK or requiring internet access.
+- **Key Considerations:**
+  - Keep the app 100% offline and FOSS-compliant: users supply/select local model files from device storage (or external storage) via Settings, with clear model validation, storage usage visibility, and an option to unload/remove the model.
+  - Run inference and local embedding indexing strictly on-device, respecting battery/thermal limits and ensuring encrypted vault media are never indexed into unencrypted caches.
