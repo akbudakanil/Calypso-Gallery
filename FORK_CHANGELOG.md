@@ -4,6 +4,17 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-01
+### Changed
+
+- **Vault video playback hardening and scrubbing responsiveness** — vault video streams now reuse a single seekable AEAD channel with ephemeral key unwrapping, off-heap direct read-ahead buffers, and a 12 s / 24 MiB zeroizing ExoPlayer buffer cap that clears playback buffers and tears down active players immediately when the vault locks. Full 30-minute session expiry also purges cached vault media listings proactively, while video scrubbing uses keyframe-nearest seeking during drag and exact seeking on release, with idle progress timers and lock-screen halo animations paused when inactive.
+- **Smaller thumbnail disk cache and cleaner Glide caching** — standard thumbnails now encode as lossy WebP (`quality=90`) on disk, virtual album covers reuse the underlying cover file's cache entry, video previews skip the disk cache, and isolated image decoders restore file modification timestamps in cache signatures so edited images refresh properly.
+
+### Fixed
+
+- **Vault ExoPlayer startup crash** — replaced Kotlin interface delegation in `ZeroizingLoadControl` with explicit Media3 `LoadControl` overrides so player initialization no longer fails on unforwarded default interface methods.
+- **Compact line height for custom fonts** — normalized `TextView` line height for all user-loaded custom fonts so fonts with oversized vertical metrics no longer inflate Settings rows, and avoided recreating `Typeface` instances on every resume.
+
 ## [1.2.1] - 2026-11-30
 ### Added
 
@@ -191,7 +202,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -202,3 +213,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.1.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.1...1.1.2
 [1.2.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...1.2.0
 [1.2.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...1.2.1
+[1.2.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...1.2.2
