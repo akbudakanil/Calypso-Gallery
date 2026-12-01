@@ -542,23 +542,82 @@ class ResumableOperationsTest {
         )
         OperationJournal.markVerified(encCtxPhase2.copy(itemIndex = 0), "fp_enc", encBin.absolutePath)
 
-        // Normal app launch (vault locked): Phase-1 encrypt/decrypt still prompts, Phase-2 never prompts.
+        // Normal app launch (vault locked): both Phase-1 and locked Phase-2 encrypt prompt immediately
+        // on 1st launch so leftover plaintext originals are cleaned once unlocked.
         val lockedSelection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
-        assertEquals(setOf("enc_phase1_1"), lockedSelection.operationIds)
+        assertEquals(setOf("enc_phase1_1", "enc_phase2_1"), lockedSelection.operationIds)
         assertEquals(OperationRecovery.PromptMode.STANDARD, lockedSelection.mode)
         assertEquals(listOf(OperationJournal.KIND_ENCRYPT), lockedSelection.distinctKinds)
 
         // Declining Phase-1 prompt leaves Phase-2 wipe intact until vault unlock.
-        OperationRecovery.discardOperations(lockedSelection.operationIds)
+        OperationRecovery.discardOperations(setOf("enc_phase1_1"))
         assertTrue(OperationJournal.itemsFor("enc_phase1_1").isEmpty())
         assertEquals(1, OperationJournal.itemsFor("enc_phase2_1").size)
 
-        // Unlocked vault: Phase-2 wipe executes silently.
+        // Unlocked vault: Phase-2 wipe executes silently without prompting.
         assertEquals(OperationRecovery.PromptMode.NONE, OperationRecovery.selectPromptBatch(isVaultUnlocked = true).mode)
         assertEquals(1, OperationRecovery.resumeSilentPhase2EncryptWipes(testContext))
         assertFalse("Original plaintext must be wiped automatically", srcSecret.exists())
         assertTrue("Encrypted container must stay intact", encBin.exists())
         assertTrue(OperationJournal.allItems().isEmpty())
+    }
+
+    @Test
+    fun shouldDeferPromptForUiStateCoversLockGatesAndLifecycleStates() {
+        assertFalse(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = false,
+                isDestroyed = false,
+                isActivityResumed = true,
+                isAppLockGateOpen = false,
+                isVaultReauthPending = false,
+            ),
+        )
+        assertTrue(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = true,
+                isDestroyed = false,
+                isActivityResumed = true,
+                isAppLockGateOpen = false,
+                isVaultReauthPending = false,
+            ),
+        )
+        assertTrue(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = false,
+                isDestroyed = true,
+                isActivityResumed = true,
+                isAppLockGateOpen = false,
+                isVaultReauthPending = false,
+            ),
+        )
+        assertTrue(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = false,
+                isDestroyed = false,
+                isActivityResumed = false,
+                isAppLockGateOpen = false,
+                isVaultReauthPending = false,
+            ),
+        )
+        assertTrue(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = false,
+                isDestroyed = false,
+                isActivityResumed = true,
+                isAppLockGateOpen = true,
+                isVaultReauthPending = false,
+            ),
+        )
+        assertTrue(
+            OperationRecovery.shouldDeferPromptForUiState(
+                isFinishing = false,
+                isDestroyed = false,
+                isActivityResumed = true,
+                isAppLockGateOpen = false,
+                isVaultReauthPending = true,
+            ),
+        )
     }
 
     @Test

@@ -462,9 +462,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 }
             }
         }
-        if (CryptoManager.isVaultUnlocked) {
-            OperationRecovery.maybePromptResume(this)
-        }
+        OperationRecovery.maybePromptResume(this)
     }
 
     override fun onPause() {

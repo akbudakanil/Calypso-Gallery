@@ -3,6 +3,7 @@ package org.fossify.gallery.helpers.operations
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.Lifecycle
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.internalStoragePath
@@ -16,6 +17,7 @@ import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.gallery.App
 import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.CryptoProgressDialog
 import org.fossify.gallery.dialogs.deleteSkippedCryptoSourcesBlocking
@@ -73,6 +75,7 @@ object OperationRecovery {
     private val promptedOperationIds = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private val promptCheckInFlight = AtomicBoolean(false)
+    private val pendingPromptRecheck = AtomicBoolean(false)
 
     internal enum class PromptMode {
         NONE,
@@ -107,7 +110,25 @@ object OperationRecovery {
         OperationReconciler.reconciled = false
         promptedOperationIds.clear()
         promptCheckInFlight.set(false)
+        pendingPromptRecheck.set(false)
     }
+
+    internal fun shouldDeferPromptForUiState(
+        isFinishing: Boolean,
+        isDestroyed: Boolean,
+        isActivityResumed: Boolean,
+        isAppLockGateOpen: Boolean,
+        isVaultReauthPending: Boolean,
+    ): Boolean = isFinishing || isDestroyed || !isActivityResumed || isAppLockGateOpen || isVaultReauthPending
+
+    private fun isPromptUiBlocked(activity: BaseSimpleActivity): Boolean =
+        shouldDeferPromptForUiState(
+            isFinishing = activity.isFinishing,
+            isDestroyed = activity.isDestroyed,
+            isActivityResumed = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+            isAppLockGateOpen = App.shouldSuppressAppUnlockLaunch(),
+            isVaultReauthPending = VaultSessionManager.isReauthPending(),
+        )
 
 
     /** Number of interrupted operations still needing a user decision. */
@@ -232,7 +253,7 @@ object OperationRecovery {
             val batch = batchCache.getOrPut(item.operationId) {
                 OperationJournal.decodeBatch(item.batchPayload)
             }
-            !OperationJournal.isEncryptPhase2Wipe(item, batch)
+            !(isVaultUnlocked && OperationJournal.isEncryptPhase2Wipe(item, batch))
         }
         if (promptableItems.isEmpty()) {
             return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
@@ -322,8 +343,11 @@ object OperationRecovery {
      *    requests the vault password via [ensureVaultUnlocked] and freshly re-asks every conflict.
      */
     fun maybePromptResume(activity: BaseSimpleActivity) {
-        if (ForegroundOperationRegistry.isActive) return
-        if (!promptCheckInFlight.compareAndSet(false, true)) return
+        if (ForegroundOperationRegistry.isActive || isPromptUiBlocked(activity)) return
+        if (!promptCheckInFlight.compareAndSet(false, true)) {
+            pendingPromptRecheck.set(true)
+            return
+        }
 
         val appContext = activity.applicationContext
         ensureBackgroundThread {
@@ -354,7 +378,7 @@ object OperationRecovery {
                 val abortedMessage = appContext.getString(R.string.resume_operation_aborted_message, opLabel)
 
                 activity.runOnUiThread {
-                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                    if (isPromptUiBlocked(activity)) return@runOnUiThread
                     if (ForegroundOperationRegistry.isActive) return@runOnUiThread
                     if (targetOpIds.any { it in promptedOperationIds }) return@runOnUiThread
                     promptedOperationIds.addAll(targetOpIds)
@@ -375,7 +399,7 @@ object OperationRecovery {
                                 ensureBackgroundThread {
                                     OperationReconciler.reconcileVaultRecycleBinAfterCrash(appContext)
                                     reconcileSilentCopyMoveAfterCrash(appContext, isVaultUnlocked = true)
-                                    resumeSilentPhase2EncryptWipes(appContext)
+                                    val wipedCount = resumeSilentPhase2EncryptWipes(appContext)
                                     val unlockedSkipDialogs = processPendingSkippedCryptoWork(appContext)
                                     val combinedSkipDialogs = (initialSkipDialogs + unlockedSkipDialogs)
                                         .distinctBy { it.operationId }
@@ -402,6 +426,9 @@ object OperationRecovery {
                                             return@runOnUiThread
                                         }
                                         if (remainingItems.isEmpty()) {
+                                            if (wipedCount > 0) {
+                                                activity.toast(R.string.resume_done)
+                                            }
                                             finishSession()
                                             return@runOnUiThread
                                         }
@@ -523,16 +550,28 @@ object OperationRecovery {
                             }
                         }
                         .apply {
-                            activity.setupDialogStuff(
-                                promptView,
-                                this,
-                                titleId = R.string.resume_operations_title,
-                                cancelOnTouchOutside = false
-                            )
+                            val shown = runCatching {
+                                activity.setupDialogStuff(
+                                    promptView,
+                                    this,
+                                    titleId = R.string.resume_operations_title,
+                                    cancelOnTouchOutside = false
+                                )
+                            }.isSuccess
+                            if (!shown) {
+                                promptedOperationIds.removeAll(targetOpIds)
+                            }
                         }
                 }
             } finally {
                 promptCheckInFlight.set(false)
+                if (pendingPromptRecheck.compareAndSet(true, false)) {
+                    activity.runOnUiThread {
+                        if (!isPromptUiBlocked(activity)) {
+                            maybePromptResume(activity)
+                        }
+                    }
+                }
             }
         }
     }
