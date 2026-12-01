@@ -243,6 +243,7 @@ import org.fossify.gallery.helpers.getDisplayName
 import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultMediaPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
+import org.fossify.gallery.helpers.media.ShufflePreloadPolicy
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
 
 @Suppress("UNCHECKED_CAST")
@@ -258,6 +259,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mCachedIsDirectoryEncryptedFolder = false
     private var mCachedIsDirectoryHiddenVirtualAlbum = false
     private var mIsMediaOrderDirty = false
+    private var mLastShuffleElapsedMs = 0L
     private var mIsFullScreen = false
     private var mPos = -1
     private var mShowAll = false
@@ -2050,6 +2052,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
 
         val existingAdapter = binding.viewPager.adapter as? MyPagerAdapter
+        mLastShuffleElapsedMs = android.os.SystemClock.elapsedRealtime()
         if (existingAdapter != null && !isDestroyed && oldPos >= 0) {
             binding.viewPager.removeOnPageChangeListener(this)
             val updatedInPlace = existingAdapter.updateItemsKeepingActiveFragment(
@@ -2106,6 +2109,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
 
         val existingAdapter = binding.viewPager.adapter as? MyPagerAdapter
+        mLastShuffleElapsedMs = android.os.SystemClock.elapsedRealtime()
         if (existingAdapter != null && !mAreSlideShowMediaVisible && !mRandomSlideshowStopped) {
             if (hasSamePathsOrder(mMediaFiles, media)) {
                 mPrevHashcode = newHash
@@ -2351,6 +2355,11 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     override fun isFullScreen() = mIsFullScreen
 
     override fun isPagerScrolling(): Boolean = mPagerScrollState != ViewPager.SCROLL_STATE_IDLE
+
+    override fun getOffscreenPreloadDelayMs(): Long = ShufflePreloadPolicy.resolveOffscreenPreloadDelayMs(
+        mLastShuffleElapsedMs,
+        android.os.SystemClock.elapsedRealtime(),
+    )
 
     override fun deferPlayerRelease(releaseAction: () -> Unit) {
         if (isPagerScrolling()) {

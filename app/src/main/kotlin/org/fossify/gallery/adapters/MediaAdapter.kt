@@ -276,6 +276,17 @@ class MediaAdapter(
             }
         }
 
+        fun applyFullRefresh(
+            adapter: MyRecyclerViewAdapter,
+            samePaths: Boolean,
+            isSelectable: Boolean,
+            selectedKeysCount: Int,
+            actMode: android.view.ActionMode?
+        ) {
+            adapter.notifyDataSetChanged()
+            syncActionModeSelection(adapter, samePaths, isSelectable, selectedKeysCount, actMode)
+        }
+
         fun applyDiffUpdate(
             adapter: MyRecyclerViewAdapter,
             diffResult: DiffUtil.DiffResult,
@@ -302,7 +313,16 @@ class MediaAdapter(
                     adapter.notifyItemRangeChanged(position + positionOffset, count, payload)
                 }
             })
+            syncActionModeSelection(adapter, samePaths, isSelectable, selectedKeysCount, actMode)
+        }
 
+        private fun syncActionModeSelection(
+            adapter: MyRecyclerViewAdapter,
+            samePaths: Boolean,
+            isSelectable: Boolean,
+            selectedKeysCount: Int,
+            actMode: android.view.ActionMode?
+        ) {
             if (isSelectable) {
                 if (selectedKeysCount == 0) {
                     adapter.finishActMode()
@@ -1659,7 +1679,8 @@ class MediaAdapter(
         if (newMediaHash != currentMediaHash) {
             val oldMedia = media
             val samePaths = MediaUpdatePolicy.haveSameMediaPaths(oldMedia, thumbnailItems)
-            val diffResult = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            val useFullRefresh = MediaUpdatePolicy.shouldUseFullRefreshForReorder(oldMedia, thumbnailItems)
+            val diffResult = if (useFullRefresh) null else DiffUtil.calculateDiff(object : DiffUtil.Callback() {
                 override fun getOldListSize() = oldMedia.size
 
                 override fun getNewListSize() = thumbnailItems.size
@@ -1711,15 +1732,25 @@ class MediaAdapter(
             if (actModeCallback.isSelectable) {
                 MediaUpdatePolicy.reconcileSelectedKeys(selectedKeys, thumbnailItems)
             }
-            SelectionSync.applyDiffUpdate(
-                adapter = this,
-                diffResult = diffResult,
-                samePaths = samePaths,
-                positionOffset = positionOffset,
-                isSelectable = actModeCallback.isSelectable,
-                selectedKeysCount = selectedKeys.size,
-                actMode = actMode
-            )
+            if (diffResult == null) {
+                SelectionSync.applyFullRefresh(
+                    adapter = this,
+                    samePaths = samePaths,
+                    isSelectable = actModeCallback.isSelectable,
+                    selectedKeysCount = selectedKeys.size,
+                    actMode = actMode
+                )
+            } else {
+                SelectionSync.applyDiffUpdate(
+                    adapter = this,
+                    diffResult = diffResult,
+                    samePaths = samePaths,
+                    positionOffset = positionOffset,
+                    isSelectable = actModeCallback.isSelectable,
+                    selectedKeysCount = selectedKeys.size,
+                    actMode = actMode
+                )
+            }
         }
     }
 

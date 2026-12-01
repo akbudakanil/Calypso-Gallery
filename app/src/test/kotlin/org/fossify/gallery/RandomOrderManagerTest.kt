@@ -7,6 +7,8 @@ import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
+import org.fossify.gallery.models.ThumbnailItem
+import org.fossify.gallery.models.ThumbnailSection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,5 +149,27 @@ class RandomOrderManagerTest {
         val queried = arrayListOf(med("/a/3.jpg"), med("/a/1.jpg"), med("/a/2_renamed.jpg"))
         RandomOrderManager.sortMediaRandomly(queried, "/a", random = Random(77))
         assertEquals(listOf("/a/1.jpg", "/a/2_renamed.jpg", "/a/3.jpg"), queried.map { it.path })
+    }
+
+    @Test
+    fun applyStoredMediaOrderToThumbnailItemsReordersImmediatelyWhenChanged() {
+        val manualOrder = listOf("/a/3.jpg", "/a/1.jpg", "/a/2.jpg")
+        RandomOrderManager.setMediaOrder("/a", manualOrder)
+
+        val items = arrayListOf<ThumbnailItem>(med("/a/1.jpg"), med("/a/2.jpg"), med("/a/3.jpg"))
+        assertTrue(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(items, "/a"))
+        assertEquals(manualOrder, items.map { (it as Medium).path })
+
+        // Applying again when order already matches returns false
+        assertFalse(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(items, "/a"))
+
+        // Lists containing date/section headers are skipped safely
+        val withSections = arrayListOf<ThumbnailItem>(
+            ThumbnailSection("Today"),
+            med("/a/1.jpg"),
+            med("/a/2.jpg"),
+            med("/a/3.jpg"),
+        )
+        assertFalse(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(withSections, "/a"))
     }
 }

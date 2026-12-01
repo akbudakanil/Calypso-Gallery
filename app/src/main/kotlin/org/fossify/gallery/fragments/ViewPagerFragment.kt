@@ -51,6 +51,8 @@ abstract class ViewPagerFragment : Fragment() {
          */
         fun isPagerScrolling(): Boolean = false
 
+        fun getOffscreenPreloadDelayMs(): Long = 0L
+
         /**
          * Defers expensive player teardown (ExoPlayer.release / MediaCodec release) until the
          * host ViewPager settles into SCROLL_STATE_IDLE so page swipes stay stutter-free.

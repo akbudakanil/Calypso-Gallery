@@ -21,6 +21,20 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 
+internal object ShufflePreloadPolicy {
+    const val OFFSCREEN_SHUFFLE_PRELOAD_DELAY_MS = 220L
+    const val SHUFFLE_BURST_WINDOW_MS = 1_000L
+
+    fun resolveOffscreenPreloadDelayMs(lastShuffleElapsedMs: Long, nowElapsedMs: Long): Long {
+        val elapsedSinceShuffle = nowElapsedMs - lastShuffleElapsedMs
+        return if (lastShuffleElapsedMs > 0L && elapsedSinceShuffle in 0L..SHUFFLE_BURST_WINDOW_MS) {
+            OFFSCREEN_SHUFFLE_PRELOAD_DELAY_MS
+        } else {
+            0L
+        }
+    }
+}
+
 internal object PhotoSwipeOptimizer {
     const val ZOOMABLE_VIEW_IDLE_DELAY_MS = 250L
 

@@ -3,6 +3,7 @@ package org.fossify.gallery
 import org.fossify.gallery.helpers.LOCATION_INTERNAL
 import org.fossify.gallery.helpers.MediaUpdatePolicy
 import org.fossify.gallery.helpers.TYPE_IMAGES
+import org.fossify.gallery.helpers.media.ShufflePreloadPolicy
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailSection
@@ -386,5 +387,32 @@ class MediaUpdatePolicyTest {
         assertNotEquals(baseHash, MediaUpdatePolicy.computeViewerMediaContentHash(listOf(a, b.copy(videoDuration = 20))))
         assertNotEquals(baseHash, MediaUpdatePolicy.computeViewerMediaContentHash(listOf(a.copy(size = 9999L), b)))
         assertNotEquals(baseHash, MediaUpdatePolicy.computeViewerMediaContentHash(listOf(a.copy(modified = 5000L), b)))
+    }
+
+    @Test
+    fun shouldUseFullRefreshForReorderDetectsBulkShuffleButNotSmallEdits() {
+        val small = (1..50).map { medium(id = it.toLong(), path = "/a/$it.jpg") }
+        assertFalse(MediaUpdatePolicy.shouldUseFullRefreshForReorder(small, small.reversed()))
+
+        val large = (1..120).map { medium(id = it.toLong(), path = "/a/$it.jpg") }
+        val headInserted = listOf(medium(id = 999L, path = "/a/new.jpg")) + large
+        assertFalse(MediaUpdatePolicy.shouldUseFullRefreshForReorder(large, headInserted))
+
+        val itemDeleted = large.toMutableList().apply { removeAt(10) }
+        assertFalse(MediaUpdatePolicy.shouldUseFullRefreshForReorder(large, itemDeleted))
+
+        val shuffled = large.shuffled(kotlin.random.Random(42))
+        assertTrue(MediaUpdatePolicy.shouldUseFullRefreshForReorder(large, shuffled))
+        assertTrue(MediaUpdatePolicy.shouldUseFullRefreshForReorder(large, large.reversed()))
+    }
+
+    @Test
+    fun resolveOffscreenPreloadDelayDebouncesOnlyInsideShuffleBurstWindow() {
+        val delayMs = ShufflePreloadPolicy.OFFSCREEN_SHUFFLE_PRELOAD_DELAY_MS
+        val burstMs = ShufflePreloadPolicy.SHUFFLE_BURST_WINDOW_MS
+        assertEquals(0L, ShufflePreloadPolicy.resolveOffscreenPreloadDelayMs(0L, 5_000L))
+        assertEquals(delayMs, ShufflePreloadPolicy.resolveOffscreenPreloadDelayMs(5_000L, 5_000L))
+        assertEquals(delayMs, ShufflePreloadPolicy.resolveOffscreenPreloadDelayMs(5_000L, 5_000L + burstMs))
+        assertEquals(0L, ShufflePreloadPolicy.resolveOffscreenPreloadDelayMs(5_000L, 5_000L + burstMs + 1L))
     }
 }

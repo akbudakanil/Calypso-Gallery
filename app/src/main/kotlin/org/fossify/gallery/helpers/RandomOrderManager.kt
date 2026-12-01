@@ -2,6 +2,7 @@ package org.fossify.gallery.helpers
 
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
+import org.fossify.gallery.models.ThumbnailItem
 import java.util.Locale
 import kotlin.random.Random
 
@@ -148,6 +149,44 @@ object RandomOrderManager {
         synchronized(lock) {
             mediaOrders[key] = ArrayList(orderedPaths.distinct())
         }
+    }
+
+    /**
+     * Reorders an in-memory [ThumbnailItem] list (containing only [Medium] items) to match the
+     * stored random order for [scopeKey]. Returns true when the list order changed.
+     */
+    fun applyStoredMediaOrderToThumbnailItems(items: ArrayList<ThumbnailItem>, scopeKey: String): Boolean {
+        if (items.size <= 1 || items.any { it !is Medium }) {
+            return false
+        }
+        val key = normalizeScopeKey(scopeKey)
+        val reordered = synchronized(lock) {
+            val stored = mediaOrders[key]
+            if (stored.isNullOrEmpty()) {
+                null
+            } else {
+                val indexByPath = HashMap<String, Int>(stored.size)
+                stored.forEachIndexed { index, path -> indexByPath[path] = index }
+                val known = ArrayList<Medium>(items.size)
+                val unknown = ArrayList<Medium>()
+                for (item in items) {
+                    val medium = item as Medium
+                    if (indexByPath.containsKey(medium.path)) known.add(medium) else unknown.add(medium)
+                }
+                known.sortBy { indexByPath[it.path] }
+                ArrayList<ThumbnailItem>(items.size).apply {
+                    addAll(unknown)
+                    addAll(known)
+                }
+            }
+        } ?: return false
+
+        val changed = items.indices.any { (items[it] as Medium).path != (reordered[it] as Medium).path }
+        if (changed) {
+            items.clear()
+            items.addAll(reordered)
+        }
+        return changed
     }
 
     fun onPathRenamed(oldPath: String, newPath: String) {

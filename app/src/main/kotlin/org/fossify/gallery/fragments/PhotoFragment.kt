@@ -108,6 +108,8 @@ class PhotoFragment : ViewPagerFragment() {
     private var mGifLoadGeneration = 0
     private var mPendingZoomableViewOnIdle = false
     private var mPendingColorModeOnIdle = false
+    private var mHasStartedImageLoad = false
+    private var mPendingDeferredLoadRunnable: Runnable? = null
 
     private var mStoredShowExtendedDetails = false
     private var mStoredHideExtendedDetails = false
@@ -224,7 +226,19 @@ class PhotoFragment : ViewPagerFragment() {
         // so that the photo is not shown in the wrong orientation.
         listener?.applyAspectRatioOrientation(mMedium.path, 0, 0)
 
-        loadImage()
+        val preloadDelayMs = if (mIsFragmentVisible) 0L else (listener?.getOffscreenPreloadDelayMs() ?: 0L)
+        if (preloadDelayMs > 0L) {
+            val deferredLoad = Runnable {
+                mPendingDeferredLoadRunnable = null
+                if (isAdded && view != null && !mHasStartedImageLoad) {
+                    loadImage()
+                }
+            }
+            mPendingDeferredLoadRunnable = deferredLoad
+            mLoadZoomableViewHandler.postDelayed(deferredLoad, preloadDelayMs)
+        } else {
+            loadImage()
+        }
         initExtendedDetails()
         mWasInit = true
         updateInstantSwitchWidths()
@@ -284,6 +298,8 @@ class PhotoFragment : ViewPagerFragment() {
         super.onDestroyView()
         mGifLoadGeneration++
         mIsLoadingGif = false
+        mHasStartedImageLoad = false
+        mPendingDeferredLoadRunnable = null
         clearIsolatedGifDrawable()
         if (activity?.isDestroyed == false) {
             binding.subsamplingView.recycle()
@@ -330,6 +346,9 @@ class PhotoFragment : ViewPagerFragment() {
         super.setMenuVisibility(menuVisible)
         mIsFragmentVisible = menuVisible
         if (mWasInit) {
+            if (menuVisible && !mHasStartedImageLoad) {
+                loadImage()
+            }
             if (mIsAnimatedMedia) {
                 if (menuVisible && isResumed) {
                     resumeGifPlayback()
@@ -412,6 +431,9 @@ class PhotoFragment : ViewPagerFragment() {
     private fun degreesForRotation(orientation: Int) = orientationToDegrees(orientation)
 
     private fun loadImage() {
+        mPendingDeferredLoadRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
+        mPendingDeferredLoadRunnable = null
+        mHasStartedImageLoad = true
         mHasInitialZoom = false
         checkScreenDimensions()
 

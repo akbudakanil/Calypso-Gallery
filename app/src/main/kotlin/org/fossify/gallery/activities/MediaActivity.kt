@@ -443,6 +443,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             }
         }
         if (wasFullscreenViewOpen && !randomSessionExpired && mLoadedInitialPhotos && mMedia.isNotEmpty()) {
+            if (config.getEffectiveMediaSorting(mPath, mShowAll) and SORT_BY_RANDOM != 0) {
+                RandomOrderManager.applyStoredMediaOrderToThumbnailItems(mMedia, getRandomOrderScopeKey())
+            }
             setupAdapter()
         }
 

@@ -11,6 +11,10 @@ import org.fossify.gallery.models.ThumbnailSection
  * across background refreshes.
  */
 object MediaUpdatePolicy {
+    private const val BULK_REORDER_MIN_ITEMS = 80
+    private const val BULK_REORDER_SAMPLE_LIMIT = 64
+    private const val BULK_REORDER_DISLOCATED_PERCENT = 35
+    private const val PERCENT_SCALE = 100
 
     /**
      * Computes a content hash of [items] ignoring transient/persistence-only fields such as
@@ -319,5 +323,55 @@ object MediaUpdatePolicy {
             }
         }
         return changedIndices
+    }
+
+    /**
+     * Returns true when a large dataset (>= [BULK_REORDER_MIN_ITEMS]) has been heavily reordered
+     * (e.g. random shuffle/refresh), so `notifyDataSetChanged()` replaces an expensive $O(N^2)$
+     * `DiffUtil` Myers pass on the Main thread.
+     */
+    fun shouldUseFullRefreshForReorder(
+        oldItems: List<ThumbnailItem>,
+        newItems: List<ThumbnailItem>
+    ): Boolean {
+        val overlap = minOf(oldItems.size, newItems.size)
+        if (overlap < BULK_REORDER_MIN_ITEMS) {
+            return false
+        }
+        val step = maxOf(1, overlap / BULK_REORDER_SAMPLE_LIMIT)
+        val sizeDelta = newItems.size - oldItems.size
+        var sampleCount = 0
+        var dislocatedCount = 0
+        var idx = 0
+        while (idx < overlap) {
+            sampleCount++
+            if (!isLocallyAligned(oldItems, newItems, idx, sizeDelta)) {
+                dislocatedCount++
+            }
+            idx += step
+        }
+        return dislocatedCount * PERCENT_SCALE >= sampleCount * BULK_REORDER_DISLOCATED_PERCENT
+    }
+
+    private fun isLocallyAligned(
+        oldItems: List<ThumbnailItem>,
+        newItems: List<ThumbnailItem>,
+        index: Int,
+        sizeDelta: Int
+    ): Boolean {
+        val target = newItems[index]
+        val shiftedIndex = index - sizeDelta
+        return sameThumbnailIdentity(target, oldItems[index]) ||
+            (shiftedIndex in oldItems.indices && sameThumbnailIdentity(target, oldItems[shiftedIndex])) ||
+            (index > 0 && sameThumbnailIdentity(target, oldItems[index - 1])) ||
+            (index + 1 < oldItems.size && sameThumbnailIdentity(target, oldItems[index + 1]))
+    }
+
+    private fun sameThumbnailIdentity(a: ThumbnailItem, b: ThumbnailItem): Boolean {
+        return when {
+            a is Medium && b is Medium -> a.path == b.path
+            a is ThumbnailSection && b is ThumbnailSection -> a.title == b.title
+            else -> false
+        }
     }
 }
