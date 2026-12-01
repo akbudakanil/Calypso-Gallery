@@ -1,8 +1,10 @@
 package org.fossify.gallery
 
 import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
+import org.fossify.gallery.helpers.VaultAuthInputHelper
 import org.fossify.gallery.views.VaultPinDotsView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,12 +48,32 @@ class VaultPinDotsLayoutTest {
         }
     }
 
+    @Test
+    fun pinCapsuleIsDisabledInSetupModeAndFallsBackToBulletsBeyondMaxLength() {
+        // Setting off -> always standard bullets
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(false, SIX_SLOTS, MIN_PIN_SLOTS))
+
+        // Setup / change-password mode (fixedPinLength == 0) -> always standard bullets from digit 0..13+
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, 0, 0))
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, 0, SIX_SLOTS))
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, 0, OVER_LIMIT_SLOTS))
+
+        // Unlock mode with known 4..12 digit PIN -> capsule while typed length <= 12
+        assertTrue(VaultAuthInputHelper.shouldUsePinCapsule(true, SIX_SLOTS, 0))
+        assertTrue(VaultAuthInputHelper.shouldUsePinCapsule(true, EXPECTED_MAX_SLOTS, EXPECTED_MAX_SLOTS))
+
+        // Exceeding 12 digits (either typed or stale fixed length) -> fall back to bullets, never blank
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, SIX_SLOTS, OVER_LIMIT_SLOTS))
+        assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, OVER_LIMIT_SLOTS, MIN_PIN_SLOTS))
+    }
+
     private companion object {
         const val MIN_PIN_SLOTS = 4
         const val SIX_SLOTS = 6
         const val EIGHT_SLOTS = 8
         const val TEN_SLOTS = 10
         const val EXPECTED_MAX_SLOTS = 12
+        const val OVER_LIMIT_SLOTS = 13
         const val KEYPAD_WIDTH_DP = 258f
         const val BASE_DOT_DP = 9.2f
         const val TEN_DIGIT_DOT_DP = 8.6f

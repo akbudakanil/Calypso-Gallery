@@ -668,6 +668,7 @@
     <string name="show_pin_dots">輸入 PIN 時，每位數字顯示一個圓點</string>
     <string name="pin_dots_notice_title">替代 PIN 外觀</string>
     <string name="pin_dots_notice_note">任何看到您螢幕的人都能藉由計算空心圓圈的數量得知您的 PIN 長度。這會讓需要嘗試的密碼數量減少約 10%。如果您認為從安全角度來看，讓他人知道 PIN 長度是可以接受的，便可以使用此檢視模式。</string>
+    <string name="pin_dots_max_length_notice">此檢視模式僅適用於最多 12 位數的 PIN。</string>
     <string name="archive_vault">封存加密保險箱</string>
     <string name="archive_vault_summary">將舊保險箱移至封存區並建立新保險箱</string>
     <string name="archive_vault_confirm">目前保險箱將移至封存區，並在預設位置建立新保險箱。不會刪除任何內容。若要在其他裝置使用，請使用「匯出加密保險箱」；該操作會複製檔案，原保險箱仍保留。</string>

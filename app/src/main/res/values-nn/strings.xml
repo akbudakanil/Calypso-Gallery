@@ -745,6 +745,7 @@
     <string name="show_pin_dots">Vis ein prikk for kvart siffer når PIN-koden blir skriven inn</string>
     <string name="pin_dots_notice_title">Alternativ PIN-vising</string>
     <string name="pin_dots_notice_note">Alle som ser skjermen din kan telje dei tomme sirklane for å finne PIN-lengda di. Dette reduserer talet på passord som må prøvast med omtrent 10 %. Om du reknar det som akseptabelt frå eit tryggleiksperspektiv at PIN-lengda di er kjend, kan du bruke denne visa.</string>
+    <string name="pin_dots_max_length_notice">Denne visinga er berre tilgjengeleg for PIN-kodar på opptil 12 siffer.</string>
 <string name="archive_vault">Arkiver kryptert kvelv</string>
     <string name="archive_vault_summary">Flyttar det gamle kvelvet til arkivet og lagar eit nytt</string>
     <string name="archive_vault_confirm">Det noverande kvelvet blir flytta til arkivet og eit nytt blir laga på standardstaden. Ingenting blir sletta. For bruk på ein annan eining, bruk Eksporter kryptert kvelv — det kopierer og kvelvet blir liggjande.</string>

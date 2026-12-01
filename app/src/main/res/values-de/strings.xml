@@ -671,6 +671,7 @@
     <string name="show_pin_dots">Bei der PIN-Eingabe für jede Ziffer einen Punkt anzeigen</string>
     <string name="pin_dots_notice_title">Alternative PIN-Darstellung</string>
     <string name="pin_dots_notice_note">Wer deinen Bildschirm sieht, kann anhand der leeren Kreise deine PIN-Länge abschätzen. Dadurch verringert sich die Zahl der auszuprobierenden Passwörter um etwa 10 %. Wenn du es aus Sicherheitsgründen für akzeptabel hältst, dass deine PIN-Länge bekannt ist, kannst du diese Ansicht verwenden.</string>
+    <string name="pin_dots_max_length_notice">Diese Ansicht ist nur für PINs mit bis zu 12 Ziffern verfügbar.</string>
 <string name="archive_vault">Verschlüsselten Tresor archivieren</string>
     <string name="archive_vault_summary">Verschiebt den alten Tresor ins Archiv und erstellt einen neuen</string>
     <string name="archive_vault_confirm">Der aktuelle Tresor wird ins Archiv verschoben und ein neuer am Standardort erstellt. Nichts wird gelöscht. Für ein anderes Gerät nutzen Sie „Verschlüsselten Tresor exportieren“ — dabei wird kopiert, der aktuelle Tresor bleibt.</string>

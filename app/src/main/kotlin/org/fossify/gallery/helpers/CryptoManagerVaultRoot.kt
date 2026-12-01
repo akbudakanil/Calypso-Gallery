@@ -299,6 +299,7 @@ fun CryptoManager.selectVaultWithoutUnlock(context: Context, vaultRoot: File): B
     // PIN length is only known after a successful authentication.
     cfg.showVaultPinDots = false
     cfg.vaultPinLength = 0
+    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
     // Biometric keys and legacy wrapped-key data belong to the previously selected
     // vault; a header-based vault must never inherit them.
     cfg.vaultWrappedKeyData = ""
@@ -335,6 +336,7 @@ fun CryptoManager.prepareVaultLocationSwitch(context: Context, newVaultRoot: Fil
     cfg.hiddenPasswordHash = ""
     cfg.vaultUnlockMeasuredMs = 0
     cfg.showVaultPinDots = false
+    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
     cfg.isHiddenPasswordProtectionOn = false
     cfg.temporarilyShowHidden = false
     cfg.temporarilyShowVaultExcluded = false
@@ -525,6 +527,7 @@ fun CryptoManager.resetStaleVaultState(context: Context) {
     cfg.hiddenPasswordHash = ""
     cfg.vaultUnlockMeasuredMs = 0
     cfg.showVaultPinDots = false
+    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
     cfg.isHiddenPasswordProtectionOn = false
     cfg.isVaultBiometricEnabled = false
     cfg.temporarilyShowHidden = false

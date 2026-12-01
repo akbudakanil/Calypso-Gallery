@@ -1348,3 +1348,11 @@ Added 5 fork-only Third-party licenses title strings for `calypso-media` crates 
 | `license_rust_image_webp_title` | image-webp (WebP & animated WebP decoding) | image-webp（WebP 與動態 WebP 解碼） | Third-party license title for Rust `image-webp` crate |
 | `license_rust_jxl_oxide_title` | jxl-oxide (JPEG XL decoding) | jxl-oxide（JPEG XL 解碼） | Third-party license title for Rust `jxl-oxide` crate |
 | `license_rust_jni_sys_title` | jni-sys (Rust JNI bindings) | jni-sys（Rust JNI 繫結） | Third-party license title for Rust `jni-sys` crate |
+
+## PIN dots max-length notice (this revision)
+
+Added 1 new fork-only PIN dots max-length notice string in `values-zh-rTW/strings.xml` (Traditional Chinese — Taiwan). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `pin_dots_max_length_notice` | This view is only available for PINs up to 12 digits. | 此檢視模式僅適用於最多 12 位數的 PIN。 | Notice dialog body shown when a user with a >12-digit PIN tries to enable `show_pin_dots` |

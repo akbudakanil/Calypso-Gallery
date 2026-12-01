@@ -742,6 +742,7 @@
     <string name="show_pin_dots">PIN daxil edərkən hər rəqəm üçün bir nöqtə göstər</string>
     <string name="pin_dots_notice_title">Alternativ PIN görünüşü</string>
     <string name="pin_dots_notice_note">Ekranınızı görən hər kəs boş halqaları sayaraq PIN uzunluğunuzu müəyyən edə bilər. Bu, sınanmalı parolaların sayını təxminən 10% azaldır. PIN uzunluğunuzun bilinməsini təhlükəsizlik baxımından məqbul hesab edirsinizsə, bu görünüşdən istifadə edə bilərsiniz.</string>
+    <string name="pin_dots_max_length_notice">Bu görünüş yalnız ən çoxu 12 rəqəmli PIN-lər üçün əlçatandır.</string>
 <string name="archive_vault">Şifrəli seyfi arşivlə</string>
     <string name="archive_vault_summary">Eski kasayı arşive taşır, varsayılan konumda yeni kasa oluşturur</string>
     <string name="archive_vault_confirm">Mevcut kasa arşive taşınacak, varsayılan konumda yeni kasa oluşturulacak. Hiçbir şey silinmez. Kasayı başka cihazda kullanmak için Şifreli kasayı dışa aktar seçeneğini kullanın; bu kopyalar, mevcut kasa yerinde kalır.</string>

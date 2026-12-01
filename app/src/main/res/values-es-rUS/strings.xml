@@ -714,6 +714,7 @@
     <string name="show_pin_dots">Mostrar un punto por cada dígito al ingresar el PIN</string>
     <string name="pin_dots_notice_title">Apariencia alternativa del PIN</string>
     <string name="pin_dots_notice_note">Cualquiera que vea tu pantalla puede contar los círculos vacíos para conocer la longitud de tu PIN. Esto reduce aproximadamente en un 10 % la cantidad de contraseñas que hay que probar. Si consideras aceptable desde el punto de vista de la seguridad que se conozca la longitud de tu PIN, puedes usar esta vista.</string>
+    <string name="pin_dots_max_length_notice">Esta vista solo está disponible para códigos PIN de hasta 12 dígitos.</string>
 <string name="archive_vault">Archivar bóveda cifrada</string>
     <string name="archive_vault_summary">Mueve la bóveda antigua al archivo y crea una nueva</string>
     <string name="archive_vault_confirm">La bóveda actual se moverá al archivo y se creará una nueva en la ubicación predeterminada. No se elimina nada. Para usarla en otro dispositivo, use Exportar bóveda cifrada: copia los archivos y la bóveda actual permanece.</string>

@@ -3,6 +3,7 @@ package org.fossify.gallery.activities
 import android.view.ViewTreeObserver
 import androidx.biometric.BiometricManager
 import org.fossify.commons.dialogs.RadioGroupDialog
+import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
@@ -158,9 +159,10 @@ internal fun SettingsActivity.setupVaultSettings() {
     )
 
     // 4c) Nokta göstergesi: PIN kullanan kasalarda gösterilir; PIN uzunluğu ayar kapalıyken
-    // diske yazılmadığı için uzunluk kontrolü ayar açılırken PIN doğrulaması sırasında yapılır.
+    // diske yazılmadığı için uzun PIN tespit edildiğinde yalnızca süreç içi RAM bayrağı ile gizlenir.
     val pinDotsApplicable = vaultExists &&
-        CryptoManager.getVaultProtectionType(this) == PROTECTION_PIN
+        CryptoManager.getVaultProtectionType(this) == PROTECTION_PIN &&
+        !VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess
     if (!config.showVaultPinDots) {
         // Eski sürümden kalma açıkta duran vault_pin_length kaydı varsa temizle
         config.vaultPinLength = 0
@@ -250,14 +252,20 @@ private fun SettingsActivity.setupShowVaultPinDots() {
             // ayar kapatılırken biyometrik doğrulama da kullanılabilir ve uzunluk diskten silinir.
             requireVaultPassword(allowBiometrics = !enabling, verifyOnly = true) {
                 if (enabling) {
-                    config.showVaultPinDots = true
                     val enteredLen = VaultAuthInputHelper.lastAuthenticatedPinLength
                     if (enteredLen in 1..VAULT_PIN_DOTS_MAX_LENGTH) {
+                        VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
+                        config.showVaultPinDots = true
                         config.vaultPinLength = enteredLen
                         binding.settingsShowVaultPinDots.isChecked = true
                     } else {
                         config.showVaultPinDots = false
                         binding.settingsShowVaultPinDots.isChecked = false
+                        if (enteredLen > VAULT_PIN_DOTS_MAX_LENGTH) {
+                            VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = true
+                            binding.settingsShowVaultPinDotsHolder.beGone()
+                            showPinDotsTooLongNotice()
+                        }
                     }
                 } else {
                     config.showVaultPinDots = false
@@ -292,6 +300,19 @@ private fun SettingsActivity.setupShowVaultPinDots() {
             proceedWithAuth()
         }
     }
+}
+
+private fun SettingsActivity.showPinDotsTooLongNotice() {
+    VaultNoticeDialog(
+        activity = this,
+        title = getString(R.string.pin_dots_notice_title),
+        message = getString(R.string.pin_dots_max_length_notice),
+        positiveText = getString(org.fossify.commons.R.string.ok),
+        cancelable = true,
+        canceledOnTouchOutside = true,
+        alignSingleActionEnd = true,
+        onPositive = {},
+    )
 }
 
 internal fun SettingsActivity.setupShareMetadata() {
@@ -531,7 +552,7 @@ private fun SettingsActivity.promptChangeVaultPassword() {
         }
     ) { _, _, changeSuccess ->
         if (changeSuccess) {
-            updateVaultBiometricSwitch()
+            setupVaultSettings()
             toast(R.string.password_changed_successfully)
             // 3a → 3b akışı unlockedMasterKey'i kullanır. Anahtarı ancak teklif
             // tamamlandıktan (veya Geri ile atlandıktan) sonra RAM'den sil; aksi

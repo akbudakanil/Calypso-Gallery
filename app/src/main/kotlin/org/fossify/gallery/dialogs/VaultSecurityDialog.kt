@@ -38,6 +38,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
+import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
 import org.fossify.gallery.helpers.VaultAuthInputHelper
 import org.fossify.gallery.helpers.VaultLockEmblemHelper
 import org.fossify.gallery.helpers.VaultShutterAnimator
@@ -84,7 +85,7 @@ class VaultSecurityDialog(
     private val binding = DialogVaultSecurityBinding.inflate(activity.layoutInflater)
     private val isSetupMode = isChangePasswordMode || customTargetDir != null ||
         (!CryptoManager.hasExistingVault(activity) && (requiredHash.isEmpty() || showTabIndex == SHOW_ALL_TABS))
-    // While defining a new PIN its length is not known yet, so dots grow until the first entry is saved.
+    // While defining a new PIN its length is not known yet, so setup/change-password uses standard bullets.
     private val inputHelper = VaultAuthInputHelper(
         activity,
         binding,
@@ -521,6 +522,8 @@ class VaultSecurityDialog(
                         // PIN-dot settings need the entered length without promoting a session key.
                         VaultAuthInputHelper.lastAuthenticatedPinLength =
                             if (currentType == PROTECTION_PIN) enteredLength else 0
+                        VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess =
+                            currentType == PROTECTION_PIN && enteredLength > VAULT_PIN_DOTS_MAX_LENGTH
                         markVaultPasswordEntered(activity.config)
                         dialogSucceeded = true
                         completeUnlockSuccess(viaBiometric = false)

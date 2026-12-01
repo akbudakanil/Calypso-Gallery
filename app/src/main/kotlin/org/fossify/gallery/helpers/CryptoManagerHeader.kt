@@ -124,6 +124,8 @@ private fun applyUnlockConfigFromHeader(
     if (parsed.storedProtectionType in listOf(PROTECTION_PATTERN, PROTECTION_PIN, PROTECTION_PASSWORD)) {
         context.config.hiddenProtectionType = parsed.storedProtectionType
     }
+    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess =
+        parsed.storedProtectionType == PROTECTION_PIN && secretLength > VAULT_PIN_DOTS_MAX_LENGTH
     if (context.config.showVaultPinDots &&
         parsed.storedProtectionType == PROTECTION_PIN &&
         secretLength in 1..VAULT_PIN_DOTS_MAX_LENGTH

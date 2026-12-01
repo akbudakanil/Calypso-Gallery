@@ -129,6 +129,8 @@ internal fun CryptoManager.setupOrUpdateCredentialsInternal(
     context.config.hiddenProtectionType = protectionType
     // The dot indicator only makes sense for short PINs; never persist PIN length on disk unless
     // the user has explicitly turned on the per-digit dot setting.
+    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess =
+        protectionType == PROTECTION_PIN && secret.size > VAULT_PIN_DOTS_MAX_LENGTH
     if (protectionType != PROTECTION_PIN || secret.size > VAULT_PIN_DOTS_MAX_LENGTH) {
         context.config.showVaultPinDots = false
     } else if (context.config.showVaultPinDots) {

@@ -395,26 +395,18 @@ class VaultAuthInputHelper(
 
     private fun updatePinDots() {
         onPinChanged?.invoke(currentPin.copyOf(pinLength))
-        // The per-digit slot indicator is opt-in. With the setting off, preserve the original
-        // presentation: one bullet per entered digit, still occupying the box above the keypad.
-        if (!showPinDots) {
+        // Use the fixed-slot capsule only when the setting is enabled and a known PIN length up to
+        // 12 digits is being verified. Setup/change-password mode (fixedPinLength == 0) and any
+        // entry beyond 12 digits always show standard bullets so digits never vanish from view.
+        if (!shouldUsePinCapsule(showPinDots, fixedPinLength, pinLength)) {
             binding.vaultPinDots.beGone()
             binding.vaultPinDotsLegacy.beVisible()
             binding.vaultPinDotsLegacy.text = "•".repeat(pinLength)
             return
         }
         binding.vaultPinDotsLegacy.beGone()
-
-        // Once the PIN passes the dot-indicator limit the whole view goes away, and a PIN of
-        // unknown length (setup mode) keeps growing until it reaches that limit too.
-        val trackedLength = if (fixedPinLength > 0) maxOf(fixedPinLength, pinLength) else pinLength
-        if (!showPinDots || trackedLength > VAULT_PIN_DOTS_MAX_LENGTH) {
-            binding.vaultPinDots.beGone()
-            return
-        }
         binding.vaultPinDots.beVisible()
-        val slotCount = if (fixedPinLength > 0) fixedPinLength else maxOf(pinLength, MIN_PIN_LENGTH)
-        binding.vaultPinDots.setDots(slotCount, pinLength)
+        binding.vaultPinDots.setDots(fixedPinLength, pinLength)
     }
 
     fun setupBiometricButton(enabled: Boolean, onAuthenticated: () -> Unit) {
@@ -677,6 +669,14 @@ class VaultAuthInputHelper(
         /** Ephemeral in-memory PIN length from the last PIN authentication, used only when enabling PIN dots. */
         @Volatile
         var lastAuthenticatedPinLength: Int = 0
+        /**
+         * Process-local RAM-only flag set when the active vault's PIN is observed to exceed
+         * [VAULT_PIN_DOTS_MAX_LENGTH]. Never persisted to disk (see ADR 0008 §4.5) so no length
+         * threshold bit leaks via SharedPreferences or backups; hides the PIN-dot toggle in
+         * Settings for the remainder of the current process.
+         */
+        @Volatile
+        var pinDotsHiddenForLongPinInProcess: Boolean = false
         private const val DISABLED_TEXT_ALPHA = 0x61
         private const val BUTTON_RIPPLE_ALPHA = 0x1F
         private const val PIN_CAPSULE_LIGHT_ALPHA = 230
@@ -687,6 +687,20 @@ class VaultAuthInputHelper(
         private const val INITIAL_PIN_CAPACITY = 16
         private const val MIN_PIN_LENGTH = 4
         private const val MIN_PASSWORD_LENGTH = 4
+
+        /**
+         * Returns true only when the fixed-slot PIN capsule should be shown. Setup and
+         * change-password flows (`fixedPinLength <= 0`) and entries exceeding
+         * [VAULT_PIN_DOTS_MAX_LENGTH] always fall back to standard bullets.
+         */
+        internal fun shouldUsePinCapsule(
+            showPinDots: Boolean,
+            fixedPinLength: Int,
+            pinLength: Int,
+        ): Boolean {
+            if (!showPinDots || fixedPinLength <= 0) return false
+            return maxOf(fixedPinLength, pinLength) <= VAULT_PIN_DOTS_MAX_LENGTH
+        }
 
         /**
          * Styles a biometric trigger button with the encrypted vault's pill appearance:

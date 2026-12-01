@@ -1,7 +1,7 @@
 # ADR 0008 — Per-digit PIN dot indicator: mathematical entropy analysis, metadata trade-offs, and conditional persistence
 
-- **Status:** Accepted — **Opt-in alternative design retained with conditional on-disk persistence (2026-11-22)**
-- **Date:** 2026-11-22
+- **Status:** Accepted — **Opt-in alternative design retained with conditional on-disk persistence (2026-11-22); updated with 12-digit compact capsule, setup bullet fallback, and RAM-only long-PIN hiding + notice dialog (2026-12-01)**
+- **Date:** 2026-11-22 (revised 2026-12-01)
 - **Related:** [ADR 0002](0002-operational-security-hardening.md) (operational security hardening), [ADR 0004](0004-argon2-memory-and-cross-device-kdf.md) (Argon2id brute-force cost), [ADR 0006](0006-strong-biometrics-only.en.md) (strong biometrics and product security posture)
 
 > **Summary Decision.** The optional **"Show a dot for each PIN digit"** (`show_vault_pin_dots`) setting is retained as a legitimate opt-in UX alternative (**default: off**). While rendering fixed empty rings for each digit requires storing the PIN digit count (`vault_pin_length`) in private `SharedPreferences`, a mathematical analysis of the PIN search space shows that knowing the exact length of an $N$-digit PIN reduces total brute-force combinations by only **~10%** ($\approx 0.15$ bits of entropy). However, because knowing the exact length still leaks structural metadata—both visually to shoulder-surfers and forensically to an attacker with access to app data—the PIN length must **never** be persisted on disk when the setting is off. Enabling the setting requires explicit PIN verification (at which point the length is recorded), and disabling it immediately purges `vault_pin_length` from `SharedPreferences`. Furthermore, users should be informed of the visual and metadata implications before enabling the option, and the unlock light-sweep animation is suppressed while the rectangular dot-slot container is active to avoid visual collision.
@@ -13,12 +13,12 @@
 The encrypted vault supports two secret types:
 
 1. **Alphanumeric password** (`PROTECTION_PASSWORD`), and
-2. **Numeric PIN** (`PROTECTION_PIN`, minimum 4 digits, uncapped length; per-digit dot indicator supported up to 14 digits via `VAULT_PIN_DOTS_MAX_LENGTH`).
+2. **Numeric PIN** (`PROTECTION_PIN`, minimum 4 digits, uncapped length; per-digit dot indicator supported up to 12 digits via `VAULT_PIN_DOTS_MAX_LENGTH`, lowered from 14 in the 2026-12-01 revision for compact capsule legibility).
 
 For PIN entry, the application offers two visual presentations:
 
 - **Default presentation (`showVaultPinDots == false`):** No pre-allocated slots are shown. Each key press appends a simple bullet (`•`) in an unframed text area (`vaultPinDotsLegacy`), revealing nothing about the total expected PIN length prior to submission.
-- **Opt-in slot indicator (`showVaultPinDots == true`):** A rounded rectangular card (`VaultPinDotsView`) renders $N$ slots up front—solid circles for entered digits and thin outlined rings for remaining digits.
+- **Opt-in slot indicator (`showVaultPinDots == true`):** A compact fit-content pill capsule (`VaultPinDotsView`, `34dp` tall, adaptive `9.2dp → 8.0dp` dot diameter across 4–12 digits, uniform quiet empty rings) renders $N$ slots up front—solid circles for entered digits and thin outlined rings for remaining digits.
 
 To draw $N$ empty rings before the user starts typing on a locked screen, the UI must know $N$ (`vault_pin_length`) before the `.vault` header is decrypted. Because `.vault` intentionally does not store the PIN length, $N$ must be stored in the app's private `SharedPreferences`.
 
@@ -123,10 +123,29 @@ Because enabling `showVaultPinDots` intentionally trades metadata privacy for vi
 
 When `showVaultPinDots` is enabled on a PIN-protected vault:
 
-- `VaultPinDotsView` renders a bordered rectangular surface (`54dp` height, `16dp` corner radius) that occupies the entire PIN indicator frame.
-- Running the horizontal light sweep (`vault_unlock_sweep`) across this bordered rectangle causes a visual collision where the line passes through a solid card rather than open space.
+- `VaultPinDotsView` renders a bordered fit-content soft pill capsule (`34dp` height, full-pill ends, up to `247.9dp` at 12 digits inside the `258dp` keypad width).
+- Running the horizontal light sweep (`vault_unlock_sweep`) across this bordered capsule causes a visual collision where the line passes through a framed surface rather than open space.
 - Therefore, in both `VaultSecurityDialog` and `VaultLockActivity`, `sweep` is set to `null` inside `VaultShutterAnimator` whenever `currentType == PROTECTION_PIN && config.showVaultPinDots`.
 - All other parts of the shutter unlock animation (shackle lift, emblem glow, staggered per-dot confirmation pulse, and upward panel exit) remain active. When `showVaultPinDots` is turned off (or when an alphanumeric password is used, which has its own dedicated 24dp open corridor above the text field), the horizontal light sweep plays normally.
+
+### 4.5. Handling Long PINs (`> 12` Digits), Setup Mode, and Zero-Disk Eligibility Hiding (2026-12-01 Revision)
+
+Lowering `VAULT_PIN_DOTS_MAX_LENGTH` from `14` to `12` (so even the longest supported capsule retains crisp `8.0dp` dots and generous spacing inside the `258dp` keypad width) exposed two UX/privacy edge cases that are resolved as follows:
+
+1. **Setup & change-password flows always use standard bullets (`•`) + defensive fallback:**
+   - While creating a vault or changing the vault password (`fixedPinLength == 0`), the new PIN length is not known yet. Showing a resizing fixed-slot capsule while typing a new PIN is misleading, and previously caused all dots to disappear completely starting at digit 13 because both `vaultPinDots` and `vaultPinDotsLegacy` were hidden.
+   - `VaultAuthInputHelper.shouldUsePinCapsule(showPinDots, fixedPinLength, pinLength)` now returns `true` **only** when `showPinDots` is enabled, `fixedPinLength > 0`, and `maxOf(fixedPinLength, pinLength) <= VAULT_PIN_DOTS_MAX_LENGTH`.
+   - Whenever it returns `false`—including all setup/change-password flows and any accidental entry past 12 digits—`updatePinDots()` always renders standard bullets (`vaultPinDotsLegacy`), guaranteeing entered digits never vanish from screen.
+   - Changing to a PIN longer than 12 digits automatically sets `config.showVaultPinDots = false` (and purges `vault_pin_length`). If the user later changes back to a `≤ 12`-digit PIN, the setting remains off by default rather than silently re-enabling itself.
+
+2. **Why an on-disk `> 12` / eligibility boolean was explicitly rejected:**
+   - A tempting way to permanently hide **"Show a dot for each PIN digit"** in Settings for users with `> 12`-digit PINs is to persist a single boolean (even under a neutral name such as `vault_pin_dots_eligible`) in `SharedPreferences`.
+   - However, **Calypso Gallery is open source**. Any forensic analyst or attacker with access to app storage can read the source code, immediately see that `vault_pin_dots_eligible == false` means `len(PIN) > 12` (and `true` means `len(PIN) <= 12` whenever updated), and thus extract a 1-bit length bound directly from disk—even though the user left `showVaultPinDots` disabled!
+   - Violating §4.1's **"zero on-disk PIN length footprint when disabled"** invariant solely to hide a Settings row across app restarts is unacceptable.
+
+3. **Chosen mechanism: process-local RAM-only flag + `VaultNoticeDialog` on fresh launch:**
+   - **RAM-only flag (`VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess`, `@Volatile`, never persisted):** Whenever the active vault's PIN length is observed in memory—during vault creation/password change (`CryptoManagerCredentials`), vault unlock (`CryptoManagerHeader`), or PIN verification (`VaultSecurityDialog`)—the flag is set to `protectionType == PROTECTION_PIN && length > VAULT_PIN_DOTS_MAX_LENGTH` (and reset to `false` on vault location switch or header adoption in `CryptoManagerVaultRoot`). While `true` in the current process, `SettingsActivityVault` hides the **"Show a dot for each PIN digit"** row completely with **zero disk trace**.
+   - **Fresh-launch `VaultNoticeDialog` fallback (`R.string.pin_dots_max_length_notice`):** Because the flag lives strictly in RAM, restarting the app process resets it to `false`, so a user with a `> 12`-digit PIN who navigates straight to Settings before unlocking will still see the toggle row once. If they tap it and authenticate with their `> 12`-digit PIN, instead of silently bouncing the switch back off (or showing an easily truncated system `Toast`), the app sets `pinDotsHiddenForLongPinInProcess = true`, hides the row for the rest of the process, and presents a calm, single-button themed `VaultNoticeDialog` (*"This view is only available for PINs up to 12 digits."*).
 
 ---
 
@@ -137,6 +156,8 @@ When `showVaultPinDots` is enabled on a PIN-protected vault:
 | **Option A: Complete Removal** | Remove `showVaultPinDots`, `vaultPinLength`, and `VaultPinDotsView` entirely; always show growing `•` bullets. | **Deferred.** Eliminates all length metadata leakage and UI complexity, and remains a valid future hardening step if product policy tightens. |
 | **Option B: Conditional Persistence + Sweep Fix + User Notice (Chosen)** | Keep the feature opt-in (default off), store `vault_pin_length` on disk **only** while enabled, purge it immediately when disabled, suppress the overlapping sweep line when active, and inform the user of the metadata trade-off before enabling. | **Accepted.** Preserves the UX option (justified by the ~10% mathematical search-space bound) while eliminating silent on-disk leakage for default users. |
 | **Option C: Always Persist `vault_pin_length` (Previous Behaviour)** | Write `vault_pin_length` to `SharedPreferences` on every PIN setup/change even when `showVaultPinDots` is off. | **Rejected.** Leaks PIN length metadata on disk for all PIN users without their consent or knowledge. |
+| **Option D: Persist a Neutral On-Disk Eligibility Boolean** | Store a 1-bit `vault_pin_dots_eligible` flag in `SharedPreferences` so the Settings row stays hidden across process restarts for `> 12`-digit PINs. | **Rejected.** Because the source code is public, an attacker inspecting app preferences can still infer whether `len(PIN) > 12` even when the feature is disabled, breaking the zero-on-disk-footprint invariant (§4.1, §4.5). |
+| **Option E: Process-Local RAM Flag + `VaultNoticeDialog` Fallback (Chosen for `> 12` UX)** | Track long-PIN ineligibility strictly in RAM (`pinDotsHiddenForLongPinInProcess`) during the process lifetime and show a themed single-button `VaultNoticeDialog` (`pin_dots_max_length_notice`) if triggered on a fresh launch before unlock. | **Accepted.** Preserves strict zero-disk metadata leakage while preventing silent toggle bounce-back and avoiding truncated system toasts (§4.5). |
 
 **Rationale for deferring Option A.** Complete removal would pre-empt a risk assessment that belongs to the user. A governing design principle of this fork is that security policy is chosen by the user rather than imposed silently by the implementation: a control that trades some protection for usability may remain available when it is opt-in and default-off (§4.1), introduced with informed consent that states both the visual and the on-disk consequences (§4.3), bounded by `VAULT_PIN_DOTS_MAX_LENGTH`, and immediately reversible with the derived metadata purged on disable (§4.1). With those safeguards in place, eliminating the option would withdraw a preference-driven choice from users who deliberately accept the documented trade-off, without reducing the exposure of users who never enable it. Option A is therefore deferred rather than rejected, subject to the revision triggers in §6.
 
