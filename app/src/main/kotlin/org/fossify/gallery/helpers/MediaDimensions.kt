@@ -7,9 +7,8 @@ import androidx.exifinterface.media.ExifInterface
 import org.fossify.commons.extensions.isGif
 import org.fossify.commons.extensions.isVideoFast
 import org.fossify.gallery.helpers.media.IsolatedDecoderClient
+import org.fossify.gallery.helpers.vault.VaultRandomAccessChannelReader
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
 
 /**
  * Reads the dimensions of media files.
@@ -215,68 +214,19 @@ object MediaDimensions {
 }
 
 /**
- * Gives [MediaMetadataRetriever] random access to the decrypted content of an encrypted file.
+ * Gives [MediaMetadataRetriever] random access to the decrypted content of an encrypted file
+ * while obeying vault lock invalidation.
  */
-@Suppress("TooGenericExceptionCaught", "SwallowedException")
-internal class EncryptedVideoDataSource(private val file: File) : MediaDataSource() {
-    private var stream: InputStream? = null
-    private var streamPosition = 0L
-    private var size = 0L
+internal class EncryptedVideoDataSource(file: File) : MediaDataSource() {
+    private val reader = VaultRandomAccessChannelReader(file)
 
-    init {
-        size = try {
-            CryptoManager.readMetadata(file)?.originalSize ?: 0L
-        } catch (e: Exception) {
-            0L
-        }
-    }
-
-    @Suppress("NestedBlockDepth")
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-        if (size <= 0) {
-            return 0
-        }
-
-        var currentStream = stream
-        if (currentStream == null || position < streamPosition) {
-            currentStream = CryptoManager.openDecryptedContentStream(file, position) ?: return -1
-            stream = currentStream
-            streamPosition = position
-        } else if (position > streamPosition) {
-            var toSkip = position - streamPosition
-            while (toSkip > 0) {
-                val skipped = currentStream.skip(toSkip)
-                if (skipped <= 0) {
-                    if (currentStream.read() == -1) {
-                        break
-                    }
-                    toSkip--
-                } else {
-                    toSkip -= skipped
-                }
-            }
-            streamPosition = position
-        }
-
-        return try {
-            val bytesRead = currentStream.read(buffer, offset, size)
-            if (bytesRead > 0) {
-                streamPosition += bytesRead
-            }
-            bytesRead
-        } catch (e: IOException) {
-            -1
-        }
+        return reader.readAt(position, buffer, offset, size)
     }
 
-    override fun getSize(): Long = size
+    override fun getSize(): Long = reader.size
 
     override fun close() {
-        try {
-            stream?.close()
-        } catch (ignored: Exception) {
-        }
-        stream = null
-        streamPosition = 0
+        reader.close()
     }
 }
