@@ -21,6 +21,14 @@
 - **Documented Residual Risk (`ikm` Playback Window):** While an encrypted vault video is actively open/playing (while the vault is unlocked), Tink's `com.google.crypto.tink.subtle.AesGcmHkdfStreaming` holds a copy of that single file's 32-byte `DEK` in an internal `byte[] ikm` field on the ART JVM heap and does not `fill(0)` it on `close()`. Reusing a single session-bound `SeekableByteChannel` in [EncryptedMediaDataSource.kt](app/src/main/kotlin/org/fossify/gallery/helpers/EncryptedMediaDataSource.kt) already avoids spawning dozens of extra `ikm` copies during seeks, and [VaultPlaybackSessionRegistry.kt](app/src/main/kotlin/org/fossify/gallery/helpers/vault/VaultPlaybackSessionRegistry.kt) immediately closes the channel on vault lock; however, ART Moving GC / `init_on_free=0` kernels can still retain stale heap copies until overwritten.
 - **Future Rationale (If Reopened):** Moving `AES256_GCM_HKDF` 256 KiB segment seeking and decryption into `rust/calypso-argon2/` (`ZeroizeOnDrop` native memory) would eliminate even the single-file `DEK` (`ikm`) from the ART heap and prevent any JVM GC relocation copies, at the cost of re-implementing Tink's streaming state machine in Rust and maintaining strict byte-for-byte parity with `tools/calypso-cli/` and `tink-android`.
 
+### [ ] Evaluate optional bounded, zeroizable RAM cache for decrypted vault grid thumbnails
+
+- **Status (Deferred / 0 RAM Cache Preserved):** Encrypted vault thumbnail requests continue to enforce `skipMemoryCache(true)` and `DiskCacheStrategy.NONE` per [ADR 0002](docs/adr/0002-operational-security-hardening.md) §4 and [ADR 0011](docs/adr/0011-thermal-and-cpu-performance-optimization.md) Phase 2 (single-pass header decryption + `FLAG_SKIP_EXIF` only).
+- **Tradeoff & Security Constraints (If Reopened):** Fast back-and-forth scrolling in large encrypted albums re-decrypts embedded thumbnails (~320px JPEG inside the header) on every bind. A future bounded LRU cache (e.g., 20–30 MiB cap) could reduce repeated header decryptions, **only if**:
+  - Cache lives strictly in-memory for decrypted display thumbnails while unlocked (zero disk writes).
+  - Every evicted, cleared, or trimmed `Bitmap` is explicitly wiped (`eraseColor(0)` / pixel overwrite) and recycled immediately upon eviction, vault lock, background/screen-off, or process `onTrimMemory`.
+  - Session epoch binding prevents stale cache hits across lock/unlock transitions.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
