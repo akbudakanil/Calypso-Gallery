@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val CONNECT_TIMEOUT_MS = 5_000L
 private const val REQUEST_TIMEOUT_MS = 20_000L
-private const val GIF_REQUEST_TIMEOUT_MS = 5_000L
+private const val GIF_REQUEST_TIMEOUT_MS = 12_000L
 private const val BACKGROUND_UNBIND_DELAY_MS = 15_000L
 private const val DECODE_POOL_THREADS = 4
 private const val MAINTENANCE_POOL_THREADS = 2
@@ -213,8 +213,14 @@ internal object IsolatedServiceBridge {
             val genBefore = connectionGen.get()
             val decoder = ensureConnected(context) ?: return null
             if (cancelFlag?.get() == true) return null
+            val started = AtomicBoolean(false)
             val task = PrioritizedCallableTask(priority, taskSeq.getAndIncrement()) {
-                if (cancelFlag?.get() == true) null else block(decoder)
+                if (cancelFlag?.get() == true) {
+                    null
+                } else {
+                    started.set(true)
+                    block(decoder)
+                }
             }
             executor.execute(task)
             var outcome: T? = null
@@ -223,8 +229,10 @@ internal object IsolatedServiceBridge {
                 outcome = task.get(timeoutMs, TimeUnit.MILLISECONDS)
             } catch (_: TimeoutException) {
                 task.cancel(true)
-                quarantine.recordFailure(quarantineKey)
-                resetConnection(context)
+                if (started.get()) {
+                    if (quarantineKey.isNotEmpty()) quarantine.recordFailure(quarantineKey)
+                    resetConnection(context)
+                }
             } catch (err: ExecutionException) {
                 shouldRetry = handleWatchdogExecutionError(
                     err = err,
@@ -235,6 +243,7 @@ internal object IsolatedServiceBridge {
                     allowRetry = allowRetry,
                 )
             } catch (_: InterruptedException) {
+                task.cancel(true)
                 Thread.currentThread().interrupt()
             }
             if (shouldRetry && cancelFlag?.get() != true) {

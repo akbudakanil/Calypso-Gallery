@@ -53,6 +53,11 @@ internal object IsolatedFdStreamingCodecs {
         }
     }
 
+    private fun isTrustedPublicWebpCache(format: IsolatedMediaFormat, flags: Int): Boolean {
+        return format == IsolatedMediaFormat.WEBP &&
+            (flags and IsolatedDecodeRequest.FLAG_TRUSTED_PUBLIC_CACHE) != 0
+    }
+
     fun tryDecodeStaticFromSeekablePfd(request: IsolatedDecodeRequest): IsolatedDecodeResult? {
         if (request.sharedInputHandle != null || request.inputPfd == null) return null
         if (request.inputLength > IsolatedFormatSniffer.MAX_STREAMING_INPUT_BYTES) {
@@ -64,6 +69,7 @@ internal object IsolatedFdStreamingCodecs {
             val format = IsolatedFormatSniffer.sniffFormat(header, request.nameHint)
             when {
                 !isFormatAllowed(format, request.flags) -> IsolatedDecodeResult(IsolatedDecodeResult.STATUS_UNSUPPORTED)
+                isTrustedPublicWebpCache(format, request.flags) -> decodeTrustedCachePfd(pfd, format, request)
                 format in FD_STREAMABLE_FORMATS -> decodeVerifiedPfd(pfd, format, request)
                 request.inputLength > IsolatedFormatSniffer.MAX_IN_MEMORY_INPUT_BYTES ->
                     IsolatedDecodeResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
@@ -72,6 +78,32 @@ internal object IsolatedFdStreamingCodecs {
         } catch (_: Throwable) {
             IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         }
+    }
+
+    private fun decodeTrustedCachePfd(
+        pfd: ParcelFileDescriptor,
+        format: IsolatedMediaFormat,
+        request: IsolatedDecodeRequest,
+    ): IsolatedDecodeResult {
+        val dims = PfdStreamHelpers.probePlatformBoundsFromPfd(pfd)
+            ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        val target = PfdStreamHelpers.resolveStreamingTargetSize(
+            srcW = dims.first,
+            srcH = dims.second,
+            exifOrientation = ExifInterface.ORIENTATION_NORMAL,
+            request = request,
+        ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
+
+        val decoded = PfdStreamHelpers.decodeBitmapFromPfd(pfd, format, dims, target, request.flags, exif = null)
+            ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        return PfdStreamHelpers.finalizeAndPack(
+            decoded = decoded,
+            srcDims = dims,
+            rotationDegrees = 0,
+            effectiveOrientation = ExifInterface.ORIENTATION_NORMAL,
+            finalTarget = target,
+            flags = request.flags,
+        )
     }
 
     fun probeBoundsFromPfd(request: IsolatedDecodeRequest): IsolatedBoundsResult {

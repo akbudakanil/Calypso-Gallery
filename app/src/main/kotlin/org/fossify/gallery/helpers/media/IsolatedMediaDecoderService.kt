@@ -7,13 +7,15 @@ import android.os.IBinder
 import java.util.concurrent.Semaphore
 
 private const val MIN_CONCURRENT_HEAVY_DECODES = 2
-private const val MAX_CONCURRENT_HEAVY_DECODES = 3
-private const val HEAVY_DECODE_MIN_BYTES = 1_000_000L
+private const val MAX_CONCURRENT_HEAVY_DECODES = 2
+private const val HEAVY_DECODE_MIN_BYTES = 500_000L
 
 /**
  * Runs in `android:isolatedProcess="true"` with no filesystem, network, or main-process memory access.
  */
 open class IsolatedMediaDecoderService : Service() {
+    protected open val allowTrustedCacheFastPath: Boolean = true
+
     private val heavyDecodeSemaphore = Semaphore(
         Runtime.getRuntime().availableProcessors().coerceIn(
             MIN_CONCURRENT_HEAVY_DECODES,
@@ -41,7 +43,14 @@ open class IsolatedMediaDecoderService : Service() {
                 heavyDecodeSemaphore.acquire()
             }
             return try {
-                req.use { IsolatedMediaDecoders.decodeStatic(it) }
+                val effectiveReq = if (!allowTrustedCacheFastPath &&
+                    (req.flags and IsolatedDecodeRequest.FLAG_TRUSTED_PUBLIC_CACHE) != 0
+                ) {
+                    req.copy(flags = req.flags and IsolatedDecodeRequest.FLAG_TRUSTED_PUBLIC_CACHE.inv())
+                } else {
+                    req
+                }
+                req.use { IsolatedMediaDecoders.decodeStatic(effectiveReq) }
             } finally {
                 if (isHeavy) {
                     heavyDecodeSemaphore.release()
@@ -118,6 +127,18 @@ open class IsolatedMediaDecoderService : Service() {
 
     override fun onBind(intent: Intent?): IBinder = binder
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            IsolatedRegionDecoderStore.closeAll()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        IsolatedRegionDecoderStore.closeAll()
+    }
+
     override fun onDestroy() {
         IsolatedRegionDecoderStore.closeAll()
         IsolatedGifSessionStore.closeAll()
@@ -128,4 +149,6 @@ open class IsolatedMediaDecoderService : Service() {
 /**
  * Dedicated isolated decoder process for decrypted Vault media; unbound immediately on vault lock.
  */
-class VaultIsolatedMediaDecoderService : IsolatedMediaDecoderService()
+class VaultIsolatedMediaDecoderService : IsolatedMediaDecoderService() {
+    override val allowTrustedCacheFastPath: Boolean = false
+}

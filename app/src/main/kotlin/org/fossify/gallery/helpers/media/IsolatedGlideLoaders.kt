@@ -31,6 +31,16 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val THUMB_PREVIEW_LIMIT = 600
+private const val GLIDE_DISK_CACHE_DIR = "image_manager_disk_cache"
+
+internal fun isAppOwnedGlideDiskCacheFile(context: Context, file: File): Boolean {
+    if (CryptoManager.isEncryptedFile(file.name)) return false
+    return runCatching {
+        val cacheDir = File(context.cacheDir, GLIDE_DISK_CACHE_DIR).canonicalFile
+        val candidate = file.canonicalFile
+        candidate.parentFile == cacheDir && candidate.isFile
+    }.getOrDefault(false)
+}
 
 object IsolatedGlideOptions {
     val SCALE_CENTER_CROP: Option<Boolean> =
@@ -177,7 +187,11 @@ class IsolatedFileModelLoader(
     ): ModelLoader.LoadData<IsolatedBitmapPacket> {
         val targetW = normalizeDim(width)
         val targetH = normalizeDim(height)
-        val flags = buildFlags(context, targetW, targetH, options)
+        var flags = buildFlags(context, targetW, targetH, options)
+        if (isAppOwnedGlideDiskCacheFile(context, model)) {
+            flags = (flags and IsolatedDecodeRequest.FLAG_APPLY_EXIF_ORIENTATION.inv()) or
+                IsolatedDecodeRequest.FLAG_TRUSTED_PUBLIC_CACHE
+        }
         val preferThumb = options.get(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL) == true
         val preferFull = options.get(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT) == true
         val stamp = model.lastModified()

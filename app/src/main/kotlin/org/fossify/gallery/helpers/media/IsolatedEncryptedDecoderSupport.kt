@@ -25,6 +25,17 @@ internal object VaultDecoderLifecycle {
     }
 }
 
+internal fun shouldPrefetchEmbeddedThumb(
+    preferEmbeddedThumbnail: Boolean,
+    preferFullContent: Boolean,
+    maxWidth: Int,
+    maxHeight: Int,
+): Boolean {
+    if (preferFullContent) return false
+    val isThumbSize = maxWidth in 1..THUMB_EMBEDDED_THRESHOLD && maxHeight in 1..THUMB_EMBEDDED_THRESHOLD
+    return preferEmbeddedThumbnail || isThumbSize
+}
+
 internal fun shouldTryEmbeddedThumb(
     isVideo: Boolean,
     preferEmbeddedThumbnail: Boolean,
@@ -32,10 +43,14 @@ internal fun shouldTryEmbeddedThumb(
     maxWidth: Int,
     maxHeight: Int,
 ): Boolean {
-    if (isVideo) return true
     if (preferFullContent) return false
-    val isThumbSize = maxWidth in 1..THUMB_EMBEDDED_THRESHOLD && maxHeight in 1..THUMB_EMBEDDED_THRESHOLD
-    return preferEmbeddedThumbnail || isThumbSize
+    if (isVideo) return true
+    return shouldPrefetchEmbeddedThumb(
+        preferEmbeddedThumbnail = preferEmbeddedThumbnail,
+        preferFullContent = false,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+    )
 }
 
 @Suppress("LongParameterList")
@@ -56,7 +71,7 @@ internal fun decodeEncryptedEmbeddedThumbResult(
             bytes = thumbBytes,
             maxWidth = maxWidth,
             maxHeight = maxHeight,
-            flags = flags,
+            flags = (flags and IsolatedDecodeRequest.FLAG_CENTER_CROP) or IsolatedDecodeRequest.FLAG_SKIP_EXIF,
             nameHint = "thumb.jpg",
             quarantineKey = quarantineKey,
             channel = IsolatedDecoderChannel.VAULT,

@@ -232,8 +232,14 @@ internal object IsolatedDecodeRequestClient {
         val key = "enc:${file.absolutePath}:${file.lastModified()}"
         if (IsolatedDecoderClient.quarantine.isQuarantined(key)) return null
 
+        val prefetchThumb = shouldPrefetchEmbeddedThumb(
+            preferEmbeddedThumbnail = preferEmbeddedThumbnail,
+            preferFullContent = preferFullContent,
+            maxWidth = maxWidth,
+            maxHeight = maxHeight,
+        )
         val meta = runCatching {
-            CryptoManager.readMetadata(file, includeThumbnail = false)
+            CryptoManager.readMetadata(file, includeThumbnail = prefetchThumb)
         }.getOrNull() ?: return null
         val isVideo = meta.mediaType == TYPE_VIDEOS
         val tryEmbedded = shouldTryEmbeddedThumb(
@@ -243,23 +249,22 @@ internal object IsolatedDecodeRequestClient {
             maxWidth = maxWidth,
             maxHeight = maxHeight,
         )
-        val embedded = if (tryEmbedded) {
-            val thumbBytes = runCatching {
-                CryptoManager.readMetadata(file, includeThumbnail = true)?.thumbnailBytes
-            }.getOrNull()
-            decodeEncryptedEmbeddedThumbResult(
-                context = ctx,
-                thumbBytes = thumbBytes,
-                maxWidth = maxWidth,
-                maxHeight = maxHeight,
-                flags = flags and IsolatedDecodeRequest.FLAG_CENTER_CROP,
-                quarantineKey = "$key:thumb",
-                priority = priority,
-                cancelFlag = cancelFlag,
-            )
-        } else {
-            null
-        }
+        val thumbBytes = resolveEncryptedThumbnailBytes(
+            file = file,
+            prefetchedThumbBytes = meta.thumbnailBytes,
+            tryEmbedded = tryEmbedded,
+            prefetchThumb = prefetchThumb,
+        )
+        val embedded = decodeEncryptedEmbeddedThumbResult(
+            context = ctx,
+            thumbBytes = thumbBytes,
+            maxWidth = maxWidth,
+            maxHeight = maxHeight,
+            flags = flags and IsolatedDecodeRequest.FLAG_CENTER_CROP,
+            quarantineKey = "$key:thumb",
+            priority = priority,
+            cancelFlag = cancelFlag,
+        )
         return when {
             embedded != null -> EncryptedPacketOutcome.Result(embedded)
             isVideo -> extractEncryptedVideoFrame(file, maxWidth, maxHeight)?.let {
@@ -279,6 +284,22 @@ internal object IsolatedDecodeRequestClient {
             )?.let { EncryptedPacketOutcome.Result(it) }
         }
     }
+}
+
+private fun resolveEncryptedThumbnailBytes(
+    file: File,
+    prefetchedThumbBytes: ByteArray?,
+    tryEmbedded: Boolean,
+    prefetchThumb: Boolean,
+): ByteArray? {
+    if (!tryEmbedded) {
+        prefetchedThumbBytes?.fill(0)
+        return null
+    }
+    if (prefetchThumb) return prefetchedThumbBytes
+    return runCatching {
+        CryptoManager.readMetadata(file, includeThumbnail = true)?.thumbnailBytes
+    }.getOrNull()
 }
 
 @Suppress("LongParameterList")

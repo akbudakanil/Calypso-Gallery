@@ -12,7 +12,7 @@ import android.system.OsConstants
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicLong
 
-private const val MAX_REGION_SESSIONS = 4
+private const val MAX_REGION_SESSIONS = 2
 private const val SESSION_CAPACITY = 8
 private const val SESSION_LOAD_FACTOR = 0.75f
 

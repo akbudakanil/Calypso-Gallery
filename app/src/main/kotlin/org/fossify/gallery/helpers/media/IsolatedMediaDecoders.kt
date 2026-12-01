@@ -100,7 +100,8 @@ private fun decodeAllowedStaticBytes(
     format: IsolatedMediaFormat,
     request: IsolatedDecodeRequest,
 ): IsolatedDecodeResult {
-    val exif = parseExifOnce(bytes, format)
+    val skipExif = (request.flags and IsolatedDecodeRequest.FLAG_SKIP_EXIF) != 0
+    val exif = if (skipExif) null else parseExifOnce(bytes, format)
     val exifOrientation = readExifOrientation(exif)
     val rotationDegrees = orientationToDegrees(exifOrientation)
 

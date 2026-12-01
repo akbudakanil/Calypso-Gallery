@@ -41,6 +41,8 @@ data class IsolatedDecodeRequest(
         const val FLAG_CENTER_CROP = 8
         const val FLAG_ALLOW_SVG = 16
         const val FLAG_INCLUDE_GAINMAP = 32
+        const val FLAG_TRUSTED_PUBLIC_CACHE = 64
+        const val FLAG_SKIP_EXIF = 128
 
         @JvmField
         val CREATOR: Parcelable.Creator<IsolatedDecodeRequest> =

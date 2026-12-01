@@ -1,9 +1,15 @@
 package org.fossify.gallery
 
+import android.content.Context
+import android.content.ContextWrapper
+import org.fossify.gallery.helpers.media.isAppOwnedGlideDiskCacheFile
+import org.fossify.gallery.helpers.media.shouldPrefetchEmbeddedThumb
+import org.fossify.gallery.helpers.media.shouldTryEmbeddedThumb
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class IsolatedMediaDecodingPolicyTest {
 
@@ -425,5 +431,139 @@ class IsolatedMediaDecodingPolicyTest {
                 ".diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)",
             ),
         )
+    }
+
+    @Test
+    fun trustedPublicCacheFastPathIsScopedToGlideDiskCacheAndDisabledForVault() {
+        val tempRoot = Files.createTempDirectory("glide-cache-scope-test").toFile()
+        try {
+            val cacheRoot = File(tempRoot, "cache").apply { mkdirs() }
+            val glideCacheDir = File(cacheRoot, "image_manager_disk_cache").apply { mkdirs() }
+            val fakeCtx: Context = object : ContextWrapper(null) {
+                override fun getCacheDir(): File = cacheRoot
+            }
+
+            val validCacheEntry = File(glideCacheDir, "thumb_abc.0").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val nestedCacheEntry = File(File(glideCacheDir, "nested").apply { mkdirs() }, "x.0")
+                .apply { writeBytes(byteArrayOf(1)) }
+            val siblingFile = File(cacheRoot, "outside.webp").apply { writeBytes(byteArrayOf(1)) }
+            val traversalFile = File(glideCacheDir, "../outside.webp")
+            val encryptedNamedInCache = File(glideCacheDir, "secret.bin").apply { writeBytes(byteArrayOf(1)) }
+
+            assertTrue(isAppOwnedGlideDiskCacheFile(fakeCtx, validCacheEntry))
+            assertFalse(isAppOwnedGlideDiskCacheFile(fakeCtx, nestedCacheEntry))
+            assertFalse(isAppOwnedGlideDiskCacheFile(fakeCtx, siblingFile))
+            assertFalse(isAppOwnedGlideDiskCacheFile(fakeCtx, traversalFile))
+            assertFalse(isAppOwnedGlideDiskCacheFile(fakeCtx, encryptedNamedInCache))
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+
+        val glideLoadersText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedGlideLoaders.kt",
+        ).readText()
+        val stringLoaderBlock = glideLoadersText.substringAfter("class IsolatedStringModelLoader")
+            .substringBefore("class IsolatedFileModelLoader")
+        val uriLoaderBlock = glideLoadersText.substringAfter("class IsolatedUriModelLoader")
+            .substringBefore("private class IsolatedPacketFetcher")
+        assertFalse(stringLoaderBlock.contains("FLAG_TRUSTED_PUBLIC_CACHE"))
+        assertFalse(uriLoaderBlock.contains("FLAG_TRUSTED_PUBLIC_CACHE"))
+
+        val serviceText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoderService.kt",
+        ).readText()
+        val vaultServiceBlock = serviceText.substringAfter("class VaultIsolatedMediaDecoderService")
+        assertTrue(vaultServiceBlock.contains("override val allowTrustedCacheFastPath: Boolean = false"))
+    }
+
+    @Test
+    fun isolatedBridgeAndServiceHardenWatchdogAndMemoryPressure() {
+        val bridgeText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedServiceBridge.kt",
+        ).readText()
+        assertTrue(bridgeText.contains("GIF_REQUEST_TIMEOUT_MS = 12_000L"))
+        assertTrue(bridgeText.contains("if (started.get())"))
+        val interruptedBlock = bridgeText.substringAfter("catch (_: InterruptedException)")
+            .substringBefore("if (shouldRetry")
+        assertTrue(interruptedBlock.contains("task.cancel(true)"))
+
+        val serviceText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoderService.kt",
+        ).readText()
+        assertTrue(serviceText.contains("MAX_CONCURRENT_HEAVY_DECODES = 2"))
+        assertTrue(serviceText.contains("override fun onTrimMemory"))
+        assertTrue(serviceText.contains("override fun onLowMemory"))
+    }
+
+    @Test
+    fun encryptedVideoFullscreenPreviewPrefersFullFrameWhileGridUsesEmbeddedThumb() {
+        assertFalse(
+            shouldTryEmbeddedThumb(
+                isVideo = true,
+                preferEmbeddedThumbnail = false,
+                preferFullContent = true,
+                maxWidth = 1080,
+                maxHeight = 2400,
+            ),
+        )
+        assertTrue(
+            shouldTryEmbeddedThumb(
+                isVideo = true,
+                preferEmbeddedThumbnail = true,
+                preferFullContent = false,
+                maxWidth = 320,
+                maxHeight = 320,
+            ),
+        )
+    }
+
+    @Test
+    fun singlePassVaultMetadataAndSkipExifForEmbeddedThumbs() {
+        assertTrue(
+            shouldPrefetchEmbeddedThumb(
+                preferEmbeddedThumbnail = true,
+                preferFullContent = false,
+                maxWidth = 320,
+                maxHeight = 320,
+            ),
+        )
+        assertTrue(
+            shouldPrefetchEmbeddedThumb(
+                preferEmbeddedThumbnail = false,
+                preferFullContent = false,
+                maxWidth = 360,
+                maxHeight = 360,
+            ),
+        )
+        assertFalse(
+            shouldPrefetchEmbeddedThumb(
+                preferEmbeddedThumbnail = false,
+                preferFullContent = true,
+                maxWidth = 360,
+                maxHeight = 360,
+            ),
+        )
+        assertFalse(
+            shouldPrefetchEmbeddedThumb(
+                preferEmbeddedThumbnail = false,
+                preferFullContent = false,
+                maxWidth = 1080,
+                maxHeight = 2400,
+            ),
+        )
+
+        val clientText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedDecoderClient.kt",
+        ).readText()
+        val encryptedSupportText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedEncryptedDecoderSupport.kt",
+        ).readText()
+        val decodersText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoders.kt",
+        ).readText()
+
+        assertTrue(clientText.contains("CryptoManager.readMetadata(file, includeThumbnail = prefetchThumb)"))
+        assertTrue(encryptedSupportText.contains("IsolatedDecodeRequest.FLAG_SKIP_EXIF"))
+        assertTrue(decodersText.contains("IsolatedDecodeRequest.FLAG_SKIP_EXIF"))
     }
 }
