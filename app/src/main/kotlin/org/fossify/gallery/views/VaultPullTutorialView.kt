@@ -286,20 +286,26 @@ class VaultPullTutorialView @JvmOverloads constructor(
                 }
             }
 
-            // Phase 2: Ringless soft radial aura blooms AFTER the top slit has closed (0.39..0.74)
-            val auraProgress = when {
-                progress < 0.39f -> 0f
-                progress < 0.52f -> easeOutInterpolator.getInterpolation(((progress - 0.39f) / 0.13f).coerceIn(0f, 1f))
+            // Phase 2 & 3 (Refined Shackle Pop): translucent surface disc descends with the closed
+            // lock while the lock silently warms to 30%; at armed (0.42..0.74) the shackle pops
+            // open, the disc rim shifts from border to glow, and the backlit aura blooms together.
+            val armedProgress = when {
+                progress < TUTORIAL_ARM_START -> 0f
+                progress < TUTORIAL_ARM_END -> easeOutInterpolator.getInterpolation(
+                    ((progress - TUTORIAL_ARM_START) / TUTORIAL_ARM_SPAN).coerceIn(0f, 1f),
+                )
                 progress < 0.74f -> 1f
                 else -> 1f - ((progress - 0.74f) / 0.11f).coerceIn(0f, 1f)
             }
-            if (auraProgress > 0.005f) {
-                val discR = dp(15f * (0.86f + 0.14f * auraProgress))
-                val auraR = dp(28f * (0.76f + 0.24f * auraProgress)).coerceAtLeast(1f)
+            val discScale = TUTORIAL_DISC_MIN_SCALE + TUTORIAL_DISC_SCALE_SPAN * armedProgress
+            val discR = dp(TUTORIAL_DISC_RADIUS_DP * discScale)
+            if (armedProgress > 0.005f) {
+                val auraScale = TUTORIAL_AURA_MIN_SCALE + TUTORIAL_AURA_SCALE_SPAN * armedProgress
+                val auraR = dp(TUTORIAL_AURA_RADIUS_DP * auraScale).coerceAtLeast(1f)
                 val auraColor = VaultPullTonePalette.blendRgb(
                     tonePalette.mutedColor,
                     tonePalette.glowColor,
-                    0.55f + 0.45f * auraProgress,
+                    0.55f + 0.45f * armedProgress,
                 )
                 val innerStop = ((discR * 0.72f) / auraR).coerceIn(0.15f, 0.55f)
                 val midStop = (innerStop + (1f - innerStop) * 0.48f).coerceIn(innerStop + 0.05f, 0.88f)
@@ -308,9 +314,9 @@ class VaultPullTutorialView @JvmOverloads constructor(
                     lockY,
                     auraR,
                     intArrayOf(
-                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraPeakAlpha * auraProgress),
-                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraPeakAlpha * auraProgress),
-                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraMidAlpha * auraProgress),
+                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraPeakAlpha * armedProgress),
+                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraPeakAlpha * armedProgress),
+                        VaultPullTonePalette.withAlpha(auraColor, tonePalette.auraMidAlpha * armedProgress),
                         Color.TRANSPARENT,
                     ),
                     floatArrayOf(0f, innerStop, midStop, 1f),
@@ -318,25 +324,39 @@ class VaultPullTutorialView @JvmOverloads constructor(
                 )
                 canvas.drawCircle(centerX, lockY, auraR, shaderPaint)
                 shaderPaint.shader = null
+            }
 
-                fillPaint.color = VaultPullTonePalette.withAlpha(tonePalette.surfaceColor, 0.96f * auraProgress)
+            if (lockAlpha > TUTORIAL_MIN_DISC_ALPHA) {
+                val discFillAlpha = (TUTORIAL_DISC_BASE_ALPHA + TUTORIAL_DISC_ARMED_GAIN * armedProgress) * lockAlpha
+                fillPaint.color = VaultPullTonePalette.withAlpha(tonePalette.surfaceColor, discFillAlpha)
                 canvas.drawCircle(centerX, lockY, discR, fillPaint)
-                strokePaint.strokeWidth = dp(0.9f)
-                strokePaint.color = VaultPullTonePalette.withAlpha(tonePalette.glowColor, tonePalette.rimAlpha * auraProgress)
+
+                val armedRim = tonePalette.rimAlpha * TUTORIAL_RIM_ARMED_MULT
+                val rimAlpha = (TUTORIAL_RIM_QUIET_ALPHA * (1f - armedProgress) + armedRim * armedProgress) * lockAlpha
+                val rimColor = VaultPullTonePalette.blendRgb(
+                    tonePalette.borderColor,
+                    tonePalette.glowColor,
+                    armedProgress,
+                )
+                strokePaint.strokeWidth = dp(TUTORIAL_RIM_BASE_STROKE_DP + TUTORIAL_RIM_STROKE_GAIN_DP * armedProgress)
+                strokePaint.color = VaultPullTonePalette.withAlpha(rimColor, rimAlpha)
                 canvas.drawCircle(centerX, lockY, discR, strokePaint)
             }
 
-            // Constant-hue tonal shift: muted primary while dropping -> vivid primary when armed
-            val toneProgress = easeOutInterpolator.getInterpolation(
-                ((progress - 0.36f) / 0.16f).coerceIn(0f, 1f)
-            )
+            val preArmFraction = ((progress - 0.26f) / TUTORIAL_PRE_ARM_SPAN).coerceIn(0f, 1f)
+            val toneProgress = if (progress < TUTORIAL_ARM_START) {
+                TUTORIAL_PRE_ARM_TONE_TARGET * preArmFraction
+            } else {
+                TUTORIAL_PRE_ARM_TONE_TARGET + (1f - TUTORIAL_PRE_ARM_TONE_TARGET) * armedProgress
+            }
             val baseLockColor = VaultPullTonePalette.blendRgb(
                 tonePalette.mutedColor,
                 tonePalette.armedColor,
                 toneProgress,
             )
             val lockColor = VaultPullTonePalette.withAlpha(baseLockColor, lockAlpha)
-            drawLockGlyph(canvas, centerX, lockY, dp(22f), lockColor)
+            val shackleOpen = if (progress >= TUTORIAL_ARM_START) armedProgress else 0f
+            drawLockGlyph(canvas, centerX, lockY, dp(22f), lockColor, shackleOpen)
         }
 
         // 4. Album grid (3 columns x 2 rows) shifted downward by gridTranslationY
@@ -439,18 +459,34 @@ class VaultPullTutorialView @JvmOverloads constructor(
         canvas.drawRoundRect(viewportRect, cornerRadius, cornerRadius, strokePaint)
     }
 
-    private fun drawLockGlyph(canvas: Canvas, cx: Float, cy: Float, sizePx: Float, color: Int) {
-        // 24-unit viewport matching ic_onboarding_vault_lock.xml
+    private fun drawLockGlyph(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        sizePx: Float,
+        color: Int,
+        shackleOpen: Float,
+    ) {
+        // 24-unit viewport matching ic_onboarding_vault_lock.xml with optical vertical centering
         val u = sizePx / 24f
         val ox = cx - 12f * u
-        val oy = cy - 12f * u
+        val oy = cy - VaultPullIndicatorView.lockGlyphCenterY(shackleOpen) * u
 
         strokePaint.strokeWidth = 1.9f * u
         strokePaint.color = color
 
         // Shackle: M8.31,8.54 V6.46 a3.69,3.69 0 0,1 7.38,0 v2.08
+        canvas.save()
+        if (shackleOpen > TUTORIAL_SHACKLE_EPSILON) {
+            val pivotX = ox + 15.69f * u
+            val pivotY = oy + 8.31f * u
+            val degrees = Math.toDegrees((shackleOpen * TUTORIAL_SHACKLE_RADIANS).toDouble()).toFloat()
+            canvas.translate(pivotX, pivotY)
+            canvas.rotate(degrees)
+            canvas.translate(-pivotX, -pivotY - shackleOpen * 2f * u)
+        }
         lockShacklePath.reset()
-        lockShacklePath.moveTo(ox + 8.31f * u, oy + 8.54f * u)
+        lockShacklePath.moveTo(ox + 8.31f * u, oy + (8.54f - shackleOpen) * u)
         lockShacklePath.lineTo(ox + 8.31f * u, oy + 6.46f * u)
         lockArcRect.set(
             ox + 8.31f * u,
@@ -461,6 +497,7 @@ class VaultPullTutorialView @JvmOverloads constructor(
         lockShacklePath.arcTo(lockArcRect, 180f, 180f, false)
         lockShacklePath.lineTo(ox + 15.69f * u, oy + 8.54f * u)
         canvas.drawPath(lockShacklePath, strokePaint)
+        canvas.restore()
 
         // Body: 6.46..17.54 x 8.31..18.46, rx 2.31
         lockBodyRect.set(ox + 6.46f * u, oy + 8.31f * u, ox + 17.54f * u, oy + 18.46f * u)
@@ -474,5 +511,25 @@ class VaultPullTutorialView @JvmOverloads constructor(
 
     private companion object {
         const val CYCLE_DURATION_MS = 5000L
+        const val TUTORIAL_ARM_START = 0.42f
+        const val TUTORIAL_ARM_END = 0.52f
+        const val TUTORIAL_ARM_SPAN = 0.10f
+        const val TUTORIAL_PRE_ARM_SPAN = 0.16f
+        const val TUTORIAL_PRE_ARM_TONE_TARGET = 0.30f
+        const val TUTORIAL_DISC_RADIUS_DP = 15f
+        const val TUTORIAL_DISC_MIN_SCALE = 0.92f
+        const val TUTORIAL_DISC_SCALE_SPAN = 0.08f
+        const val TUTORIAL_AURA_RADIUS_DP = 28f
+        const val TUTORIAL_AURA_MIN_SCALE = 0.78f
+        const val TUTORIAL_AURA_SCALE_SPAN = 0.22f
+        const val TUTORIAL_MIN_DISC_ALPHA = 0.01f
+        const val TUTORIAL_DISC_BASE_ALPHA = 0.84f
+        const val TUTORIAL_DISC_ARMED_GAIN = 0.12f
+        const val TUTORIAL_RIM_QUIET_ALPHA = 0.60f
+        const val TUTORIAL_RIM_ARMED_MULT = 1.25f
+        const val TUTORIAL_RIM_BASE_STROKE_DP = 0.8f
+        const val TUTORIAL_RIM_STROKE_GAIN_DP = 0.2f
+        const val TUTORIAL_SHACKLE_EPSILON = 0.001f
+        const val TUTORIAL_SHACKLE_RADIANS = 0.34f
     }
 }

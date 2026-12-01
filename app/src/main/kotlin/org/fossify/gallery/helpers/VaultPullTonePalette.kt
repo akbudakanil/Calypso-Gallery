@@ -24,6 +24,7 @@ data class VaultPullTonePalette(
     val rimAlpha: Float,
     val slitPeakAlpha: Float,
     val slitMidAlpha: Float,
+    val borderColor: Int = surfaceColor,
 ) {
     companion object {
         private const val OPAQUE_MASK = 0xFF000000.toInt()
@@ -34,16 +35,24 @@ data class VaultPullTonePalette(
         private const val MIN_ARMED_CONTRAST = 2.6
         private const val TARGET_SAFEGUARD_CONTRAST = 3.2
         private const val MIN_MUTED_CONTRAST = 1.85
+        private const val BORDER_DERIVE_BLEND = 0.16f
 
         fun resolve(palette: AppearancePalette): VaultPullTonePalette =
             resolve(
                 background = palette.background,
                 surface = palette.surface,
+                border = palette.border,
                 primary = palette.primary,
                 text = palette.text,
             )
 
-        fun resolve(background: Int, primary: Int, text: Int, surface: Int? = null): VaultPullTonePalette {
+        fun resolve(
+            background: Int,
+            primary: Int,
+            text: Int,
+            surface: Int? = null,
+            border: Int? = null,
+        ): VaultPullTonePalette {
             val bg = opaque(background)
             val rawPrimary = opaque(primary)
             val rawText = opaque(text)
@@ -54,6 +63,11 @@ data class VaultPullTonePalette(
                 blendRgb(bg, PURE_WHITE, 0.55f)
             } else {
                 blendRgb(bg, PURE_WHITE, 0.08f)
+            }
+            val resolvedBorder = if (border != null) {
+                opaque(border)
+            } else {
+                blendRgb(resolvedSurface, rawText, BORDER_DERIVE_BLEND)
             }
 
             val armed = resolveReadableArmedColor(bg, rawPrimary, rawText, isLightBg)
@@ -108,6 +122,7 @@ data class VaultPullTonePalette(
                 rimAlpha = rimAlpha,
                 slitPeakAlpha = slitPeakAlpha,
                 slitMidAlpha = slitMidAlpha,
+                borderColor = resolvedBorder,
             )
         }
 

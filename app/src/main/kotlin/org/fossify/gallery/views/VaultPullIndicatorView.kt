@@ -13,17 +13,23 @@ import android.util.AttributeSet
 import android.view.View
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.VaultPullTonePalette
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * Dedicated Canvas renderer for the AD-1 sequential light handoff pull-to-vault indicator.
+ * Dedicated Canvas renderer for the Refined Shackle Pop pull-to-vault indicator.
  *
  * Anchored flush at the top of the scrolling content holder (never translated vertically), so
  * parent `clipChildren` can never slice the lock or its radial aura mid-air:
- *  1. Phase 1 (pulling -> threshold): a subtle horizontal light slit opens at `y = 0` directly
- *     under the pinned search bar in the theme's `primary` hue and closes completely as the lock
- *     passes through.
- *  2. Phase 2 (after the slit has closed): a soft, ringless radial aura blooms behind the settled
- *     lock while the lock smoothly shifts from a calmer same-hue tone to the crisp armed tone.
+ *  1. Phase 1 (pulling -> threshold): only a subtle horizontal light slit opens at `y = 0` directly
+ *     under the pinned search bar in the theme's `primary` hue; the lock and disc stay hidden until
+ *     the pull crosses threshold.
+ *  2. Phase 2 (threshold -> armed): the surface disc and closed lock descend smoothly through the
+ *     slit while the slit closes completely and the lock silently warms from muted toward armed.
+ *  3. Phase 3 (armed): the shackle pops open with dynamic optical vertical centering, the disc rim
+ *     transitions from quiet border to luminous theme glow, and the ringless radial aura blooms.
  */
 class VaultPullIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -101,10 +107,40 @@ class VaultPullIndicatorView @JvmOverloads constructor(
             }
         }
 
-    /** 0..1 calm breathing oscillation while armed and held (ambient pulse, no size pop). */
+    /** 0..1 calm breathing oscillation while armed and held (ambient pulse). */
     var breathePhase: Float = 0f
         set(value) {
             val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidate()
+            }
+        }
+
+    /** 0..1 early disc opacity warmup while descending from the top slit (0..280ms). */
+    var discWarmupProgress: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidate()
+            }
+        }
+
+    /** 0..1.06 shackle unlock progress (0 while descending, springs open when armed). */
+    var shackleOpen: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, SHACKLE_OPEN_MAX)
+            if (field != clamped) {
+                field = clamped
+                invalidate()
+            }
+        }
+
+    /** Gentle organic swell multiplier around 1.0 when arming completes. */
+    var swellScale: Float = 1f
+        set(value) {
+            val clamped = value.coerceAtLeast(SWELL_SCALE_MIN)
             if (field != clamped) {
                 field = clamped
                 invalidate()
@@ -143,10 +179,13 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         pullTranslationPx = 0f
         thresholdActive = false
         dropProgress = 0f
+        discWarmupProgress = 0f
         slitEnergy = 0f
         slitToneBoost = 0f
         toneProgress = 0f
         auraProgress = 0f
+        shackleOpen = 0f
+        swellScale = 1f
         breathePhase = 0f
         alpha = 1f
         invalidate()
@@ -157,13 +196,13 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        if (!thresholdActive && slitEnergy <= 0.005f) return
+        if (!thresholdActive && slitEnergy <= MIN_VISIBLE_EPSILON) return
 
         val density = resources.displayMetrics.density
         val cx = w / 2f
         val pal = tonePalette
 
-        // Phase 2: Lock descent + sequential ringless radial aura
+        // Phase 2 & 3: Descending surface disc + closed lock -> armed shackle pop & radial aura
         if (thresholdActive) {
             val minCenterY = MIN_CENTER_Y_DP * density
             val targetY = (pullTranslationPx / 2f).coerceAtLeast(minCenterY)
@@ -171,9 +210,16 @@ class VaultPullIndicatorView @JvmOverloads constructor(
             val cy = startY + (targetY - startY) * dropProgress
             val exitAlpha = ((cy + EXIT_FADE_LEAD_DP * density) / (EXIT_FADE_SPAN_DP * density))
                 .coerceIn(0f, 1f)
+            val discFade = (exitAlpha * (DISC_WARMUP_BASE + DISC_WARMUP_GAIN * discWarmupProgress))
+                .coerceIn(0f, 1f)
+            val discRadius = (DISC_RADIUS_DP * (DISC_MIN_SCALE + DISC_SCALE_SPAN * auraProgress) * swellScale) * density
 
-            if (auraProgress > 0.005f) {
-                drawCenterAura(canvas, cx, cy, density, pal)
+            if (auraProgress > MIN_VISIBLE_EPSILON) {
+                drawCenterAura(canvas, cx, cy, discRadius, density, pal)
+            }
+
+            if (discFade > DISC_FADE_MIN_EPSILON) {
+                drawSurfaceDisc(canvas, cx, cy, discRadius, discFade, density, pal)
             }
 
             val lockColor = VaultPullTonePalette.blendRgb(
@@ -181,16 +227,16 @@ class VaultPullIndicatorView @JvmOverloads constructor(
                 pal.armedColor,
                 toneProgress,
             )
-            val lockSize = LOCK_SIZE_DP * density
-            drawLockGlyph(canvas, cx, cy, lockSize, lockColor, exitAlpha)
+            val lockSize = LOCK_SIZE_DP * swellScale * density
+            drawLockGlyph(canvas, cx, cy, lockSize, lockColor, exitAlpha, shackleOpen)
 
-            // Soft top feather mask over the emerging lock only (drawn beneath the slit so the
-            // slit's own glow never gets a dark band underneath the hairline).
+            // Soft top feather mask over the emerging lock & disc only (drawn beneath the slit so
+            // the slit's own glow never gets a dark band underneath the hairline).
             drawTopFeatherMask(canvas, w, density, pal)
         }
 
         // Phase 1: Horizontal light slit + smooth elliptical downward glow flush at y = 0
-        if (slitEnergy > 0.005f) {
+        if (slitEnergy > MIN_VISIBLE_EPSILON) {
             drawTopSlit(canvas, cx, density, pal)
         }
     }
@@ -252,26 +298,35 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         canvas: Canvas,
         cx: Float,
         cy: Float,
+        discRadius: Float,
         density: Float,
         pal: VaultPullTonePalette,
     ) {
         val ea = auraProgress
-        val discRadius = (DISC_RADIUS_DP * (0.86f + 0.14f * ea)) * density
-        val outerRadius = ((AURA_RADIUS_DP * (0.76f + 0.24f * ea)) + breathePhase * AURA_BREATHE_DP) * density
+        val outerRadius = ((AURA_RADIUS_DP * (AURA_MIN_SCALE + AURA_SCALE_SPAN * ea)) +
+            breathePhase * AURA_BREATHE_DP) * density
         if (outerRadius <= 1f) return
 
         val auraColor = VaultPullTonePalette.blendRgb(
             pal.mutedColor,
             pal.glowColor,
-            0.55f + 0.45f * ea,
+            AURA_COLOR_BASE + AURA_COLOR_GAIN * ea,
         )
-        val breatheBoost = if (pal.isLightBackground) 0.05f else 0.08f
-        val peakAlpha = (pal.auraPeakAlpha + breatheBoost * breathePhase) * ea
-        val midAlpha = (pal.auraMidAlpha + breatheBoost * 0.40f * breathePhase) * ea
+        val breatheBoost = if (pal.isLightBackground) AURA_BREATHE_LIGHT_BOOST else AURA_BREATHE_DARK_BOOST
+        val peakAlpha = min(
+            AURA_PEAK_CAP,
+            (pal.auraPeakAlpha * AURA_GLOW_BOOST + breatheBoost * breathePhase) * ea,
+        )
+        val midAlpha = min(
+            AURA_MID_CAP,
+            (pal.auraMidAlpha * AURA_GLOW_BOOST + breatheBoost * AURA_MID_BREATHE_FACTOR * breathePhase) * ea,
+        )
 
         // Backlit radial aura radiating cleanly from behind the elevated surface disc
-        val innerStop = ((discRadius * 0.72f) / outerRadius).coerceIn(0.15f, 0.55f)
-        val midStop = (innerStop + (1f - innerStop) * 0.48f).coerceIn(innerStop + 0.05f, 0.88f)
+        val innerStop = ((discRadius * AURA_INNER_DISC_FACTOR) / outerRadius)
+            .coerceIn(AURA_INNER_MIN_STOP, AURA_INNER_MAX_STOP)
+        val midStop = (innerStop + (1f - innerStop) * AURA_MID_BLEND)
+            .coerceIn(innerStop + AURA_MID_MIN_DELTA, AURA_MID_MAX_STOP)
         shaderPaint.shader = RadialGradient(
             cx,
             cy,
@@ -287,15 +342,30 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         )
         canvas.drawCircle(cx, cy, outerRadius, shaderPaint)
         shaderPaint.shader = null
+    }
 
-        // Unified Surface-filled circular disc matching the search pill material across all themes
-        discFillPaint.color = VaultPullTonePalette.withAlpha(pal.surfaceColor, 0.96f * ea)
+    private fun drawSurfaceDisc(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        discRadius: Float,
+        discFade: Float,
+        density: Float,
+        pal: VaultPullTonePalette,
+    ) {
+        val ea = auraProgress
+        // Unified Surface-filled circular disc descending translucently with the lock and
+        // deepening on arming so there is no sudden pop-in.
+        val fillAlpha = (DISC_FILL_BASE_ALPHA + DISC_FILL_ARMED_GAIN * ea) * discFade
+        discFillPaint.color = VaultPullTonePalette.withAlpha(pal.surfaceColor, fillAlpha)
         canvas.drawCircle(cx, cy, discRadius, discFillPaint)
 
-        // Delicate theme-tinted hairline rim around the disc
-        val rimAlpha = (pal.rimAlpha + (if (pal.isLightBackground) 0.06f else 0.08f) * breathePhase) * ea
-        discRimPaint.strokeWidth = DISC_RIM_STROKE_DP * density
-        discRimPaint.color = VaultPullTonePalette.withAlpha(pal.glowColor, rimAlpha)
+        // Smooth rim transition: quiet border while descending -> luminous theme glow when armed
+        val armedRim = pal.rimAlpha * RIM_ARMED_MULTIPLIER + RIM_BREATHE_GAIN * breathePhase
+        val rimAlpha = (RIM_QUIET_ALPHA * (1f - ea) + armedRim * ea) * discFade
+        val rimColor = VaultPullTonePalette.blendRgb(pal.borderColor, pal.glowColor, ea)
+        discRimPaint.strokeWidth = (RIM_QUIET_STROKE_DP + RIM_STROKE_GAIN_DP * ea) * density
+        discRimPaint.color = VaultPullTonePalette.withAlpha(rimColor, rimAlpha)
         canvas.drawCircle(cx, cy, discRadius, discRimPaint)
     }
 
@@ -330,53 +400,180 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         sizePx: Float,
         color: Int,
         alphaFraction: Float,
+        shackleOpenAmount: Float,
     ) {
-        if (alphaFraction <= 0.005f) return
+        if (alphaFraction <= MIN_VISIBLE_EPSILON) return
         val tinted = VaultPullTonePalette.withAlpha(color, alphaFraction)
-        val u = sizePx / 24f
-        val ox = cx - 12f * u
-        val oy = cy - 12f * u
+        val u = sizePx / LOCK_VIEWPORT_UNITS
+        val ox = cx - LOCK_HALF_UNITS * u
+        val oy = cy - lockGlyphCenterY(shackleOpenAmount) * u
 
-        lockStrokePaint.strokeWidth = 1.9f * u
+        lockStrokePaint.strokeWidth = LOCK_STROKE_WIDTH_UNITS * u
         lockStrokePaint.color = tinted
         lockFillPaint.color = tinted
 
         // Exact ic_onboarding_vault_lock.xml paths in a 24x24 coordinate space
+        canvas.save()
+        if (shackleOpenAmount > SHACKLE_OPEN_EPSILON) {
+            val pivotX = ox + SHACKLE_PIVOT_X * u
+            val pivotY = oy + SHACKLE_PIVOT_Y * u
+            val degrees = Math.toDegrees((shackleOpenAmount * SHACKLE_OPEN_RADIANS).toDouble()).toFloat()
+            canvas.translate(pivotX, pivotY)
+            canvas.rotate(degrees)
+            canvas.translate(-pivotX, -pivotY - shackleOpenAmount * SHACKLE_LIFT_UNITS * u)
+        }
         shacklePath.reset()
-        shacklePath.moveTo(ox + 8.31f * u, oy + 8.54f * u)
-        shacklePath.lineTo(ox + 8.31f * u, oy + 6.46f * u)
-        shackleArcRect.set(
-            ox + 8.31f * u,
-            oy + (6.46f - 3.69f) * u,
-            ox + (8.31f + 7.38f) * u,
-            oy + (6.46f + 3.69f) * u,
+        shacklePath.moveTo(
+            ox + SHACKLE_LEFT_X * u,
+            oy + (SHACKLE_BASE_Y - shackleOpenAmount * SHACKLE_LEFT_TRIM_UNITS) * u,
         )
-        shacklePath.arcTo(shackleArcRect, 180f, 180f, false)
-        shacklePath.lineTo(ox + 15.69f * u, oy + 8.54f * u)
+        shacklePath.lineTo(ox + SHACKLE_LEFT_X * u, oy + SHACKLE_ARC_CENTER_Y * u)
+        shackleArcRect.set(
+            ox + SHACKLE_LEFT_X * u,
+            oy + (SHACKLE_ARC_CENTER_Y - SHACKLE_ARC_RADIUS) * u,
+            ox + (SHACKLE_LEFT_X + SHACKLE_ARC_DIAMETER) * u,
+            oy + (SHACKLE_ARC_CENTER_Y + SHACKLE_ARC_RADIUS) * u,
+        )
+        shacklePath.arcTo(shackleArcRect, ARC_START_DEG, ARC_SWEEP_DEG, false)
+        shacklePath.lineTo(ox + SHACKLE_PIVOT_X * u, oy + SHACKLE_BASE_Y * u)
         canvas.drawPath(shacklePath, lockStrokePaint)
+        canvas.restore()
 
-        lockBodyRect.set(ox + 6.46f * u, oy + 8.31f * u, ox + 17.54f * u, oy + 18.46f * u)
-        canvas.drawRoundRect(lockBodyRect, 2.31f * u, 2.31f * u, lockStrokePaint)
+        lockBodyRect.set(
+            ox + LOCK_BODY_LEFT_X * u,
+            oy + SHACKLE_PIVOT_Y * u,
+            ox + LOCK_BODY_RIGHT_X * u,
+            oy + LOCK_BODY_BOTTOM_Y * u,
+        )
+        canvas.drawRoundRect(lockBodyRect, LOCK_BODY_CORNER_RADIUS * u, LOCK_BODY_CORNER_RADIUS * u, lockStrokePaint)
 
-        canvas.drawCircle(ox + 12f * u, oy + 12.23f * u, 1.0f * u, lockFillPaint)
-        keyholeStemRect.set(ox + 11.58f * u, oy + 13.1f * u, ox + 12.42f * u, oy + 15.42f * u)
-        canvas.drawRoundRect(keyholeStemRect, 0.42f * u, 0.42f * u, lockFillPaint)
+        canvas.drawCircle(ox + LOCK_HALF_UNITS * u, oy + KEYHOLE_CENTER_Y * u, 1f * u, lockFillPaint)
+        keyholeStemRect.set(
+            ox + KEYHOLE_STEM_LEFT_X * u,
+            oy + KEYHOLE_STEM_TOP_Y * u,
+            ox + KEYHOLE_STEM_RIGHT_X * u,
+            oy + KEYHOLE_STEM_BOTTOM_Y * u,
+        )
+        canvas.drawRoundRect(
+            keyholeStemRect,
+            KEYHOLE_STEM_RADIUS * u,
+            KEYHOLE_STEM_RADIUS * u,
+            lockFillPaint,
+        )
     }
 
-    private companion object {
-        const val LOCK_SIZE_DP = 32f
-        const val DISC_RADIUS_DP = 25f
-        const val DISC_RIM_STROKE_DP = 1.1f
-        const val MIN_CENTER_Y_DP = 48f
-        const val START_ABOVE_DP = 16f
-        const val EXIT_FADE_LEAD_DP = 4f
-        const val EXIT_FADE_SPAN_DP = 24f
-        const val SLIT_MIN_WIDTH_DP = 32f
-        const val SLIT_MAX_WIDTH_DP = 104f
-        const val SLIT_BEAM_DEPTH_DP = 42f
-        const val SLIT_THICKNESS_DP = 2f
-        const val AURA_RADIUS_DP = 46f
-        const val AURA_BREATHE_DP = 4.5f
-        const val TOP_MASK_HEIGHT_DP = 12f
+    companion object {
+        private const val MIN_VISIBLE_EPSILON = 0.005f
+        private const val DISC_FADE_MIN_EPSILON = 0.01f
+        private const val SHACKLE_OPEN_EPSILON = 0.001f
+        private const val SHACKLE_OPEN_MAX = 1.06f
+        private const val SWELL_SCALE_MIN = 0.5f
+
+        private const val LOCK_SIZE_DP = 31f
+        private const val DISC_RADIUS_DP = 25f
+        private const val DISC_MIN_SCALE = 0.92f
+        private const val DISC_SCALE_SPAN = 0.08f
+        private const val DISC_WARMUP_BASE = 0.75f
+        private const val DISC_WARMUP_GAIN = 0.25f
+        private const val DISC_FILL_BASE_ALPHA = 0.84f
+        private const val DISC_FILL_ARMED_GAIN = 0.12f
+
+        private const val RIM_QUIET_ALPHA = 0.60f
+        private const val RIM_ARMED_MULTIPLIER = 1.25f
+        private const val RIM_BREATHE_GAIN = 0.07f
+        private const val RIM_QUIET_STROKE_DP = 0.95f
+        private const val RIM_STROKE_GAIN_DP = 0.20f
+
+        private const val MIN_CENTER_Y_DP = 48f
+        private const val START_ABOVE_DP = 16f
+        private const val EXIT_FADE_LEAD_DP = 4f
+        private const val EXIT_FADE_SPAN_DP = 24f
+        private const val SLIT_MIN_WIDTH_DP = 32f
+        private const val SLIT_MAX_WIDTH_DP = 104f
+        private const val SLIT_BEAM_DEPTH_DP = 42f
+        private const val SLIT_THICKNESS_DP = 2f
+
+        private const val AURA_RADIUS_DP = 46f
+        private const val AURA_MIN_SCALE = 0.78f
+        private const val AURA_SCALE_SPAN = 0.22f
+        private const val AURA_BREATHE_DP = 4.2f
+        private const val AURA_GLOW_BOOST = 1.06f
+        private const val AURA_COLOR_BASE = 0.55f
+        private const val AURA_COLOR_GAIN = 0.45f
+        private const val AURA_BREATHE_LIGHT_BOOST = 0.04f
+        private const val AURA_BREATHE_DARK_BOOST = 0.07f
+        private const val AURA_MID_BREATHE_FACTOR = 0.40f
+        private const val AURA_PEAK_CAP = 0.80f
+        private const val AURA_MID_CAP = 0.45f
+        private const val AURA_INNER_DISC_FACTOR = 0.72f
+        private const val AURA_INNER_MIN_STOP = 0.15f
+        private const val AURA_INNER_MAX_STOP = 0.55f
+        private const val AURA_MID_BLEND = 0.48f
+        private const val AURA_MID_MIN_DELTA = 0.05f
+        private const val AURA_MID_MAX_STOP = 0.88f
+        private const val TOP_MASK_HEIGHT_DP = 12f
+
+        private const val LOCK_VIEWPORT_UNITS = 24f
+        private const val LOCK_HALF_UNITS = 12f
+        private const val LOCK_STROKE_WIDTH_UNITS = 1.9f
+        private const val LOCK_STROKE_HALF_UNITS = 0.95f
+        private const val SHACKLE_LEFT_X = 8.31f
+        private const val SHACKLE_PIVOT_X = 15.69f
+        private const val SHACKLE_PIVOT_Y = 8.31f
+        private const val SHACKLE_BASE_Y = 8.54f
+        private const val SHACKLE_ARC_CENTER_Y = 6.46f
+        private const val SHACKLE_ARC_RADIUS = 3.69f
+        private const val SHACKLE_ARC_DIAMETER = 7.38f
+        private const val SHACKLE_OPEN_RADIANS = 0.34f
+        private const val SHACKLE_LIFT_UNITS = 2.0f
+        private const val SHACKLE_LEFT_TRIM_UNITS = 1.0f
+        private const val ARC_START_DEG = 180f
+        private const val ARC_SWEEP_DEG = 180f
+        private const val LOCK_BODY_LEFT_X = 6.46f
+        private const val LOCK_BODY_RIGHT_X = 17.54f
+        private const val LOCK_BODY_BOTTOM_Y = 18.46f
+        private const val LOCK_BODY_CORNER_RADIUS = 2.31f
+        private const val KEYHOLE_CENTER_Y = 12.23f
+        private const val KEYHOLE_STEM_LEFT_X = 11.58f
+        private const val KEYHOLE_STEM_TOP_Y = 13.05f
+        private const val KEYHOLE_STEM_RIGHT_X = 12.42f
+        private const val KEYHOLE_STEM_BOTTOM_Y = 15.41f
+        private const val KEYHOLE_STEM_RADIUS = 0.42f
+        private const val CENTER_SAMPLE_STEPS = 12
+
+        /**
+         * Computes the true vertical optical center of the lock silhouette in 24x24 icon space,
+         * accounting for the shackle's rotation and lift at [shackleOpen] so the glyph stays
+         * optically centered inside the circular disc throughout the unlock animation.
+         */
+        internal fun lockGlyphCenterY(shackleOpen: Float): Float {
+            val o = shackleOpen.coerceAtLeast(0f)
+            val angle = (o * SHACKLE_OPEN_RADIANS).toDouble()
+            val sinA = sin(angle).toFloat()
+            val cosA = cos(angle).toFloat()
+            val lift = o * SHACKLE_LIFT_UNITS
+
+            fun rotatedY(x: Float, y: Float): Float {
+                val dx = x - SHACKLE_PIVOT_X
+                val dy = y - SHACKLE_PIVOT_Y - lift
+                return SHACKLE_PIVOT_Y + dx * sinA + dy * cosA
+            }
+
+            var top = min(
+                rotatedY(SHACKLE_LEFT_X, SHACKLE_BASE_Y - o * SHACKLE_LEFT_TRIM_UNITS),
+                min(
+                    rotatedY(SHACKLE_LEFT_X, SHACKLE_ARC_CENTER_Y),
+                    rotatedY(SHACKLE_PIVOT_X, SHACKLE_BASE_Y),
+                ),
+            )
+            for (i in 0..CENTER_SAMPLE_STEPS) {
+                val theta = PI + (PI * i) / CENTER_SAMPLE_STEPS
+                val ax = LOCK_HALF_UNITS + SHACKLE_ARC_RADIUS * cos(theta).toFloat()
+                val ay = SHACKLE_ARC_CENTER_Y + SHACKLE_ARC_RADIUS * sin(theta).toFloat()
+                top = min(top, rotatedY(ax, ay))
+            }
+            val bottom = LOCK_BODY_BOTTOM_Y + LOCK_STROKE_HALF_UNITS
+            return ((top - LOCK_STROKE_HALF_UNITS) + bottom) / 2f
+        }
     }
 }

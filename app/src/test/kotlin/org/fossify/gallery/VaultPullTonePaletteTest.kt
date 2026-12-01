@@ -3,6 +3,7 @@ package org.fossify.gallery
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.VaultPullGestureHandler
 import org.fossify.gallery.helpers.VaultPullTonePalette
+import org.fossify.gallery.views.VaultPullIndicatorView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -26,6 +27,7 @@ class VaultPullTonePaletteTest {
             val resolved = VaultPullTonePalette.resolve(preset)
             assertEquals("$name armedColor should equal preset primary", preset.primary, resolved.armedColor)
             assertEquals("$name surfaceColor should equal preset surface", preset.surface, resolved.surfaceColor)
+            assertEquals("$name borderColor should equal preset border", preset.border, resolved.borderColor)
             assertNotEquals("$name mutedColor should be calmer than armedColor", resolved.armedColor, resolved.mutedColor)
 
             val armedContrast = AppearancePalette.contrastRatio(resolved.armedColor, resolved.background)
@@ -163,5 +165,37 @@ class VaultPullTonePaletteTest {
         assertTrue("Soft overpull ($softOverDp) should exceed 95dp but stay well below linear", softOverDp in 95.1f..106f)
         assertTrue("Hard overpull ($hardOverDp) should exceed soft overpull ($softOverDp)", hardOverDp > softOverDp)
         assertTrue("Extreme overpull ($extremeOverDp) must never exceed 115dp", extremeOverDp <= 115f && extremeOverDp > hardOverDp)
+    }
+
+    @Test
+    fun lockGlyphCenterYTracksShackleUnlockAndArmDelayMatchesRefinedSpec() {
+        val closedCenterY = VaultPullIndicatorView.lockGlyphCenterY(0f)
+        val openCenterY = VaultPullIndicatorView.lockGlyphCenterY(1f)
+        val negativeClampedY = VaultPullIndicatorView.lockGlyphCenterY(-1f)
+
+        assertEquals(
+            "Closed center should match exact 24x24 lock bounds",
+            EXPECTED_CLOSED_CENTER_Y,
+            closedCenterY,
+            CENTER_TOLERANCE,
+        )
+        assertEquals(
+            "Negative shackleOpen should clamp to closed center",
+            closedCenterY,
+            negativeClampedY,
+            CENTER_TOLERANCE,
+        )
+        assertTrue(
+            "Open shackle should shift optical center upward ($openCenterY < $closedCenterY)",
+            openCenterY < closedCenterY && openCenterY > MIN_OPEN_CENTER_Y,
+        )
+        assertEquals(EXPECTED_ARM_DELAY_MS, VaultPullGestureHandler.ARM_DELAY_MS)
+    }
+
+    private companion object {
+        const val EXPECTED_CLOSED_CENTER_Y = 10.615f
+        const val MIN_OPEN_CENTER_Y = 8.5f
+        const val CENTER_TOLERANCE = 0.05f
+        const val EXPECTED_ARM_DELAY_MS = 580L
     }
 }
