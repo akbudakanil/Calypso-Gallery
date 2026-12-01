@@ -87,6 +87,7 @@ import org.fossify.gallery.extensions.launchGesturePlayer
 import org.fossify.gallery.extensions.parseFileChannel
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.EncryptedGlideOptions
 import org.fossify.gallery.helpers.EncryptedMediaDataSource
 import org.fossify.gallery.helpers.MAX_ZOOM_EQUALITY_TOLERANCE
 import org.fossify.gallery.helpers.MEDIUM
@@ -349,6 +350,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mActiveDeferredRelease: DeferredPlayerRelease? = null
     private var mPendingAutoplayOnIdle = false
     private var mPendingInitOnIdle = false
+    private var mDeferStartOnInit = false
     internal var mPendingFrameCaptureOnIdle = false
     private var mPendingPreviewOnIdle = false
     private var mPendingMetadataProbe = false
@@ -813,12 +815,36 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         } else if (mWasFragmentInit && mConfig.autoplayVideos && !mConfig.gestureVideoPlayer) {
             if (isScrolling) {
                 mPendingAutoplayOnIdle = true
+                if (VideoPlaybackUtils.shouldPrewarmPlayerDuringScroll(
+                        isFragmentInitialized = mWasFragmentInit,
+                        isGesturePlayer = mConfig.gestureVideoPlayer,
+                        isPanorama = mIsPanorama,
+                        hasPlayer = mExoPlayer != null,
+                        autoplayVideos = mConfig.autoplayVideos,
+                        positionAtPauseMs = mPositionAtPause,
+                    )
+                ) {
+                    prewarmExoPlayerForScroll()
+                }
             } else {
                 playVideo()
             }
         } else if (mWasFragmentInit && mPositionAtPause > 0L && mExoPlayer == null) {
             if (isScrolling) {
-                mPendingInitOnIdle = true
+                if (VideoPlaybackUtils.shouldPrewarmPlayerDuringScroll(
+                        isFragmentInitialized = mWasFragmentInit,
+                        isGesturePlayer = mConfig.gestureVideoPlayer,
+                        isPanorama = mIsPanorama,
+                        hasPlayer = false,
+                        autoplayVideos = mConfig.autoplayVideos,
+                        positionAtPauseMs = mPositionAtPause,
+                    )
+                ) {
+                    mPendingInitOnIdle = false
+                    prewarmExoPlayerForScroll()
+                } else {
+                    mPendingInitOnIdle = true
+                }
             } else {
                 initExoPlayer()
             }
@@ -878,17 +904,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         mPendingFrameCaptureOnIdle = false
                         captureFrameSnapshot {
                             if (!mIsFragmentVisible && !mIsViewDestroyed) {
-                                if (mUsingSharedPlayer) {
-                                    releaseExoPlayer(allowDefer = false)
-                                }
-                                detachTextureView()
+                                detachOffscreenSurfaceKeepWarm()
                             }
                         }
                     } else {
-                        if (mUsingSharedPlayer) {
-                            releaseExoPlayer(allowDefer = false)
-                        }
-                        detachTextureView()
+                        detachOffscreenSurfaceKeepWarm()
                     }
                 }
             }
@@ -1011,10 +1031,12 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
             .skipMemoryCache(isEncrypted)
             .let { builder ->
-                if (frameTimeMicros != null) {
-                    builder.apply(RequestOptions.frameOf(frameTimeMicros))
-                } else {
-                    builder
+                when {
+                    isEncrypted -> builder.apply(
+                        RequestOptions().set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true)
+                    )
+                    frameTimeMicros != null -> builder.apply(RequestOptions.frameOf(frameTimeMicros))
+                    else -> builder
                 }
             }
             .listener(object : RequestListener<Drawable> {
@@ -1083,6 +1105,13 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         setVideoSize()
         binding.videoSurfaceFrame.controller.resetState()
         return textureView
+    }
+
+    private fun detachOffscreenSurfaceKeepWarm() {
+        mExoPlayer?.setVideoSurface(null)
+        mVideoSurface?.release()
+        mVideoSurface = null
+        detachTextureView()
     }
 
     private fun detachTextureView() {
@@ -1173,6 +1202,15 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         ensureCachedPreviewShown()
     }
 
+    private fun prewarmExoPlayerForScroll() {
+        mDeferStartOnInit = true
+        try {
+            initExoPlayer(playOnInit = false)
+        } finally {
+            mDeferStartOnInit = false
+        }
+    }
+
     private fun initExoPlayer(playOnInit: Boolean = false) {
         val shouldSkipInit = activity == null || mConfig.gestureVideoPlayer || mIsPanorama || mExoPlayer != null
         if (shouldSkipInit) return
@@ -1215,7 +1253,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         )
         mPositionWhenInit = 0L
 
-        val shouldStartPlayback = playOnInit || (mConfig.autoplayVideos && mIsFragmentVisible)
+        val shouldStartPlayback = !mDeferStartOnInit && (playOnInit || (mConfig.autoplayVideos && mIsFragmentVisible))
         mPlayOnPrepared = shouldStartPlayback
 
         val shared = listener?.acquireSharedExoPlayer(this, isEncrypted)
@@ -2189,6 +2227,10 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        val isPreviewVisible = ::binding.isInitialized && binding.videoPreview.isVisible()
+        if (!VideoPlaybackUtils.needsSurfaceRevealCheck(mHasRenderedFirstFrame, mIsShowingDefaultPreview, isPreviewVisible)) {
+            return
+        }
         if (VideoPlaybackUtils.shouldRevealOnSurfaceTextureUpdated(
                 isFragmentVisible = mIsFragmentVisible,
                 isViewDestroyed = mIsViewDestroyed,

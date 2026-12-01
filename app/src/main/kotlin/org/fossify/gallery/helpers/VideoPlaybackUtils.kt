@@ -167,6 +167,36 @@ internal object VideoPlaybackUtils {
     }
 
     /**
+     * Returns true when `onSurfaceTextureUpdated` still needs to check/reveal the live video
+     * surface because the first frame has not rendered yet or the preview cover is still active.
+     */
+    fun needsSurfaceRevealCheck(
+        hasRenderedFirstFrame: Boolean,
+        isShowingDefaultPreview: Boolean,
+        isPreviewVisible: Boolean,
+    ): Boolean = !hasRenderedFirstFrame || isShowingDefaultPreview || isPreviewVisible
+
+    /**
+     * Returns true when swiping back onto a [org.fossify.gallery.fragments.VideoFragment] whose
+     * player was detached should pre-warm `ExoPlayer` while the pager settles.
+     */
+    @Suppress("LongParameterList")
+    fun shouldPrewarmPlayerDuringScroll(
+        isFragmentInitialized: Boolean,
+        isGesturePlayer: Boolean,
+        isPanorama: Boolean,
+        hasPlayer: Boolean,
+        autoplayVideos: Boolean,
+        positionAtPauseMs: Long,
+    ): Boolean {
+        return isFragmentInitialized &&
+            !isGesturePlayer &&
+            !isPanorama &&
+            !hasPlayer &&
+            (autoplayVideos || positionAtPauseMs > 0L)
+    }
+
+    /**
      * Safety-net check for [android.view.TextureView.SurfaceTextureListener.onSurfaceTextureUpdated]
      * to reveal the surface if a frame was delivered to the active texture while the preview cover
      * remained visible.
