@@ -203,7 +203,6 @@ class VaultAuthInputHelper(
         binding.vaultPinDots.setCapsuleStyle(
             capsuleFillColor = capsuleFillColor,
             capsuleBorderColor = capsuleBorderColor,
-            activeRingColor = ColorUtils.setAlphaComponent(palette.primary, PIN_RING_ACTIVE_ALPHA),
         )
 
         binding.vaultStatusLabel.setTextColor(palette.text)
@@ -684,7 +683,6 @@ class VaultAuthInputHelper(
         private const val PIN_CAPSULE_DARK_ALPHA = 184
         private const val PIN_CAPSULE_BORDER_ALPHA = 199
         private const val PIN_RING_IDLE_ALPHA = 133
-        private const val PIN_RING_ACTIVE_ALPHA = 209
         private const val PIN_BUTTON_RIPPLE_RADIUS_DP = 12f
         private const val INITIAL_PIN_CAPACITY = 16
         private const val MIN_PIN_LENGTH = 4

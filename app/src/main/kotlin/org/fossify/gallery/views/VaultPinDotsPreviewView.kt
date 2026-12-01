@@ -349,13 +349,8 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
                     fillPaint.color = applyAlpha(palette.text, panelAlpha)
                     canvas.drawCircle(dx, corridorCenterY, r, fillPaint)
                 } else {
-                    val isNext = i == enteredCount
-                    val ringAlpha = if (isNext) CAPSULE_PREVIEW_ACTIVE_RING_ALPHA else CAPSULE_PREVIEW_IDLE_RING_ALPHA
                     strokePaint.strokeWidth = ringStroke
-                    strokePaint.color = applyAlpha(
-                        if (isNext) palette.primary else palette.secondary,
-                        panelAlpha * ringAlpha,
-                    )
+                    strokePaint.color = applyAlpha(palette.secondary, panelAlpha * CAPSULE_PREVIEW_IDLE_RING_ALPHA)
                     canvas.drawCircle(dx, corridorCenterY, r - ringStroke / 2f, strokePaint)
                 }
             }
@@ -531,7 +526,6 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         const val CAPSULE_PREVIEW_DARK_ALPHA = 0.72f
         const val CAPSULE_PREVIEW_BORDER_ALPHA = 0.78f
         const val CAPSULE_PREVIEW_IDLE_RING_ALPHA = 0.52f
-        const val CAPSULE_PREVIEW_ACTIVE_RING_ALPHA = 0.82f
         const val CAPSULE_PREVIEW_PULSE_GAIN = 0.38f
 
         const val START_TYPING_MS = 850f

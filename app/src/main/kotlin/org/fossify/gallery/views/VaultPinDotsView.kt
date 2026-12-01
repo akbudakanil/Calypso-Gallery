@@ -13,8 +13,7 @@ import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
 
 /**
  * Draws a compact, fit-content pill capsule with one dot slot per PIN digit (up to 12 digits):
- * solid dots for entered digits, an active theme-tinted ring for the next digit, and quiet
- * outlined rings for remaining slots.
+ * solid dots for entered digits and uniform quiet outlined rings for remaining slots.
  *
  * Uses adaptive dot diameter (`9.2dp -> 8.0dp`) and step (`21.5dp -> 18.9dp`) for 9..12 digits so
  * long PINs remain legible and well inside the 258dp keypad width even during unlock wave pulses.
@@ -53,16 +52,11 @@ class VaultPinDotsView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val activeRingStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
 
     init {
         filledPaint.color = Color.WHITE
         ringFillPaint.color = Color.TRANSPARENT
         ringStrokePaint.color = Color.GRAY
-        activeRingStrokePaint.color = Color.WHITE
         capsuleFillPaint.color = Color.TRANSPARENT
         capsuleBorderPaint.color = Color.TRANSPARENT
     }
@@ -113,10 +107,9 @@ class VaultPinDotsView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun setCapsuleStyle(capsuleFillColor: Int, capsuleBorderColor: Int, activeRingColor: Int) {
+    fun setCapsuleStyle(capsuleFillColor: Int, capsuleBorderColor: Int) {
         capsuleFillPaint.color = capsuleFillColor
         capsuleBorderPaint.color = capsuleBorderColor
-        activeRingStrokePaint.color = activeRingColor
         invalidate()
     }
 
@@ -162,10 +155,8 @@ class VaultPinDotsView @JvmOverloads constructor(
         val startX = width / 2f - totalSpan / 2f
         val baseRadius = dotDiameter / 2f
 
-        val idleStroke = metrics.ringStrokeDp * density
-        val activeStroke = (metrics.ringStrokeDp + ACTIVE_RING_STROKE_GAIN_DP) * density
-        ringStrokePaint.strokeWidth = idleStroke
-        activeRingStrokePaint.strokeWidth = activeStroke
+        val ringStroke = metrics.ringStrokeDp * density
+        ringStrokePaint.strokeWidth = ringStroke
 
         for (index in 0 until slotCount) {
             val centerX = startX + index * step
@@ -176,14 +167,11 @@ class VaultPinDotsView @JvmOverloads constructor(
                 val scale = POP_SCALE_BASE + POP_SCALE_GAIN * easeOutBack(anim)
                 canvas.drawCircle(centerX, centerY, pulseRadius * scale, filledPaint)
             } else {
-                val isNext = index == filledCount && filledCount < slotCount
-                val strokeWidth = if (isNext) activeStroke else idleStroke
-                val ringRadius = (pulseRadius - strokeWidth / 2f).coerceAtLeast(1f)
+                val ringRadius = (pulseRadius - ringStroke / 2f).coerceAtLeast(1f)
                 if (ringFillPaint.color != Color.TRANSPARENT) {
                     canvas.drawCircle(centerX, centerY, ringRadius, ringFillPaint)
                 }
-                val paint = if (isNext) activeRingStrokePaint else ringStrokePaint
-                canvas.drawCircle(centerX, centerY, ringRadius, paint)
+                canvas.drawCircle(centerX, centerY, ringRadius, ringStrokePaint)
             }
         }
     }
@@ -227,7 +215,6 @@ class VaultPinDotsView @JvmOverloads constructor(
 
         private const val BASE_RING_STROKE_DP = 1.25f
         private const val THIN_RING_STROKE_DP = 1.15f
-        private const val ACTIVE_RING_STROKE_GAIN_DP = 0.15f
 
         private const val SLOT_VISIBLE_EPSILON = 0.01f
         private const val POP_SCALE_BASE = 0.65f
