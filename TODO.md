@@ -15,6 +15,12 @@
   - Derive/mix keyfile entropy cleanly into the Argon2id/HKDF key-derivation flow, wipe all keyfile buffers (`ByteArray`) in `finally` blocks, and keep sensitive material out of logs and backups.
   - Evaluate compatibility with the encrypt-only desktop companion CLI (`tools/calypso-cli/`) so `.keyx`-protected vaults can also be targeted during offline desktop encryption if needed.
 
+### [ ] Evaluate moving `FGVLTENC` v1 streaming AEAD (`AES256_GCM_HKDF`) payload decryption into native Rust (`ZeroizeOnDrop`)
+
+- **Status (Deferred / Not Currently Planned):** Keeping Tink payload streaming on `tink-android` is the intentional architecture documented in [ADR 0010](docs/adr/0010-rust-native-vault-session-and-key-isolation.md).
+- **Documented Residual Risk (`ikm` Playback Window):** While an encrypted vault video is actively open/playing (while the vault is unlocked), Tink's `com.google.crypto.tink.subtle.AesGcmHkdfStreaming` holds a copy of that single file's 32-byte `DEK` in an internal `byte[] ikm` field on the ART JVM heap and does not `fill(0)` it on `close()`. Reusing a single session-bound `SeekableByteChannel` in [EncryptedMediaDataSource.kt](app/src/main/kotlin/org/fossify/gallery/helpers/EncryptedMediaDataSource.kt) already avoids spawning dozens of extra `ikm` copies during seeks, and [VaultPlaybackSessionRegistry.kt](app/src/main/kotlin/org/fossify/gallery/helpers/vault/VaultPlaybackSessionRegistry.kt) immediately closes the channel on vault lock; however, ART Moving GC / `init_on_free=0` kernels can still retain stale heap copies until overwritten.
+- **Future Rationale (If Reopened):** Moving `AES256_GCM_HKDF` 256 KiB segment seeking and decryption into `rust/calypso-argon2/` (`ZeroizeOnDrop` native memory) would eliminate even the single-file `DEK` (`ikm`) from the ART heap and prevent any JVM GC relocation copies, at the cost of re-implementing Tink's streaming state machine in Rust and maintaining strict byte-for-byte parity with `tools/calypso-cli/` and `tink-android`.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
@@ -50,6 +56,22 @@
 
 - **Status (Undecided):** Keep the current 250 MiB default for now. WebP thumbnails reduced storage use substantially, but a lower cap could limit cache growth on devices with little free space.
 - **Trade-off:** 192 MiB lowers the maximum cache by about 58 MiB; it may also cause earlier LRU eviction and more thumbnail/video-frame decoding when revisiting large libraries, especially on older devices. Compare storage use and revisit responsiveness on physical devices before changing the cap. 128 MiB remains a more aggressive option and is not selected.
+
+### [ ] Complaint-driven diagnostic check: Vault video playback buffer cap (`12 s / 24 MiB` + `64 KiB` read-ahead)
+
+- **Status (No Change Planned Unless User Reports Occur):** Current defaults in [Constants.kt](app/src/main/kotlin/org/fossify/gallery/helpers/Constants.kt) (`EXOPLAYER_VAULT_MAX_BUFFER_MS = 12000`, `EXOPLAYER_VAULT_TARGET_BUFFER_BYTES = 24 MiB`, `VAULT_DATA_SOURCE_READ_AHEAD_BYTES = 64 KiB`, with `setPrioritizeTimeOverSizeThresholds(false)` in [ZeroizingExoAllocator.kt](app/src/main/kotlin/org/fossify/gallery/helpers/vault/ZeroizingExoAllocator.kt)) are intentionally byte-capped for RAM plaintext safety.
+- **When to Investigate & Quick Diagnosis:** Only revisit if users report stuttering or frequent rebuffering on **very high-bitrate (>100 Mbps) 4K/8K vault videos played over slow external USB-OTG / legacy SD cards** (where `24 MiB` holds ~1.5–2 s instead of 12 s) or slow reopen after vault lock:
+  1. Check `adb logcat -s CipherReadProbe` ([MediaReadPatternProbe.kt](app/src/main/kotlin/org/fossify/gallery/helpers/MediaReadPatternProbe.kt)) to inspect read sizes, seek count, and open count.
+  2. Check [EncryptedMediaDataSource.kt](app/src/main/kotlin/org/fossify/gallery/helpers/EncryptedMediaDataSource.kt) (`VAULT_DATA_SOURCE_READ_AHEAD_BYTES`, currently `64 KiB`) and [ZeroizingExoAllocator.kt](app/src/main/kotlin/org/fossify/gallery/helpers/vault/ZeroizingExoAllocator.kt) (`EXOPLAYER_VAULT_TARGET_BUFFER_BYTES`, currently `24 MiB`).
+  3. **Security Invariant:** Never re-enable `setPrioritizeTimeOverSizeThresholds(true)` for vault playback or remove `ZeroizingExoAllocator` / `VaultPlaybackSessionRegistry` T0 lock teardown if tuning these values.
+
+### [ ] Evaluate `TextureView` → `SurfaceView` migration in standalone `VideoPlayerActivity` (`gestureVideoPlayer`)
+
+- **Context:** `VideoPlayerActivity` ([VideoPlayerActivity.kt](app/src/main/kotlin/org/fossify/gallery/activities/VideoPlayerActivity.kt), [activity_video_player.xml](app/src/main/res/layout/activity_video_player.xml)) is only used when the `gestureVideoPlayer` setting is enabled; default playback uses `ViewPagerActivity` / `VideoFragment`, which relies on `TextureView` for ViewPager swiping and `sVideoFrameCache`. Switching `VideoPlayerActivity` to `SurfaceView` avoids per-frame GPU texture copy/re-composition on 4K60 videos.
+- **Mandatory Security & Compatibility Preconditions Before Implementing:**
+  - Call `surfaceView.setSecure(shouldProtect)` in `onCreate()` **before** window/surface attachment (and recreate the view if protection toggles at runtime), because `Window.FLAG_SECURE` alone does not protect a separate `SurfaceView` layer against screen capture (`MediaProjection`).
+  - Never call `setZOrderOnTop(true)` or `setZOrderMediaOverlay(true)`, and explicitly clear/hide the surface (`setVideoSurface(null)` / `View.INVISIBLE`) on `onPause()`, `onStop()`, and vault lock so no ghost video frame leaks behind `App.syncPrivacyCurtain()` (`TranslucentTheme`).
+  - Resolve `GestureFrameLayout` pinch-to-zoom incompatibility on Android 8–12 (`minSdk = 26`) where `SurfaceView` does not obey View matrix transforms, and verify screen recording (`MediaProjection`) + lock-screen transitions on a physical device.
 
 ## Search & Local AI Models
 
