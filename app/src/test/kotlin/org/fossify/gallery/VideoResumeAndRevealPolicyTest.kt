@@ -1,7 +1,9 @@
 package org.fossify.gallery
 
 import org.fossify.gallery.helpers.VideoPlaybackUtils
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -105,11 +107,20 @@ class VideoResumeAndRevealPolicyTest {
 
     @Test
     fun encryptedVideoPreviewRequestsFullContentInsteadOfThumbnail() {
+        assertNull(VideoPlaybackUtils.resolvePreviewTargetDimensions(0, 1080))
+        assertNull(VideoPlaybackUtils.resolvePreviewTargetDimensions(1080, -1))
+        assertEquals(720 to 1080, VideoPlaybackUtils.resolvePreviewTargetDimensions(720, 1080))
+        assertEquals(486 to 1080, VideoPlaybackUtils.resolvePreviewTargetDimensions(1080, 2400))
+
         val videoFragmentText = locateRepoFile(
             "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
         ).readText()
         val loadPreviewBlock = videoFragmentText.substringAfter("private fun loadVideoPreview()")
             .substringBefore("fun shouldKeepScreenOn()")
         assertTrue(loadPreviewBlock.contains("EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT"))
+        assertTrue(loadPreviewBlock.contains("EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL"))
+        assertTrue(loadPreviewBlock.contains("resolvePreviewTargetDimensions"))
+        assertTrue(loadPreviewBlock.contains("Priority.IMMEDIATE"))
+        assertTrue(loadPreviewBlock.contains("OPTION_CLOSEST_SYNC"))
     }
 }

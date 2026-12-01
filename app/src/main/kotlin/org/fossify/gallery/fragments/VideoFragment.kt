@@ -10,6 +10,7 @@ import android.graphics.Point
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -52,8 +53,10 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.bumptech.glide.Glide
+import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource as GlideDataSource
 import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.load.resource.bitmap.VideoDecoder
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
@@ -1023,6 +1026,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val isEncrypted = CryptoManager.isEncryptedFile(mMedium.path)
         val playbackPosMs = VideoPlaybackUtils.resolvePlaybackPositionMs(mPositionWhenInit, mPositionAtPause, mCurrTime)
         val frameTimeMicros = VideoPlaybackUtils.resolvePreviewFrameTimeMicros(playbackPosMs, isEncrypted)
+        val metrics = resources.displayMetrics
+        val previewSize = VideoPlaybackUtils.resolvePreviewTargetDimensions(metrics.widthPixels, metrics.heightPixels)
+        val priority = if (mIsFragmentVisible) Priority.IMMEDIATE else Priority.HIGH
         mIsShowingDefaultPreview = true
         binding.videoPreview.alpha = 1f
         binding.videoPreview.beVisible()
@@ -1030,13 +1036,25 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             .load(mMedium.path)
             .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
             .skipMemoryCache(isEncrypted)
+            .priority(priority)
             .let { builder ->
-                when {
-                    isEncrypted -> builder.apply(
-                        RequestOptions().set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true)
-                    )
-                    frameTimeMicros != null -> builder.apply(RequestOptions.frameOf(frameTimeMicros))
-                    else -> builder
+                val sized = previewSize?.let { (w, h) -> builder.override(w, h) } ?: builder
+                if (isEncrypted) {
+                    val thumbPx = VideoPlaybackUtils.ENCRYPTED_VIDEO_THUMB_SIZE_PX
+                    sized.apply(RequestOptions().set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true))
+                        .thumbnail(
+                            Glide.with(this)
+                                .load(mMedium.path)
+                                .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                                .skipMemoryCache(true)
+                                .priority(Priority.IMMEDIATE)
+                                .override(thumbPx, thumbPx)
+                                .apply(RequestOptions().set(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL, true))
+                        )
+                } else {
+                    val baseOpts = frameTimeMicros?.let { RequestOptions.frameOf(it) } ?: RequestOptions()
+                    val opts = baseOpts.set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    sized.apply(opts)
                 }
             }
             .listener(object : RequestListener<Drawable> {

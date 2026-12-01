@@ -15,6 +15,8 @@ internal data class VideoSkipResult(
 internal object VideoPlaybackUtils {
     private const val MICROSECONDS_PER_MILLISECOND = 1000L
     private const val MILLIS_PER_SECOND = 1000L
+    private const val PREVIEW_MAX_EDGE_PX = 1080
+    const val ENCRYPTED_VIDEO_THUMB_SIZE_PX = 320
 
     /**
      * Returns true when the periodic 250 ms playback progress UI timer should run.
@@ -372,5 +374,19 @@ internal object VideoPlaybackUtils {
     @OptIn(UnstableApi::class)
     fun seekParametersForScrubState(isScrubbing: Boolean): SeekParameters {
         return if (isScrubbing) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT
+    }
+
+    /**
+     * Bounds offscreen/onscreen video cover decode dimensions to at most 1080px on the longer edge
+     * so Glide never stalls waiting for layout measurement during fast ViewPager swipes.
+     */
+    fun resolvePreviewTargetDimensions(screenWidth: Int, screenHeight: Int): Pair<Int, Int>? {
+        if (screenWidth <= 0 || screenHeight <= 0) return null
+        val maxEdge = maxOf(screenWidth, screenHeight)
+        if (maxEdge <= PREVIEW_MAX_EDGE_PX) return screenWidth to screenHeight
+        val scale = PREVIEW_MAX_EDGE_PX.toFloat() / maxEdge.toFloat()
+        val w = (screenWidth * scale).toInt().coerceAtLeast(1)
+        val h = (screenHeight * scale).toInt().coerceAtLeast(1)
+        return w to h
     }
 }
