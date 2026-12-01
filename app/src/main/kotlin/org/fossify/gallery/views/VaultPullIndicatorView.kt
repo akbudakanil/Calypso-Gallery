@@ -13,10 +13,7 @@ import android.util.AttributeSet
 import android.view.View
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.VaultPullTonePalette
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
  * Dedicated Canvas renderer for the Refined Shackle Pop pull-to-vault indicator.
@@ -151,17 +148,7 @@ class VaultPullIndicatorView @JvmOverloads constructor(
     private val discFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val discRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val lockStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val lockFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-
-    private val shacklePath = Path()
-    private val shackleArcRect = RectF()
-    private val lockBodyRect = RectF()
-    private val keyholeStemRect = RectF()
+    private val lockGlyphRenderer = VaultLockGlyphRenderer()
 
     private var cachedMaskBg: Int = 0
     private var cachedMaskHeight: Float = -1f
@@ -227,8 +214,18 @@ class VaultPullIndicatorView @JvmOverloads constructor(
                 pal.armedColor,
                 toneProgress,
             )
-            val lockSize = LOCK_SIZE_DP * swellScale * density
-            drawLockGlyph(canvas, cx, cy, lockSize, lockColor, exitAlpha, shackleOpen)
+            if (exitAlpha > MIN_VISIBLE_EPSILON) {
+                lockGlyphRenderer.drawPullLock(
+                    canvas = canvas,
+                    cx = cx,
+                    cy = cy,
+                    sizePx = LOCK_SIZE_DP * swellScale * density,
+                    strokeWidthPx = VaultLockGlyphRenderer.PULL_STROKE_DP * swellScale * density,
+                    strokeColor = VaultPullTonePalette.withAlpha(lockColor, exitAlpha),
+                    bodyFillColor = VaultPullTonePalette.withAlpha(pal.surfaceColor, exitAlpha),
+                    shackleOpen = shackleOpen,
+                )
+            }
 
             // Soft top feather mask over the emerging lock & disc only (drawn beneath the slit so
             // the slit's own glow never gets a dark band underneath the hairline).
@@ -393,79 +390,9 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         canvas.drawRect(0f, 0f, widthPx, maskH, maskPaint)
     }
 
-    private fun drawLockGlyph(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        sizePx: Float,
-        color: Int,
-        alphaFraction: Float,
-        shackleOpenAmount: Float,
-    ) {
-        if (alphaFraction <= MIN_VISIBLE_EPSILON) return
-        val tinted = VaultPullTonePalette.withAlpha(color, alphaFraction)
-        val u = sizePx / LOCK_VIEWPORT_UNITS
-        val ox = cx - LOCK_HALF_UNITS * u
-        val oy = cy - lockGlyphCenterY(shackleOpenAmount) * u
-
-        lockStrokePaint.strokeWidth = LOCK_STROKE_WIDTH_UNITS * u
-        lockStrokePaint.color = tinted
-        lockFillPaint.color = tinted
-
-        // Exact ic_onboarding_vault_lock.xml paths in a 24x24 coordinate space
-        canvas.save()
-        if (shackleOpenAmount > SHACKLE_OPEN_EPSILON) {
-            val pivotX = ox + SHACKLE_PIVOT_X * u
-            val pivotY = oy + SHACKLE_PIVOT_Y * u
-            val degrees = Math.toDegrees((shackleOpenAmount * SHACKLE_OPEN_RADIANS).toDouble()).toFloat()
-            canvas.translate(pivotX, pivotY)
-            canvas.rotate(degrees)
-            canvas.translate(-pivotX, -pivotY - shackleOpenAmount * SHACKLE_LIFT_UNITS * u)
-        }
-        shacklePath.reset()
-        shacklePath.moveTo(
-            ox + SHACKLE_LEFT_X * u,
-            oy + (SHACKLE_BASE_Y - shackleOpenAmount * SHACKLE_LEFT_TRIM_UNITS) * u,
-        )
-        shacklePath.lineTo(ox + SHACKLE_LEFT_X * u, oy + SHACKLE_ARC_CENTER_Y * u)
-        shackleArcRect.set(
-            ox + SHACKLE_LEFT_X * u,
-            oy + (SHACKLE_ARC_CENTER_Y - SHACKLE_ARC_RADIUS) * u,
-            ox + (SHACKLE_LEFT_X + SHACKLE_ARC_DIAMETER) * u,
-            oy + (SHACKLE_ARC_CENTER_Y + SHACKLE_ARC_RADIUS) * u,
-        )
-        shacklePath.arcTo(shackleArcRect, ARC_START_DEG, ARC_SWEEP_DEG, false)
-        shacklePath.lineTo(ox + SHACKLE_PIVOT_X * u, oy + SHACKLE_BASE_Y * u)
-        canvas.drawPath(shacklePath, lockStrokePaint)
-        canvas.restore()
-
-        lockBodyRect.set(
-            ox + LOCK_BODY_LEFT_X * u,
-            oy + SHACKLE_PIVOT_Y * u,
-            ox + LOCK_BODY_RIGHT_X * u,
-            oy + LOCK_BODY_BOTTOM_Y * u,
-        )
-        canvas.drawRoundRect(lockBodyRect, LOCK_BODY_CORNER_RADIUS * u, LOCK_BODY_CORNER_RADIUS * u, lockStrokePaint)
-
-        canvas.drawCircle(ox + LOCK_HALF_UNITS * u, oy + KEYHOLE_CENTER_Y * u, 1f * u, lockFillPaint)
-        keyholeStemRect.set(
-            ox + KEYHOLE_STEM_LEFT_X * u,
-            oy + KEYHOLE_STEM_TOP_Y * u,
-            ox + KEYHOLE_STEM_RIGHT_X * u,
-            oy + KEYHOLE_STEM_BOTTOM_Y * u,
-        )
-        canvas.drawRoundRect(
-            keyholeStemRect,
-            KEYHOLE_STEM_RADIUS * u,
-            KEYHOLE_STEM_RADIUS * u,
-            lockFillPaint,
-        )
-    }
-
     companion object {
         private const val MIN_VISIBLE_EPSILON = 0.005f
         private const val DISC_FADE_MIN_EPSILON = 0.01f
-        private const val SHACKLE_OPEN_EPSILON = 0.001f
         private const val SHACKLE_OPEN_MAX = 1.06f
         private const val SWELL_SCALE_MIN = 0.5f
 
@@ -513,67 +440,12 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         private const val AURA_MID_MAX_STOP = 0.88f
         private const val TOP_MASK_HEIGHT_DP = 12f
 
-        private const val LOCK_VIEWPORT_UNITS = 24f
-        private const val LOCK_HALF_UNITS = 12f
-        private const val LOCK_STROKE_WIDTH_UNITS = 1.9f
-        private const val LOCK_STROKE_HALF_UNITS = 0.95f
-        private const val SHACKLE_LEFT_X = 8.31f
-        private const val SHACKLE_PIVOT_X = 15.69f
-        private const val SHACKLE_PIVOT_Y = 8.31f
-        private const val SHACKLE_BASE_Y = 8.54f
-        private const val SHACKLE_ARC_CENTER_Y = 6.46f
-        private const val SHACKLE_ARC_RADIUS = 3.69f
-        private const val SHACKLE_ARC_DIAMETER = 7.38f
-        private const val SHACKLE_OPEN_RADIANS = 0.34f
-        private const val SHACKLE_LIFT_UNITS = 2.0f
-        private const val SHACKLE_LEFT_TRIM_UNITS = 1.0f
-        private const val ARC_START_DEG = 180f
-        private const val ARC_SWEEP_DEG = 180f
-        private const val LOCK_BODY_LEFT_X = 6.46f
-        private const val LOCK_BODY_RIGHT_X = 17.54f
-        private const val LOCK_BODY_BOTTOM_Y = 18.46f
-        private const val LOCK_BODY_CORNER_RADIUS = 2.31f
-        private const val KEYHOLE_CENTER_Y = 12.23f
-        private const val KEYHOLE_STEM_LEFT_X = 11.58f
-        private const val KEYHOLE_STEM_TOP_Y = 13.05f
-        private const val KEYHOLE_STEM_RIGHT_X = 12.42f
-        private const val KEYHOLE_STEM_BOTTOM_Y = 15.41f
-        private const val KEYHOLE_STEM_RADIUS = 0.42f
-        private const val CENTER_SAMPLE_STEPS = 12
-
         /**
          * Computes the true vertical optical center of the lock silhouette in 24x24 icon space,
          * accounting for the shackle's rotation and lift at [shackleOpen] so the glyph stays
          * optically centered inside the circular disc throughout the unlock animation.
          */
-        internal fun lockGlyphCenterY(shackleOpen: Float): Float {
-            val o = shackleOpen.coerceAtLeast(0f)
-            val angle = (o * SHACKLE_OPEN_RADIANS).toDouble()
-            val sinA = sin(angle).toFloat()
-            val cosA = cos(angle).toFloat()
-            val lift = o * SHACKLE_LIFT_UNITS
-
-            fun rotatedY(x: Float, y: Float): Float {
-                val dx = x - SHACKLE_PIVOT_X
-                val dy = y - SHACKLE_PIVOT_Y - lift
-                return SHACKLE_PIVOT_Y + dx * sinA + dy * cosA
-            }
-
-            var top = min(
-                rotatedY(SHACKLE_LEFT_X, SHACKLE_BASE_Y - o * SHACKLE_LEFT_TRIM_UNITS),
-                min(
-                    rotatedY(SHACKLE_LEFT_X, SHACKLE_ARC_CENTER_Y),
-                    rotatedY(SHACKLE_PIVOT_X, SHACKLE_BASE_Y),
-                ),
-            )
-            for (i in 0..CENTER_SAMPLE_STEPS) {
-                val theta = PI + (PI * i) / CENTER_SAMPLE_STEPS
-                val ax = LOCK_HALF_UNITS + SHACKLE_ARC_RADIUS * cos(theta).toFloat()
-                val ay = SHACKLE_ARC_CENTER_Y + SHACKLE_ARC_RADIUS * sin(theta).toFloat()
-                top = min(top, rotatedY(ax, ay))
-            }
-            val bottom = LOCK_BODY_BOTTOM_Y + LOCK_STROKE_HALF_UNITS
-            return ((top - LOCK_STROKE_HALF_UNITS) + bottom) / 2f
-        }
+        internal fun lockGlyphCenterY(shackleOpen: Float): Float =
+            VaultLockGlyphRenderer.lockGlyphCenterY(shackleOpen)
     }
 }

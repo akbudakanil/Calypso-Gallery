@@ -3,6 +3,7 @@ package org.fossify.gallery
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.VaultPullGestureHandler
 import org.fossify.gallery.helpers.VaultPullTonePalette
+import org.fossify.gallery.views.VaultLockGlyphRenderer
 import org.fossify.gallery.views.VaultPullIndicatorView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -192,10 +193,32 @@ class VaultPullTonePaletteTest {
         assertEquals(EXPECTED_ARM_DELAY_MS, VaultPullGestureHandler.ARM_DELAY_MS)
     }
 
+    @Test
+    fun lockGlyphRendererUsesOptionABalancedConstantsAndOpticalCentering() {
+        assertEquals(EXPECTED_PULL_STROKE_DP, VaultLockGlyphRenderer.PULL_STROKE_DP, CENTER_TOLERANCE)
+        assertEquals(EXPECTED_SHUTTER_STROKE_DP, VaultLockGlyphRenderer.SHUTTER_STROKE_DP, CENTER_TOLERANCE)
+        assertEquals(EXPECTED_TUTORIAL_STROKE_DP, VaultLockGlyphRenderer.TUTORIAL_STROKE_DP, CENTER_TOLERANCE)
+        assertEquals(EXPECTED_PIN_PREVIEW_STROKE_DP, VaultLockGlyphRenderer.PIN_PREVIEW_STROKE_DP, CENTER_TOLERANCE)
+
+        val rendererClosedY = VaultLockGlyphRenderer.lockGlyphCenterY(0f)
+        val rendererOpenY = VaultLockGlyphRenderer.lockGlyphCenterY(1f)
+        assertEquals(EXPECTED_CLOSED_CENTER_Y, rendererClosedY, CENTER_TOLERANCE)
+        assertEquals(rendererClosedY, VaultPullIndicatorView.lockGlyphCenterY(0f), CENTER_TOLERANCE)
+        assertEquals(rendererOpenY, VaultPullIndicatorView.lockGlyphCenterY(1f), CENTER_TOLERANCE)
+        assertTrue(
+            "Right-opening shackle should shift optical center upward ($rendererOpenY < $rendererClosedY)",
+            rendererOpenY < rendererClosedY && rendererOpenY > MIN_OPEN_CENTER_Y,
+        )
+    }
+
     private companion object {
         const val EXPECTED_CLOSED_CENTER_Y = 10.615f
         const val MIN_OPEN_CENTER_Y = 8.5f
         const val CENTER_TOLERANCE = 0.05f
         const val EXPECTED_ARM_DELAY_MS = 580L
+        const val EXPECTED_PULL_STROKE_DP = 1.70f
+        const val EXPECTED_SHUTTER_STROKE_DP = 2.00f
+        const val EXPECTED_TUTORIAL_STROKE_DP = 1.40f
+        const val EXPECTED_PIN_PREVIEW_STROKE_DP = 1.45f
     }
 }

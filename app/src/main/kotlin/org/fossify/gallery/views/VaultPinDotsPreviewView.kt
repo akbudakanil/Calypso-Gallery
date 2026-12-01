@@ -47,12 +47,9 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
     private val coreRect = RectF()
     private val slotBoxRect = RectF()
     private val keyRect = RectF()
-    private val lockBodyRect = RectF()
-    private val lockStemRect = RectF()
-    private val lockArcRect = RectF()
-    private val lockShacklePath = Path()
     private val confirmCheckPath = Path()
     private val sweepRect = RectF()
+    private val lockGlyphRenderer = VaultLockGlyphRenderer()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -434,45 +431,26 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         glow: Float,
         alpha: Float,
     ) {
-        val u = sizePx / 104f
-        val ox = cx - 52f * u
-        val oy = cy - 46f * u
-
         if (glow > 0f) {
             fillPaint.color = applyAlpha(glowFillColor, alpha)
-            canvas.drawCircle(ox + 52f * u, oy + 46f * u, (26f + glow * 12f) * u, fillPaint)
+            val glowRadius = (LOCK_GLOW_BASE_RADIUS + glow * LOCK_GLOW_EXPAND_RADIUS) / LOCK_ART_SIZE * sizePx
+            canvas.drawCircle(cx, cy, glowRadius, fillPaint)
         }
 
         val strokeColor = applyAlpha(palette.text, alpha)
         val bodyFill = applyAlpha(surfaceColor, alpha)
-
-        // Shackle pivoting around lower-left joint (36, 37)
-        canvas.save()
-        canvas.translate(ox + 36f * u, oy + 37f * u)
-        canvas.rotate(-26f * openProgress)
-        strokePaint.strokeWidth = 5.0f * u
-        strokePaint.color = strokeColor
-        lockShacklePath.reset()
-        lockShacklePath.moveTo(0f, 0f)
-        lockShacklePath.lineTo(0f, -9f * u)
-        lockArcRect.set(0f, -25f * u, 32f * u, 7f * u)
-        lockShacklePath.arcTo(lockArcRect, 180f, 180f, false)
-        lockShacklePath.lineTo(32f * u, 0f)
-        canvas.drawPath(lockShacklePath, strokePaint)
-        canvas.restore()
-
-        // Lock body + keyhole
-        strokePaint.strokeWidth = 4.6f * u
-        lockBodyRect.set(ox + 28f * u, oy + 36f * u, ox + 76f * u, oy + 80f * u)
-        fillPaint.color = bodyFill
-        canvas.drawRoundRect(lockBodyRect, 10f * u, 10f * u, fillPaint)
-        strokePaint.color = strokeColor
-        canvas.drawRoundRect(lockBodyRect, 10f * u, 10f * u, strokePaint)
-
-        fillPaint.color = strokeColor
-        canvas.drawCircle(ox + 52f * u, oy + 53f * u, 3.8f * u, fillPaint)
-        lockStemRect.set(ox + 50.5f * u, oy + 54.5f * u, ox + 53.5f * u, oy + 63.5f * u)
-        canvas.drawRoundRect(lockStemRect, 1.4f * u, 1.4f * u, fillPaint)
+        val density = resources.displayMetrics.density
+        lockGlyphRenderer.drawShutterLock(
+            canvas = canvas,
+            cx = cx,
+            cy = cy,
+            sizePx = sizePx,
+            strokeWidthPx = VaultLockGlyphRenderer.PIN_PREVIEW_STROKE_DP * density,
+            strokeColor = strokeColor,
+            bodyFillColor = bodyFill,
+            keyholeColor = strokeColor,
+            openProgress = openProgress,
+        )
     }
 
     /** Matches `drawable/ic_check_slim.xml` (`M4 13 l5.5 5.5 L20 6.5` in 24x24 viewport). */
@@ -508,6 +486,9 @@ class VaultPinDotsPreviewView @JvmOverloads constructor(
         val KEYPAD_LABELS = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓")
 
         const val CONFIRM_ICON_HEIGHT_RATIO = 26f / 58f
+        const val LOCK_ART_SIZE = 104f
+        const val LOCK_GLOW_BASE_RADIUS = 26f
+        const val LOCK_GLOW_EXPAND_RADIUS = 12f
         const val CHECK_VIEWPORT_UNITS = 24f
         const val CHECK_HALF_UNITS = 12f
         const val CHECK_STROKE_WIDTH_UNITS = 1.8f

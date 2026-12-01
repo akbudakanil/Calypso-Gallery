@@ -58,9 +58,7 @@ class VaultPullTutorialView @JvmOverloads constructor(
     private val searchLineRect = RectF()
     private val tileRect = RectF()
     private val captionRect = RectF()
-    private val lockBodyRect = RectF()
-    private val lockArcRect = RectF()
-    private val lockShacklePath = Path()
+    private val lockGlyphRenderer = VaultLockGlyphRenderer()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -356,7 +354,18 @@ class VaultPullTutorialView @JvmOverloads constructor(
             )
             val lockColor = VaultPullTonePalette.withAlpha(baseLockColor, lockAlpha)
             val shackleOpen = if (progress >= TUTORIAL_ARM_START) armedProgress else 0f
-            drawLockGlyph(canvas, centerX, lockY, dp(22f), lockColor, shackleOpen)
+            if (lockAlpha > TUTORIAL_MIN_LOCK_ALPHA) {
+                lockGlyphRenderer.drawPullLock(
+                    canvas = canvas,
+                    cx = centerX,
+                    cy = lockY,
+                    sizePx = dp(TUTORIAL_LOCK_SIZE_DP),
+                    strokeWidthPx = dp(VaultLockGlyphRenderer.TUTORIAL_STROKE_DP),
+                    strokeColor = lockColor,
+                    bodyFillColor = VaultPullTonePalette.withAlpha(tonePalette.surfaceColor, lockAlpha),
+                    shackleOpen = shackleOpen,
+                )
+            }
         }
 
         // 4. Album grid (3 columns x 2 rows) shifted downward by gridTranslationY
@@ -459,56 +468,6 @@ class VaultPullTutorialView @JvmOverloads constructor(
         canvas.drawRoundRect(viewportRect, cornerRadius, cornerRadius, strokePaint)
     }
 
-    private fun drawLockGlyph(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        sizePx: Float,
-        color: Int,
-        shackleOpen: Float,
-    ) {
-        // 24-unit viewport matching ic_onboarding_vault_lock.xml with optical vertical centering
-        val u = sizePx / 24f
-        val ox = cx - 12f * u
-        val oy = cy - VaultPullIndicatorView.lockGlyphCenterY(shackleOpen) * u
-
-        strokePaint.strokeWidth = 1.9f * u
-        strokePaint.color = color
-
-        // Shackle: M8.31,8.54 V6.46 a3.69,3.69 0 0,1 7.38,0 v2.08
-        canvas.save()
-        if (shackleOpen > TUTORIAL_SHACKLE_EPSILON) {
-            val pivotX = ox + 15.69f * u
-            val pivotY = oy + 8.31f * u
-            val degrees = Math.toDegrees((shackleOpen * TUTORIAL_SHACKLE_RADIANS).toDouble()).toFloat()
-            canvas.translate(pivotX, pivotY)
-            canvas.rotate(degrees)
-            canvas.translate(-pivotX, -pivotY - shackleOpen * 2f * u)
-        }
-        lockShacklePath.reset()
-        lockShacklePath.moveTo(ox + 8.31f * u, oy + (8.54f - shackleOpen) * u)
-        lockShacklePath.lineTo(ox + 8.31f * u, oy + 6.46f * u)
-        lockArcRect.set(
-            ox + 8.31f * u,
-            oy + (6.46f - 3.69f) * u,
-            ox + (8.31f + 7.38f) * u,
-            oy + (6.46f + 3.69f) * u,
-        )
-        lockShacklePath.arcTo(lockArcRect, 180f, 180f, false)
-        lockShacklePath.lineTo(ox + 15.69f * u, oy + 8.54f * u)
-        canvas.drawPath(lockShacklePath, strokePaint)
-        canvas.restore()
-
-        // Body: 6.46..17.54 x 8.31..18.46, rx 2.31
-        lockBodyRect.set(ox + 6.46f * u, oy + 8.31f * u, ox + 17.54f * u, oy + 18.46f * u)
-        canvas.drawRoundRect(lockBodyRect, 2.31f * u, 2.31f * u, strokePaint)
-
-        // Keyhole dot + stem
-        fillPaint.color = color
-        canvas.drawCircle(ox + 12f * u, oy + 12.23f * u, 1.0f * u, fillPaint)
-        canvas.drawLine(ox + 12f * u, oy + 13.0f * u, ox + 12f * u, oy + 15.0f * u, strokePaint)
-    }
-
     private companion object {
         const val CYCLE_DURATION_MS = 5000L
         const val TUTORIAL_ARM_START = 0.42f
@@ -523,13 +482,13 @@ class VaultPullTutorialView @JvmOverloads constructor(
         const val TUTORIAL_AURA_MIN_SCALE = 0.78f
         const val TUTORIAL_AURA_SCALE_SPAN = 0.22f
         const val TUTORIAL_MIN_DISC_ALPHA = 0.01f
+        const val TUTORIAL_MIN_LOCK_ALPHA = 0.005f
+        const val TUTORIAL_LOCK_SIZE_DP = 22f
         const val TUTORIAL_DISC_BASE_ALPHA = 0.84f
         const val TUTORIAL_DISC_ARMED_GAIN = 0.12f
         const val TUTORIAL_RIM_QUIET_ALPHA = 0.60f
         const val TUTORIAL_RIM_ARMED_MULT = 1.25f
         const val TUTORIAL_RIM_BASE_STROKE_DP = 0.8f
         const val TUTORIAL_RIM_STROKE_GAIN_DP = 0.2f
-        const val TUTORIAL_SHACKLE_EPSILON = 0.001f
-        const val TUTORIAL_SHACKLE_RADIANS = 0.34f
     }
 }
