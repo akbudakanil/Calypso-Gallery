@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers.media
 
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.media.MediaMetadataRetriever
 import android.util.DisplayMetrics
@@ -7,7 +8,9 @@ import androidx.fragment.app.FragmentActivity
 import com.bumptech.glide.Glide
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DecodeFormat
+import com.bumptech.glide.load.Key
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.resource.bitmap.BitmapEncoder
 import com.bumptech.glide.load.resource.bitmap.VideoDecoder
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
@@ -18,7 +21,44 @@ import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.VideoPlaybackUtils
 import org.fossify.gallery.models.Medium
+import java.security.MessageDigest
 import java.util.Collections
+
+private const val VIDEO_PREVIEW_CACHE_CODEC_VERSION = "video-preview-webp-v1"
+internal const val VIDEO_PREVIEW_CACHE_QUALITY = 82
+
+private data class VideoPreviewCacheSignature(val source: Key) : Key {
+    override fun updateDiskCacheKey(messageDigest: MessageDigest) {
+        source.updateDiskCacheKey(messageDigest)
+        messageDigest.update(VIDEO_PREVIEW_CACHE_CODEC_VERSION.toByteArray(Charsets.UTF_8))
+    }
+}
+
+/**
+ * Configures WebP resource disk caching for public default (frame 0) fullscreen video covers
+ * while keeping resume/seek frames RAM-only (`DiskCacheStrategy.NONE`).
+ */
+internal fun applyPublicVideoPreviewCacheOptions(
+    options: RequestOptions,
+    sourceSignature: Key,
+    frameTimeMicros: Long?,
+): RequestOptions {
+    val cacheOnDisk = VideoPlaybackUtils.shouldDiskCacheVideoPreview(
+        isEncrypted = false,
+        frameTimeMicros = frameTimeMicros,
+    )
+    val configured = options
+        .signature(VideoPreviewCacheSignature(sourceSignature))
+        .diskCacheStrategy(if (cacheOnDisk) DiskCacheStrategy.RESOURCE else DiskCacheStrategy.NONE)
+        .skipMemoryCache(false)
+    return if (cacheOnDisk) {
+        configured
+            .set(BitmapEncoder.COMPRESSION_FORMAT, Bitmap.CompressFormat.WEBP)
+            .set(BitmapEncoder.COMPRESSION_QUALITY, VIDEO_PREVIEW_CACHE_QUALITY)
+    } else {
+        configured
+    }
+}
 
 /**
  * Direction-aware RAM-only prefetcher for public media positioned just beyond ViewPager's
@@ -217,9 +257,11 @@ internal class ViewerMediaPrefetcher {
             metrics.widthPixels,
             metrics.heightPixels,
         ) ?: return
-        val options = RequestOptions()
-            .diskCacheStrategy(DiskCacheStrategy.NONE)
-            .skipMemoryCache(false)
+        val options = applyPublicVideoPreviewCacheOptions(
+            options = RequestOptions(),
+            sourceSignature = medium.getKey(),
+            frameTimeMicros = null,
+        )
             .priority(Priority.LOW)
             .set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             .optionalFitCenter()

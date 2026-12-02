@@ -215,4 +215,29 @@ class VideoResumeAndRevealPolicyTest {
         ).readText()
         assertTrue(recoveryText.contains("shouldTriggerRenderStallRecovery"))
     }
+
+    @Test
+    fun publicVideoPreviewDiskCachePolicyExcludesVaultAndSeekFrames() {
+        assertTrue(VideoPlaybackUtils.shouldDiskCacheVideoPreview(isEncrypted = false, frameTimeMicros = null))
+        assertFalse(VideoPlaybackUtils.shouldDiskCacheVideoPreview(isEncrypted = false, frameTimeMicros = 1_000_000L))
+        assertFalse(VideoPlaybackUtils.shouldDiskCacheVideoPreview(isEncrypted = true, frameTimeMicros = null))
+        assertFalse(VideoPlaybackUtils.shouldDiskCacheVideoPreview(isEncrypted = true, frameTimeMicros = 1_000_000L))
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        val loadPreviewBlock = videoFragmentText.substringAfter("private fun loadVideoPreview()")
+            .substringBefore("fun shouldKeepScreenOn()")
+        assertTrue(loadPreviewBlock.contains("DiskCacheStrategy.NONE"))
+        assertTrue(loadPreviewBlock.contains(".skipMemoryCache(isEncrypted)"))
+        assertTrue(loadPreviewBlock.contains("applyPublicVideoPreviewCacheOptions"))
+
+        val prefetcherText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/ViewerMediaPrefetcher.kt",
+        ).readText()
+        assertTrue(prefetcherText.contains("shouldDiskCacheVideoPreview"))
+        assertTrue(prefetcherText.contains("Bitmap.CompressFormat.WEBP"))
+        assertTrue(prefetcherText.contains("VIDEO_PREVIEW_CACHE_QUALITY"))
+        assertTrue(prefetcherText.contains("applyPublicVideoPreviewCacheOptions"))
+    }
 }

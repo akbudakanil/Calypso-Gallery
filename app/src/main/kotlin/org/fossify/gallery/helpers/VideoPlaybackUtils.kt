@@ -434,4 +434,12 @@ internal object VideoPlaybackUtils {
             (!hasRenderedFirstFrame || isPreviewVisible) &&
             recoveryAttempts < MAX_RENDER_STALL_RECOVERIES
     }
+
+    /**
+     * Allows WebP disk caching only for default (frame 0) covers of unencrypted public videos.
+     * Encrypted vault videos and mid-playback resume frames must never write to disk cache.
+     */
+    fun shouldDiskCacheVideoPreview(isEncrypted: Boolean, frameTimeMicros: Long?): Boolean {
+        return !isEncrypted && frameTimeMicros == null
+    }
 }

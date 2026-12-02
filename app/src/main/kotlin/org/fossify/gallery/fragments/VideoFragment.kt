@@ -94,6 +94,7 @@ import org.fossify.gallery.helpers.EncryptedGlideOptions
 import org.fossify.gallery.helpers.EncryptedMediaDataSource
 import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
+import org.fossify.gallery.helpers.media.applyPublicVideoPreviewCacheOptions
 import org.fossify.gallery.helpers.MAX_ZOOM_EQUALITY_TOLERANCE
 import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.ROTATE_BY_ASPECT_RATIO
@@ -1098,7 +1099,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         )
                 } else {
                     val baseOpts = frameTimeMicros?.let { RequestOptions.frameOf(it) } ?: RequestOptions()
-                    val opts = baseOpts
+                    val opts = applyPublicVideoPreviewCacheOptions(baseOpts, mMedium.getKey(), frameTimeMicros)
                         .set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                         .optionalFitCenter()
                     attachPublicVideoCacheThumbnail(sized.apply(opts), frameTimeMicros)
