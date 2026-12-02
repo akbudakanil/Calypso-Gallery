@@ -96,6 +96,18 @@
   - Never call `setZOrderOnTop(true)` or `setZOrderMediaOverlay(true)`, and explicitly clear/hide the surface (`setVideoSurface(null)` / `View.INVISIBLE`) on `onPause()`, `onStop()`, and vault lock so no ghost video frame leaks behind `App.syncPrivacyCurtain()` (`TranslucentTheme`).
   - Resolve `GestureFrameLayout` pinch-to-zoom incompatibility on Android 8–12 (`minSdk = 26`) where `SurfaceView` does not obey View matrix transforms, and verify screen recording (`MediaProjection`) + lock-screen transitions on a physical device.
 
+### [ ] Evaluate optional disk caching (`DiskCacheStrategy.RESOURCE`) for unencrypted public MP4 fullscreen previews
+
+- **Context:** In [VideoFragment.kt](app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt), fullscreen video preview frame loads currently use `DiskCacheStrategy.NONE`. Although cached square grid WebP covers already help via `ViewerGridCacheThumbnail` when opening a video from the album grid, re-swiping across unencrypted public MP4 videos without a cached grid match (or from non-grid entry points) triggers fresh video keyframe extraction.
+- **Trade-offs & Mandatory Security Invariants:**
+  - Switching unencrypted public video preview loads from `DiskCacheStrategy.NONE` to `DiskCacheStrategy.RESOURCE` would eliminate repeated keyframe seeks on re-swipes, at the cost of extra disk writes (`webp` or decoded frame storage) and faster LRU eviction pressure on Glide's shared 250 MiB disk cache (`image_manager_disk_cache`).
+  - **Non-negotiable invariant:** Encrypted vault videos (`CryptoManager.isEncryptedFile(mMedium.path)`) MUST strictly retain `DiskCacheStrategy.NONE` and `skipMemoryCache(true)`, preserving [IsolatedMediaDecodingPolicyTest.kt](app/src/test/kotlin/org/fossify/gallery/IsolatedMediaDecodingPolicyTest.kt) and [VaultVideoPlaybackSecurityTest.kt](app/src/test/kotlin/org/fossify/gallery/VaultVideoPlaybackSecurityTest.kt).
+
+### [ ] Evaluate isolated MediaStore thumbnail fallback for unencrypted PNG/WebP/MP4 (never direct `ContentResolver.loadThumbnail()`)
+
+- **Why Direct `ContentResolver.loadThumbnail()` Is Rejected:** On AOSP (`ContentResolver.loadThumbnail`), OS-generated or on-demand thumbnails are decoded in-process via `ImageDecoder.decodeBitmap(...)` inside the caller's process, which violates [ADR 0009](docs/adr/0009-isolated-media-decoding.md) (`android:isolatedProcess="true"` boundary for untrusted image codecs). It must never be called from the main app process.
+- **Deferred Alternative & Trade-offs:** An isolated variant could query `ContentResolver.openTypedAssetFileDescriptor(uri, "image/*", Bundle(ContentResolver.EXTRA_SIZE, ...))` and stream the returned descriptor into `:media_decoder` for PNG/WebP/MP4 fallback previews, avoiding re-decoding huge originals. However, it is deferred because MediaStore misses `.nomedia` and unindexed folders, may trigger Android `.thumbnails` writes on shared storage, and adds cross-process binder IPC latency.
+
 ## Search & Local AI Models
 
 ### [ ] Add Settings support for user-supplied lightweight visual search models (e.g., EmbeddingGemma)
