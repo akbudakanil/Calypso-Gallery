@@ -29,6 +29,15 @@
   - Every evicted, cleared, or trimmed `Bitmap` is explicitly wiped (`eraseColor(0)` / pixel overwrite) and recycled immediately upon eviction, vault lock, background/screen-off, or process `onTrimMemory`.
   - Session epoch binding prevents stale cache hits across lock/unlock transitions.
 
+### [ ] Harden background/screen-off security during active foreground vault operations
+
+- **Context:** Per [ADR 0002](docs/adr/0002-operational-security-hardening.md) §7 and [VaultSessionManager.kt](app/src/main/kotlin/org/fossify/gallery/helpers/VaultSessionManager.kt), when `ForegroundOperationRegistry.isActive` is `true` (copy/move, encrypt/decrypt, export, secure wipe, sync), RAM vault keys are intentionally preserved across backgrounding and screen-off so active transfers are not corrupted mid-flight, while `VaultLockActivity` re-authentication is armed and `clearKeys()` runs once the operation ends (`onForegroundOperationEnded`).
+- **Recommended Hardening Improvements (Without Interrupting Active Transfers):**
+  1. **Still wipe non-essential viewing caches on background/screen-off:** Split `wipeRamKeysPreservingSession()` so that even while `ForegroundOperationRegistry.isActive` defers key zeroization, decrypted viewing caches (`clearAppImageCaches()`, `VideoFragment` frame cache, and any non-essential UI media caches) are still cleared immediately when the app goes to background or the screen turns off.
+  2. **Enforce strict notification privacy:** Ensure foreground-service progress notifications (when enabled) never expose encrypted file names, vault album names, or destination paths on the lock screen—display only generic progress counts/percentages.
+  3. **Add a stalled-operation watchdog timeout:** Currently `lockNow()` reschedules the 30-minute `VAULT_AUTO_LOCK_TIMEOUT_MS` indefinitely while `ForegroundOperationRegistry.isActive` is `true`. Add a max-stall / upper-bound watchdog (e.g., if no progress heartbeat occurs for an extended period due to a hung SAF/USB I/O call) to safely cancel and trigger `clearKeys()`.
+  4. **Optional strict-lock user setting (default off):** Consider an advanced Settings → Encrypted Vault toggle to pause/cancel background vault transfers and wipe keys immediately on screen-off for high-threat environments, keeping the current non-interruptive behavior as the default.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
