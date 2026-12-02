@@ -10,8 +10,10 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.exifinterface.media.ExifInterface
 import java.util.concurrent.Callable
+import kotlin.math.abs
 
 private const val FD_HEADER_SNIFF_BYTES = 512
+private const val PREVIEW_ASPECT_TOLERANCE = 0.15
 
 private val FD_STREAMABLE_FORMATS = setOf(
     IsolatedMediaFormat.JPEG,
@@ -20,6 +22,29 @@ private val FD_STREAMABLE_FORMATS = setOf(
     IsolatedMediaFormat.RAW,
     IsolatedMediaFormat.UNKNOWN,
 )
+
+private val EMBEDDED_PREVIEW_FORMATS = setOf(
+    IsolatedMediaFormat.RAW,
+    IsolatedMediaFormat.JPEG,
+    IsolatedMediaFormat.HEIC,
+)
+
+internal fun isPreviewAspectCompatible(srcW: Int, srcH: Int, thumbW: Int, thumbH: Int): Boolean {
+    if (minOf(srcW, srcH, thumbW, thumbH) <= 0) return false
+    val srcRatio = srcW.toDouble() / srcH.toDouble()
+    val thumbRatio = thumbW.toDouble() / thumbH.toDouble()
+    val relDiff = abs(srcRatio - thumbRatio) / maxOf(srcRatio, thumbRatio)
+    return relDiff <= PREVIEW_ASPECT_TOLERANCE
+}
+
+internal fun shouldPreferImageDecoderForFormat(
+    format: IsolatedMediaFormat,
+    applyExif: Boolean,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+): Boolean {
+    if (sdkInt < Build.VERSION_CODES.P || !applyExif) return false
+    return format == IsolatedMediaFormat.HEIC || format == IsolatedMediaFormat.AVIF
+}
 
 /**
  * Handles >100 MiB RAW/TIFF/JPEG/HEIC inputs inside [IsolatedMediaDecoderService] directly from a
@@ -94,10 +119,18 @@ internal object IsolatedFdStreamingCodecs {
             request = request,
         ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
 
-        val decoded = PfdStreamHelpers.decodeBitmapFromPfd(pfd, format, dims, target, request.flags, exif = null)
-            ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        val decoded = PfdStreamHelpers.decodeBitmapFromPfd(
+            pfd = pfd,
+            format = format,
+            srcDims = dims,
+            target = target,
+            finalTarget = target,
+            flags = request.flags,
+            applyExif = false,
+            exif = null,
+        ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         return PfdStreamHelpers.finalizeAndPack(
-            decoded = decoded,
+            decoded = decoded.bitmap,
             srcDims = dims,
             rotationDegrees = 0,
             effectiveOrientation = ExifInterface.ORIENTATION_NORMAL,
@@ -179,18 +212,33 @@ internal object IsolatedFdStreamingCodecs {
             target
         }
 
-        val decoded = PfdStreamHelpers.decodeBitmapFromPfd(pfd, format, dims, target, request.flags, exif)
-            ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        val decoded = PfdStreamHelpers.decodeBitmapFromPfd(
+            pfd = pfd,
+            format = format,
+            srcDims = dims,
+            target = target,
+            finalTarget = finalTarget,
+            flags = request.flags,
+            applyExif = applyExif,
+            exif = exif,
+        ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        val packOrientation = if (decoded.alreadyOriented) {
+            ExifInterface.ORIENTATION_NORMAL
+        } else {
+            effectiveOrientation
+        }
         return PfdStreamHelpers.finalizeAndPack(
-            decoded = decoded,
+            decoded = decoded.bitmap,
             srcDims = dims,
             rotationDegrees = orientationToDegrees(exifOrientation),
-            effectiveOrientation = effectiveOrientation,
+            effectiveOrientation = packOrientation,
             finalTarget = finalTarget,
             flags = request.flags,
         )
     }
 }
+
+private data class DecodedPfdBitmap(val bitmap: Bitmap, val alreadyOriented: Boolean)
 
 private object PfdStreamHelpers {
     fun finalizeAndPack(
@@ -237,17 +285,46 @@ private object PfdStreamHelpers {
         }
     }
 
+    @Suppress("LongParameterList")
     fun decodeBitmapFromPfd(
         pfd: ParcelFileDescriptor,
         format: IsolatedMediaFormat,
         srcDims: Pair<Int, Int>,
         target: Pair<Int, Int>,
+        finalTarget: Pair<Int, Int>,
         flags: Int,
+        applyExif: Boolean,
         exif: ExifInterface?,
-    ): Bitmap? {
-        if (format == IsolatedMediaFormat.RAW && (flags and IsolatedDecodeRequest.FLAG_PREFER_EMBEDDED_PREVIEW) != 0) {
-            decodeEmbeddedPreview(exif, target)?.let { return it }
+    ): DecodedPfdBitmap? {
+        val fillMinSide = (flags and IsolatedDecodeRequest.FLAG_CENTER_CROP) != 0
+        if ((flags and IsolatedDecodeRequest.FLAG_PREFER_EMBEDDED_PREVIEW) != 0 &&
+            format in EMBEDDED_PREVIEW_FORMATS
+        ) {
+            decodeEmbeddedPreview(exif, srcDims, target)?.let {
+                return DecodedPfdBitmap(it, alreadyOriented = false)
+            }
         }
+        if (shouldPreferImageDecoderForFormat(format, applyExif)) {
+            decodeImageDecoderFromPfd(pfd, finalTarget.first, finalTarget.second, fillMinSide)?.let {
+                return DecodedPfdBitmap(it, alreadyOriented = true)
+            }
+        }
+        val factoryBmp = decodeWithBitmapFactory(pfd, srcDims, target)
+        return if (factoryBmp != null) {
+            DecodedPfdBitmap(factoryBmp, alreadyOriented = false)
+        } else {
+            decodeImageDecoderFromPfd(pfd, finalTarget.first, finalTarget.second, fillMinSide)?.let {
+                DecodedPfdBitmap(it, alreadyOriented = true)
+            }
+        }
+    }
+
+    private fun decodeWithBitmapFactory(
+        pfd: ParcelFileDescriptor,
+        srcDims: Pair<Int, Int>,
+        target: Pair<Int, Int>,
+    ): Bitmap? {
+        if (!rewindPfd(pfd)) return null
         val sampleSize = IsolatedFormatSniffer.computeSampleSize(
             srcDims.first,
             srcDims.second,
@@ -258,22 +335,29 @@ private object PfdStreamHelpers {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val factoryBmp = if (rewindPfd(pfd)) {
-            runCatching { BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts) }.getOrNull()
-        } else {
-            null
-        }
-        return factoryBmp ?: decodeImageDecoderFromPfd(pfd, target.first, target.second)
+        return runCatching { BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts) }.getOrNull()
     }
 
-    private fun decodeEmbeddedPreview(exif: ExifInterface?, target: Pair<Int, Int>): Bitmap? {
+    private fun decodeEmbeddedPreview(
+        exif: ExifInterface?,
+        srcDims: Pair<Int, Int>,
+        target: Pair<Int, Int>,
+    ): Bitmap? {
         val thumbBytes = runCatching { exif?.thumbnailBytes }.getOrNull()
         if (thumbBytes == null || thumbBytes.isEmpty()) return null
         val thumbDims = probePlatformBounds(thumbBytes) ?: return null
+        if (!isPreviewAspectCompatible(srcDims.first, srcDims.second, thumbDims.first, thumbDims.second)) {
+            return null
+        }
         return decodePlatform(thumbBytes, thumbDims.first, thumbDims.second, target.first, target.second)
     }
 
-    private fun decodeImageDecoderFromPfd(pfd: ParcelFileDescriptor, targetW: Int, targetH: Int): Bitmap? {
+    private fun decodeImageDecoderFromPfd(
+        pfd: ParcelFileDescriptor,
+        targetW: Int,
+        targetH: Int,
+        fillMinSide: Boolean = false,
+    ): Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         return runCatching {
             val source = ImageDecoder.createSource(
@@ -288,10 +372,11 @@ private object PfdStreamHelpers {
                 val size = info.size
                 if (size.width > 0 && size.height > 0) {
                     IsolatedFormatSniffer.computeBoundedTargetSize(
-                        size.width,
-                        size.height,
-                        targetW,
-                        targetH,
+                        srcWidth = size.width,
+                        srcHeight = size.height,
+                        reqWidth = targetW,
+                        reqHeight = targetH,
+                        fillMinSide = fillMinSide,
                     )?.let { bounded ->
                         decoder.setTargetSize(bounded.first, bounded.second)
                     }

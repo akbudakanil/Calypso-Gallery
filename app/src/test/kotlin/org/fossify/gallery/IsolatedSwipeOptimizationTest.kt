@@ -1,13 +1,17 @@
 package org.fossify.gallery
 
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.bumptech.glide.Priority
 import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_BIG
+import org.fossify.gallery.helpers.media.IsolatedMediaFormat
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
 import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
+import org.fossify.gallery.helpers.media.isPreviewAspectCompatible
+import org.fossify.gallery.helpers.media.shouldPreferImageDecoderForFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -247,5 +251,39 @@ class IsolatedSwipeOptimizationTest {
         ).readText()
         assertTrue(videoFragmentText.contains("ViewerGridCacheThumbnail"))
         assertTrue(videoFragmentText.contains("resolveEffectivePreloadDelayMs"))
+    }
+
+    @Test
+    fun publicPreviewFallbackAndIsolatedDecoderExpressContractsHold() {
+        assertTrue(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.jpg", 600_000L, 0))
+        assertTrue(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.heic", 0L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/small.jpg", 200_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.jpg", 600_000L, 90))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/vault/abc.bin", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("", 600_000L, 0))
+
+        assertTrue(isPreviewAspectCompatible(4000, 3000, 320, 240))
+        assertFalse(isPreviewAspectCompatible(4000, 3000, 240, 320))
+        assertFalse(isPreviewAspectCompatible(4000, 2250, 320, 320))
+        assertFalse(isPreviewAspectCompatible(0, 3000, 320, 240))
+
+        assertTrue(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.HEIC, true, Build.VERSION_CODES.P))
+        assertTrue(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.AVIF, true, Build.VERSION_CODES.TIRAMISU))
+        assertFalse(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.JPEG, true, Build.VERSION_CODES.TIRAMISU))
+        assertFalse(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.RAW, true, Build.VERSION_CODES.TIRAMISU))
+        assertFalse(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.HEIC, false, Build.VERSION_CODES.TIRAMISU))
+        assertFalse(shouldPreferImageDecoderForFormat(IsolatedMediaFormat.HEIC, true, Build.VERSION_CODES.O_MR1))
+
+        val photoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt",
+        ).readText()
+        assertTrue(photoFragmentText.contains("mZoomableViewRunnable"))
+        assertTrue(photoFragmentText.contains("if (existingDrawable != null) it.placeholder(existingDrawable)"))
+
+        val serviceText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoderService.kt",
+        ).readText()
+        assertTrue(serviceText.contains("IMMEDIATE_CONCURRENT_DECODES = 2"))
+        assertTrue(serviceText.contains("FLAG_PREFER_EMBEDDED_PREVIEW"))
     }
 }

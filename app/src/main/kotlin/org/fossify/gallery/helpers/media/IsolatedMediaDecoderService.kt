@@ -8,6 +8,7 @@ import java.util.concurrent.Semaphore
 
 private const val MIN_CONCURRENT_HEAVY_DECODES = 2
 private const val MAX_CONCURRENT_HEAVY_DECODES = 2
+private const val IMMEDIATE_CONCURRENT_DECODES = 2
 private const val HEAVY_DECODE_MIN_BYTES = 500_000L
 
 /**
@@ -23,7 +24,7 @@ open class IsolatedMediaDecoderService : Service() {
         ),
         true,
     )
-    private val immediateDecodeSemaphore = Semaphore(1, true)
+    private val immediateDecodeSemaphore = Semaphore(IMMEDIATE_CONCURRENT_DECODES, true)
 
     private val binder = object : IIsolatedMediaDecoder.Stub() {
         override fun probeBounds(request: IsolatedDecodeRequest?): IsolatedBoundsResult {
@@ -39,7 +40,8 @@ open class IsolatedMediaDecoderService : Service() {
         override fun decodeStatic(request: IsolatedDecodeRequest?): IsolatedDecodeResult {
             val req = request ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             val token = Binder.clearCallingIdentity()
-            val isHeavy = req.inputLength <= 0L || req.inputLength > HEAVY_DECODE_MIN_BYTES
+            val isPreview = (req.flags and IsolatedDecodeRequest.FLAG_PREFER_EMBEDDED_PREVIEW) != 0
+            val isHeavy = !isPreview && (req.inputLength <= 0L || req.inputLength > HEAVY_DECODE_MIN_BYTES)
             val lane = if (!isHeavy) {
                 null
             } else if ((req.flags and IsolatedDecodeRequest.FLAG_HIGH_PRIORITY) != 0) {

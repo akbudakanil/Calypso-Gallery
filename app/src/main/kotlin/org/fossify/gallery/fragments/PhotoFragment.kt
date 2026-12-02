@@ -115,6 +115,7 @@ class PhotoFragment : ViewPagerFragment() {
     private var mHasFullImageLoaded = false
     private var mLastGlidePriority: Priority? = null
     private var mPendingDeferredLoadRunnable: Runnable? = null
+    private var mZoomableViewRunnable: Runnable? = null
 
     private var mStoredShowExtendedDetails = false
     private var mStoredHideExtendedDetails = false
@@ -316,6 +317,7 @@ class PhotoFragment : ViewPagerFragment() {
         mHasFullImageLoaded = false
         mLastGlidePriority = null
         mPendingDeferredLoadRunnable = null
+        mZoomableViewRunnable = null
         clearIsolatedGifDrawable()
         if (activity?.isDestroyed == false) {
             binding.subsamplingView.recycle()
@@ -386,7 +388,8 @@ class PhotoFragment : ViewPagerFragment() {
         if (!mWasInit) return
         when (state) {
             ViewPager.SCROLL_STATE_DRAGGING -> {
-                mLoadZoomableViewHandler.removeCallbacksAndMessages(null)
+                mZoomableViewRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
+                mZoomableViewRunnable = null
                 if (mIsAnimatedMedia && isResumed) resumeGifPlayback()
             }
             ViewPager.SCROLL_STATE_IDLE -> {
@@ -596,6 +599,7 @@ class PhotoFragment : ViewPagerFragment() {
         mLastGlidePriority = priority
         val isEncrypted = CryptoManager.isEncryptedFile(path)
         val includeGainmap = ColorModeHelper.isGainmapSupported() && (context?.config?.ultraHdrRendering ?: true)
+        val existingDrawable = binding.gesturesView.drawable
         val options = RequestOptions()
             .signature(mMedium.getKey())
             .format(DecodeFormat.PREFER_ARGB_8888)
@@ -604,6 +608,9 @@ class PhotoFragment : ViewPagerFragment() {
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .skipMemoryCache(isEncrypted)
             .fitCenter()
+            .let {
+                if (existingDrawable != null) it.placeholder(existingDrawable) else it
+            }
             .run {
                 PhotoSwipeOptimizer.resolveGlideTargetDimensions(
                     mScreenWidth,
@@ -645,6 +652,7 @@ class PhotoFragment : ViewPagerFragment() {
                         path,
                         mMedium.getKey(),
                         mCurrentRotationDegrees,
+                        mMedium.size,
                     ) { lastThumbPlaceholder = it }
                 }
             }
@@ -840,16 +848,20 @@ class PhotoFragment : ViewPagerFragment() {
     }
 
     private fun scheduleZoomableView() {
-        mLoadZoomableViewHandler.removeCallbacksAndMessages(null)
+        mZoomableViewRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
+        mZoomableViewRunnable = null
         if (listener?.isPagerScrolling() == true) {
             mPendingZoomableViewOnIdle = true
             return
         }
-        mLoadZoomableViewHandler.postDelayed({
+        val runnable = Runnable {
+            mZoomableViewRunnable = null
             if (canAttachZoomableView()) {
                 addZoomableView()
             }
-        }, PhotoSwipeOptimizer.ZOOMABLE_VIEW_IDLE_DELAY_MS)
+        }
+        mZoomableViewRunnable = runnable
+        mLoadZoomableViewHandler.postDelayed(runnable, PhotoSwipeOptimizer.ZOOMABLE_VIEW_IDLE_DELAY_MS)
     }
 
     private fun canAttachZoomableView(): Boolean {
@@ -987,7 +999,8 @@ class PhotoFragment : ViewPagerFragment() {
             binding.subsamplingView.rotateBy(degrees)
         } else {
             mCurrentRotationDegrees = (mCurrentRotationDegrees + degrees) % 360
-            mLoadZoomableViewHandler.removeCallbacksAndMessages(null)
+            mZoomableViewRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
+            mZoomableViewRunnable = null
             mIsSubsamplingVisible = false
             loadBitmap()
         }
@@ -1018,7 +1031,8 @@ class PhotoFragment : ViewPagerFragment() {
             mIsSubsamplingVisible = false
             binding.subsamplingView.recycle()
             binding.subsamplingView.beGone()
-            mLoadZoomableViewHandler.removeCallbacksAndMessages(null)
+            mZoomableViewRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
+            mZoomableViewRunnable = null
         }
     }
 

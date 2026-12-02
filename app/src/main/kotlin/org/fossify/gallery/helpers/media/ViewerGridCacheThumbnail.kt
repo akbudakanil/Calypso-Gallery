@@ -77,6 +77,9 @@ internal object ViewerSwipePolicy {
  * extra decode cost and zero Vault cache exposure.
  */
 internal object ViewerGridCacheThumbnail {
+    const val LARGE_PHOTO_PREVIEW_THRESHOLD_BYTES = 500_000L
+    const val PUBLIC_PREVIEW_FALLBACK_SIZE_PX = 320
+
     @Volatile
     private var latestGridSpec: GridThumbnailCacheSpec? = null
 
@@ -164,6 +167,11 @@ internal object ViewerGridCacheThumbnail {
         return true
     }
 
+    fun shouldAttachPublicPreviewFallback(path: String, fileSizeBytes: Long, rotationDegrees: Int): Boolean {
+        if (path.isEmpty() || rotationDegrees != 0 || CryptoManager.isEncryptedFile(path)) return false
+        return fileSizeBytes <= 0L || fileSizeBytes > LARGE_PHOTO_PREVIEW_THRESHOLD_BYTES
+    }
+
     @Suppress("LongParameterList")
     fun attachPublicThumbnailIfEligible(
         context: Context,
@@ -172,44 +180,85 @@ internal object ViewerGridCacheThumbnail {
         path: String,
         sourceSignature: Key,
         rotationDegrees: Int,
+        fileSizeBytes: Long = 0L,
         onThumbnailReady: ((Drawable) -> Unit)? = null,
     ): RequestBuilder<Drawable> {
-        if (rotationDegrees != 0) return mainBuilder
-        val thumb = buildCacheOnlyRequest(context, requestManager, path, sourceSignature, onThumbnailReady)
-            ?: return mainBuilder
-        return mainBuilder.thumbnail(thumb)
-    }
-
-    private fun buildGridMatchingOptions(
-        context: Context,
-        spec: GridThumbnailCacheSpec,
-        sourceSignature: Key,
-    ): RequestOptions {
-        val options = RequestOptions()
-            .useThumbnailWebpCache(sourceSignature)
-            .skipMemoryCache(false)
-            .priority(Priority.IMMEDIATE)
-            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-            .format(DecodeFormat.PREFER_ARGB_8888)
-            .dontAnimate()
-            .decode(Bitmap::class.java)
-            .override(spec.width, spec.height)
-            .onlyRetrieveFromCache(true)
-            .set(IsolatedGlideOptions.SCALE_CENTER_CROP, spec.cropThumbnails)
-
-        if (spec.roundCorners != ROUNDED_CORNERS_NONE) {
-            val cornerSize = if (spec.roundCorners == ROUNDED_CORNERS_SMALL) {
-                org.fossify.commons.R.dimen.rounded_corner_radius_small
-            } else {
-                org.fossify.commons.R.dimen.rounded_corner_radius_big
-            }
-            val cornerRadius = context.resources.getDimension(cornerSize).toInt()
-            options.optionalTransform(MultiTransformation(CenterCrop(), RoundedCorners(cornerRadius)))
-        } else if (spec.cropThumbnails) {
-            options.optionalTransform(CenterCrop())
-        } else {
-            options.optionalTransform(FitCenter())
+        if (rotationDegrees != 0 || path.isEmpty() || CryptoManager.isEncryptedFile(path)) {
+            return mainBuilder
         }
-        return options
+        val gridThumb = buildCacheOnlyRequest(context, requestManager, path, sourceSignature, onThumbnailReady)
+        val fallbackPreview = if (shouldAttachPublicPreviewFallback(path, fileSizeBytes, rotationDegrees)) {
+            buildFastPublicPreviewRequest(
+                requestManager,
+                path,
+                sourceSignature,
+                onThumbnailReady?.let(::drawableReadyListener),
+            )
+        } else {
+            null
+        }
+        val thumbChain = when {
+            gridThumb != null && fallbackPreview != null -> gridThumb.error(fallbackPreview)
+            gridThumb != null -> gridThumb
+            else -> fallbackPreview
+        }
+        return if (thumbChain != null) mainBuilder.thumbnail(thumbChain) else mainBuilder
     }
+}
+
+private fun buildFastPublicPreviewRequest(
+    requestManager: RequestManager,
+    path: String,
+    sourceSignature: Key,
+    readyListener: RequestListener<Drawable>? = null,
+): RequestBuilder<Drawable> {
+    val options = RequestOptions()
+        .signature(sourceSignature)
+        .diskCacheStrategy(DiskCacheStrategy.NONE)
+        .skipMemoryCache(false)
+        .priority(Priority.IMMEDIATE)
+        .fitCenter()
+        .override(
+            ViewerGridCacheThumbnail.PUBLIC_PREVIEW_FALLBACK_SIZE_PX,
+            ViewerGridCacheThumbnail.PUBLIC_PREVIEW_FALLBACK_SIZE_PX,
+        )
+        .dontAnimate()
+    var builder = requestManager.load(path).apply(options)
+    if (readyListener != null) {
+        builder = builder.listener(readyListener)
+    }
+    return builder
+}
+
+private fun buildGridMatchingOptions(
+    context: Context,
+    spec: GridThumbnailCacheSpec,
+    sourceSignature: Key,
+): RequestOptions {
+    val options = RequestOptions()
+        .useThumbnailWebpCache(sourceSignature)
+        .skipMemoryCache(false)
+        .priority(Priority.IMMEDIATE)
+        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+        .format(DecodeFormat.PREFER_ARGB_8888)
+        .dontAnimate()
+        .decode(Bitmap::class.java)
+        .override(spec.width, spec.height)
+        .onlyRetrieveFromCache(true)
+        .set(IsolatedGlideOptions.SCALE_CENTER_CROP, spec.cropThumbnails)
+
+    if (spec.roundCorners != ROUNDED_CORNERS_NONE) {
+        val cornerSize = if (spec.roundCorners == ROUNDED_CORNERS_SMALL) {
+            org.fossify.commons.R.dimen.rounded_corner_radius_small
+        } else {
+            org.fossify.commons.R.dimen.rounded_corner_radius_big
+        }
+        val cornerRadius = context.resources.getDimension(cornerSize).toInt()
+        options.optionalTransform(MultiTransformation(CenterCrop(), RoundedCorners(cornerRadius)))
+    } else if (spec.cropThumbnails) {
+        options.optionalTransform(CenterCrop())
+    } else {
+        options.optionalTransform(FitCenter())
+    }
+    return options
 }
