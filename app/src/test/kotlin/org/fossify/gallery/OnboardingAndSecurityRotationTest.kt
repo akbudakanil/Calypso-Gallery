@@ -3,7 +3,9 @@ package org.fossify.gallery
 import android.content.pm.ActivityInfo
 import org.fossify.gallery.activities.OnboardingActivity
 import org.fossify.gallery.dialogs.AppSecurityDialog
+import org.fossify.gallery.helpers.OnboardingUiHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -136,6 +138,22 @@ class OnboardingAndSecurityRotationTest {
         assertEquals((480f * 2f).toInt(), tabPortH)
         assertEquals((440f * 2f).toInt(), tabLandW)
         assertEquals((480f * 2f).toInt(), tabLandH)
+    }
+
+    @Test
+    fun onboardingViewportCompactHelperDetectsOverflowWithoutFalsePositives() {
+        assertTrue(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1850, availableHeightPx = 1720),
+        )
+        assertFalse(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1720, availableHeightPx = 1720),
+        )
+        assertFalse(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1600, availableHeightPx = 1720),
+        )
+        assertFalse(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1600, availableHeightPx = 0),
+        )
     }
 
     private fun collectViewIds(xmlFile: File): Set<String> {

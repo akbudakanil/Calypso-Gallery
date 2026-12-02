@@ -9,10 +9,15 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -29,6 +34,27 @@ import org.fossify.gallery.databinding.LayoutOnboardingWelcomeBinding
  * and the full-screen fallback permission dialogs so every entry point looks identical.
  */
 object OnboardingUiHelper {
+
+    private const val COMPACT_LOGO_WIDTH_DP = 144f
+    private const val COMPACT_LOGO_HEIGHT_DP = 74f
+    private const val COMPACT_EMBLEM_SIZE_DP = 58f
+    private const val COMPACT_EMBLEM_CORE_DP = 46f
+    private const val COMPACT_EMBLEM_ICON_DP = 22f
+    private const val COMPACT_CONTAINER_PAD_V_DP = 6f
+    private const val COMPACT_WELCOME_CARD_PAD_V_DP = 7f
+    private const val COMPACT_ALL_FILES_CARD_PAD_V_DP = 8f
+    private const val COMPACT_STEPS_PAD_TOP_DP = 10f
+    private const val COMPACT_STEPS_PAD_BOTTOM_DP = 6f
+    private const val COMPACT_GAP_SMALL_DP = 4f
+    private const val COMPACT_GAP_MEDIUM_DP = 6f
+    private const val COMPACT_GAP_LARGE_DP = 8f
+    private const val COMPACT_STEPS_DESC_GAP_DP = 10f
+    private const val COMPACT_TEXT_SCALE = 0.90f
+    private const val MIN_COMPACT_TEXT_SP = 11f
+
+    internal fun shouldCompactOnboardingViewport(contentHeightPx: Int, availableHeightPx: Int): Boolean {
+        return availableHeightPx > 0 && contentHeightPx > availableHeightPx
+    }
 
     fun isLightColor(color: Int): Boolean {
         return AppearancePalette.contrastRatio(color, Color.WHITE) <
@@ -111,6 +137,9 @@ object OnboardingUiHelper {
         binding.onboardingAlbumsDesc.setTextColor(palette.secondary)
 
         stylePrimaryButton(binding.onboardingWelcomeContinueBtn, palette)
+        attachPortraitViewportFit(binding.onboardingWelcomeScroll) {
+            compactWelcomePane(binding, density)
+        }
     }
 
     fun animateWelcomeEntrance(context: Context, binding: LayoutOnboardingWelcomeBinding) {
@@ -207,6 +236,9 @@ object OnboardingUiHelper {
 
         stylePrimaryButton(binding.onboardingMediaSettingsBtn, palette)
         styleGhostButton(binding.onboardingMediaCloseBtn, palette)
+        attachPortraitViewportFit(binding.onboardingMediaScroll) {
+            compactMediaPermissionPane(binding, density)
+        }
 
         return createHaloPulseAnimator(binding.onboardingMediaHalo)
     }
@@ -252,6 +284,9 @@ object OnboardingUiHelper {
 
         stylePrimaryButton(binding.onboardingAllFilesGrantBtn, palette)
         styleGhostButton(binding.onboardingAllFilesSkipBtn, palette)
+        attachPortraitViewportFit(binding.onboardingAllFilesScroll) {
+            compactAllFilesPane(binding, density)
+        }
 
         return createHaloPulseAnimator(binding.onboardingAllFilesHalo)
     }
@@ -354,6 +389,171 @@ object OnboardingUiHelper {
         return AnimatorSet().apply {
             playTogether(scaleX, scaleY, alpha)
             start()
+        }
+    }
+
+    private fun attachPortraitViewportFit(scrollView: ScrollView, applyCompact: () -> Unit) {
+        val contentChild = scrollView.getChildAt(0) as? LinearLayout ?: return
+        if (contentChild.orientation != LinearLayout.VERTICAL) return
+        var compacted = false
+        val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (compacted) {
+                    scrollView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    return
+                }
+                val scrollHeight = scrollView.height
+                if (scrollHeight <= 0) return
+                val available = scrollHeight - scrollView.paddingTop - scrollView.paddingBottom
+                val contentHeight = contentChild.measuredHeight
+                if (shouldCompactOnboardingViewport(contentHeight, available)) {
+                    compacted = true
+                    scrollView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    applyCompact()
+                }
+            }
+        }
+        scrollView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+    }
+
+    private fun compactWelcomePane(binding: LayoutOnboardingWelcomeBinding, density: Float) {
+        (binding.onboardingWelcomeScroll.getChildAt(0) as? View)?.let { container ->
+            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
+            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+        }
+        updateViewDimensions(
+            view = binding.onboardingHeroLogo,
+            widthPx = (COMPACT_LOGO_WIDTH_DP * density).toInt(),
+            heightPx = (COMPACT_LOGO_HEIGHT_DP * density).toInt(),
+            bottomMarginPx = (COMPACT_GAP_SMALL_DP * density).toInt(),
+        )
+        setBottomMargin(binding.onboardingWelcomeMotto, (COMPACT_GAP_LARGE_DP * density).toInt())
+        val cardPadV = (COMPACT_WELCOME_CARD_PAD_V_DP * density).toInt()
+        val cardGap = (COMPACT_GAP_MEDIUM_DP * density).toInt()
+        listOf(binding.onboardingCardOffline, binding.onboardingCardVault).forEach { card ->
+            card.setPadding(card.paddingLeft, cardPadV, card.paddingRight, cardPadV)
+            setBottomMargin(card, cardGap)
+        }
+        binding.onboardingCardAlbums.let { card ->
+            card.setPadding(card.paddingLeft, cardPadV, card.paddingRight, cardPadV)
+        }
+        scaleViewsTextSize(
+            COMPACT_TEXT_SCALE,
+            binding.onboardingWelcomeTitle,
+            binding.onboardingWelcomeMotto,
+            binding.onboardingOfflineTitle,
+            binding.onboardingOfflineDesc,
+            binding.onboardingVaultTitle,
+            binding.onboardingVaultDesc,
+            binding.onboardingAlbumsTitle,
+            binding.onboardingAlbumsDesc,
+        )
+    }
+
+    private fun compactAllFilesPane(binding: LayoutOnboardingAllFilesBinding, density: Float) {
+        (binding.onboardingAllFilesScroll.getChildAt(0) as? View)?.let { container ->
+            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
+            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+        }
+        val emblemPx = (COMPACT_EMBLEM_SIZE_DP * density).toInt()
+        val corePx = (COMPACT_EMBLEM_CORE_DP * density).toInt()
+        val iconPx = (COMPACT_EMBLEM_ICON_DP * density).toInt()
+        updateViewDimensions(
+            view = binding.onboardingAllFilesEmblem,
+            widthPx = emblemPx,
+            heightPx = emblemPx,
+            bottomMarginPx = (COMPACT_GAP_MEDIUM_DP * density).toInt(),
+        )
+        updateViewDimensions(binding.onboardingAllFilesHalo, emblemPx, emblemPx)
+        updateViewDimensions(binding.onboardingAllFilesEmblemCore, corePx, corePx)
+        updateViewDimensions(binding.onboardingAllFilesEmblemIcon, iconPx, iconPx)
+        setBottomMargin(binding.onboardingAllFilesDesc, (COMPACT_GAP_LARGE_DP * density).toInt())
+        val cardPadV = (COMPACT_ALL_FILES_CARD_PAD_V_DP * density).toInt()
+        val cardGap = (COMPACT_GAP_MEDIUM_DP * density).toInt()
+        listOf(binding.onboardingAfCardVault, binding.onboardingAfCardBackup).forEach { card ->
+            card.setPadding(card.paddingLeft, cardPadV, card.paddingRight, cardPadV)
+            setBottomMargin(card, cardGap)
+        }
+        binding.onboardingAfCardOffline.let { card ->
+            card.setPadding(card.paddingLeft, cardPadV, card.paddingRight, cardPadV)
+        }
+        scaleViewsTextSize(
+            COMPACT_TEXT_SCALE,
+            binding.onboardingAllFilesTitle,
+            binding.onboardingAllFilesDesc,
+            binding.onboardingAfVaultTitle,
+            binding.onboardingAfVaultDesc,
+            binding.onboardingAfBackupTitle,
+            binding.onboardingAfBackupDesc,
+            binding.onboardingAfOfflineTitle,
+            binding.onboardingAfOfflineDesc,
+        )
+    }
+
+    private fun compactMediaPermissionPane(binding: LayoutOnboardingMediaPermissionBinding, density: Float) {
+        (binding.onboardingMediaScroll.getChildAt(0) as? View)?.let { container ->
+            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
+            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+        }
+        val emblemPx = (COMPACT_EMBLEM_SIZE_DP * density).toInt()
+        val corePx = (COMPACT_EMBLEM_CORE_DP * density).toInt()
+        val iconPx = (COMPACT_EMBLEM_ICON_DP * density).toInt()
+        updateViewDimensions(
+            view = binding.onboardingMediaEmblem,
+            widthPx = emblemPx,
+            heightPx = emblemPx,
+            bottomMarginPx = (COMPACT_GAP_MEDIUM_DP * density).toInt(),
+        )
+        updateViewDimensions(binding.onboardingMediaHalo, emblemPx, emblemPx)
+        updateViewDimensions(binding.onboardingMediaEmblemCore, corePx, corePx)
+        updateViewDimensions(binding.onboardingMediaEmblemIcon, iconPx, iconPx)
+        setBottomMargin(binding.onboardingMediaDesc, (COMPACT_STEPS_DESC_GAP_DP * density).toInt())
+        binding.onboardingMediaStepsCard.let { card ->
+            val topPad = (COMPACT_STEPS_PAD_TOP_DP * density).toInt()
+            val bottomPad = (COMPACT_STEPS_PAD_BOTTOM_DP * density).toInt()
+            card.setPadding(card.paddingLeft, topPad, card.paddingRight, bottomPad)
+        }
+        scaleViewsTextSize(
+            COMPACT_TEXT_SCALE,
+            binding.onboardingMediaTitle,
+            binding.onboardingMediaDesc,
+            binding.onboardingStepLabel1,
+            binding.onboardingStepLabel2,
+            binding.onboardingStepLabel3,
+            binding.onboardingStepLabel4,
+            binding.onboardingMediaHint,
+        )
+    }
+
+    private fun updateViewDimensions(
+        view: View,
+        widthPx: Int,
+        heightPx: Int,
+        bottomMarginPx: Int? = null,
+    ) {
+        val lp = view.layoutParams ?: return
+        lp.width = widthPx
+        lp.height = heightPx
+        if (bottomMarginPx != null && lp is ViewGroup.MarginLayoutParams) {
+            lp.bottomMargin = bottomMarginPx
+        }
+        view.layoutParams = lp
+    }
+
+    private fun setBottomMargin(view: View, bottomMarginPx: Int) {
+        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        lp.bottomMargin = bottomMarginPx
+        view.layoutParams = lp
+    }
+
+    private fun scaleViewsTextSize(factor: Float, vararg views: TextView) {
+        for (tv in views) {
+            val metrics = tv.resources.displayMetrics
+            val fontScale = tv.resources.configuration.fontScale
+            val spScale = metrics.density * if (fontScale > 0f) fontScale else 1f
+            if (spScale <= 0f) continue
+            val scaledSp = (tv.textSize / spScale) * factor
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, maxOf(scaledSp, MIN_COMPACT_TEXT_SP))
         }
     }
 }
