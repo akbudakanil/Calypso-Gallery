@@ -185,7 +185,6 @@ internal object OperationReconciler {
         if (ForegroundOperationRegistry.isActive) return 0
         val appContext = context.applicationContext
         if (!reconciled) {
-            reconciled = true
             cleanupOrphanStaging(context)
             runCatching { reconcileRecycleBinAfterCrash(appContext) }
             runCatching { reconcileVaultRecycleBinAfterCrash(appContext) }
@@ -208,6 +207,7 @@ internal object OperationReconciler {
                     OperationJournal.resetToPending(ctx)
                 }
             }
+            reconciled = true
         }
 
         // Prune operations whose items are all terminal while keeping pending Encrypt/Decrypt ops

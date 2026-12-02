@@ -3,6 +3,7 @@ package org.fossify.gallery.helpers.operations
 import android.content.Context
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.OperationNotificationCategory
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * ADR 0003 §7: a single owner token for long-running file operations. Two concurrent operations
@@ -24,6 +25,16 @@ object ForegroundOperationRegistry {
 
     @Volatile
     var onStateChanged: ((isActive: Boolean) -> Unit)? = null
+
+    private val idleListeners = CopyOnWriteArraySet<() -> Unit>()
+
+    fun addIdleListener(listener: () -> Unit) {
+        idleListeners.add(listener)
+    }
+
+    fun removeIdleListener(listener: () -> Unit) {
+        idleListeners.remove(listener)
+    }
 
     val isActive: Boolean get() = currentOwner != null
     val isCancelled: Boolean get() = cancelRequested
@@ -91,6 +102,7 @@ object ForegroundOperationRegistry {
             cancelRequested = false
             FileOperationService.stop(context)
             runCatching { onStateChanged?.invoke(false) }
+            idleListeners.forEach { listener -> runCatching { listener.invoke() } }
             org.fossify.gallery.helpers.VaultSessionManager.onForegroundOperationEnded(context)
         }
     }

@@ -23,6 +23,7 @@ import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.JournalItem
 import org.fossify.gallery.helpers.operations.OperationContext
 import org.fossify.gallery.helpers.operations.OperationJournal
+import org.fossify.gallery.helpers.operations.OperationReconciler
 import org.fossify.gallery.helpers.operations.OperationRecovery
 import org.fossify.gallery.helpers.operations.SpaceEstimator
 import org.fossify.gallery.helpers.operations.TransientOperationWaiter
@@ -892,6 +893,69 @@ class ResumableOperationsTest {
         assertFalse(staging.exists())
         assertTrue(target.exists())
         assertEquals("new-verified-content", target.readText())
+    }
+
+    @Test
+    fun selectLockedPendingSkipBatchSurfacesUnansweredSkipCleanupOnFirstAppLaunch() {
+        val srcDir = File(tempRoot, "locked_skip_src").apply { mkdirs() }
+        val vaultSub = File(tempRoot, "vault/sub_locked_skip").apply { mkdirs() }
+        val skippedFile = File(srcDir, "dup_locked.jpg").apply { writeBytes(ByteArray(1024) { 3 }) }
+        val targetBin = CryptoManager.encryptFileToDirectory(testContext, skippedFile, vaultSub, wipeSource = false)!!
+
+        val skipOpId = OperationJournal.registerSkippedCryptoDecisionBatch(
+            isEncrypt = true,
+            skippedFiles = listOf(skippedFile),
+            identicalTargetMap = mapOf(skippedFile.absolutePath to targetBin),
+            approvedDelete = false
+        )
+
+        val lockedSelection = OperationRecovery.selectLockedPendingSkipBatch()
+        assertEquals(setOf(skipOpId), lockedSelection.operationIds)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, lockedSelection.mode)
+        assertEquals(listOf(OperationJournal.KIND_ENCRYPT), lockedSelection.distinctKinds)
+    }
+
+    @Test
+    fun reconcileDefersReconciledFlagWhenForegroundOperationActiveAndIdleListenerFiresOnRelease() {
+        val srcDir = File(tempRoot, "fg_reconcile_src").apply { mkdirs() }
+        val vaultSub = File(tempRoot, "vault/sub_fg_reconcile").apply { mkdirs() }
+        val srcFile = File(srcDir, "photo.jpg").apply { writeBytes(ByteArray(512) { 5 }) }
+
+        val ctx = OperationContext(
+            operationId = "fg_op_1",
+            itemIndex = 0,
+            kind = OperationJournal.KIND_ENCRYPT,
+            batch = BatchOperationInfo(isMove = true, wipeSource = true, deleteSource = true)
+        )
+        OperationJournal.beginBatch(
+            ctx,
+            listOf(
+                JournalItem(
+                    sourcePath = srcFile.absolutePath,
+                    destPath = File(vaultSub, srcFile.name).absolutePath,
+                    sourceSize = srcFile.length(),
+                    kind = OperationJournal.KIND_ENCRYPT
+                )
+            )
+        )
+        OperationJournal.markInFlight(ctx, File(vaultSub, ".stage_fg_op_1_0.tmp").absolutePath)
+
+        var idleNotified = false
+        val listener: () -> Unit = { idleNotified = true }
+        ForegroundOperationRegistry.addIdleListener(listener)
+        try {
+            ForegroundOperationRegistry.withOperation(testContext, "pending-wipe") {
+                assertEquals(0, OperationRecovery.reconcile(testContext))
+                assertFalse("reconciled flag must stay false while registry active", OperationReconciler.reconciled)
+                assertEquals(OperationJournal.STATE_IN_FLIGHT, OperationJournal.itemsFor("fg_op_1").single().state)
+            }
+            assertTrue("idle listener must fire on registry release", idleNotified)
+            assertEquals(1, OperationRecovery.reconcile(testContext))
+            assertTrue(OperationReconciler.reconciled)
+            assertEquals(OperationJournal.STATE_PENDING, OperationJournal.itemsFor("fg_op_1").single().state)
+        } finally {
+            ForegroundOperationRegistry.removeIdleListener(listener)
+        }
     }
 
     private fun unlockTestVault() {

@@ -713,14 +713,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 VaultSessionManager.clearAutoWipe()
                 mVaultResume = null
                 mVaultResumeBlob = null
+                OperationRecovery.maybePromptResume(this)
             } else {
                 promptToResumeVault()
             }
+        } else {
+            // ADR 0003: one-time resume prompt immediately on app launch; password is requested on Yes.
+            OperationRecovery.maybePromptResume(this)
         }
-
-        // ADR 0003: one-time resume prompt after process death. Encrypted operations are only
-        // offered once the vault is unlocked; plain ones are offered on app start.
-        OperationRecovery.maybePromptResume(this)
     }
 
     /** Asks for the vault password again and puts the person back into the vault where they left off. */
@@ -734,6 +734,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 VaultSessionManager.clearAutoWipe()
                 mVaultResume = null
                 mVaultResumeBlob = null
+                OperationRecovery.maybePromptResume(this)
                 return@promptVaultUnlock
             }
 

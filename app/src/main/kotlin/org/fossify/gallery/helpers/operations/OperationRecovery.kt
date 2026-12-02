@@ -2,8 +2,10 @@ package org.fossify.gallery.helpers.operations
 
 import android.content.Context
 import android.net.Uri
+import androidx.appcompat.app.AlertDialog
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
+import java.lang.ref.WeakReference
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.internalStoragePath
@@ -76,6 +78,25 @@ object OperationRecovery {
 
     private val promptCheckInFlight = AtomicBoolean(false)
     private val pendingPromptRecheck = AtomicBoolean(false)
+    private val idleRetryRegistered = AtomicBoolean(false)
+
+    @Volatile
+    private var pendingActivityRef: WeakReference<BaseSimpleActivity>? = null
+
+    @Volatile
+    private var activeResumeDialogRef: WeakReference<AlertDialog>? = null
+
+    private val registryIdleListener: () -> Unit = {
+        val target = pendingActivityRef?.get()
+        if (target != null && !target.isFinishing && !target.isDestroyed) {
+            target.runOnUiThread {
+                val resumed = pendingActivityRef?.get()
+                if (resumed != null && !isPromptUiBlocked(resumed) && !ForegroundOperationRegistry.isActive) {
+                    maybePromptResume(resumed)
+                }
+            }
+        }
+    }
 
     internal enum class PromptMode {
         NONE,
@@ -111,6 +132,8 @@ object OperationRecovery {
         promptedOperationIds.clear()
         promptCheckInFlight.set(false)
         pendingPromptRecheck.set(false)
+        pendingActivityRef = null
+        activeResumeDialogRef = null
     }
 
     internal fun shouldDeferPromptForUiState(
@@ -275,6 +298,31 @@ object OperationRecovery {
         )
     }
 
+    internal fun selectLockedPendingSkipBatch(): PromptSelection {
+        val awaiting = OperationJournal.allItems().filter { item ->
+            item.state == OperationJournal.STATE_AWAITING_SKIP_CONFIRM &&
+                item.kind == OperationJournal.KIND_ENCRYPT &&
+                item.operationId !in promptedOperationIds
+        }
+        if (awaiting.isEmpty()) {
+            return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
+        }
+        val byOp = awaiting.groupBy { it.operationId }
+        return PromptSelection(
+            operationIds = byOp.keys.toSet(),
+            items = awaiting,
+            mode = PromptMode.STANDARD,
+            distinctKinds = listOf(OperationJournal.KIND_ENCRYPT)
+        )
+    }
+
+    private fun scheduleIdleRetry(activity: BaseSimpleActivity) {
+        pendingActivityRef = WeakReference(activity)
+        if (idleRetryRegistered.compareAndSet(false, true)) {
+            ForegroundOperationRegistry.addIdleListener(registryIdleListener)
+        }
+    }
+
     internal fun discardOperations(operationIds: Set<String>) {
         operationIds.forEach { OperationJournal.clearAfterCompletionOrCancel(it) }
     }
@@ -343,7 +391,13 @@ object OperationRecovery {
      *    requests the vault password via [ensureVaultUnlocked] and freshly re-asks every conflict.
      */
     fun maybePromptResume(activity: BaseSimpleActivity) {
-        if (ForegroundOperationRegistry.isActive || isPromptUiBlocked(activity)) return
+        pendingActivityRef = WeakReference(activity)
+        if (ForegroundOperationRegistry.isActive) {
+            scheduleIdleRetry(activity)
+            return
+        }
+        if (isPromptUiBlocked(activity)) return
+        if (activeResumeDialogRef?.get()?.isShowing == true) return
         if (!promptCheckInFlight.compareAndSet(false, true)) {
             pendingPromptRecheck.set(true)
             return
@@ -363,7 +417,12 @@ object OperationRecovery {
                     emptyList()
                 }
 
-                val selection = selectPromptBatch(vaultUnlocked)
+                val primarySelection = selectPromptBatch(vaultUnlocked)
+                val selection = if (primarySelection.mode == PromptMode.NONE && !vaultUnlocked) {
+                    selectLockedPendingSkipBatch()
+                } else {
+                    primarySelection
+                }
                 if (selection.mode == PromptMode.NONE || selection.items.isEmpty()) {
                     if (vaultUnlocked && initialSkipDialogs.isNotEmpty()) {
                         showPendingSkippedDialogIfReady(activity, initialSkipDialogs)
@@ -378,10 +437,18 @@ object OperationRecovery {
                 val abortedMessage = appContext.getString(R.string.resume_operation_aborted_message, opLabel)
 
                 activity.runOnUiThread {
-                    if (isPromptUiBlocked(activity)) return@runOnUiThread
-                    if (ForegroundOperationRegistry.isActive) return@runOnUiThread
+                    if (isPromptUiBlocked(activity)) {
+                        pendingActivityRef = WeakReference(activity)
+                        return@runOnUiThread
+                    }
+                    if (ForegroundOperationRegistry.isActive) {
+                        scheduleIdleRetry(activity)
+                        return@runOnUiThread
+                    }
+                    if (activeResumeDialogRef?.get()?.isShowing == true) return@runOnUiThread
                     if (targetOpIds.any { it in promptedOperationIds }) return@runOnUiThread
                     promptedOperationIds.addAll(targetOpIds)
+                    var userAnswered = false
 
                     val padding = activity.resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
                     val promptView = MyTextView(activity).apply {
@@ -391,6 +458,7 @@ object OperationRecovery {
                     activity.getAlertDialogBuilder()
                         .setCancelable(false)
                         .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
+                            userAnswered = true
                             activity.ensureVaultUnlocked(
                                 onCancelled = {
                                     promptedOperationIds.removeAll(targetOpIds)
@@ -403,6 +471,11 @@ object OperationRecovery {
                                     val unlockedSkipDialogs = processPendingSkippedCryptoWork(appContext)
                                     val combinedSkipDialogs = (initialSkipDialogs + unlockedSkipDialogs)
                                         .distinctBy { it.operationId }
+                                    combinedSkipDialogs.forEach { dialogInfo ->
+                                        if (dialogInfo.operationId in targetOpIds) {
+                                            promptedOperationIds.remove(dialogInfo.operationId)
+                                        }
+                                    }
 
                                     val remainingItems = OperationJournal.resumableItems()
                                         .filter { it.operationId in targetOpIds }
@@ -528,6 +601,7 @@ object OperationRecovery {
                             }
                         }
                         .setNegativeButton(org.fossify.commons.R.string.no) { _, _ ->
+                            userAnswered = true
                             ensureBackgroundThread {
                                 discardOperations(targetOpIds)
                             }
@@ -556,7 +630,17 @@ object OperationRecovery {
                                     this,
                                     titleId = R.string.resume_operations_title,
                                     cancelOnTouchOutside = false
-                                )
+                                ) { alertDialog ->
+                                    activeResumeDialogRef = WeakReference(alertDialog)
+                                    alertDialog.setOnDismissListener {
+                                        if (activeResumeDialogRef?.get() === alertDialog) {
+                                            activeResumeDialogRef = null
+                                        }
+                                        if (!userAnswered) {
+                                            promptedOperationIds.removeAll(targetOpIds)
+                                        }
+                                    }
+                                }
                             }.isSuccess
                             if (!shown) {
                                 promptedOperationIds.removeAll(targetOpIds)
@@ -566,9 +650,10 @@ object OperationRecovery {
             } finally {
                 promptCheckInFlight.set(false)
                 if (pendingPromptRecheck.compareAndSet(true, false)) {
-                    activity.runOnUiThread {
-                        if (!isPromptUiBlocked(activity)) {
-                            maybePromptResume(activity)
+                    val target = pendingActivityRef?.get() ?: activity
+                    target.runOnUiThread {
+                        if (!isPromptUiBlocked(target)) {
+                            maybePromptResume(target)
                         }
                     }
                 }
