@@ -668,45 +668,45 @@ class VideoPlaybackAndSeekIndexTest {
         // Backgrounding / screen-off outside a vault session must preserve normal seek caches,
         // while backgrounding inside an unlocked vault wipes encrypted entries.
         val tempRoot = java.nio.file.Files.createTempDirectory("video_session_cache_test").toFile()
-        try {
-            val prefs = LinkedHashMap<String, Any?>()
-            val testContext = object : ContextWrapper(null) {
-                private val sp = object : SharedPreferences {
-                    override fun getAll(): MutableMap<String, *> = prefs.toMutableMap()
-                    override fun getString(key: String?, defValue: String?): String? = prefs[key] as? String ?: defValue
-                    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
-                    override fun getInt(key: String?, defValue: Int): Int = prefs[key] as? Int ?: defValue
-                    override fun getLong(key: String?, defValue: Long): Long = prefs[key] as? Long ?: defValue
-                    override fun getFloat(key: String?, defValue: Float): Float = prefs[key] as? Float ?: defValue
-                    override fun getBoolean(key: String?, defValue: Boolean): Boolean = prefs[key] as? Boolean ?: defValue
-                    override fun contains(key: String?): Boolean = prefs.containsKey(key)
-                    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-                    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-                    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-                        private val pending = LinkedHashMap<String, Any?>()
-                        private var clearAll = false
-                        override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
-                        override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { if (key != null) pending[key] = values }
-                        override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
-                        override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
-                        override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
-                        override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
-                        override fun remove(key: String?) = apply { if (key != null) pending[key] = this }
-                        override fun clear() = apply { clearAll = true }
-                        override fun commit(): Boolean { apply(); return true }
-                        override fun apply() {
-                            if (clearAll) prefs.clear()
-                            pending.forEach { (k, v) -> if (v === this) prefs.remove(k) else prefs[k] = v }
-                        }
+        val prefs = LinkedHashMap<String, Any?>()
+        val testContext = object : ContextWrapper(null) {
+            private val sp = object : SharedPreferences {
+                override fun getAll(): MutableMap<String, *> = prefs.toMutableMap()
+                override fun getString(key: String?, defValue: String?): String? = prefs[key] as? String ?: defValue
+                override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+                override fun getInt(key: String?, defValue: Int): Int = prefs[key] as? Int ?: defValue
+                override fun getLong(key: String?, defValue: Long): Long = prefs[key] as? Long ?: defValue
+                override fun getFloat(key: String?, defValue: Float): Float = prefs[key] as? Float ?: defValue
+                override fun getBoolean(key: String?, defValue: Boolean): Boolean = prefs[key] as? Boolean ?: defValue
+                override fun contains(key: String?): Boolean = prefs.containsKey(key)
+                override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+                override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+                override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+                    private val pending = LinkedHashMap<String, Any?>()
+                    private var clearAll = false
+                    override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
+                    override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { if (key != null) pending[key] = values }
+                    override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
+                    override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
+                    override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
+                    override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
+                    override fun remove(key: String?) = apply { if (key != null) pending[key] = this }
+                    override fun clear() = apply { clearAll = true }
+                    override fun commit(): Boolean { apply(); return true }
+                    override fun apply() {
+                        if (clearAll) prefs.clear()
+                        pending.forEach { (k, v) -> if (v === this) prefs.remove(k) else prefs[k] = v }
                     }
                 }
-                override fun getApplicationContext(): Context = this
-                override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = sp
-                override fun getFilesDir(): File = File(tempRoot, "files").apply { mkdirs() }
-                override fun getCacheDir(): File = File(tempRoot, "cache").apply { mkdirs() }
-                override fun getExternalCacheDir(): File = File(tempRoot, "ext_cache").apply { mkdirs() }
-                override fun getPackageName(): String = "org.fossify.gallery.debug"
             }
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = sp
+            override fun getFilesDir(): File = File(tempRoot, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(tempRoot, "cache").apply { mkdirs() }
+            override fun getExternalCacheDir(): File = File(tempRoot, "ext_cache").apply { mkdirs() }
+            override fun getPackageName(): String = "org.fossify.gallery.debug"
+        }
+        try {
 
             VaultSessionManager.onVaultExited()
             CryptoManager.clearKeys()
@@ -729,6 +729,7 @@ class VideoPlaybackAndSeekIndexTest {
             assertNull(SeekableExtractorsFactory.getCachedResult(encBin))
             assertNotNull(SeekableExtractorsFactory.getCachedResult(normalMp4))
         } finally {
+            VaultSessionManager.onAppForegrounded(testContext)
             VaultSessionManager.onVaultExited()
             CryptoManager.clearKeys()
             CryptoManager.cachedVaultRoot = null
