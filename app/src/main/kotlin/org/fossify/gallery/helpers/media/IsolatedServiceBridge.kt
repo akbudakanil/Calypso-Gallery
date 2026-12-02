@@ -28,6 +28,7 @@ private const val REQUEST_TIMEOUT_MS = 20_000L
 private const val GIF_REQUEST_TIMEOUT_MS = 12_000L
 private const val BACKGROUND_UNBIND_DELAY_MS = 15_000L
 private const val DECODE_POOL_THREADS = 4
+private const val IMMEDIATE_DECODE_POOL_THREADS = 2
 private const val MAINTENANCE_POOL_THREADS = 2
 private const val GIF_POOL_THREADS = 2
 private const val QUEUE_INITIAL_CAPACITY = 16
@@ -66,6 +67,14 @@ internal object IsolatedServiceBridge {
         TimeUnit.MILLISECONDS,
         PriorityBlockingQueue(QUEUE_INITIAL_CAPACITY, priorityComparator),
         { runnable -> Thread(runnable, "calypso-iso-decode").apply { isDaemon = true } },
+    )
+    private val immediateDecodeExecutor: ExecutorService = ThreadPoolExecutor(
+        IMMEDIATE_DECODE_POOL_THREADS,
+        IMMEDIATE_DECODE_POOL_THREADS,
+        0L,
+        TimeUnit.MILLISECONDS,
+        PriorityBlockingQueue(QUEUE_INITIAL_CAPACITY, priorityComparator),
+        { runnable -> Thread(runnable, "calypso-iso-imm").apply { isDaemon = true } },
     )
     private val maintenanceExecutor: ExecutorService = Executors.newFixedThreadPool(MAINTENANCE_POOL_THREADS) { r ->
         Thread(r, "calypso-iso-maint").apply { isDaemon = true }
@@ -133,8 +142,9 @@ internal object IsolatedServiceBridge {
         block: (IIsolatedMediaDecoder) -> T?,
     ): T? {
         if (cancelFlag?.get() == true) return null
+        val targetExecutor = if (priority == PRIORITY_IMMEDIATE) immediateDecodeExecutor else decodeExecutor
         return channelFor(channel).runWatchdogOnExecutor(
-            executor = decodeExecutor,
+            executor = targetExecutor,
             timeoutMs = REQUEST_TIMEOUT_MS,
             context = context,
             quarantineKey = quarantineKey,
