@@ -2,6 +2,7 @@ package org.fossify.gallery
 
 import android.content.Context
 import android.content.ContextWrapper
+import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
 import org.fossify.gallery.helpers.media.isAppOwnedGlideDiskCacheFile
 import org.fossify.gallery.helpers.media.shouldPrefetchEmbeddedThumb
 import org.fossify.gallery.helpers.media.shouldTryEmbeddedThumb
@@ -565,5 +566,29 @@ class IsolatedMediaDecodingPolicyTest {
         assertTrue(clientText.contains("CryptoManager.readMetadata(file, includeThumbnail = prefetchThumb)"))
         assertTrue(encryptedSupportText.contains("IsolatedDecodeRequest.FLAG_SKIP_EXIF"))
         assertTrue(decodersText.contains("IsolatedDecodeRequest.FLAG_SKIP_EXIF"))
+    }
+
+    @Test
+    fun visibleDecodeExpressLaneAndEncryptedPhotoFastPathContracts() {
+        assertTrue(PhotoSwipeOptimizer.isDefinitelyStaticByPath("vault/abc.bin", "IMG_001.JPG"))
+        assertFalse(PhotoSwipeOptimizer.isDefinitelyStaticByPath("vault/abc.bin", "anim.gif"))
+        assertFalse(PhotoSwipeOptimizer.isDefinitelyStaticByPath("vault/abc.bin", "anim.webp"))
+        assertFalse(PhotoSwipeOptimizer.isDefinitelyStaticByPath("vault/abc.bin", ""))
+
+        val serviceText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoderService.kt",
+        ).readText()
+        val clientText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedDecoderClient.kt",
+        ).readText()
+        val photoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt",
+        ).readText()
+
+        assertTrue(serviceText.contains("immediateDecodeSemaphore"))
+        assertTrue(serviceText.contains("IsolatedDecodeRequest.FLAG_HIGH_PRIORITY"))
+        assertTrue(clientText.contains("IsolatedDecodeRequest.FLAG_HIGH_PRIORITY"))
+        assertTrue(photoFragmentText.contains("PhotoSwipeOptimizer.isDefinitelyStaticByPath(pathToLoad, mMedium.name)"))
+        assertTrue(photoFragmentText.contains("EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL"))
     }
 }

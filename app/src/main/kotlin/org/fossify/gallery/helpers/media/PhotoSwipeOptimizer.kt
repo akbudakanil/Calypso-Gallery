@@ -37,6 +37,7 @@ internal object ShufflePreloadPolicy {
 
 internal object PhotoSwipeOptimizer {
     const val ZOOMABLE_VIEW_IDLE_DELAY_MS = 250L
+    const val ENCRYPTED_PHOTO_THUMB_SIZE_PX = 320
 
     private const val ROTATION_90 = 90
     private const val ROTATION_180 = 180
@@ -47,11 +48,13 @@ internal object PhotoSwipeOptimizer {
     private val WEIRD_DEVICES = setOf("motorola xt1685", "google nexus 5x")
     private val ANIMATED_CHECK_EXTENSIONS = setOf("gif", "png", "apng", "webp")
 
-    fun isDefinitelyStaticByPath(path: String): Boolean {
-        if (path.isEmpty() || path.startsWith("content://") || CryptoManager.isEncryptedFile(path)) {
-            return false
+    fun isDefinitelyStaticByPath(path: String, displayName: String = ""): Boolean {
+        val candidate = when {
+            path.isEmpty() || path.startsWith("content://") -> return false
+            CryptoManager.isEncryptedFile(path) -> displayName
+            else -> path
         }
-        val clean = path.substringBefore('?').substringBefore('#')
+        val clean = candidate.substringBefore('?').substringBefore('#')
         val dot = clean.lastIndexOf('.')
         if (dot < 0 || dot == clean.lastIndex) return false
         val ext = clean.substring(dot + 1).lowercase(Locale.US)

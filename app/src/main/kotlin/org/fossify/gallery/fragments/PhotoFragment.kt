@@ -66,6 +66,7 @@ import org.fossify.gallery.extensions.getBottomActionsHeight
 import org.fossify.gallery.extensions.sendFakeClick
 import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.EncryptedGlideOptions
 import org.fossify.gallery.helpers.MAX_ZOOM_EQUALITY_TOLERANCE
 import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.MyGlideImageDecoder
@@ -442,7 +443,8 @@ class PhotoFragment : ViewPagerFragment() {
         }
 
         val pathToLoad = getPathToLoad(mMedium)
-        if (!mMedium.isGIF() && !mMedium.isSVG() && PhotoSwipeOptimizer.isDefinitelyStaticByPath(pathToLoad)) {
+        val isStaticMedium = PhotoSwipeOptimizer.isDefinitelyStaticByPath(pathToLoad, mMedium.name)
+        if (!mMedium.isGIF() && !mMedium.isSVG() && isStaticMedium) {
             mIsAnimatedMedia = false
             loadBitmap()
             return
@@ -585,6 +587,23 @@ class PhotoFragment : ViewPagerFragment() {
         Glide.with(requireContext())
             .load(path)
             .apply(options)
+            .let { builder ->
+                if (isEncrypted && mCurrentRotationDegrees == 0) {
+                    val thumbPx = PhotoSwipeOptimizer.ENCRYPTED_PHOTO_THUMB_SIZE_PX
+                    builder.thumbnail(
+                        Glide.with(requireContext())
+                            .load(path)
+                            .diskCacheStrategy(DiskCacheStrategy.NONE)
+                            .skipMemoryCache(true)
+                            .priority(Priority.IMMEDIATE)
+                            .fitCenter()
+                            .override(thumbPx, thumbPx)
+                            .apply(RequestOptions().set(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL, true))
+                    )
+                } else {
+                    builder
+                }
+            }
             .listener(object : RequestListener<Drawable> {
                 override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
                     resetColorModeIfVisible()

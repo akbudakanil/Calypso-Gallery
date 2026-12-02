@@ -2109,7 +2109,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
 
         val existingAdapter = binding.viewPager.adapter as? MyPagerAdapter
-        mLastShuffleElapsedMs = android.os.SystemClock.elapsedRealtime()
         if (existingAdapter != null && !mAreSlideShowMediaVisible && !mRandomSlideshowStopped) {
             if (hasSamePathsOrder(mMediaFiles, media)) {
                 mPrevHashcode = newHash
