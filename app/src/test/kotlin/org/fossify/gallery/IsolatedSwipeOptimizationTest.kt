@@ -13,6 +13,7 @@ import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
 import org.fossify.gallery.helpers.media.ViewerMediaPrefetcher
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.media.isPreviewAspectCompatible
+import org.fossify.gallery.helpers.media.resolveGlideTargetDimen
 import org.fossify.gallery.helpers.media.shouldPreferImageDecoderForFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -388,5 +389,50 @@ class IsolatedSwipeOptimizationTest {
         assertTrue(prefetcherText.contains("CryptoManager.isEncryptedFile(path)"))
         assertTrue(prefetcherText.contains("path.startsWith(\"content://\")"))
         assertTrue(prefetcherText.contains("DiskCacheStrategy.NONE"))
+    }
+
+    @Test
+    fun gridThumbnailCacheSpecParityContractsHold() {
+        assertEquals(160, resolveGlideTargetDimen(viewSize = 0, paramSize = 168, paddingSize = 8))
+        assertEquals(360, resolveGlideTargetDimen(viewSize = 368, paramSize = -1, paddingSize = 8))
+        assertEquals(360, resolveGlideTargetDimen(viewSize = 368, paramSize = -2, paddingSize = 8))
+        assertEquals(0, resolveGlideTargetDimen(viewSize = 0, paramSize = -1, paddingSize = 0))
+        assertEquals(0, resolveGlideTargetDimen(viewSize = 8, paramSize = -1, paddingSize = 8))
+
+        val contextText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/extensions/Context.kt",
+        ).readText()
+        assertTrue(contextText.contains("recordViewerGridSpec: Boolean = false"))
+        assertTrue(contextText.contains("if (recordViewerGridSpec && !isEncrypted"))
+        assertTrue(contextText.contains("applyGridThumbnailTransform"))
+
+        val mediaAdapterText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/adapters/MediaAdapter.kt",
+        ).readText()
+        assertTrue(mediaAdapterText.contains("recordViewerGridSpec = true"))
+
+        val directoryAdapterText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/adapters/DirectoryAdapter.kt",
+        ).readText()
+        assertFalse(directoryAdapterText.contains("recordViewerGridSpec = true"))
+
+        val cacheThumbText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/ViewerGridCacheThumbnail.kt",
+        ).readText()
+        assertTrue(cacheThumbText.contains("pendingLayoutCapture"))
+        assertTrue(cacheThumbText.contains("applyGridThumbnailTransform"))
+        assertFalse(cacheThumbText.contains("if (latestGridSpec == null)"))
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        assertTrue(
+            videoFragmentText.contains("context, Glide.with(this), getPathToLoad(mMedium), mMedium.getKey()"),
+        )
+        assertTrue(
+            videoFragmentText.contains(
+                "requireContext(), Glide.with(this), getPathToLoad(mMedium), mMedium.getKey()",
+            ),
+        )
     }
 }

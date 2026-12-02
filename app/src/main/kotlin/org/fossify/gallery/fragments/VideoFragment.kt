@@ -607,7 +607,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 )
                 if (!isEncrypted && restoredPosMs <= 0L) {
                     ViewerGridCacheThumbnail.loadCachedIntoTarget(
-                        context, Glide.with(this), mMedium.path, mMedium.getKey(), binding.videoPreview,
+                        context, Glide.with(this), getPathToLoad(mMedium), mMedium.getKey(), binding.videoPreview,
                     )
                 }
                 val deferredPreview = Runnable {
@@ -1121,7 +1121,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     ): com.bumptech.glide.RequestBuilder<Drawable> {
         if (frameTimeMicros != null) return mainBuilder
         val cacheThumb = ViewerGridCacheThumbnail.buildCacheOnlyRequest(
-            requireContext(), Glide.with(this), mMedium.path, mMedium.getKey(),
+            requireContext(), Glide.with(this), getPathToLoad(mMedium), mMedium.getKey(),
         )
         return cacheThumb?.let { mainBuilder.thumbnail(it) } ?: mainBuilder
     }

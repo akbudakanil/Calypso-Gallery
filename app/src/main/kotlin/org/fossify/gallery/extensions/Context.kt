@@ -19,13 +19,9 @@ import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.Key
-import com.bumptech.glide.load.MultiTransformation
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.bitmap.BitmapEncoder
-import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.FitCenter
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
@@ -274,6 +270,7 @@ fun Context.loadImage(
     roundCorners: Int,
     signature: ObjectKey,
     skipMemoryCacheAtPaths: ArrayList<String>? = null,
+    recordViewerGridSpec: Boolean = false,
     onError: (() -> Unit)? = null
 ) {
     target.isHorizontalScrolling = horizontalScroll
@@ -283,7 +280,8 @@ fun Context.loadImage(
             target = target,
             cropThumbnails = cropThumbnails,
             roundCorners = roundCorners,
-            signature = signature
+            signature = signature,
+            recordViewerGridSpec = recordViewerGridSpec,
         )
     } else {
         loadImageBase(
@@ -293,6 +291,7 @@ fun Context.loadImage(
             roundCorners = roundCorners,
             signature = signature,
             skipMemoryCacheAtPaths = skipMemoryCacheAtPaths,
+            recordViewerGridSpec = recordViewerGridSpec,
             onError = onError
         )
     }
@@ -357,14 +356,15 @@ fun Context.loadImageBase(
     signature: ObjectKey,
     skipMemoryCacheAtPaths: ArrayList<String>? = null,
     crossFadeDuration: Int = THUMBNAIL_FADE_DURATION_MS,
+    recordViewerGridSpec: Boolean = false,
     onError: (() -> Unit)? = null
 ) {
     val isEncrypted = CryptoManager.isEncryptedFile(path)
-    if (!isEncrypted && skipMemoryCacheAtPaths?.contains(path) != true) {
+    if (recordViewerGridSpec && !isEncrypted && skipMemoryCacheAtPaths?.contains(path) != true) {
         org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
             .recordFromGridView(target, cropThumbnails, roundCorners)
     }
-    val options = RequestOptions()
+    var options = RequestOptions()
         .useThumbnailWebpCache(signature)
         .skipMemoryCache(isEncrypted || skipMemoryCacheAtPaths?.contains(path) == true)
         .priority(Priority.LOW)
@@ -374,28 +374,16 @@ fun Context.loadImageBase(
         // Decode thumbnails statically so animated images never spawn parallel animation decoders in grids.
         .decode(Bitmap::class.java)
 
-    if (cropThumbnails) {
-        options.optionalTransform(CenterCrop())
-    } else {
-        options.optionalTransform(FitCenter())
-    }
-
     if (isEncrypted) {
         options.set(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL, true)
     }
     options.set(org.fossify.gallery.helpers.media.IsolatedGlideOptions.SCALE_CENTER_CROP, cropThumbnails)
-
-    if (roundCorners != ROUNDED_CORNERS_NONE) {
-        val cornerSize =
-            if (roundCorners == ROUNDED_CORNERS_SMALL) {
-                org.fossify.commons.R.dimen.rounded_corner_radius_small
-            } else {
-                org.fossify.commons.R.dimen.rounded_corner_radius_big
-            }
-        val cornerRadius = resources.getDimension(cornerSize).toInt()
-        val roundedCornersTransform = RoundedCorners(cornerRadius)
-        options.optionalTransform(MultiTransformation(CenterCrop(), roundedCornersTransform))
-    }
+    options = org.fossify.gallery.helpers.media.applyGridThumbnailTransform(
+        this,
+        options,
+        cropThumbnails,
+        roundCorners,
+    )
 
     var builder = Glide.with(applicationContext)
         .load(path)
@@ -433,6 +421,7 @@ fun Context.loadSVG(
     roundCorners: Int,
     signature: ObjectKey,
     crossFadeDuration: Int = THUMBNAIL_FADE_DURATION_MS,
+    recordViewerGridSpec: Boolean = false,
 ) {
     loadImageBase(
         path = path,
@@ -441,6 +430,7 @@ fun Context.loadSVG(
         roundCorners = roundCorners,
         signature = signature,
         crossFadeDuration = crossFadeDuration,
+        recordViewerGridSpec = recordViewerGridSpec,
     )
 }
 

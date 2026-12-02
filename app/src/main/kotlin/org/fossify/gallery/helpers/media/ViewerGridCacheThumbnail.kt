@@ -26,6 +26,7 @@ import org.fossify.gallery.helpers.ROUNDED_CORNERS_NONE
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_SMALL
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class GridThumbnailCacheSpec(
     val width: Int,
@@ -86,6 +87,7 @@ internal object ViewerGridCacheThumbnail {
 
     @Volatile
     private var latestGridSpec: GridThumbnailCacheSpec? = null
+    private val pendingLayoutCapture = AtomicBoolean(false)
 
     fun recordSpec(width: Int, height: Int, cropThumbnails: Boolean, roundCorners: Int) {
         if (width <= 0 || height <= 0) return
@@ -101,18 +103,34 @@ internal object ViewerGridCacheThumbnail {
 
     fun clearSpec() {
         latestGridSpec = null
+        pendingLayoutCapture.set(false)
     }
 
     fun recordFromGridView(target: View, cropThumbnails: Boolean, roundCorners: Int) {
-        if (target.width > 0 && target.height > 0) {
-            recordSpec(target.width, target.height, cropThumbnails, roundCorners)
-            return
+        val horizontalPadding = target.paddingLeft + target.paddingRight
+        val verticalPadding = target.paddingTop + target.paddingBottom
+        val paramWidth = target.layoutParams?.width ?: 0
+        val paramHeight = target.layoutParams?.height ?: 0
+        val width = resolveGlideTargetDimen(target.width, paramWidth, horizontalPadding)
+        val height = resolveGlideTargetDimen(target.height, paramHeight, verticalPadding)
+        if (width > 0 && height > 0) {
+            recordSpec(width, height, cropThumbnails, roundCorners)
         }
-        if (latestGridSpec == null) {
+        val needsPostLayoutCapture = width <= 0 || height <= 0 || target.isLayoutRequested
+        if (needsPostLayoutCapture && pendingLayoutCapture.compareAndSet(false, true)) {
             target.post {
-                if (target.width > 0 && target.height > 0) {
-                    recordSpec(target.width, target.height, cropThumbnails, roundCorners)
-                }
+                pendingLayoutCapture.set(false)
+                val postW = resolveGlideTargetDimen(
+                    target.width,
+                    target.layoutParams?.width ?: 0,
+                    target.paddingLeft + target.paddingRight,
+                )
+                val postH = resolveGlideTargetDimen(
+                    target.height,
+                    target.layoutParams?.height ?: 0,
+                    target.paddingTop + target.paddingBottom,
+                )
+                recordSpec(postW, postH, cropThumbnails, roundCorners)
             }
         }
     }
@@ -240,6 +258,35 @@ private fun buildFastPublicPreviewRequest(
     return builder
 }
 
+internal fun resolveGlideTargetDimen(viewSize: Int, paramSize: Int, paddingSize: Int): Int {
+    val adjustedParamSize = paramSize - paddingSize
+    if (adjustedParamSize > 0) return adjustedParamSize
+    val adjustedViewSize = viewSize - paddingSize
+    return if (adjustedViewSize > 0) adjustedViewSize else 0
+}
+
+internal fun applyGridThumbnailTransform(
+    context: Context,
+    options: RequestOptions,
+    cropThumbnails: Boolean,
+    roundCorners: Int,
+): RequestOptions {
+    val transform = when {
+        roundCorners != ROUNDED_CORNERS_NONE -> {
+            val cornerSize = if (roundCorners == ROUNDED_CORNERS_SMALL) {
+                org.fossify.commons.R.dimen.rounded_corner_radius_small
+            } else {
+                org.fossify.commons.R.dimen.rounded_corner_radius_big
+            }
+            val cornerRadius = context.resources.getDimension(cornerSize).toInt()
+            MultiTransformation(CenterCrop(), RoundedCorners(cornerRadius))
+        }
+        cropThumbnails -> CenterCrop()
+        else -> FitCenter()
+    }
+    return options.optionalTransform(transform)
+}
+
 private fun buildGridMatchingOptions(
     context: Context,
     spec: GridThumbnailCacheSpec,
@@ -257,18 +304,5 @@ private fun buildGridMatchingOptions(
         .onlyRetrieveFromCache(true)
         .set(IsolatedGlideOptions.SCALE_CENTER_CROP, spec.cropThumbnails)
 
-    if (spec.roundCorners != ROUNDED_CORNERS_NONE) {
-        val cornerSize = if (spec.roundCorners == ROUNDED_CORNERS_SMALL) {
-            org.fossify.commons.R.dimen.rounded_corner_radius_small
-        } else {
-            org.fossify.commons.R.dimen.rounded_corner_radius_big
-        }
-        val cornerRadius = context.resources.getDimension(cornerSize).toInt()
-        options.optionalTransform(MultiTransformation(CenterCrop(), RoundedCorners(cornerRadius)))
-    } else if (spec.cropThumbnails) {
-        options.optionalTransform(CenterCrop())
-    } else {
-        options.optionalTransform(FitCenter())
-    }
-    return options
+    return applyGridThumbnailTransform(context, options, spec.cropThumbnails, spec.roundCorners)
 }

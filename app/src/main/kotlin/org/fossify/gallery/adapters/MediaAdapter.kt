@@ -1688,6 +1688,7 @@ class MediaAdapter(
                 roundCorners = roundedCorners,
                 signature = medium.getKey(),
                 skipMemoryCacheAtPaths = rotatedImagePaths,
+                recordViewerGridSpec = true,
                 onError = {
                     if (mediumThumbnail.getTag(R.id.medium_thumbnail) == thumbKey) {
                         mediumThumbnail.setTag(R.id.medium_thumbnail, null)
