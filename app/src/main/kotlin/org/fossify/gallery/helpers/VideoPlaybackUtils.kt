@@ -180,22 +180,21 @@ internal object VideoPlaybackUtils {
 
     /**
      * Returns true when swiping back onto a [org.fossify.gallery.fragments.VideoFragment] whose
-     * player was detached should pre-warm `ExoPlayer` while the pager settles.
+     * player was detached should pre-warm `ExoPlayer` while the pager settles (only when returning
+     * to a paused position so rapid flings across fresh autoplay videos do not churn codecs).
      */
-    @Suppress("LongParameterList")
     fun shouldPrewarmPlayerDuringScroll(
         isFragmentInitialized: Boolean,
         isGesturePlayer: Boolean,
         isPanorama: Boolean,
         hasPlayer: Boolean,
-        autoplayVideos: Boolean,
         positionAtPauseMs: Long,
     ): Boolean {
         return isFragmentInitialized &&
             !isGesturePlayer &&
             !isPanorama &&
             !hasPlayer &&
-            (autoplayVideos || positionAtPauseMs > 0L)
+            positionAtPauseMs > 0L
     }
 
     /**

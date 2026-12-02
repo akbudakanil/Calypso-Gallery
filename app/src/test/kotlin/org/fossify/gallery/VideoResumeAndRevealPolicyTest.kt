@@ -52,14 +52,13 @@ class VideoResumeAndRevealPolicyTest {
     }
 
     @Test
-    fun scrollPrewarmRunsOnlyWhenDetachedAndAutoplayOrSavedPositionExists() {
-        assertTrue(
+    fun scrollPrewarmRunsOnlyWhenDetachedAndPausedPositionExists() {
+        assertFalse(
             VideoPlaybackUtils.shouldPrewarmPlayerDuringScroll(
                 isFragmentInitialized = true,
                 isGesturePlayer = false,
                 isPanorama = false,
                 hasPlayer = false,
-                autoplayVideos = true,
                 positionAtPauseMs = 0L,
             ),
         )
@@ -69,7 +68,6 @@ class VideoResumeAndRevealPolicyTest {
                 isGesturePlayer = false,
                 isPanorama = false,
                 hasPlayer = false,
-                autoplayVideos = false,
                 positionAtPauseMs = 4_500L,
             ),
         )
@@ -79,7 +77,6 @@ class VideoResumeAndRevealPolicyTest {
                 isGesturePlayer = false,
                 isPanorama = false,
                 hasPlayer = true,
-                autoplayVideos = true,
                 positionAtPauseMs = 4_500L,
             ),
         )
@@ -89,7 +86,6 @@ class VideoResumeAndRevealPolicyTest {
                 isGesturePlayer = false,
                 isPanorama = false,
                 hasPlayer = false,
-                autoplayVideos = true,
                 positionAtPauseMs = 4_500L,
             ),
         )
@@ -99,10 +95,14 @@ class VideoResumeAndRevealPolicyTest {
                 isGesturePlayer = true,
                 isPanorama = false,
                 hasPlayer = false,
-                autoplayVideos = true,
                 positionAtPauseMs = 4_500L,
             ),
         )
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        assertTrue(videoFragmentText.contains("getOffscreenPreloadDelayMs()"))
     }
 
     @Test

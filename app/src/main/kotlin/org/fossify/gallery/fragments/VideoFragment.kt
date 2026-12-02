@@ -356,6 +356,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mDeferStartOnInit = false
     internal var mPendingFrameCaptureOnIdle = false
     private var mPendingPreviewOnIdle = false
+    private var mPendingDeferredPreviewRunnable: Runnable? = null
     private var mPendingMetadataProbe = false
     private var mIsCapturingFrame = false
     private var mHasRenderedFirstFrame = false
@@ -585,9 +586,19 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             showPreviewBitmap(cachedFrame)
             mPendingPreviewOnIdle = false
         } else if (shouldLoadDefaultPreview) {
-            // Start Glide immediately (off the main thread) even if the pager is scrolling so
-            // neighbour thumbnails are ready before swipe settle instead of showing black.
-            loadVideoPreview()
+            val preloadDelayMs = if (mIsFragmentVisible) 0L else (listener?.getOffscreenPreloadDelayMs() ?: 0L)
+            if (preloadDelayMs > 0L) {
+                val deferredPreview = Runnable {
+                    mPendingDeferredPreviewRunnable = null
+                    if (isAdded && !mIsViewDestroyed) {
+                        loadVideoPreview()
+                    }
+                }
+                mPendingDeferredPreviewRunnable = deferredPreview
+                mTimerHandler.postDelayed(deferredPreview, preloadDelayMs)
+            } else {
+                loadVideoPreview()
+            }
         } else {
             mPendingPreviewOnIdle = false
             binding.videoPreview.beGone()
@@ -731,6 +742,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mPendingInitOnIdle = false
         mPendingFrameCaptureOnIdle = false
         mPendingPreviewOnIdle = false
+        mPendingDeferredPreviewRunnable?.let { mTimerHandler.removeCallbacks(it) }
+        mPendingDeferredPreviewRunnable = null
         pauseVideo(deferFrameCapture = false)
         if (mStoredRememberLastVideoPosition && mIsFragmentVisible && mWasVideoStarted) {
             saveVideoProgress()
@@ -747,6 +760,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mPendingAutoplayOnIdle = false
         mPendingInitOnIdle = false
         mPendingPreviewOnIdle = false
+        mPendingDeferredPreviewRunnable?.let { mTimerHandler.removeCallbacks(it) }
+        mPendingDeferredPreviewRunnable = null
         mPendingMetadataProbe = false
         if (mUsingSharedPlayer) {
             releaseExoPlayer(allowDefer = false)
@@ -823,7 +838,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         isGesturePlayer = mConfig.gestureVideoPlayer,
                         isPanorama = mIsPanorama,
                         hasPlayer = mExoPlayer != null,
-                        autoplayVideos = mConfig.autoplayVideos,
                         positionAtPauseMs = mPositionAtPause,
                     )
                 ) {
@@ -839,7 +853,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         isGesturePlayer = mConfig.gestureVideoPlayer,
                         isPanorama = mIsPanorama,
                         hasPlayer = false,
-                        autoplayVideos = mConfig.autoplayVideos,
                         positionAtPauseMs = mPositionAtPause,
                     )
                 ) {
@@ -870,7 +883,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 // neighbouring page becomes current (and briefly cut audio/frame on all swipes).
                 mTimerHandler.removeCallbacks(mTouchHoldRunnable)
                 stopHoldSpeedMultiplierGesture()
-                if (mPendingPreviewOnIdle) {
+                if (mPendingPreviewOnIdle || mPendingDeferredPreviewRunnable != null) {
                     loadVideoPreview()
                 }
             }
@@ -879,7 +892,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 if (mIsFragmentVisible) {
                     mPendingFrameCaptureOnIdle = false
                     ensureTextureViewAttached()
-                    if (mPendingPreviewOnIdle) {
+                    if (mPendingPreviewOnIdle || mPendingDeferredPreviewRunnable != null) {
                         loadVideoPreview()
                     }
                     if (mPendingAutoplayOnIdle) {
@@ -900,7 +913,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 } else {
                     mPendingAutoplayOnIdle = false
                     mPendingInitOnIdle = false
-                    if (mPendingPreviewOnIdle) {
+                    if (mPendingPreviewOnIdle || mPendingDeferredPreviewRunnable != null) {
                         loadVideoPreview()
                     }
                     if (mPendingFrameCaptureOnIdle || mIsCapturingFrame) {
@@ -1012,6 +1025,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     /** Decodes the default or restored-position thumbnail off the main thread via Glide. */
     private fun loadVideoPreview() {
+        mPendingDeferredPreviewRunnable?.let { mTimerHandler.removeCallbacks(it) }
+        mPendingDeferredPreviewRunnable = null
         mPendingPreviewOnIdle = false
         val canLoad = VideoPlaybackUtils.canLoadDefaultVideoPreview(
             isAdded = isAdded,
