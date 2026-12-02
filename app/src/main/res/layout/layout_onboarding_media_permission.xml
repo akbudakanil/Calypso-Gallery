@@ -12,8 +12,10 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
+        android:fadingEdgeLength="18dp"
         android:fillViewport="true"
         android:overScrollMode="ifContentScrolls"
+        android:requiresFadingEdge="vertical"
         android:scrollbars="none">
 
         <org.fossify.gallery.views.MaxWidthLinearLayout
@@ -81,6 +83,7 @@
                 android:layout_height="wrap_content"
                 android:breakStrategy="balanced"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:letterSpacing="-0.02"
                 android:text="@string/onboarding_media_required_title"
                 android:textSize="22sp"
@@ -95,6 +98,7 @@
                 android:breakStrategy="balanced"
                 android:gravity="center"
                 android:hyphenationFrequency="normal"
+                android:includeFontPadding="false"
                 android:lineSpacingMultiplier="1.32"
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
@@ -117,6 +121,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="10dp"
+                    android:includeFontPadding="false"
                     android:letterSpacing="0.06"
                     android:text="@string/onboarding_media_steps_header"
                     android:textAllCaps="true"
@@ -138,6 +143,7 @@
                         android:layout_height="24dp"
                         android:layout_marginEnd="12dp"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="1"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -147,6 +153,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_media_step_1"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -171,6 +178,7 @@
                         android:layout_height="24dp"
                         android:layout_marginEnd="12dp"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="2"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -180,6 +188,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_media_step_2"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -204,6 +213,7 @@
                         android:layout_height="24dp"
                         android:layout_marginEnd="12dp"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="3"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -213,6 +223,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_media_step_3"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -237,6 +248,7 @@
                         android:layout_height="24dp"
                         android:layout_marginEnd="12dp"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="4"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -246,6 +258,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_media_step_4"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -267,6 +280,7 @@
                 android:layout_marginTop="16dp"
                 android:breakStrategy="balanced"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:lineSpacingMultiplier="1.3"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"

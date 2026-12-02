@@ -12,8 +12,10 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
+        android:fadingEdgeLength="18dp"
         android:fillViewport="true"
         android:overScrollMode="ifContentScrolls"
+        android:requiresFadingEdge="vertical"
         android:scrollbars="none">
 
         <org.fossify.gallery.views.MaxWidthLinearLayout
@@ -81,6 +83,7 @@
                 android:layout_height="wrap_content"
                 android:breakStrategy="balanced"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:letterSpacing="-0.02"
                 android:text="@string/onboarding_all_files_title"
                 android:textSize="22sp"
@@ -95,6 +98,7 @@
                 android:breakStrategy="balanced"
                 android:gravity="center"
                 android:hyphenationFrequency="normal"
+                android:includeFontPadding="false"
                 android:lineSpacingMultiplier="1.3"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
@@ -142,6 +146,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_all_files_vault_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -151,8 +156,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.28"
                         android:text="@string/onboarding_all_files_vault_desc"
                         android:textSize="13sp" />
@@ -200,6 +206,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_all_files_backup_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -209,8 +216,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.28"
                         android:text="@string/onboarding_all_files_backup_desc"
                         android:textSize="13sp" />
@@ -257,6 +265,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_all_files_offline_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -266,8 +275,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.28"
                         android:text="@string/onboarding_all_files_offline_desc"
                         android:textSize="13sp" />

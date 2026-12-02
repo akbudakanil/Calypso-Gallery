@@ -12,8 +12,10 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
+        android:fadingEdgeLength="18dp"
         android:fillViewport="true"
         android:overScrollMode="ifContentScrolls"
+        android:requiresFadingEdge="vertical"
         android:scrollbars="none">
 
         <org.fossify.gallery.views.MaxWidthLinearLayout
@@ -41,6 +43,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:letterSpacing="-0.02"
                 android:text="@string/app_launcher_name"
                 android:textSize="24sp"
@@ -54,6 +57,7 @@
                 android:layout_marginBottom="18dp"
                 android:breakStrategy="balanced"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:lineSpacingMultiplier="1.25"
                 android:text="@string/onboarding_motto"
                 android:textSize="14sp" />
@@ -99,6 +103,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_offline_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -108,8 +113,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.2"
                         android:text="@string/onboarding_offline_desc"
                         android:textSize="13sp" />
@@ -157,6 +163,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_vault_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -166,8 +173,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.2"
                         android:text="@string/onboarding_vault_desc"
                         android:textSize="13sp" />
@@ -214,6 +222,7 @@
                         android:layout_height="wrap_content"
                         android:breakStrategy="balanced"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:text="@string/onboarding_albums_title"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
@@ -223,8 +232,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:breakStrategy="balanced"
+                        android:breakStrategy="high_quality"
                         android:hyphenationFrequency="normal"
+                        android:includeFontPadding="false"
                         android:lineSpacingMultiplier="1.2"
                         android:text="@string/onboarding_albums_desc"
                         android:textSize="13sp" />

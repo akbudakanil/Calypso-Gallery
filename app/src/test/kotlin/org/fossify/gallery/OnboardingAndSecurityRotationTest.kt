@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import org.fossify.gallery.activities.OnboardingActivity
 import org.fossify.gallery.dialogs.AppSecurityDialog
 import org.fossify.gallery.helpers.OnboardingUiHelper
+import org.fossify.gallery.helpers.OnboardingViewportFitter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -141,19 +142,89 @@ class OnboardingAndSecurityRotationTest {
     }
 
     @Test
-    fun onboardingViewportCompactHelperFitsNearFullPhoneViewports() {
+    fun onboardingViewportCompactHelperOnlyTriggersOnGenuineOverflow() {
         assertTrue(
             OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1850, availableHeightPx = 1720),
         )
         assertTrue(
-            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1411, availableHeightPx = 1720),
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1721, availableHeightPx = 1720),
         )
         assertFalse(
-            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1400, availableHeightPx = 1720),
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1720, availableHeightPx = 1720),
+        )
+        assertFalse(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1634, availableHeightPx = 1720),
+        )
+        assertFalse(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1462, availableHeightPx = 1720),
         )
         assertFalse(
             OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1400, availableHeightPx = 0),
         )
+    }
+
+    @Test
+    fun onboardingElasticFitPlanLeavesFittingPhonesUntouchedAndCompressesStagedOverflow() {
+        val budgets = OnboardingViewportFitter.FitBudgetsPx(
+            spacingBudgetPx = 220,
+            heroBudgetPx = 90,
+            horizontalBudgetPx = 96,
+            typographyBudgetPx = 144,
+        )
+
+        // Normal phone (~90% fill, like 1a/2a): untouched baseline
+        val normalPlan = OnboardingViewportFitter.computeFitPlan(1550, 1720, budgets)
+        assertFalse(normalPlan.isCompressed)
+        assertEquals(0f, normalPlan.tallViewportExpansion, 0.0001f)
+
+        // Ultra-tall phone (~68% fill): gentle gap expansion, zero compression
+        val tallPlan = OnboardingViewportFitter.computeFitPlan(1360, 2000, budgets)
+        assertFalse(tallPlan.isCompressed)
+        assertTrue(tallPlan.tallViewportExpansion > 0f && tallPlan.tallViewportExpansion <= 1f)
+
+        // Mild overflow (110px): absorbed completely in Stage 1 vertical whitespace
+        val mildPlan = OnboardingViewportFitter.computeFitPlan(1830, 1720, budgets)
+        assertEquals(0.5f, mildPlan.spacingCompression, 0.001f)
+        assertEquals(0f, mildPlan.heroCompression, 0.0001f)
+        assertEquals(0f, mildPlan.horizontalCompression, 0.0001f)
+        assertEquals(0f, mildPlan.typographyCompression, 0.0001f)
+
+        // Moderate overflow (265px): Stage 1 maxed, Stage 2 absorbs remaining 45px
+        val moderatePlan = OnboardingViewportFitter.computeFitPlan(1985, 1720, budgets)
+        assertEquals(1f, moderatePlan.spacingCompression, 0.0001f)
+        assertEquals(0.5f, moderatePlan.heroCompression, 0.001f)
+        assertEquals(0f, moderatePlan.horizontalCompression, 0.0001f)
+        assertEquals(0f, moderatePlan.typographyCompression, 0.0001f)
+
+        // Heavy overflow (358px, e.g. sw360dp / fontScale 1.25): engages Stage 3 before Stage 4
+        val heavyPlan = OnboardingViewportFitter.computeFitPlan(2078, 1720, budgets)
+        assertEquals(1f, heavyPlan.spacingCompression, 0.0001f)
+        assertEquals(1f, heavyPlan.heroCompression, 0.0001f)
+        assertEquals(0.5f, heavyPlan.horizontalCompression, 0.001f)
+        assertEquals(0f, heavyPlan.typographyCompression, 0.0001f)
+
+        // Extreme overflow (700px, e.g. fontScale 1.5+): clamps cleanly at 1f
+        val extremePlan = OnboardingViewportFitter.computeFitPlan(2420, 1720, budgets)
+        assertEquals(1f, extremePlan.spacingCompression, 0.0001f)
+        assertEquals(1f, extremePlan.heroCompression, 0.0001f)
+        assertEquals(1f, extremePlan.horizontalCompression, 0.0001f)
+        assertEquals(1f, extremePlan.typographyCompression, 0.0001f)
+    }
+
+    @Test
+    fun portraitOnboardingScrollViewsDeclareVerticalFadingEdges() {
+        val layouts = listOf(
+            "src/main/res/layout/layout_onboarding_welcome.xml",
+            "src/main/res/layout/layout_onboarding_all_files.xml",
+            "src/main/res/layout/layout_onboarding_media_permission.xml",
+        )
+        layouts.forEach { path ->
+            val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(locateAppFile(path))
+            val scrollViews = doc.getElementsByTagName("ScrollView")
+            assertEquals("Expected one ScrollView in $path", 1, scrollViews.length)
+            val scrollEl = scrollViews.item(0) as Element
+            assertEquals("vertical", scrollEl.getAttribute("android:requiresFadingEdge"))
+        }
     }
 
     private fun collectViewIds(xmlFile: File): Set<String> {
