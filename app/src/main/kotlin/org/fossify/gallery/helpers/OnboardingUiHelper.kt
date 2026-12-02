@@ -35,25 +35,27 @@ import org.fossify.gallery.databinding.LayoutOnboardingWelcomeBinding
  */
 object OnboardingUiHelper {
 
-    private const val COMPACT_LOGO_WIDTH_DP = 144f
-    private const val COMPACT_LOGO_HEIGHT_DP = 74f
-    private const val COMPACT_EMBLEM_SIZE_DP = 58f
-    private const val COMPACT_EMBLEM_CORE_DP = 46f
-    private const val COMPACT_EMBLEM_ICON_DP = 22f
-    private const val COMPACT_CONTAINER_PAD_V_DP = 6f
-    private const val COMPACT_WELCOME_CARD_PAD_V_DP = 7f
-    private const val COMPACT_ALL_FILES_CARD_PAD_V_DP = 8f
+    private const val COMPACT_LOGO_WIDTH_DP = 180f
+    private const val COMPACT_LOGO_HEIGHT_DP = 92f
+    private const val COMPACT_EMBLEM_SIZE_DP = 72f
+    private const val COMPACT_EMBLEM_CORE_DP = 58f
+    private const val COMPACT_EMBLEM_ICON_DP = 26f
+    private const val COMPACT_CONTAINER_PAD_TOP_DP = 12f
+    private const val COMPACT_CONTAINER_PAD_BOTTOM_DP = 8f
+    private const val COMPACT_WELCOME_CARD_PAD_V_DP = 10f
+    private const val COMPACT_ALL_FILES_CARD_PAD_V_DP = 11f
     private const val COMPACT_STEPS_PAD_TOP_DP = 10f
     private const val COMPACT_STEPS_PAD_BOTTOM_DP = 6f
-    private const val COMPACT_GAP_SMALL_DP = 4f
-    private const val COMPACT_GAP_MEDIUM_DP = 6f
-    private const val COMPACT_GAP_LARGE_DP = 8f
+    private const val COMPACT_GAP_SMALL_DP = 8f
+    private const val COMPACT_GAP_MEDIUM_DP = 8f
+    private const val COMPACT_GAP_LARGE_DP = 12f
     private const val COMPACT_STEPS_DESC_GAP_DP = 10f
-    private const val COMPACT_TEXT_SCALE = 0.90f
-    private const val MIN_COMPACT_TEXT_SP = 11f
+    private const val COMPACT_TEXT_SCALE = 0.94f
+    private const val MIN_COMPACT_TEXT_SP = 12f
+    private const val COMPACT_VIEWPORT_FIT_RATIO = 0.82f
 
     internal fun shouldCompactOnboardingViewport(contentHeightPx: Int, availableHeightPx: Int): Boolean {
-        return availableHeightPx > 0 && contentHeightPx > availableHeightPx
+        return availableHeightPx > 0 && contentHeightPx > availableHeightPx * COMPACT_VIEWPORT_FIT_RATIO
     }
 
     fun isLightColor(color: Int): Boolean {
@@ -395,6 +397,7 @@ object OnboardingUiHelper {
     private fun attachPortraitViewportFit(scrollView: ScrollView, applyCompact: () -> Unit) {
         val contentChild = scrollView.getChildAt(0) as? LinearLayout ?: return
         if (contentChild.orientation != LinearLayout.VERTICAL) return
+        if (scrollView.resources.configuration.smallestScreenWidthDp >= 600) return
         var compacted = false
         val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
@@ -405,7 +408,7 @@ object OnboardingUiHelper {
                 val scrollHeight = scrollView.height
                 if (scrollHeight <= 0) return
                 val available = scrollHeight - scrollView.paddingTop - scrollView.paddingBottom
-                val contentHeight = contentChild.measuredHeight
+                val contentHeight = measureNaturalContentHeight(scrollView, contentChild)
                 if (shouldCompactOnboardingViewport(contentHeight, available)) {
                     compacted = true
                     scrollView.viewTreeObserver.removeOnGlobalLayoutListener(this)
@@ -416,10 +419,28 @@ object OnboardingUiHelper {
         scrollView.viewTreeObserver.addOnGlobalLayoutListener(listener)
     }
 
+    private fun measureNaturalContentHeight(scrollView: ScrollView, contentChild: View): Int {
+        val width = scrollView.width - scrollView.paddingLeft - scrollView.paddingRight
+        if (width <= 0) return contentChild.measuredHeight
+        val previousWidth = contentChild.measuredWidth
+        val previousHeight = contentChild.measuredHeight
+        contentChild.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val naturalHeight = contentChild.measuredHeight
+        contentChild.measure(
+            View.MeasureSpec.makeMeasureSpec(previousWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(previousHeight, View.MeasureSpec.EXACTLY),
+        )
+        return naturalHeight
+    }
+
     private fun compactWelcomePane(binding: LayoutOnboardingWelcomeBinding, density: Float) {
         (binding.onboardingWelcomeScroll.getChildAt(0) as? View)?.let { container ->
-            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
-            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+            val topPad = (COMPACT_CONTAINER_PAD_TOP_DP * density).toInt()
+            val bottomPad = (COMPACT_CONTAINER_PAD_BOTTOM_DP * density).toInt()
+            container.setPadding(container.paddingLeft, topPad, container.paddingRight, bottomPad)
         }
         updateViewDimensions(
             view = binding.onboardingHeroLogo,
@@ -452,8 +473,9 @@ object OnboardingUiHelper {
 
     private fun compactAllFilesPane(binding: LayoutOnboardingAllFilesBinding, density: Float) {
         (binding.onboardingAllFilesScroll.getChildAt(0) as? View)?.let { container ->
-            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
-            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+            val topPad = (COMPACT_CONTAINER_PAD_TOP_DP * density).toInt()
+            val bottomPad = (COMPACT_CONTAINER_PAD_BOTTOM_DP * density).toInt()
+            container.setPadding(container.paddingLeft, topPad, container.paddingRight, bottomPad)
         }
         val emblemPx = (COMPACT_EMBLEM_SIZE_DP * density).toInt()
         val corePx = (COMPACT_EMBLEM_CORE_DP * density).toInt()
@@ -492,8 +514,9 @@ object OnboardingUiHelper {
 
     private fun compactMediaPermissionPane(binding: LayoutOnboardingMediaPermissionBinding, density: Float) {
         (binding.onboardingMediaScroll.getChildAt(0) as? View)?.let { container ->
-            val vPad = (COMPACT_CONTAINER_PAD_V_DP * density).toInt()
-            container.setPadding(container.paddingLeft, vPad, container.paddingRight, vPad)
+            val topPad = (COMPACT_CONTAINER_PAD_TOP_DP * density).toInt()
+            val bottomPad = (COMPACT_CONTAINER_PAD_BOTTOM_DP * density).toInt()
+            container.setPadding(container.paddingLeft, topPad, container.paddingRight, bottomPad)
         }
         val emblemPx = (COMPACT_EMBLEM_SIZE_DP * density).toInt()
         val corePx = (COMPACT_EMBLEM_CORE_DP * density).toInt()

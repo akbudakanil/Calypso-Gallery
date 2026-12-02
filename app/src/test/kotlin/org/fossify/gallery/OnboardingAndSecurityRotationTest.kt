@@ -141,18 +141,18 @@ class OnboardingAndSecurityRotationTest {
     }
 
     @Test
-    fun onboardingViewportCompactHelperDetectsOverflowWithoutFalsePositives() {
+    fun onboardingViewportCompactHelperFitsNearFullPhoneViewports() {
         assertTrue(
             OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1850, availableHeightPx = 1720),
         )
-        assertFalse(
-            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1720, availableHeightPx = 1720),
+        assertTrue(
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1411, availableHeightPx = 1720),
         )
         assertFalse(
-            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1600, availableHeightPx = 1720),
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1400, availableHeightPx = 1720),
         )
         assertFalse(
-            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1600, availableHeightPx = 0),
+            OnboardingUiHelper.shouldCompactOnboardingViewport(contentHeightPx = 1400, availableHeightPx = 0),
         )
     }
 
