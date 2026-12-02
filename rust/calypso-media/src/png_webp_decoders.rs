@@ -10,7 +10,7 @@ use crate::{
     MAX_OUTPUT_DIMENSION, MAX_OUTPUT_PIXELS, MAX_RUST_LOSSY_WEBP_PIXELS, MAX_RUST_PNG_PIXELS,
 };
 
-const STREAMING_PNG_MIN_PIXELS: u64 = 8_000_000;
+const STREAMING_PNG_MIN_PIXELS: u64 = 2_000_000;
 
 pub(crate) fn probe_png_bounds(data: &[u8]) -> Result<(u32, u32), MediaError> {
     let decoder = PngDecoder::new_with_limits(

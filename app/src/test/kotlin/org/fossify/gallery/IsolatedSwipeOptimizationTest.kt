@@ -5,10 +5,12 @@ import androidx.exifinterface.media.ExifInterface
 import com.bumptech.glide.Priority
 import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_BIG
+import org.fossify.gallery.helpers.media.IsolatedFormatSniffer
 import org.fossify.gallery.helpers.media.IsolatedMediaFormat
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
 import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+import org.fossify.gallery.helpers.media.ViewerMediaPrefetcher
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.media.isPreviewAspectCompatible
 import org.fossify.gallery.helpers.media.shouldPreferImageDecoderForFormat
@@ -257,6 +259,13 @@ class IsolatedSwipeOptimizationTest {
     fun publicPreviewFallbackAndIsolatedDecoderExpressContractsHold() {
         assertTrue(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.jpg", 600_000L, 0))
         assertTrue(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.heic", 0L, 0))
+        assertTrue(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.dng", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.png", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.webp", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.gif", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.jxl", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.svg", 600_000L, 0))
+        assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/photo.avif", 600_000L, 0))
         assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/small.jpg", 200_000L, 0))
         assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/DCIM/IMG_1.jpg", 600_000L, 90))
         assertFalse(ViewerGridCacheThumbnail.shouldAttachPublicPreviewFallback("/vault/abc.bin", 600_000L, 0))
@@ -285,5 +294,99 @@ class IsolatedSwipeOptimizationTest {
         ).readText()
         assertTrue(serviceText.contains("IMMEDIATE_CONCURRENT_DECODES = 2"))
         assertTrue(serviceText.contains("FLAG_PREFER_EMBEDDED_PREVIEW"))
+    }
+
+    @Test
+    fun fastHeaderBoundsAndExifCheckHandlePngAndWebpVariants() {
+        val pngNoExif = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x07, 0x80.toByte(), // 1920
+            0x00, 0x00, 0x04, 0x38, // 1080
+            0x08, 0x06, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+        )
+        assertEquals(1920 to 1080, IsolatedFormatSniffer.parseFastHeaderBounds(IsolatedMediaFormat.PNG, pngNoExif))
+        assertFalse(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.PNG, pngNoExif))
+
+        val pngWithExif = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x03, 0x00,
+            0x08, 0x02, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x02, 0x65, 0x58, 0x49, 0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        )
+        assertTrue(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.PNG, pngWithExif))
+
+        // WebP VP8X: 1200x800 (stored as w-1=1199=0x04AF, h-1=799=0x031F), flags=0x08 (EXIF bit)
+        val webpVp8xExif = byteArrayOf(
+            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
+            0x20, 0x00, 0x00, 0x00,
+            'W'.code.toByte(), 'E'.code.toByte(), 'B'.code.toByte(), 'P'.code.toByte(),
+            'V'.code.toByte(), 'P'.code.toByte(), '8'.code.toByte(), 'X'.code.toByte(),
+            0x0A, 0x00, 0x00, 0x00,
+            0x08, 0x00, 0x00, 0x00,
+            0xAF.toByte(), 0x04, 0x00,
+            0x1F, 0x03, 0x00,
+        )
+        assertEquals(1200 to 800, IsolatedFormatSniffer.parseFastHeaderBounds(IsolatedMediaFormat.WEBP, webpVp8xExif))
+        assertTrue(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.WEBP, webpVp8xExif))
+
+        // WebP VP8L: 640x480 -> w-1=639 (0x027F), h-1=479 (0x01DF)
+        val wMinus1 = 639
+        val hMinus1 = 479
+        val packedVp8l = wMinus1 or (hMinus1 shl 14)
+        val webpVp8l = byteArrayOf(
+            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
+            0x20, 0x00, 0x00, 0x00,
+            'W'.code.toByte(), 'E'.code.toByte(), 'B'.code.toByte(), 'P'.code.toByte(),
+            'V'.code.toByte(), 'P'.code.toByte(), '8'.code.toByte(), 'L'.code.toByte(),
+            0x0C, 0x00, 0x00, 0x00,
+            0x2F,
+            (packedVp8l and 0xFF).toByte(),
+            ((packedVp8l ushr 8) and 0xFF).toByte(),
+            ((packedVp8l ushr 16) and 0xFF).toByte(),
+            ((packedVp8l ushr 24) and 0xFF).toByte(),
+        )
+        assertEquals(640 to 480, IsolatedFormatSniffer.parseFastHeaderBounds(IsolatedMediaFormat.WEBP, webpVp8l))
+        assertFalse(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.WEBP, webpVp8l))
+
+        // WebP lossy VP8: 800x600
+        val webpVp8 = byteArrayOf(
+            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
+            0x20, 0x00, 0x00, 0x00,
+            'W'.code.toByte(), 'E'.code.toByte(), 'B'.code.toByte(), 'P'.code.toByte(),
+            'V'.code.toByte(), 'P'.code.toByte(), '8'.code.toByte(), ' '.code.toByte(),
+            0x10, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00,
+            0x9D.toByte(), 0x01, 0x2A,
+            0x20, 0x03, // 800
+            0x58, 0x02, // 600
+        )
+        assertEquals(800 to 600, IsolatedFormatSniffer.parseFastHeaderBounds(IsolatedMediaFormat.WEBP, webpVp8))
+        assertFalse(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.WEBP, webpVp8))
+        assertNull(IsolatedFormatSniffer.parseFastHeaderBounds(IsolatedMediaFormat.WEBP, byteArrayOf(1, 2, 3)))
+        assertFalse(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.GIF, byteArrayOf()))
+        assertTrue(IsolatedFormatSniffer.mightContainExif(IsolatedMediaFormat.JPEG, byteArrayOf()))
+    }
+
+    @Test
+    fun directionalMediaPrefetcherIndicesAndVaultExclusionsHold() {
+        assertEquals(listOf(2), ViewerMediaPrefetcher.computePrefetchIndices(0, -1, 5))
+        assertEquals(listOf(7, 3), ViewerMediaPrefetcher.computePrefetchIndices(5, -1, 10))
+        assertEquals(listOf(7, 8), ViewerMediaPrefetcher.computePrefetchIndices(5, 4, 10))
+        assertEquals(listOf(3, 2), ViewerMediaPrefetcher.computePrefetchIndices(5, 6, 10))
+        assertEquals(listOf(0), ViewerMediaPrefetcher.computePrefetchIndices(2, 3, 10))
+        assertTrue(ViewerMediaPrefetcher.computePrefetchIndices(0, 0, 2).isEmpty())
+        assertTrue(ViewerMediaPrefetcher.computePrefetchIndices(-1, 0, 5).isEmpty())
+
+        val prefetcherText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/ViewerMediaPrefetcher.kt",
+        ).readText()
+        assertTrue(prefetcherText.contains("CryptoManager.isEncryptedFile(path)"))
+        assertTrue(prefetcherText.contains("path.startsWith(\"content://\")"))
+        assertTrue(prefetcherText.contains("DiskCacheStrategy.NONE"))
     }
 }

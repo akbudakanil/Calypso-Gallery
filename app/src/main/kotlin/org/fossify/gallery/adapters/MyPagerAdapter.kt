@@ -95,10 +95,12 @@ class MyPagerAdapter(val activity: ViewPagerActivity, fm: FragmentManager, val m
             }
             val internalFragments = mFragmentsField.get(this) as? ArrayList<Fragment?> ?: return false
 
-            if (activeOldPos in 0 until internalFragments.size) {
-                internalFragments[activeOldPos] = null
+            for (i in internalFragments.indices) {
+                if (internalFragments[i] === activeFragment) {
+                    internalFragments[i] = null
+                }
             }
-            fragments.remove(activeOldPos)
+            fragments.entries.removeAll { it.key == activeOldPos || it.value === activeFragment }
 
             // Clear stale saved states so new items at old positions do not inherit unrelated state.
             runCatching {

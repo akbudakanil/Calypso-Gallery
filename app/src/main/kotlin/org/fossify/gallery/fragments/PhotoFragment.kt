@@ -81,6 +81,7 @@ import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.media.isSessionCurrent
 import org.fossify.gallery.helpers.media.orientationToDegrees
+import org.fossify.gallery.helpers.media.runAnimatedProbeAsync
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -390,6 +391,7 @@ class PhotoFragment : ViewPagerFragment() {
             ViewPager.SCROLL_STATE_DRAGGING -> {
                 mZoomableViewRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
                 mZoomableViewRunnable = null
+                flushPendingDeferredLoad()
                 if (mIsAnimatedMedia && isResumed) resumeGifPlayback()
             }
             ViewPager.SCROLL_STATE_IDLE -> {
@@ -486,12 +488,24 @@ class PhotoFragment : ViewPagerFragment() {
             return
         }
 
-        ensureBackgroundThread {
+        probeAnimatedAndLoad(pathToLoad)
+    }
+
+    private fun probeAnimatedAndLoad(pathToLoad: String) {
+        if (!mMedium.isPortrait() && mCurrentRotationDegrees == 0) {
+            context?.let { ctx ->
+                ViewerGridCacheThumbnail.loadCachedIntoTarget(
+                    ctx, Glide.with(this), getFilePathToShow(), mMedium.getKey(), binding.gesturesView,
+                )
+            }
+        }
+        runAnimatedProbeAsync {
             val ctx = context
             val isAnimated = mMedium.isGIF() ||
                 (ctx != null && IsolatedGifClient.isAnimatedMediaCandidate(ctx, pathToLoad))
             mIsAnimatedMedia = isAnimated
             activity?.runOnUiThread {
+                if (!isAdded || view == null) return@runOnUiThread
                 when {
                     isAnimated -> loadGif()
                     mMedium.isSVG() -> loadSVG()

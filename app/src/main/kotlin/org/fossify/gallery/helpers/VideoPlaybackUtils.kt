@@ -17,6 +17,8 @@ internal object VideoPlaybackUtils {
     private const val MILLIS_PER_SECOND = 1000L
     private const val PREVIEW_MAX_EDGE_PX = 1080
     const val ENCRYPTED_VIDEO_THUMB_SIZE_PX = 320
+    const val VIDEO_RENDER_STALL_WATCHDOG_MS = 450L
+    const val MAX_RENDER_STALL_RECOVERIES = 2
 
     /**
      * Returns true when the periodic 250 ms playback progress UI timer should run.
@@ -387,5 +389,49 @@ internal object VideoPlaybackUtils {
         val w = (screenWidth * scale).toInt().coerceAtLeast(1)
         val h = (screenHeight * scale).toInt().coerceAtLeast(1)
         return w to h
+    }
+
+    /**
+     * Keeps the paused TextureView and Surface attached on the single offscreen fragment that still
+     * owns the shared ExoPlayer so returning to it never forces a MediaCodec output-surface swap.
+     */
+    fun shouldDetachOffscreenSurface(
+        hasPlayer: Boolean,
+        isUsingSharedPlayer: Boolean,
+    ): Boolean = !hasPlayer || !isUsingSharedPlayer
+
+    /**
+     * Releases the shared player's surface on TextureView destruction only when the destroyed
+     * SurfaceTexture is the fragment's active texture (or no active texture exists).
+     */
+    fun shouldReleaseSharedSurfaceForDestroyedTexture(
+        destroyedMatchesActiveTexture: Boolean,
+        hasActiveTexture: Boolean,
+    ): Boolean = destroyedMatchesActiveTexture || !hasActiveTexture
+
+    /**
+     * Returns true when a visible, playing video still has its preview cover up or has not yet
+     * rendered a frame and can attempt a surface/decoder resync.
+     */
+    @Suppress("LongParameterList")
+    fun shouldTriggerRenderStallRecovery(
+        isAdded: Boolean,
+        isResumed: Boolean,
+        isViewDestroyed: Boolean,
+        isFragmentVisible: Boolean,
+        hasPlayer: Boolean,
+        isPlaying: Boolean,
+        hasRenderedFirstFrame: Boolean,
+        isPreviewVisible: Boolean,
+        recoveryAttempts: Int,
+    ): Boolean {
+        return isAdded &&
+            isResumed &&
+            !isViewDestroyed &&
+            isFragmentVisible &&
+            hasPlayer &&
+            isPlaying &&
+            (!hasRenderedFirstFrame || isPreviewVisible) &&
+            recoveryAttempts < MAX_RENDER_STALL_RECOVERIES
     }
 }

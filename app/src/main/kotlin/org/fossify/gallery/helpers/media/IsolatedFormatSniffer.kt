@@ -160,6 +160,175 @@ object IsolatedFormatSniffer {
     fun hasAnimatedContainerHint(header: ByteArray): Boolean {
         return AnimatedHeaderSniffer.isAnimated(header)
     }
+
+    fun parseFastHeaderBounds(format: IsolatedMediaFormat, bytes: ByteArray): Pair<Int, Int>? {
+        return FastHeaderBoundsParser.parse(format, bytes)
+            ?.takeIf { (w, h) -> isValidSourceDimensions(w, h) }
+    }
+
+    fun mightContainExif(format: IsolatedMediaFormat, bytes: ByteArray): Boolean {
+        return FastHeaderBoundsParser.mightContainExif(format, bytes)
+    }
+}
+
+private object FastHeaderBoundsParser {
+    private const val PNG_IHDR_MIN_BYTES = 24
+    private const val PNG_IHDR_TAG_OFFSET = 12
+    private const val PNG_WIDTH_OFFSET = 16
+    private const val PNG_HEIGHT_OFFSET = 20
+    private const val PNG_CHUNK_LEN_AND_TYPE_BYTES = 8
+    private const val PNG_CHUNK_OVERHEAD_BYTES = 12
+
+    private const val WEBP_CHUNK_OFFSET = 12
+    private const val WEBP_VP8X_MIN_BYTES = 30
+    private const val WEBP_VP8X_FLAGS_OFFSET = 20
+    private const val WEBP_VP8X_EXIF_FLAG = 0x08
+    private const val WEBP_VP8X_WIDTH_OFFSET = 24
+    private const val WEBP_VP8X_HEIGHT_OFFSET = 27
+    private const val WEBP_VP8L_MIN_BYTES = 25
+    private const val WEBP_VP8L_SIGNATURE_OFFSET = 20
+    private const val WEBP_VP8L_SIGNATURE = 0x2F
+    private const val WEBP_VP8L_DIM_OFFSET = 21
+    private const val WEBP_VP8_MIN_BYTES = 30
+    private const val WEBP_VP8_SYNC_OFFSET = 23
+    private const val WEBP_VP8_SYNC_0 = 0x9D
+    private const val WEBP_VP8_SYNC_1 = 0x01
+    private const val WEBP_VP8_SYNC_2 = 0x2A
+    private const val WEBP_VP8_WIDTH_OFFSET = 26
+    private const val WEBP_VP8_HEIGHT_OFFSET = 28
+
+    private const val MASK_14_BITS = 0x3FFF
+    private const val MASK_BYTE = 0xFF
+    private const val MASK_UINT32 = 0xFFFFFFFFL
+    private const val SHIFT_8 = 8
+    private const val SHIFT_6 = 6
+    private const val MASK_2_BITS = 0x03
+    private const val MASK_4_BITS = 0x0F
+    private const val MASK_6_BITS = 0x3F
+    private const val OFFSET_2 = 2
+    private const val OFFSET_3 = 3
+
+    fun parse(format: IsolatedMediaFormat, bytes: ByteArray): Pair<Int, Int>? {
+        return when (format) {
+            IsolatedMediaFormat.PNG -> parsePngBounds(bytes)
+            IsolatedMediaFormat.WEBP -> parseWebpBounds(bytes)
+            else -> null
+        }
+    }
+
+    fun mightContainExif(format: IsolatedMediaFormat, bytes: ByteArray): Boolean {
+        return when (format) {
+            IsolatedMediaFormat.GIF, IsolatedMediaFormat.SVG -> false
+            IsolatedMediaFormat.WEBP -> mightWebpContainExif(bytes)
+            IsolatedMediaFormat.PNG -> mightPngContainExif(bytes)
+            else -> true
+        }
+    }
+
+    private fun parsePngBounds(bytes: ByteArray): Pair<Int, Int>? {
+        if (bytes.size < PNG_IHDR_MIN_BYTES) return null
+        if (asciiSlice(bytes, PNG_IHDR_TAG_OFFSET, BRAND_LENGTH) != "IHDR") return null
+        val width = ByteOrderReaders.readBeInt(bytes, PNG_WIDTH_OFFSET)
+        val height = ByteOrderReaders.readBeInt(bytes, PNG_HEIGHT_OFFSET)
+        return if (width > 0 && height > 0) width to height else null
+    }
+
+    private fun parseWebpBounds(bytes: ByteArray): Pair<Int, Int>? {
+        val hasRiffHeader = bytes.size >= MIN_RIFF_HEADER + BRAND_LENGTH &&
+            asciiSlice(bytes, 0, BRAND_LENGTH) == "RIFF" &&
+            asciiSlice(bytes, RIFF_WEBP_OFFSET, BRAND_LENGTH) == "WEBP"
+        if (!hasRiffHeader) return null
+        return when (asciiSlice(bytes, WEBP_CHUNK_OFFSET, BRAND_LENGTH)) {
+            "VP8X" -> parseVp8xBounds(bytes)
+            "VP8L" -> parseVp8lBounds(bytes)
+            "VP8 " -> parseVp8LossyBounds(bytes)
+            else -> null
+        }
+    }
+
+    private fun parseVp8xBounds(bytes: ByteArray): Pair<Int, Int>? {
+        if (bytes.size < WEBP_VP8X_MIN_BYTES) return null
+        val w = ByteOrderReaders.readLe24(bytes, WEBP_VP8X_WIDTH_OFFSET) + 1
+        val h = ByteOrderReaders.readLe24(bytes, WEBP_VP8X_HEIGHT_OFFSET) + 1
+        return w to h
+    }
+
+    private fun parseVp8lBounds(bytes: ByteArray): Pair<Int, Int>? {
+        if (bytes.size < WEBP_VP8L_MIN_BYTES) return null
+        if ((bytes[WEBP_VP8L_SIGNATURE_OFFSET].toInt() and MASK_BYTE) != WEBP_VP8L_SIGNATURE) {
+            return null
+        }
+        val b0 = bytes[WEBP_VP8L_DIM_OFFSET].toInt() and MASK_BYTE
+        val b1 = bytes[WEBP_VP8L_DIM_OFFSET + 1].toInt() and MASK_BYTE
+        val b2 = bytes[WEBP_VP8L_DIM_OFFSET + OFFSET_2].toInt() and MASK_BYTE
+        val b3 = bytes[WEBP_VP8L_DIM_OFFSET + OFFSET_3].toInt() and MASK_BYTE
+        val w = (b0 or ((b1 and MASK_6_BITS) shl SHIFT_8)) + 1
+        val h = (((b1 shr SHIFT_6) and MASK_2_BITS) or (b2 shl OFFSET_2) or
+            ((b3 and MASK_4_BITS) shl (SHIFT_8 + OFFSET_2))) + 1
+        return w to h
+    }
+
+    private fun parseVp8LossyBounds(bytes: ByteArray): Pair<Int, Int>? {
+        if (bytes.size < WEBP_VP8_MIN_BYTES) return null
+        val s0 = bytes[WEBP_VP8_SYNC_OFFSET].toInt() and MASK_BYTE
+        val s1 = bytes[WEBP_VP8_SYNC_OFFSET + 1].toInt() and MASK_BYTE
+        val s2 = bytes[WEBP_VP8_SYNC_OFFSET + OFFSET_2].toInt() and MASK_BYTE
+        val hasSyncCode = s0 == WEBP_VP8_SYNC_0 && s1 == WEBP_VP8_SYNC_1 && s2 == WEBP_VP8_SYNC_2
+        if (!hasSyncCode) return null
+        val w = ByteOrderReaders.readLe16(bytes, WEBP_VP8_WIDTH_OFFSET) and MASK_14_BITS
+        val h = ByteOrderReaders.readLe16(bytes, WEBP_VP8_HEIGHT_OFFSET) and MASK_14_BITS
+        return if (w > 0 && h > 0) w to h else null
+    }
+
+    private fun mightWebpContainExif(bytes: ByteArray): Boolean {
+        if (bytes.size < WEBP_VP8X_FLAGS_OFFSET + 1) return false
+        if (asciiSlice(bytes, WEBP_CHUNK_OFFSET, BRAND_LENGTH) != "VP8X") return false
+        val flags = bytes[WEBP_VP8X_FLAGS_OFFSET].toInt() and MASK_BYTE
+        return (flags and WEBP_VP8X_EXIF_FLAG) != 0
+    }
+
+    private fun mightPngContainExif(bytes: ByteArray): Boolean {
+        if (bytes.size < MIN_PNG_HEADER) return false
+        var offset = MIN_PNG_HEADER
+        while (offset + PNG_CHUNK_LEN_AND_TYPE_BYTES <= bytes.size) {
+            val chunkLen = ByteOrderReaders.readBeInt(bytes, offset).toLong() and MASK_UINT32
+            val chunkType = asciiSlice(bytes, offset + BRAND_LENGTH, BRAND_LENGTH)
+            if (chunkType == "eXIf") return true
+            if (chunkType == "IEND") return false
+            val step = PNG_CHUNK_OVERHEAD_BYTES.toLong() + chunkLen
+            if (step <= 0L || step > (bytes.size - offset).toLong()) {
+                return false
+            }
+            offset += step.toInt()
+        }
+        return false
+    }
+}
+
+private object ByteOrderReaders {
+    private const val BYTE_SHIFT_24 = 24
+    private const val BYTE_SHIFT_16 = 16
+    private const val BYTE_SHIFT_8 = 8
+    private const val BYTE_OFFSET_2 = 2
+    private const val BYTE_OFFSET_3 = 3
+
+    fun readBeInt(bytes: ByteArray, offset: Int): Int {
+        return ((bytes[offset].toInt() and BYTE_MASK) shl BYTE_SHIFT_24) or
+            ((bytes[offset + 1].toInt() and BYTE_MASK) shl BYTE_SHIFT_16) or
+            ((bytes[offset + BYTE_OFFSET_2].toInt() and BYTE_MASK) shl BYTE_SHIFT_8) or
+            (bytes[offset + BYTE_OFFSET_3].toInt() and BYTE_MASK)
+    }
+
+    fun readLe16(bytes: ByteArray, offset: Int): Int {
+        return (bytes[offset].toInt() and BYTE_MASK) or
+            ((bytes[offset + 1].toInt() and BYTE_MASK) shl BYTE_SHIFT_8)
+    }
+
+    fun readLe24(bytes: ByteArray, offset: Int): Int {
+        return (bytes[offset].toInt() and BYTE_MASK) or
+            ((bytes[offset + 1].toInt() and BYTE_MASK) shl BYTE_SHIFT_8) or
+            ((bytes[offset + BYTE_OFFSET_2].toInt() and BYTE_MASK) shl BYTE_SHIFT_16)
+    }
 }
 
 private object AnimatedHeaderSniffer {

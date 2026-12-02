@@ -124,7 +124,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         private const val TOUCH_HOLD_SPEED_MULTIPLIER = 2.0f
         private const val TOUCH_SLOP_DIVIDER = 3
         private const val CACHED_FRAME_MAX_DIMENSION = 720f
-        private val RESUME_SEEK_PARAMETERS = SeekParameters(350_000L, 150_000L)
+        internal val RESUME_SEEK_PARAMETERS = SeekParameters(350_000L, 150_000L)
 
         /** Position of the frame stored for each path, so a stale frame is never reused. */
         private val sVideoFramePositions = HashMap<String, Long>()
@@ -301,6 +301,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     /** Hide the preview cover immediately once ExoPlayer renders a real frame onto videoSurfaceFrame. */
     private fun revealRenderedSurface() {
+        resetRenderStallRecoveryState()
         if (!::binding.isInitialized || mIsViewDestroyed || mConfig.gestureVideoPlayer || mIsPanorama) return
         if (binding.videoSurfaceFrame.alpha != 1f) {
             binding.videoSurfaceFrame.alpha = 1f
@@ -323,7 +324,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mIsFullscreen = false
     private var mWasFragmentInit = false
     private var mIsPanorama = false
-    private var mIsFragmentVisible = false
+    internal var mIsFragmentVisible = false
     private var mIsDragged = false
     private var mWasVideoStarted = false
     private var mWasPlayerInited = false
@@ -350,7 +351,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     internal var mReloadAfterVaultLock = false
     internal var mVaultLockListener: VaultLockAwarePlayer? = null
     private var mPlayerListener: Player.Listener? = null
-    private var mVideoSurface: Surface? = null
+    internal var mVideoSurface: Surface? = null
+    internal var mVideoSurfaceTexture: SurfaceTexture? = null
     private var mDeferredSurfaceTexture: SurfaceTexture? = null
     private var mActiveDeferredRelease: DeferredPlayerRelease? = null
     private var mPendingAutoplayOnIdle = false
@@ -361,14 +363,16 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mPendingDeferredPreviewRunnable: Runnable? = null
     private var mPendingMetadataProbe = false
     private var mIsCapturingFrame = false
-    private var mHasRenderedFirstFrame = false
+    internal var mHasRenderedFirstFrame = false
     private var mIsShowingDefaultPreview = false
     private var mShownEncryptedCacheGeneration = -1L
     private var mCapturePendingTexture: SurfaceTexture? = null
     private var mPendingCaptureCompletion: (() -> Unit)? = null
     internal var mIsViewDestroyed = false
     private var mVideoSize = Point(1, 1)
-    private var mTimerHandler = Handler(Looper.getMainLooper())
+    internal var mTimerHandler = Handler(Looper.getMainLooper())
+    internal var mRenderStallRecoveryAttempts = 0
+    internal var mRenderStallWatchdogRunnable: Runnable? = null
 
     // True once the player reported the size of the video.
     private var mVideoSizeKnown = false
@@ -403,11 +407,13 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private lateinit var mTimeHolder: View
     private lateinit var mBrightnessSideScroll: MediaSideScroll
     private lateinit var mVolumeSideScroll: MediaSideScroll
-    private lateinit var binding: PagerVideoItemBinding
+    internal lateinit var binding: PagerVideoItemBinding
     private lateinit var mView: View
     internal lateinit var mMedium: Medium
     private lateinit var mConfig: Config
-    private var mTextureView: TextureView? = null
+    internal var mTextureView: TextureView? = null
+
+    internal fun isBindingReady(): Boolean = ::binding.isInitialized
     private lateinit var mCurrTimeView: TextView
     private lateinit var mPlayPauseButton: ImageView
     private lateinit var mSeekBar: SeekBar
@@ -754,6 +760,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onPause() {
         super.onPause()
         storeStateVariables()
+        cancelRenderStallWatchdog()
         mPendingAutoplayOnIdle = false
         mPendingInitOnIdle = false
         mPendingFrameCaptureOnIdle = false
@@ -770,6 +777,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mIsViewDestroyed = true
         mHasRenderedFirstFrame = false
         mIsShowingDefaultPreview = false
+        cancelRenderStallWatchdog()
         if (::binding.isInitialized) {
             binding.videoPreview.animate().cancel()
         }
@@ -935,11 +943,15 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                     if (mPendingFrameCaptureOnIdle || mIsCapturingFrame) {
                         mPendingFrameCaptureOnIdle = false
                         captureFrameSnapshot {
-                            if (!mIsFragmentVisible && !mIsViewDestroyed) {
+                            if (!mIsFragmentVisible && !mIsViewDestroyed &&
+                                VideoPlaybackUtils.shouldDetachOffscreenSurface(mExoPlayer != null, mUsingSharedPlayer)
+                            ) {
                                 detachOffscreenSurfaceKeepWarm()
                             }
                         }
-                    } else {
+                    } else if (
+                        VideoPlaybackUtils.shouldDetachOffscreenSurface(mExoPlayer != null, mUsingSharedPlayer)
+                    ) {
                         detachOffscreenSurfaceKeepWarm()
                     }
                 }
@@ -1060,6 +1072,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val metrics = resources.displayMetrics
         val previewSize = VideoPlaybackUtils.resolvePreviewTargetDimensions(metrics.widthPixels, metrics.heightPixels)
         val priority = if (mIsFragmentVisible) Priority.IMMEDIATE else Priority.HIGH
+        val existingPreview = binding.videoPreview.drawable
         mIsShowingDefaultPreview = true
         binding.videoPreview.alpha = 1f
         binding.videoPreview.beVisible()
@@ -1069,7 +1082,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             .skipMemoryCache(isEncrypted)
             .priority(priority)
             .let { builder ->
-                val sized = previewSize?.let { (w, h) -> builder.override(w, h) } ?: builder
+                val withPlaceholder = applyExistingPreviewPlaceholder(builder, existingPreview)
+                val sized = previewSize?.let { (w, h) -> withPlaceholder.override(w, h) } ?: withPlaceholder
                 if (isEncrypted) {
                     val thumbPx = VideoPlaybackUtils.ENCRYPTED_VIDEO_THUMB_SIZE_PX
                     sized.apply(RequestOptions().set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true))
@@ -1084,63 +1098,81 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         )
                 } else {
                     val baseOpts = frameTimeMicros?.let { RequestOptions.frameOf(it) } ?: RequestOptions()
-                    val opts = baseOpts.set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    val mainBuilder = sized.apply(opts)
-                    val cacheThumb = takeIf { frameTimeMicros == null }?.let {
-                        ViewerGridCacheThumbnail.buildCacheOnlyRequest(
-                            requireContext(), Glide.with(this), mMedium.path, mMedium.getKey(),
-                        )
-                    }
-                    cacheThumb?.let { mainBuilder.thumbnail(it) } ?: mainBuilder
+                    val opts = baseOpts
+                        .set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        .optionalFitCenter()
+                    attachPublicVideoCacheThumbnail(sized.apply(opts), frameTimeMicros)
                 }
             }
-            .listener(object : RequestListener<Drawable> {
-                override fun onLoadFailed(
-                    e: GlideException?,
-                    model: Any?,
-                    target: Target<Drawable>,
-                    isFirstResource: Boolean,
-                ): Boolean {
-                    if (mIsShowingDefaultPreview && ::binding.isInitialized && binding.videoPreview.drawable == null) {
-                        mIsShowingDefaultPreview = false
-                    }
-                    return false
-                }
-
-                override fun onResourceReady(
-                    resource: Drawable,
-                    model: Any,
-                    target: Target<Drawable>?,
-                    dataSource: GlideDataSource,
-                    isFirstResource: Boolean,
-                ): Boolean {
-                    val isObsolete = VideoPlaybackUtils.isDefaultVideoPreviewObsolete(
-                        isViewDestroyed = mIsViewDestroyed,
-                        isBindingInitialized = ::binding.isInitialized,
-                        hasRenderedFirstFrame = mHasRenderedFirstFrame,
-                        isPlaying = mIsPlaying,
-                        hasCachedFrame = cachedFrame() != null,
-                    )
-                    if (isObsolete) {
-                        mIsShowingDefaultPreview = false
-                        return true
-                    }
-                    mIsShowingDefaultPreview = true
-                    if (isEncrypted) {
-                        mShownEncryptedCacheGeneration = sEncryptedCacheGeneration
-                    }
-                    binding.videoPreview.alpha = 1f
-                    binding.videoPreview.beVisible()
-                    return false
-                }
-            })
+            .listener(createPreviewRequestListener(isEncrypted))
             .into(binding.videoPreview)
+    }
+
+    private fun applyExistingPreviewPlaceholder(
+        builder: com.bumptech.glide.RequestBuilder<Drawable>,
+        existingPreview: Drawable?,
+    ): com.bumptech.glide.RequestBuilder<Drawable> {
+        return if (existingPreview != null) builder.placeholder(existingPreview) else builder
+    }
+
+    private fun attachPublicVideoCacheThumbnail(
+        mainBuilder: com.bumptech.glide.RequestBuilder<Drawable>,
+        frameTimeMicros: Long?,
+    ): com.bumptech.glide.RequestBuilder<Drawable> {
+        if (frameTimeMicros != null) return mainBuilder
+        val cacheThumb = ViewerGridCacheThumbnail.buildCacheOnlyRequest(
+            requireContext(), Glide.with(this), mMedium.path, mMedium.getKey(),
+        )
+        return cacheThumb?.let { mainBuilder.thumbnail(it) } ?: mainBuilder
+    }
+
+    private fun createPreviewRequestListener(isEncrypted: Boolean): RequestListener<Drawable> {
+        return object : RequestListener<Drawable> {
+            override fun onLoadFailed(
+                e: GlideException?,
+                model: Any?,
+                target: Target<Drawable>,
+                isFirstResource: Boolean,
+            ): Boolean {
+                if (mIsShowingDefaultPreview && ::binding.isInitialized && binding.videoPreview.drawable == null) {
+                    mIsShowingDefaultPreview = false
+                }
+                return false
+            }
+
+            override fun onResourceReady(
+                resource: Drawable,
+                model: Any,
+                target: Target<Drawable>?,
+                dataSource: GlideDataSource,
+                isFirstResource: Boolean,
+            ): Boolean {
+                val isObsolete = VideoPlaybackUtils.isDefaultVideoPreviewObsolete(
+                    isViewDestroyed = mIsViewDestroyed,
+                    isBindingInitialized = ::binding.isInitialized,
+                    hasRenderedFirstFrame = mHasRenderedFirstFrame,
+                    isPlaying = mIsPlaying,
+                    hasCachedFrame = cachedFrame() != null,
+                )
+                if (isObsolete) {
+                    mIsShowingDefaultPreview = false
+                    return true
+                }
+                mIsShowingDefaultPreview = true
+                if (isEncrypted) {
+                    mShownEncryptedCacheGeneration = sEncryptedCacheGeneration
+                }
+                binding.videoPreview.alpha = 1f
+                binding.videoPreview.beVisible()
+                return false
+            }
+        }
     }
 
     fun shouldKeepScreenOn(): Boolean =
         mIsPlaying || mPlayOnPrepared || mPendingPlayStart || mPendingAutoplayOnIdle
 
-    private fun ensureTextureViewAttached(): TextureView? {
+    internal fun ensureTextureViewAttached(): TextureView? {
         mTextureView?.let { return it }
         val ctx = context ?: return null
         if (!::binding.isInitialized || mConfig.gestureVideoPlayer || mIsPanorama) {
@@ -1159,6 +1191,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         binding.videoSurfaceFrame.addView(textureView)
         setVideoSize()
         binding.videoSurfaceFrame.controller.resetState()
+        textureView.invalidate()
+        binding.videoSurfaceFrame.invalidate()
         return textureView
     }
 
@@ -1166,6 +1200,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mExoPlayer?.setVideoSurface(null)
         mVideoSurface?.release()
         mVideoSurface = null
+        mVideoSurfaceTexture = null
         detachTextureView()
     }
 
@@ -1188,6 +1223,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
+        cancelRenderStallWatchdog()
         val player = mExoPlayer
         mPlayerListener?.let { listener -> player?.removeListener(listener) }
         mPlayerListener = null
@@ -1216,6 +1252,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             captureFrameSnapshot {
                 if (mVideoSurface === surfaceToRelease) {
                     mVideoSurface = null
+                    mVideoSurfaceTexture = null
                 }
                 surfaceToRelease?.release()
                 if (mDeferredSurfaceTexture === textureToRelease) {
@@ -1228,18 +1265,24 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             }
             if (mIsCapturingFrame) {
                 mVideoSurface = null
+                mVideoSurfaceTexture = null
                 mDeferredSurfaceTexture = null
             } else {
                 mVideoSurface?.release()
                 mVideoSurface = null
+                mVideoSurfaceTexture = null
                 mDeferredSurfaceTexture?.release()
                 mDeferredSurfaceTexture = null
             }
         } else if (!mIsCapturingFrame) {
             mVideoSurface?.release()
             mVideoSurface = null
+            mVideoSurfaceTexture = null
             mDeferredSurfaceTexture?.release()
             mDeferredSurfaceTexture = null
+            if (!mIsFragmentVisible && !mIsViewDestroyed) {
+                detachTextureView()
+            }
         }
 
         mExoPlayer = null
@@ -1271,6 +1314,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (shouldSkipInit) return
 
         mReloadAfterVaultLock = false
+        resetRenderStallRecoveryState()
         val textureView = ensureTextureViewAttached()
 
         // Keep an existing preview drawable or an in-flight default preview request so
@@ -1433,6 +1477,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         )
                     ) {
                         revealRenderedSurface()
+                    } else {
+                        scheduleRenderStallWatchdogIfNeeded()
                     }
                 }
             }
@@ -1863,6 +1909,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             )
         ) {
             revealRenderedSurface()
+        } else {
+            scheduleRenderStallWatchdogIfNeeded()
         }
         startTimer()
         if (listener?.updateVideoKeepScreenOn(true) != true) {
@@ -1875,6 +1923,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
+        cancelRenderStallWatchdog()
         mPlayOnPrepared = false
         // A playback that was waiting for the screen rotation must not start anymore.
         mPendingPlayStart = false
@@ -2206,12 +2255,13 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
     }
 
-    private fun attachSurface(player: ExoPlayer, surfaceTexture: SurfaceTexture) {
+    internal fun attachSurface(player: ExoPlayer, surfaceTexture: SurfaceTexture) {
         val oldSurface = mVideoSurface
         val oldDeferredTexture = mDeferredSurfaceTexture
         val surface = Surface(surfaceTexture)
         mHasRenderedFirstFrame = false
         mVideoSurface = surface
+        mVideoSurfaceTexture = surfaceTexture
         mDeferredSurfaceTexture = null
         player.setVideoSurface(surface)
         oldSurface?.release()
@@ -2221,6 +2271,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     internal fun releaseExoPlayer(allowDefer: Boolean = false) {
+        cancelRenderStallWatchdog()
         if (mUsingSharedPlayer) {
             detachFromSharedPlayer()
             listener?.releaseSharedExoPlayerOwnership(this)
@@ -2241,6 +2292,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val surfaceTexture = mDeferredSurfaceTexture
         mExoPlayer = null
         mVideoSurface = null
+        mVideoSurfaceTexture = null
         mDeferredSurfaceTexture = null
 
         // Stop playback and silence audio immediately without blocking the UI thread.
@@ -2302,14 +2354,21 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
     }
 
+    private fun notifyDestroyedSurfacePreviewCover() {
+        if (!mIsViewDestroyed && ::binding.isInitialized) {
+            ensureCachedPreviewShown()
+        }
+    }
+
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        mHasRenderedFirstFrame = false
+        val isActiveSurface = surface === mVideoSurfaceTexture || surface === mTextureView?.surfaceTexture
+        if (isActiveSurface) {
+            mHasRenderedFirstFrame = false
+        }
         val deferred = mActiveDeferredRelease
         if (deferred != null) {
             deferred.surfaceTexture = surface
-            if (!mIsViewDestroyed && ::binding.isInitialized) {
-                ensureCachedPreviewShown()
-            }
+            notifyDestroyedSurfacePreviewCover()
             return false
         }
         // PixelCopy is asynchronous. Destroying the SurfaceTexture while a readback is still in
@@ -2317,32 +2376,30 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         // falls back to the generic thumbnail / black. Keep it until the callback releases it.
         if (mIsCapturingFrame) {
             mCapturePendingTexture = surface
-            if (!mIsViewDestroyed && ::binding.isInitialized) {
-                ensureCachedPreviewShown()
-            }
+            notifyDestroyedSurfacePreviewCover()
             return false
         }
         if (mExoPlayer != null && !mUsingSharedPlayer) {
             mDeferredSurfaceTexture = surface
-            if (!mIsViewDestroyed && ::binding.isInitialized) {
-                ensureCachedPreviewShown()
-            }
+            notifyDestroyedSurfacePreviewCover()
             return false
         }
         if (mUsingSharedPlayer) {
-            releaseSharedSurfaceOnDestroy(surface)
+            releaseSharedSurfaceOnDestroy(surface, isActiveSurface)
         }
-        if (!mIsViewDestroyed && ::binding.isInitialized) {
-            ensureCachedPreviewShown()
-        }
+        notifyDestroyedSurfacePreviewCover()
         return true
     }
 
-    private fun releaseSharedSurfaceOnDestroy(surface: SurfaceTexture) {
-        val isActiveSurface = surface === mTextureView?.surfaceTexture
+    private fun releaseSharedSurfaceOnDestroy(surface: SurfaceTexture, isActiveSurface: Boolean) {
+        val hasActiveTexture = mVideoSurfaceTexture != null || mTextureView != null
+        if (!VideoPlaybackUtils.shouldReleaseSharedSurfaceForDestroyedTexture(isActiveSurface, hasActiveTexture)) {
+            return
+        }
         mExoPlayer?.setVideoSurface(null)
         mVideoSurface?.release()
         mVideoSurface = null
+        mVideoSurfaceTexture = null
         if (isActiveSurface && canRecoverLostSurface(hasValidSurface = false)) {
             mTimerHandler.post { recoverLostSurface(surface) }
         }

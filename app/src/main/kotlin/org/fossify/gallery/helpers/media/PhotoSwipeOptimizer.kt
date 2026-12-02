@@ -20,6 +20,8 @@ import org.fossify.gallery.helpers.openDecryptedContentStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 internal object ShufflePreloadPolicy {
     const val OFFSCREEN_SHUFFLE_PRELOAD_DELAY_MS = 220L
@@ -33,6 +35,16 @@ internal object ShufflePreloadPolicy {
             0L
         }
     }
+}
+
+private const val ANIMATED_PROBE_POOL_THREADS = 2
+
+private val animatedProbeExecutor: ExecutorService = Executors.newFixedThreadPool(ANIMATED_PROBE_POOL_THREADS) { r ->
+    Thread(r, "calypso-anim-probe").apply { isDaemon = true }
+}
+
+internal fun runAnimatedProbeAsync(task: () -> Unit) {
+    animatedProbeExecutor.execute(task)
 }
 
 internal object PhotoSwipeOptimizer {

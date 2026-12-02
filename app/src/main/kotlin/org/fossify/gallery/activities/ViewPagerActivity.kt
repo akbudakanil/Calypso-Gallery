@@ -244,6 +244,7 @@ import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultMediaPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.media.ShufflePreloadPolicy
+import org.fossify.gallery.helpers.media.ViewerMediaPrefetcher
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
 
 @Suppress("UNCHECKED_CAST")
@@ -312,6 +313,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mOriginalBrightness: Float? = null
     private var mMenuController: CalypsoToolbarMenuController? = null
     private var mCurrentMenuIsVault = false
+    private val mMediaPrefetcher = ViewerMediaPrefetcher()
 
     private val binding by viewBinding(ActivityMediumBinding::inflate)
 
@@ -454,6 +456,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         mVaultLockListener?.let { VaultPlaybackSessionRegistry.unregisterPlayer(it) }
         mVaultLockListener = null
         mMenuController?.dismiss()
+        mMediaPrefetcher.clear(this)
         mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
         flushDeferredPlayerReleases()
         destroySharedExoPlayer()
@@ -976,6 +979,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 currentItem = mPos
             }
             syncKeepScreenOn()
+            mMediaPrefetcher.onPageSelected(this, media, mPos, ::getVideoPlaybackPosition)
         }
     }
 
@@ -2024,8 +2028,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        val oldPos = mPos
-        val currentPath = mMediaFiles.getOrNull(mPos)?.path
+        val oldPos = binding.viewPager.currentItem.takeIf { it in mMediaFiles.indices } ?: mPos
+        val currentPath = mMediaFiles.getOrNull(oldPos)?.path
         val previousSnapshot = ArrayList(mMediaFiles)
         val shuffled = ArrayList(mMediaFiles)
         // make sure the order really changes (relevant for tiny albums)
@@ -2052,6 +2056,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
 
         val existingAdapter = binding.viewPager.adapter as? MyPagerAdapter
+        mMediaPrefetcher.clear(this)
         mLastShuffleElapsedMs = android.os.SystemClock.elapsedRealtime()
         if (existingAdapter != null && !isDestroyed && oldPos >= 0) {
             binding.viewPager.removeOnPageChangeListener(this)
@@ -2061,6 +2066,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 activeNewPos = mPos
             )
             if (updatedInPlace) {
+                mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
                 if (binding.viewPager.currentItem != mPos) {
                     binding.viewPager.setCurrentItem(mPos, false)
                 }
@@ -2072,6 +2078,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         } else {
             updatePagerItems(mMediaFiles.toMutableList())
         }
+        mMediaPrefetcher.onPageSelected(this, getCurrentMedia(), mPos, ::getVideoPlaybackPosition)
         updateActionbarTitle()
         refreshMenuItems()
         syncKeepScreenOn()
@@ -2597,6 +2604,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             refreshMenuItems()
             scheduleSwipe()
         }
+        mMediaPrefetcher.onPageSelected(this, getCurrentMedia(), position, ::getVideoPlaybackPosition)
         syncKeepScreenOn()
     }
 

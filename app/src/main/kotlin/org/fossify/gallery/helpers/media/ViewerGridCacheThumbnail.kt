@@ -25,6 +25,7 @@ import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_NONE
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_SMALL
 import java.io.File
+import java.util.Locale
 
 internal data class GridThumbnailCacheSpec(
     val width: Int,
@@ -34,7 +35,7 @@ internal data class GridThumbnailCacheSpec(
 )
 
 internal object ViewerSwipePolicy {
-    const val OFFSCREEN_FLING_PRELOAD_DELAY_MS = 120L
+    const val OFFSCREEN_FLING_PRELOAD_DELAY_MS = 40L
 
     fun resolveEffectivePreloadDelayMs(
         isFragmentVisible: Boolean,
@@ -79,6 +80,9 @@ internal object ViewerSwipePolicy {
 internal object ViewerGridCacheThumbnail {
     const val LARGE_PHOTO_PREVIEW_THRESHOLD_BYTES = 500_000L
     const val PUBLIC_PREVIEW_FALLBACK_SIZE_PX = 320
+    private val NO_EMBEDDED_PREVIEW_EXTENSIONS = setOf(
+        "png", "apng", "webp", "gif", "jxl", "svg", "avif", "bmp", "ico",
+    )
 
     @Volatile
     private var latestGridSpec: GridThumbnailCacheSpec? = null
@@ -169,6 +173,12 @@ internal object ViewerGridCacheThumbnail {
 
     fun shouldAttachPublicPreviewFallback(path: String, fileSizeBytes: Long, rotationDegrees: Int): Boolean {
         if (path.isEmpty() || rotationDegrees != 0 || CryptoManager.isEncryptedFile(path)) return false
+        val clean = path.substringBefore('?').substringBefore('#')
+        val dot = clean.lastIndexOf('.')
+        if (dot in 0 until clean.lastIndex) {
+            val ext = clean.substring(dot + 1).lowercase(Locale.US)
+            if (ext in NO_EMBEDDED_PREVIEW_EXTENSIONS) return false
+        }
         return fileSizeBytes <= 0L || fileSizeBytes > LARGE_PHOTO_PREVIEW_THRESHOLD_BYTES
     }
 

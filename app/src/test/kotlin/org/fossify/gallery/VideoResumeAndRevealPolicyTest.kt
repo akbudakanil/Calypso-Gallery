@@ -123,4 +123,96 @@ class VideoResumeAndRevealPolicyTest {
         assertTrue(loadPreviewBlock.contains("Priority.IMMEDIATE"))
         assertTrue(loadPreviewBlock.contains("OPTION_CLOSEST_SYNC"))
     }
+
+    @Test
+    fun offscreenSharedSurfaceRetentionAndRenderStallWatchdogContractsHold() {
+        assertFalse(VideoPlaybackUtils.shouldDetachOffscreenSurface(hasPlayer = true, isUsingSharedPlayer = true))
+        assertTrue(VideoPlaybackUtils.shouldDetachOffscreenSurface(hasPlayer = false, isUsingSharedPlayer = true))
+        assertTrue(VideoPlaybackUtils.shouldDetachOffscreenSurface(hasPlayer = true, isUsingSharedPlayer = false))
+        assertTrue(VideoPlaybackUtils.shouldDetachOffscreenSurface(hasPlayer = false, isUsingSharedPlayer = false))
+
+        assertTrue(
+            VideoPlaybackUtils.shouldReleaseSharedSurfaceForDestroyedTexture(
+                destroyedMatchesActiveTexture = true,
+                hasActiveTexture = true,
+            ),
+        )
+        assertFalse(
+            VideoPlaybackUtils.shouldReleaseSharedSurfaceForDestroyedTexture(
+                destroyedMatchesActiveTexture = false,
+                hasActiveTexture = true,
+            ),
+        )
+        assertTrue(
+            VideoPlaybackUtils.shouldReleaseSharedSurfaceForDestroyedTexture(
+                destroyedMatchesActiveTexture = false,
+                hasActiveTexture = false,
+            ),
+        )
+
+        assertTrue(
+            VideoPlaybackUtils.shouldTriggerRenderStallRecovery(
+                isAdded = true,
+                isResumed = true,
+                isViewDestroyed = false,
+                isFragmentVisible = true,
+                hasPlayer = true,
+                isPlaying = true,
+                hasRenderedFirstFrame = false,
+                isPreviewVisible = true,
+                recoveryAttempts = 0,
+            ),
+        )
+        assertTrue(
+            VideoPlaybackUtils.shouldTriggerRenderStallRecovery(
+                isAdded = true,
+                isResumed = true,
+                isViewDestroyed = false,
+                isFragmentVisible = true,
+                hasPlayer = true,
+                isPlaying = true,
+                hasRenderedFirstFrame = true,
+                isPreviewVisible = true,
+                recoveryAttempts = 1,
+            ),
+        )
+        assertFalse(
+            VideoPlaybackUtils.shouldTriggerRenderStallRecovery(
+                isAdded = true,
+                isResumed = true,
+                isViewDestroyed = false,
+                isFragmentVisible = true,
+                hasPlayer = true,
+                isPlaying = true,
+                hasRenderedFirstFrame = true,
+                isPreviewVisible = false,
+                recoveryAttempts = 0,
+            ),
+        )
+        assertFalse(
+            VideoPlaybackUtils.shouldTriggerRenderStallRecovery(
+                isAdded = true,
+                isResumed = true,
+                isViewDestroyed = false,
+                isFragmentVisible = true,
+                hasPlayer = true,
+                isPlaying = true,
+                hasRenderedFirstFrame = false,
+                isPreviewVisible = true,
+                recoveryAttempts = VideoPlaybackUtils.MAX_RENDER_STALL_RECOVERIES,
+            ),
+        )
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        assertTrue(videoFragmentText.contains("shouldDetachOffscreenSurface"))
+        assertTrue(videoFragmentText.contains("shouldReleaseSharedSurfaceForDestroyedTexture"))
+        assertTrue(videoFragmentText.contains("scheduleRenderStallWatchdogIfNeeded"))
+
+        val recoveryText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragmentSurfaceRecovery.kt",
+        ).readText()
+        assertTrue(recoveryText.contains("shouldTriggerRenderStallRecovery"))
+    }
 }

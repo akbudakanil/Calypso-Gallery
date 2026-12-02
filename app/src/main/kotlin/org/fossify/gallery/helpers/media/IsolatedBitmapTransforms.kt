@@ -15,7 +15,7 @@ private const val ROTATION_270 = 270
 private const val HALF_DIVISOR = 2f
 
 internal fun parseExifOnce(bytes: ByteArray, format: IsolatedMediaFormat): ExifInterface? {
-    if (format == IsolatedMediaFormat.GIF || format == IsolatedMediaFormat.SVG) return null
+    if (!IsolatedFormatSniffer.mightContainExif(format, bytes)) return null
     return runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
 }
 

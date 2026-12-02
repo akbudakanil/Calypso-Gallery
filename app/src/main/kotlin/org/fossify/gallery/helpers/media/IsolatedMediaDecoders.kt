@@ -195,6 +195,11 @@ private object RustFastDirectBridge {
         )
     }
 
+    private fun probeFastOrNativeBounds(format: IsolatedMediaFormat, bytes: ByteArray): Pair<Int, Int>? {
+        return IsolatedFormatSniffer.parseFastHeaderBounds(format, bytes)
+            ?: NativeMediaDecoder.probeBounds(format, bytes)
+    }
+
     @Suppress("LongParameterList")
     fun decodeDirect(
         bytes: ByteArray,
@@ -205,7 +210,7 @@ private object RustFastDirectBridge {
         request: IsolatedDecodeRequest,
     ): RustFastOutcome? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
-        val probed = NativeMediaDecoder.probeBounds(format, bytes) ?: return null
+        val probed = probeFastOrNativeBounds(format, bytes) ?: return null
         val target = resolveTargetSize(
             ProbedMetadata(format, probed.first, probed.second, effectiveExif, rotationDegrees),
             request,
