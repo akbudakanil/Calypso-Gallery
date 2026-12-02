@@ -53,6 +53,7 @@ object OnboardingUiHelper {
     private const val COMPACT_TEXT_SCALE = 0.94f
     private const val MIN_COMPACT_TEXT_SP = 12f
     private const val COMPACT_VIEWPORT_FIT_RATIO = 0.82f
+    private const val TABLET_MIN_SMALLEST_WIDTH_DP = 600
 
     internal fun shouldCompactOnboardingViewport(contentHeightPx: Int, availableHeightPx: Int): Boolean {
         return availableHeightPx > 0 && contentHeightPx > availableHeightPx * COMPACT_VIEWPORT_FIT_RATIO
@@ -397,7 +398,7 @@ object OnboardingUiHelper {
     private fun attachPortraitViewportFit(scrollView: ScrollView, applyCompact: () -> Unit) {
         val contentChild = scrollView.getChildAt(0) as? LinearLayout ?: return
         if (contentChild.orientation != LinearLayout.VERTICAL) return
-        if (scrollView.resources.configuration.smallestScreenWidthDp >= 600) return
+        if (scrollView.resources.configuration.smallestScreenWidthDp >= TABLET_MIN_SMALLEST_WIDTH_DP) return
         var compacted = false
         val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
