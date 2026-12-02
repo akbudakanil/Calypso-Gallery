@@ -294,8 +294,8 @@ private class IsolatedPacketFetcher(
 
     private fun mapPriority(priority: Priority): Int {
         return when (priority) {
-            Priority.IMMEDIATE, Priority.HIGH -> IsolatedServiceBridge.PRIORITY_IMMEDIATE
-            Priority.NORMAL -> IsolatedServiceBridge.PRIORITY_NORMAL
+            Priority.IMMEDIATE -> IsolatedServiceBridge.PRIORITY_IMMEDIATE
+            Priority.HIGH, Priority.NORMAL -> IsolatedServiceBridge.PRIORITY_NORMAL
             Priority.LOW -> IsolatedServiceBridge.PRIORITY_LOW
         }
     }

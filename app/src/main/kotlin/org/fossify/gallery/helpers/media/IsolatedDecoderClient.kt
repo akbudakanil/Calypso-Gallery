@@ -460,7 +460,12 @@ internal fun executeDecodeResult(
             priority = priority,
             cancelFlag = cancelFlag,
         ) { decoder ->
-            val res = decoder.decodeStatic(req)
+            val taggedReq = if (priority == IsolatedServiceBridge.PRIORITY_IMMEDIATE) {
+                req.copy(flags = req.flags or IsolatedDecodeRequest.FLAG_HIGH_PRIORITY)
+            } else {
+                req
+            }
+            val res = decoder.decodeStatic(taggedReq)
             if (res == null || res.status != IsolatedDecodeResult.STATUS_OK) {
                 res?.close()
                 null

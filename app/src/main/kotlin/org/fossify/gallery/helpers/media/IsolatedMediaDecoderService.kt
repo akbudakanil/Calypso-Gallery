@@ -23,6 +23,7 @@ open class IsolatedMediaDecoderService : Service() {
         ),
         true,
     )
+    private val immediateDecodeSemaphore = Semaphore(1, true)
 
     private val binder = object : IIsolatedMediaDecoder.Stub() {
         override fun probeBounds(request: IsolatedDecodeRequest?): IsolatedBoundsResult {
@@ -39,9 +40,14 @@ open class IsolatedMediaDecoderService : Service() {
             val req = request ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             val token = Binder.clearCallingIdentity()
             val isHeavy = req.inputLength <= 0L || req.inputLength > HEAVY_DECODE_MIN_BYTES
-            if (isHeavy) {
-                heavyDecodeSemaphore.acquire()
+            val lane = if (!isHeavy) {
+                null
+            } else if ((req.flags and IsolatedDecodeRequest.FLAG_HIGH_PRIORITY) != 0) {
+                immediateDecodeSemaphore
+            } else {
+                heavyDecodeSemaphore
             }
+            lane?.acquire()
             return try {
                 val effectiveReq = if (!allowTrustedCacheFastPath &&
                     (req.flags and IsolatedDecodeRequest.FLAG_TRUSTED_PUBLIC_CACHE) != 0
@@ -52,9 +58,7 @@ open class IsolatedMediaDecoderService : Service() {
                 }
                 req.use { IsolatedMediaDecoders.decodeStatic(effectiveReq) }
             } finally {
-                if (isHeavy) {
-                    heavyDecodeSemaphore.release()
-                }
+                lane?.release()
                 Binder.restoreCallingIdentity(token)
             }
         }
