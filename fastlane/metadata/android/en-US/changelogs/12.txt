@@ -1,0 +1,10 @@
+Added:
+
+• **Unified dual-bar vault encryption/decryption progress** — folder and multi-file vault transfers now process items…
+
+Changed:
+
+• **Lower CPU/thermal load and smoother media browsing** — added a dedicated express immediate decode lane for onscreen…
+
+Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.3
+Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.3.tar.gz

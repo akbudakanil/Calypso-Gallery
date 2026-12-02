@@ -4,6 +4,23 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-02
+### Added
+
+- **Unified dual-bar vault encryption/decryption progress** — folder and multi-file vault transfers now process items one by one with a unified dual-bar progress dialog showing overall batch progress alongside the active file's progress, cleaner phase separation, and batched database cleanup during decryption.
+
+### Changed
+
+- **Lower CPU/thermal load and smoother media browsing** — added a dedicated express immediate decode lane for onscreen media, fast-pathed public WebP disk-cache reads, reduced vault thumbnail I/O, hardened the isolated decoder watchdog, kept the shared video player warm without redundant frame reveals, and sped up shuffle grid reordering with debounced offscreen preloads.
+- **Compact vault PIN capsule and unified lock visuals** — redesigned the vault PIN dot indicator as a compact capsule capped at 12 digits with uniform empty rings and a slim vector confirm check, standardized the vault lock glyph across indicators, and updated translations for the new PIN and transfer progress strings across audited locales.
+
+### Fixed
+
+- **Fullscreen swipe black frames and post-shuffle video freeze** — eliminated black frames when swiping across JPEG, PNG, WebP, encrypted photos, and MP4 videos by reusing cached grid thumbnails, prefetching neighbor media, eagerly loading sized video previews with embedded fallbacks, avoiding mid-fling codec churn, and recovering video surfaces after shuffle.
+- **Interrupted operation crash-recovery prompt on first launch** — ensured interrupted encryption/decryption and file-operation recovery prompts reliably appear on first launch after process death, deferring safely to `ON_RESUME` when triggered mid-resume.
+- **Vault PIN setup bullets, pull-to-vault animation, and recycle bin thumbnails** — masked PIN setup input with bullets and moved the long-PIN notice to RAM-only state, kept the top-scroll vault lock icon closed and static while syncing shackle unlock and aura bloom with pull-to-vault arming, and preserved album thumbnails after moving vault items to the recycle bin and re-entering.
+- **Onboarding screen viewport fitting and icon alignment** — adapted onboarding and permission screens to compact phone and tablet heights using elastic staged viewport fitting and centered onboarding icons.
+
 ## [1.2.2] - 2026-12-01
 ### Changed
 
@@ -202,7 +219,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.3...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -214,3 +231,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...1.2.0
 [1.2.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...1.2.1
 [1.2.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...1.2.2
+[1.2.3]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...1.2.3
