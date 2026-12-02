@@ -284,9 +284,9 @@ class VaultPullTutorialView @JvmOverloads constructor(
                 }
             }
 
-            // Phase 2 & 3 (Refined Shackle Pop): translucent surface disc descends with the closed
-            // lock while the lock silently warms to 30%; at armed (0.42..0.74) the shackle pops
-            // open, the disc rim shifts from border to glow, and the backlit aura blooms together.
+            // Phase 2 & 3: translucent surface disc descends with the static closed lock; at
+            // armed (0.42..0.74) the disc rim shifts from border to glow and the backlit aura
+            // blooms together, while the closed lock icon remains completely unchanged.
             val armedProgress = when {
                 progress < TUTORIAL_ARM_START -> 0f
                 progress < TUTORIAL_ARM_END -> easeOutInterpolator.getInterpolation(
@@ -341,19 +341,7 @@ class VaultPullTutorialView @JvmOverloads constructor(
                 canvas.drawCircle(centerX, lockY, discR, strokePaint)
             }
 
-            val preArmFraction = ((progress - 0.26f) / TUTORIAL_PRE_ARM_SPAN).coerceIn(0f, 1f)
-            val toneProgress = if (progress < TUTORIAL_ARM_START) {
-                TUTORIAL_PRE_ARM_TONE_TARGET * preArmFraction
-            } else {
-                TUTORIAL_PRE_ARM_TONE_TARGET + (1f - TUTORIAL_PRE_ARM_TONE_TARGET) * armedProgress
-            }
-            val baseLockColor = VaultPullTonePalette.blendRgb(
-                tonePalette.mutedColor,
-                tonePalette.armedColor,
-                toneProgress,
-            )
-            val lockColor = VaultPullTonePalette.withAlpha(baseLockColor, lockAlpha)
-            val shackleOpen = if (progress >= TUTORIAL_ARM_START) armedProgress else 0f
+            val lockColor = VaultPullTonePalette.withAlpha(tonePalette.armedColor, lockAlpha)
             if (lockAlpha > TUTORIAL_MIN_LOCK_ALPHA) {
                 lockGlyphRenderer.drawPullLock(
                     canvas = canvas,
@@ -363,7 +351,7 @@ class VaultPullTutorialView @JvmOverloads constructor(
                     strokeWidthPx = dp(VaultLockGlyphRenderer.TUTORIAL_STROKE_DP),
                     strokeColor = lockColor,
                     bodyFillColor = VaultPullTonePalette.withAlpha(tonePalette.surfaceColor, lockAlpha),
-                    shackleOpen = shackleOpen,
+                    shackleOpen = 0f,
                 )
             }
         }
@@ -473,8 +461,6 @@ class VaultPullTutorialView @JvmOverloads constructor(
         const val TUTORIAL_ARM_START = 0.42f
         const val TUTORIAL_ARM_END = 0.52f
         const val TUTORIAL_ARM_SPAN = 0.10f
-        const val TUTORIAL_PRE_ARM_SPAN = 0.16f
-        const val TUTORIAL_PRE_ARM_TONE_TARGET = 0.30f
         const val TUTORIAL_DISC_RADIUS_DP = 15f
         const val TUTORIAL_DISC_MIN_SCALE = 0.92f
         const val TUTORIAL_DISC_SCALE_SPAN = 0.08f

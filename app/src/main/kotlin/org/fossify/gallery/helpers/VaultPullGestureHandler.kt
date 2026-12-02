@@ -18,18 +18,17 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Pull-to-open gesture for the encrypted vault (Refined Shackle Pop).
+ * Pull-to-open gesture for the encrypted vault.
  *
  * 1. While pulling past [PRE_PULL_START_DP], only a thin horizontal light slit softly opens at the
  *    top edge under the search bar in the active theme's `primary` hue; the lock and disc stay
  *    hidden until threshold is crossed.
  * 2. Crossing [HOLD_OPEN_THRESHOLD_DP] drops the translucent surface disc and closed lock smoothly
- *    through the slit (0..460ms) while the slit closes (100..420ms) and the lock silently warms
- *    toward the armed tone (0..30% across 0..580ms).
+ *    through the slit (0..460ms) while the slit closes (100..420ms).
  * 3. At exact [ARM_DELAY_MS] (580ms), `armed` becomes `true` with haptic feedback and triggers the
- *    unlocked visual state in lockstep: the shackle smoothly opens, the disc rim transitions from
- *    border to luminous theme glow, the backlit radial aura blooms, and the lock completes its
- *    tonal rise to 100%.
+ *    armed glow reveal: the disc rim transitions from border to luminous theme glow, the backlit
+ *    radial aura blooms, and the calm breathing glow starts, while the closed lock icon remains
+ *    completely unchanged.
  * 4. Short/early releases only snap back; releasing once armed opens the vault.
  */
 class VaultPullGestureHandler(
@@ -65,12 +64,6 @@ class VaultPullGestureHandler(
 
     private val easeInOutSineInterpolator = TimeInterpolator { t ->
         (-(cos(PI * t.coerceIn(0f, 1f)) - 1.0) / 2.0).toFloat()
-    }
-
-    private val shackleOpenInterpolator = TimeInterpolator { t ->
-        val u = t.coerceIn(0f, 1f) - 1f
-        val back = 1f + (SHACKLE_BACK_OVERSHOOT + 1f) * u * u * u + SHACKLE_BACK_OVERSHOOT * u * u
-        back.coerceAtMost(SHACKLE_OPEN_MAX)
     }
 
     private val dropSettleInterpolator = TimeInterpolator { t ->
@@ -135,7 +128,7 @@ class VaultPullGestureHandler(
                                         indicatorView.thresholdActive = false
                                         indicatorView.dropProgress = 0f
                                         indicatorView.discWarmupProgress = 0f
-                                        indicatorView.toneProgress = 0f
+                                        indicatorView.toneProgress = 1f
                                         indicatorView.auraProgress = 0f
                                         indicatorView.shackleOpen = 0f
                                         indicatorView.swellScale = 1f
@@ -219,7 +212,7 @@ class VaultPullGestureHandler(
             indicatorView.slitEnergy = 0f
             indicatorView.toneProgress = 1f
             indicatorView.auraProgress = 1f
-            indicatorView.shackleOpen = 1f
+            indicatorView.shackleOpen = 0f
             indicatorView.swellScale = 1f
             armed = true
             indicatorView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -228,7 +221,7 @@ class VaultPullGestureHandler(
 
         indicatorView.dropProgress = 0f
         indicatorView.discWarmupProgress = 0f
-        indicatorView.toneProgress = 0f
+        indicatorView.toneProgress = 1f
         indicatorView.auraProgress = 0f
         indicatorView.shackleOpen = 0f
         indicatorView.swellScale = 1f
@@ -261,17 +254,6 @@ class VaultPullGestureHandler(
             }
         }
 
-        // 4. Silent progress cue: lock gently warms 0% -> 30% toward armed across 0..580ms
-        choreographyAnimators += ValueAnimator.ofFloat(0f, PRE_ARM_TONE_TARGET).apply {
-            duration = ARM_DELAY_MS
-            interpolator = easeInOutSineInterpolator
-            addUpdateListener { anim ->
-                if (!armed) {
-                    indicatorView.toneProgress = anim.animatedValue as Float
-                }
-            }
-        }
-
         choreographyAnimators.forEach { it.start() }
         armAfterDelay()
     }
@@ -290,8 +272,9 @@ class VaultPullGestureHandler(
     }
 
     /**
-     * Frame-locked armed reveal: starts strictly when `armed` flips to `true`, so the shackle
-     * unlock and backlit aura can never appear even one frame before releasing would succeed.
+     * Frame-locked armed reveal: starts strictly when `armed` flips to `true`, so the backlit
+     * aura and glow rim never appear before releasing would succeed while the closed lock icon
+     * stays unchanged.
      */
     private fun startArmedReveal() {
         if (!ValueAnimator.areAnimatorsEnabled()) return
@@ -303,19 +286,7 @@ class VaultPullGestureHandler(
                 interpolator = easeOutCubicInterpolator
                 addUpdateListener { indicatorView.auraProgress = it.animatedValue as Float }
             },
-            // Seamless continuation of lock tone from 30% -> 100% (300ms)
-            ValueAnimator.ofFloat(PRE_ARM_TONE_TARGET, 1f).apply {
-                duration = ARMED_TONE_DURATION_MS
-                interpolator = easeOutCubicInterpolator
-                addUpdateListener { indicatorView.toneProgress = it.animatedValue as Float }
-            },
-            // Shackle pops smoothly open with gentle organic overshoot (340ms)
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = SHACKLE_OPEN_DURATION_MS
-                interpolator = shackleOpenInterpolator
-                addUpdateListener { indicatorView.shackleOpen = it.animatedValue as Float }
-            },
-            // Subtle +4.5% organic settle swell (380ms)
+            // Subtle +4.5% organic settle swell for the surface disc (380ms)
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = SWELL_DURATION_MS
                 interpolator = linearInterpolator
@@ -428,13 +399,8 @@ class VaultPullGestureHandler(
         private const val DROP_SETTLE_OVERSHOOT = 0.04f
         private const val SLIT_CLOSE_DELAY_MS = 100L
         private const val SLIT_CLOSE_DURATION_MS = 320L
-        private const val PRE_ARM_TONE_TARGET = 0.30f
         const val ARM_DELAY_MS = 580L
         private const val AURA_BLOOM_DURATION_MS = 360L
-        private const val ARMED_TONE_DURATION_MS = 300L
-        private const val SHACKLE_OPEN_DURATION_MS = 340L
-        private const val SHACKLE_BACK_OVERSHOOT = 0.85f
-        private const val SHACKLE_OPEN_MAX = 1.06f
         private const val SWELL_DURATION_MS = 380L
         private const val SWELL_SCALE_AMPLITUDE = 0.045f
         private const val BREATHE_HALF_CYCLE_MS = 2000L

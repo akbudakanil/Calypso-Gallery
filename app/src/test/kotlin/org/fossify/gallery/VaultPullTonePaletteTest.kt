@@ -6,9 +6,11 @@ import org.fossify.gallery.helpers.VaultPullTonePalette
 import org.fossify.gallery.views.VaultLockGlyphRenderer
 import org.fossify.gallery.views.VaultPullIndicatorView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class VaultPullTonePaletteTest {
 
@@ -208,6 +210,47 @@ class VaultPullTonePaletteTest {
         assertTrue(
             "Right-opening shackle should shift optical center upward ($rendererOpenY < $rendererClosedY)",
             rendererOpenY < rendererClosedY && rendererOpenY > MIN_OPEN_CENTER_Y,
+        )
+    }
+
+    @Test
+    fun topScrollIndicatorAndTutorialKeepLockClosedAndStaticWhilePreservingGlow() {
+        fun locate(relPath: String): File {
+            val direct = File(relPath)
+            return if (direct.exists()) direct else File("app", relPath)
+        }
+
+        val handler = locate("src/main/kotlin/org/fossify/gallery/helpers/VaultPullGestureHandler.kt").readText()
+        val indicator = locate("src/main/kotlin/org/fossify/gallery/views/VaultPullIndicatorView.kt").readText()
+        val tutorial = locate("src/main/kotlin/org/fossify/gallery/views/VaultPullTutorialView.kt").readText()
+
+        assertFalse(
+            "Main pull handler must not animate shackleOpen",
+            handler.contains("indicatorView.shackleOpen = 1f"),
+        )
+        assertFalse(
+            "Main pull handler must not animate toneProgress",
+            handler.contains("indicatorView.toneProgress = anim.animatedValue"),
+        )
+        assertTrue(
+            "Main pull handler must keep auraProgress glow animation",
+            handler.contains("indicatorView.auraProgress = it.animatedValue"),
+        )
+
+        assertTrue("Indicator view must draw closed lock", indicator.contains("shackleOpen = 0f"))
+        assertTrue("Indicator view must keep static lock color", indicator.contains("pal.armedColor"))
+        assertFalse(
+            "Indicator view must not scale lock icon by swellScale",
+            indicator.contains("LOCK_SIZE_DP * swellScale"),
+        )
+        assertTrue("Indicator view must preserve center aura glow", indicator.contains("drawCenterAura("))
+        assertTrue("Indicator view must preserve top slit glow", indicator.contains("drawTopSlit("))
+
+        assertTrue("Tutorial view must draw closed lock", tutorial.contains("shackleOpen = 0f"))
+        assertTrue("Tutorial view must keep static lock color", tutorial.contains("tonePalette.armedColor"))
+        assertFalse(
+            "Tutorial view must not compute shackleOpen from armedProgress",
+            tutorial.contains("shackleOpen = if"),
         )
     }
 

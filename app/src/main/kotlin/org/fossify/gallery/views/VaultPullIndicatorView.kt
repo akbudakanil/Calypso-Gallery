@@ -16,7 +16,7 @@ import org.fossify.gallery.helpers.VaultPullTonePalette
 import kotlin.math.min
 
 /**
- * Dedicated Canvas renderer for the Refined Shackle Pop pull-to-vault indicator.
+ * Dedicated Canvas renderer for the pull-to-vault indicator.
  *
  * Anchored flush at the top of the scrolling content holder (never translated vertically), so
  * parent `clipChildren` can never slice the lock or its radial aura mid-air:
@@ -24,9 +24,9 @@ import kotlin.math.min
  *     under the pinned search bar in the theme's `primary` hue; the lock and disc stay hidden until
  *     the pull crosses threshold.
  *  2. Phase 2 (threshold -> armed): the surface disc and closed lock descend smoothly through the
- *     slit while the slit closes completely and the lock silently warms from muted toward armed.
- *  3. Phase 3 (armed): the shackle pops open with dynamic optical vertical centering, the disc rim
- *     transitions from quiet border to luminous theme glow, and the ringless radial aura blooms.
+ *     slit while the slit closes completely.
+ *  3. Phase 3 (armed): the disc rim transitions from quiet border to luminous theme glow and the
+ *     ringless radial aura blooms, while the closed lock icon remains completely unchanged.
  */
 class VaultPullIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -84,8 +84,8 @@ class VaultPullIndicatorView @JvmOverloads constructor(
             }
         }
 
-    /** 0..1 constant-hue tonal shift for the lock icon (muted -> armed). */
-    var toneProgress: Float = 0f
+    /** Constant-hue tonal progress for the lock icon (kept at 1f so the lock icon stays unchanged). */
+    var toneProgress: Float = 1f
         set(value) {
             val clamped = value.coerceIn(0f, 1f)
             if (field != clamped) {
@@ -169,7 +169,7 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         discWarmupProgress = 0f
         slitEnergy = 0f
         slitToneBoost = 0f
-        toneProgress = 0f
+        toneProgress = 1f
         auraProgress = 0f
         shackleOpen = 0f
         swellScale = 1f
@@ -189,7 +189,7 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         val cx = w / 2f
         val pal = tonePalette
 
-        // Phase 2 & 3: Descending surface disc + closed lock -> armed shackle pop & radial aura
+        // Phase 2 & 3: Descending surface disc + static closed lock -> armed radial aura & rim glow
         if (thresholdActive) {
             val minCenterY = MIN_CENTER_Y_DP * density
             val targetY = (pullTranslationPx / 2f).coerceAtLeast(minCenterY)
@@ -209,21 +209,16 @@ class VaultPullIndicatorView @JvmOverloads constructor(
                 drawSurfaceDisc(canvas, cx, cy, discRadius, discFade, density, pal)
             }
 
-            val lockColor = VaultPullTonePalette.blendRgb(
-                pal.mutedColor,
-                pal.armedColor,
-                toneProgress,
-            )
             if (exitAlpha > MIN_VISIBLE_EPSILON) {
                 lockGlyphRenderer.drawPullLock(
                     canvas = canvas,
                     cx = cx,
                     cy = cy,
-                    sizePx = LOCK_SIZE_DP * swellScale * density,
-                    strokeWidthPx = VaultLockGlyphRenderer.PULL_STROKE_DP * swellScale * density,
-                    strokeColor = VaultPullTonePalette.withAlpha(lockColor, exitAlpha),
+                    sizePx = LOCK_SIZE_DP * density,
+                    strokeWidthPx = VaultLockGlyphRenderer.PULL_STROKE_DP * density,
+                    strokeColor = VaultPullTonePalette.withAlpha(pal.armedColor, exitAlpha),
                     bodyFillColor = VaultPullTonePalette.withAlpha(pal.surfaceColor, exitAlpha),
-                    shackleOpen = shackleOpen,
+                    shackleOpen = 0f,
                 )
             }
 
