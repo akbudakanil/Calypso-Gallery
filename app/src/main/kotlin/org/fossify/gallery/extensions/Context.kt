@@ -360,6 +360,10 @@ fun Context.loadImageBase(
     onError: (() -> Unit)? = null
 ) {
     val isEncrypted = CryptoManager.isEncryptedFile(path)
+    if (!isEncrypted && skipMemoryCacheAtPaths?.contains(path) != true) {
+        org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+            .recordFromGridView(target, cropThumbnails, roundCorners)
+    }
     val options = RequestOptions()
         .useThumbnailWebpCache(signature)
         .skipMemoryCache(isEncrypted || skipMemoryCacheAtPaths?.contains(path) == true)

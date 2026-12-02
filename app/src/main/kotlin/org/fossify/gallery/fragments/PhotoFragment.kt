@@ -77,6 +77,8 @@ import org.fossify.gallery.helpers.media.IsolatedGifClient
 import org.fossify.gallery.helpers.media.IsolatedGifDrawable
 import org.fossify.gallery.helpers.media.IsolatedGlideOptions
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
+import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.media.isSessionCurrent
 import org.fossify.gallery.helpers.media.orientationToDegrees
 import java.io.File
@@ -110,6 +112,8 @@ class PhotoFragment : ViewPagerFragment() {
     private var mPendingZoomableViewOnIdle = false
     private var mPendingColorModeOnIdle = false
     private var mHasStartedImageLoad = false
+    private var mHasFullImageLoaded = false
+    private var mLastGlidePriority: Priority? = null
     private var mPendingDeferredLoadRunnable: Runnable? = null
 
     private var mStoredShowExtendedDetails = false
@@ -227,8 +231,17 @@ class PhotoFragment : ViewPagerFragment() {
         // so that the photo is not shown in the wrong orientation.
         listener?.applyAspectRatioOrientation(mMedium.path, 0, 0)
 
-        val preloadDelayMs = if (mIsFragmentVisible) 0L else (listener?.getOffscreenPreloadDelayMs() ?: 0L)
+        val preloadDelayMs = ViewerSwipePolicy.resolveEffectivePreloadDelayMs(
+            isFragmentVisible = mIsFragmentVisible,
+            shufflePreloadDelayMs = listener?.getOffscreenPreloadDelayMs() ?: 0L,
+            isPagerScrolling = listener?.isPagerScrolling() == true,
+        )
         if (preloadDelayMs > 0L) {
+            if (!mMedium.isPortrait() && mCurrentRotationDegrees == 0) {
+                ViewerGridCacheThumbnail.loadCachedIntoTarget(
+                    context, Glide.with(this), getFilePathToShow(), mMedium.getKey(), binding.gesturesView,
+                )
+            }
             val deferredLoad = Runnable {
                 mPendingDeferredLoadRunnable = null
                 if (isAdded && view != null && !mHasStartedImageLoad) {
@@ -300,6 +313,8 @@ class PhotoFragment : ViewPagerFragment() {
         mGifLoadGeneration++
         mIsLoadingGif = false
         mHasStartedImageLoad = false
+        mHasFullImageLoaded = false
+        mLastGlidePriority = null
         mPendingDeferredLoadRunnable = null
         clearIsolatedGifDrawable()
         if (activity?.isDestroyed == false) {
@@ -349,6 +364,11 @@ class PhotoFragment : ViewPagerFragment() {
         if (mWasInit) {
             if (menuVisible && !mHasStartedImageLoad) {
                 loadImage()
+            } else if (menuVisible && ViewerSwipePolicy.shouldUpgradeVisiblePhotoLoad(
+                    mHasStartedImageLoad, mHasFullImageLoaded, mLastGlidePriority, mIsAnimatedMedia, mMedium.isSVG(),
+                )
+            ) {
+                loadBitmap()
             }
             if (mIsAnimatedMedia) {
                 if (menuVisible && isResumed) {
@@ -370,22 +390,34 @@ class PhotoFragment : ViewPagerFragment() {
                 if (mIsAnimatedMedia && isResumed) resumeGifPlayback()
             }
             ViewPager.SCROLL_STATE_IDLE -> {
+                flushPendingDeferredLoad()
                 if (mIsAnimatedMedia) {
                     if (mIsFragmentVisible && isResumed) resumeGifPlayback() else mIsolatedGifDrawable?.stop()
                 } else if (mIsFragmentVisible) {
-                    if (mPendingColorModeOnIdle) {
-                        mPendingColorModeOnIdle = false
-                        applyProperColorMode(binding.gesturesView.drawable)
-                    }
-                    if (mPendingZoomableViewOnIdle) {
-                        mPendingZoomableViewOnIdle = false
-                        scheduleZoomableView()
-                    }
+                    applyPendingIdleEffects()
                 } else {
                     mPendingZoomableViewOnIdle = false
                     mPendingColorModeOnIdle = false
                 }
             }
+        }
+    }
+
+    private fun flushPendingDeferredLoad() {
+        if (mPendingDeferredLoadRunnable == null || mHasStartedImageLoad) return
+        if (isAdded && view != null) {
+            loadImage()
+        }
+    }
+
+    private fun applyPendingIdleEffects() {
+        if (mPendingColorModeOnIdle) {
+            mPendingColorModeOnIdle = false
+            applyProperColorMode(binding.gesturesView.drawable)
+        }
+        if (mPendingZoomableViewOnIdle) {
+            mPendingZoomableViewOnIdle = false
+            scheduleZoomableView()
         }
     }
 
@@ -444,9 +476,10 @@ class PhotoFragment : ViewPagerFragment() {
 
         val pathToLoad = getPathToLoad(mMedium)
         val isStaticMedium = PhotoSwipeOptimizer.isDefinitelyStaticByPath(pathToLoad, mMedium.name)
-        if (!mMedium.isGIF() && !mMedium.isSVG() && isStaticMedium) {
-            mIsAnimatedMedia = false
-            loadBitmap()
+        val cachedAnimated = if (isStaticMedium) false else ViewerSwipePolicy.cachedAnimatedHint(pathToLoad)
+        if (!mMedium.isGIF() && !mMedium.isSVG() && cachedAnimated != null) {
+            mIsAnimatedMedia = cachedAnimated
+            if (cachedAnimated) loadGif() else loadBitmap()
             return
         }
 
@@ -559,6 +592,8 @@ class PhotoFragment : ViewPagerFragment() {
 
     private fun loadWithGlide(path: String, addZoomableView: Boolean) {
         val priority = if (mIsFragmentVisible) Priority.IMMEDIATE else Priority.NORMAL
+        mHasFullImageLoaded = false
+        mLastGlidePriority = priority
         val isEncrypted = CryptoManager.isEncryptedFile(path)
         val includeGainmap = ColorModeHelper.isGainmapSupported() && (context?.config?.ultraHdrRendering ?: true)
         val options = RequestOptions()
@@ -584,6 +619,7 @@ class PhotoFragment : ViewPagerFragment() {
                 }
             }
 
+        var lastThumbPlaceholder: Drawable? = null
         Glide.with(requireContext())
             .load(path)
             .apply(options)
@@ -599,9 +635,17 @@ class PhotoFragment : ViewPagerFragment() {
                             .fitCenter()
                             .override(thumbPx, thumbPx)
                             .apply(RequestOptions().set(EncryptedGlideOptions.PREFER_EMBEDDED_THUMBNAIL, true))
+                            .listener(ViewerGridCacheThumbnail.drawableReadyListener { lastThumbPlaceholder = it })
                     )
                 } else {
-                    builder
+                    ViewerGridCacheThumbnail.attachPublicThumbnailIfEligible(
+                        requireContext(),
+                        Glide.with(requireContext()),
+                        builder,
+                        path,
+                        mMedium.getKey(),
+                        mCurrentRotationDegrees,
+                    ) { lastThumbPlaceholder = it }
                 }
             }
             .listener(object : RequestListener<Drawable> {
@@ -620,6 +664,11 @@ class PhotoFragment : ViewPagerFragment() {
                     dataSource: DataSource,
                     isFirstResource: Boolean
                 ): Boolean {
+                    val isMainResource = resource !== lastThumbPlaceholder
+                    if (isMainResource) {
+                        mHasFullImageLoaded = true
+                    }
+                    mHasInitialZoom = false
                     applyProperColorMode(resource)
                     val allowZoomingImages = context?.config?.allowZoomingImages ?: true
                     val keepHdrGesturesZoom = ColorModeHelper.shouldPreferGesturesZoomForHdr(
@@ -629,14 +678,18 @@ class PhotoFragment : ViewPagerFragment() {
                     binding.gesturesView.controller.settings.isZoomEnabled =
                         mMedium.isRaw() ||
                         mCurrentRotationDegrees != 0 ||
-                        allowZoomingImages == false ||
+                        !allowZoomingImages ||
                         keepHdrGesturesZoom
-                    if (mIsFragmentVisible && addZoomableView && !keepHdrGesturesZoom) {
+                    if (isMainResource && addZoomableView && shouldAttachAfterGlide(keepHdrGesturesZoom)) {
                         scheduleZoomableView()
                     }
                     return false
                 }
             }).into(binding.gesturesView)
+    }
+
+    private fun shouldAttachAfterGlide(keepHdrGesturesZoom: Boolean): Boolean {
+        return mIsFragmentVisible && !keepHdrGesturesZoom
     }
 
     private fun handleImageLoadError() {

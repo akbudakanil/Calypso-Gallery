@@ -92,6 +92,8 @@ import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EncryptedGlideOptions
 import org.fossify.gallery.helpers.EncryptedMediaDataSource
+import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.MAX_ZOOM_EQUALITY_TOLERANCE
 import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.ROTATE_BY_ASPECT_RATIO
@@ -586,8 +588,22 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             showPreviewBitmap(cachedFrame)
             mPendingPreviewOnIdle = false
         } else if (shouldLoadDefaultPreview) {
-            val preloadDelayMs = if (mIsFragmentVisible) 0L else (listener?.getOffscreenPreloadDelayMs() ?: 0L)
+            val preloadDelayMs = ViewerSwipePolicy.resolveEffectivePreloadDelayMs(
+                isFragmentVisible = mIsFragmentVisible,
+                shufflePreloadDelayMs = listener?.getOffscreenPreloadDelayMs() ?: 0L,
+                isPagerScrolling = listener?.isPagerScrolling() == true,
+            )
             if (preloadDelayMs > 0L) {
+                val restoredPosMs = VideoPlaybackUtils.resolvePlaybackPositionMs(
+                    mPositionWhenInit,
+                    mPositionAtPause,
+                    mCurrTime,
+                )
+                if (!isEncrypted && restoredPosMs <= 0L) {
+                    ViewerGridCacheThumbnail.loadCachedIntoTarget(
+                        context, Glide.with(this), mMedium.path, mMedium.getKey(), binding.videoPreview,
+                    )
+                }
                 val deferredPreview = Runnable {
                     mPendingDeferredPreviewRunnable = null
                     if (isAdded && !mIsViewDestroyed) {
@@ -808,7 +824,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
         val hasPreviewDrawable = ::binding.isInitialized && binding.videoPreview.drawable != null
         if (VideoPlaybackUtils.shouldEnsureDefaultPreviewOnMenuVisible(
-                isPendingPreview = mPendingPreviewOnIdle,
+                isPendingPreview = mPendingPreviewOnIdle || mPendingDeferredPreviewRunnable != null,
                 hasRenderedFirstFrame = mHasRenderedFirstFrame,
                 isBindingInitialized = ::binding.isInitialized,
                 hasPreviewDrawable = hasPreviewDrawable,
@@ -1069,7 +1085,13 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 } else {
                     val baseOpts = frameTimeMicros?.let { RequestOptions.frameOf(it) } ?: RequestOptions()
                     val opts = baseOpts.set(VideoDecoder.FRAME_OPTION, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    sized.apply(opts)
+                    val mainBuilder = sized.apply(opts)
+                    val cacheThumb = takeIf { frameTimeMicros == null }?.let {
+                        ViewerGridCacheThumbnail.buildCacheOnlyRequest(
+                            requireContext(), Glide.with(this), mMedium.path, mMedium.getKey(),
+                        )
+                    }
+                    cacheThumb?.let { mainBuilder.thumbnail(it) } ?: mainBuilder
                 }
             }
             .listener(object : RequestListener<Drawable> {

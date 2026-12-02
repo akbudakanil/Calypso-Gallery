@@ -1,0 +1,215 @@
+package org.fossify.gallery.helpers.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.widget.ImageView
+import com.bumptech.glide.Priority
+import com.bumptech.glide.RequestBuilder
+import com.bumptech.glide.RequestManager
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.DecodeFormat
+import com.bumptech.glide.load.Key
+import com.bumptech.glide.load.MultiTransformation
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.load.resource.bitmap.FitCenter
+import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.Target
+import org.fossify.gallery.extensions.useThumbnailWebpCache
+import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.ROUNDED_CORNERS_NONE
+import org.fossify.gallery.helpers.ROUNDED_CORNERS_SMALL
+import java.io.File
+
+internal data class GridThumbnailCacheSpec(
+    val width: Int,
+    val height: Int,
+    val cropThumbnails: Boolean,
+    val roundCorners: Int,
+)
+
+internal object ViewerSwipePolicy {
+    const val OFFSCREEN_FLING_PRELOAD_DELAY_MS = 120L
+
+    fun resolveEffectivePreloadDelayMs(
+        isFragmentVisible: Boolean,
+        shufflePreloadDelayMs: Long,
+        isPagerScrolling: Boolean,
+    ): Long {
+        return when {
+            isFragmentVisible -> 0L
+            shufflePreloadDelayMs > 0L -> shufflePreloadDelayMs
+            isPagerScrolling -> OFFSCREEN_FLING_PRELOAD_DELAY_MS
+            else -> 0L
+        }
+    }
+
+    fun cachedAnimatedHint(path: String): Boolean? {
+        if (path.isEmpty() || path.startsWith("content://")) return null
+        val file = File(path.removePrefix("file://"))
+        return IsolatedMetadataCache.get(file, CryptoManager.isEncryptedFile(path))?.isAnimated
+    }
+
+    fun shouldUpgradeVisiblePhotoLoad(
+        hasStartedImageLoad: Boolean,
+        hasMainResourceLoaded: Boolean,
+        lastPriority: Priority?,
+        isAnimatedMedia: Boolean,
+        isSvg: Boolean,
+    ): Boolean {
+        return hasStartedImageLoad &&
+            !hasMainResourceLoaded &&
+            lastPriority != null &&
+            lastPriority != Priority.IMMEDIATE &&
+            !isAnimatedMedia &&
+            !isSvg
+    }
+}
+
+/**
+ * Reuses already-cached public grid WebP/RAM thumbnails in fullscreen viewers via
+ * `onlyRetrieveFromCache(true)` so rapid swiping renders an immediate cover with zero
+ * extra decode cost and zero Vault cache exposure.
+ */
+internal object ViewerGridCacheThumbnail {
+    @Volatile
+    private var latestGridSpec: GridThumbnailCacheSpec? = null
+
+    fun recordSpec(width: Int, height: Int, cropThumbnails: Boolean, roundCorners: Int) {
+        if (width <= 0 || height <= 0) return
+        latestGridSpec = GridThumbnailCacheSpec(
+            width = width,
+            height = height,
+            cropThumbnails = cropThumbnails,
+            roundCorners = roundCorners,
+        )
+    }
+
+    fun currentSpec(): GridThumbnailCacheSpec? = latestGridSpec
+
+    fun clearSpec() {
+        latestGridSpec = null
+    }
+
+    fun recordFromGridView(target: View, cropThumbnails: Boolean, roundCorners: Int) {
+        if (target.width > 0 && target.height > 0) {
+            recordSpec(target.width, target.height, cropThumbnails, roundCorners)
+            return
+        }
+        if (latestGridSpec == null) {
+            target.post {
+                if (target.width > 0 && target.height > 0) {
+                    recordSpec(target.width, target.height, cropThumbnails, roundCorners)
+                }
+            }
+        }
+    }
+
+    fun buildCacheOnlyRequest(
+        context: Context,
+        requestManager: RequestManager,
+        path: String,
+        sourceSignature: Key,
+        onThumbnailReady: ((Drawable) -> Unit)? = null,
+    ): RequestBuilder<Drawable>? {
+        if (path.isEmpty() || CryptoManager.isEncryptedFile(path)) return null
+        val spec = latestGridSpec ?: return null
+        if (spec.width <= 0 || spec.height <= 0) return null
+
+        val options = buildGridMatchingOptions(context, spec, sourceSignature)
+        var builder = requestManager.load(path).apply(options)
+        if (onThumbnailReady != null) {
+            builder = builder.listener(drawableReadyListener(onThumbnailReady))
+        }
+        return builder
+    }
+
+    fun drawableReadyListener(onReady: (Drawable) -> Unit): RequestListener<Drawable> {
+        return object : RequestListener<Drawable> {
+            override fun onLoadFailed(
+                e: GlideException?,
+                model: Any?,
+                target: Target<Drawable>,
+                isFirstResource: Boolean,
+            ): Boolean = false
+
+            override fun onResourceReady(
+                resource: Drawable,
+                model: Any,
+                target: Target<Drawable>,
+                dataSource: DataSource,
+                isFirstResource: Boolean,
+            ): Boolean {
+                onReady(resource)
+                return false
+            }
+        }
+    }
+
+    fun loadCachedIntoTarget(
+        context: Context,
+        requestManager: RequestManager,
+        path: String,
+        sourceSignature: Key,
+        target: ImageView,
+    ): Boolean {
+        if (target.drawable != null) return false
+        val request = buildCacheOnlyRequest(context, requestManager, path, sourceSignature) ?: return false
+        request.into(target)
+        return true
+    }
+
+    @Suppress("LongParameterList")
+    fun attachPublicThumbnailIfEligible(
+        context: Context,
+        requestManager: RequestManager,
+        mainBuilder: RequestBuilder<Drawable>,
+        path: String,
+        sourceSignature: Key,
+        rotationDegrees: Int,
+        onThumbnailReady: ((Drawable) -> Unit)? = null,
+    ): RequestBuilder<Drawable> {
+        if (rotationDegrees != 0) return mainBuilder
+        val thumb = buildCacheOnlyRequest(context, requestManager, path, sourceSignature, onThumbnailReady)
+            ?: return mainBuilder
+        return mainBuilder.thumbnail(thumb)
+    }
+
+    private fun buildGridMatchingOptions(
+        context: Context,
+        spec: GridThumbnailCacheSpec,
+        sourceSignature: Key,
+    ): RequestOptions {
+        val options = RequestOptions()
+            .useThumbnailWebpCache(sourceSignature)
+            .skipMemoryCache(false)
+            .priority(Priority.IMMEDIATE)
+            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .format(DecodeFormat.PREFER_ARGB_8888)
+            .dontAnimate()
+            .decode(Bitmap::class.java)
+            .override(spec.width, spec.height)
+            .onlyRetrieveFromCache(true)
+            .set(IsolatedGlideOptions.SCALE_CENTER_CROP, spec.cropThumbnails)
+
+        if (spec.roundCorners != ROUNDED_CORNERS_NONE) {
+            val cornerSize = if (spec.roundCorners == ROUNDED_CORNERS_SMALL) {
+                org.fossify.commons.R.dimen.rounded_corner_radius_small
+            } else {
+                org.fossify.commons.R.dimen.rounded_corner_radius_big
+            }
+            val cornerRadius = context.resources.getDimension(cornerSize).toInt()
+            options.optionalTransform(MultiTransformation(CenterCrop(), RoundedCorners(cornerRadius)))
+        } else if (spec.cropThumbnails) {
+            options.optionalTransform(CenterCrop())
+        } else {
+            options.optionalTransform(FitCenter())
+        }
+        return options
+    }
+}

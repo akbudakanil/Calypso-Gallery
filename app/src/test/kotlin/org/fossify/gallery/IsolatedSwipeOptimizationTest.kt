@@ -1,9 +1,13 @@
 package org.fossify.gallery
 
 import androidx.exifinterface.media.ExifInterface
+import com.bumptech.glide.Priority
 import org.fossify.gallery.helpers.ColorModeHelper
+import org.fossify.gallery.helpers.ROUNDED_CORNERS_BIG
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
+import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,5 +162,90 @@ class IsolatedSwipeOptimizationTest {
             "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedRegionClient.kt",
         ).readText()
         assertTrue(clientText.contains("res.status == IsolatedDecodeResult.STATUS_OK"))
+    }
+
+    @Test
+    fun flingPreloadDelayAndPriorityUpgradeAndGridCacheContractsHold() {
+        assertEquals(0L, ViewerSwipePolicy.resolveEffectivePreloadDelayMs(true, 220L, true))
+        assertEquals(220L, ViewerSwipePolicy.resolveEffectivePreloadDelayMs(false, 220L, true))
+        assertEquals(
+            ViewerSwipePolicy.OFFSCREEN_FLING_PRELOAD_DELAY_MS,
+            ViewerSwipePolicy.resolveEffectivePreloadDelayMs(false, 0L, true),
+        )
+        assertEquals(0L, ViewerSwipePolicy.resolveEffectivePreloadDelayMs(false, 0L, false))
+
+        assertTrue(
+            ViewerSwipePolicy.shouldUpgradeVisiblePhotoLoad(
+                hasStartedImageLoad = true,
+                hasMainResourceLoaded = false,
+                lastPriority = Priority.NORMAL,
+                isAnimatedMedia = false,
+                isSvg = false,
+            ),
+        )
+        assertFalse(
+            ViewerSwipePolicy.shouldUpgradeVisiblePhotoLoad(
+                hasStartedImageLoad = true,
+                hasMainResourceLoaded = false,
+                lastPriority = Priority.IMMEDIATE,
+                isAnimatedMedia = false,
+                isSvg = false,
+            ),
+        )
+        assertFalse(
+            ViewerSwipePolicy.shouldUpgradeVisiblePhotoLoad(
+                hasStartedImageLoad = true,
+                hasMainResourceLoaded = true,
+                lastPriority = Priority.NORMAL,
+                isAnimatedMedia = false,
+                isSvg = false,
+            ),
+        )
+        assertFalse(
+            ViewerSwipePolicy.shouldUpgradeVisiblePhotoLoad(
+                hasStartedImageLoad = true,
+                hasMainResourceLoaded = false,
+                lastPriority = null,
+                isAnimatedMedia = false,
+                isSvg = false,
+            ),
+        )
+
+        val animSample = File(System.getProperty("java.io.tmpdir"), "calypso-anim-hint-sample.webp")
+        IsolatedMetadataCache.putAnimatedHint(animSample, isVault = false, isAnimated = false)
+        assertEquals(false, ViewerSwipePolicy.cachedAnimatedHint(animSample.absolutePath))
+        assertNull(ViewerSwipePolicy.cachedAnimatedHint("content://media/external/images/media/1"))
+
+        ViewerGridCacheThumbnail.clearSpec()
+        assertNull(ViewerGridCacheThumbnail.currentSpec())
+        ViewerGridCacheThumbnail.recordSpec(0, 300, true, ROUNDED_CORNERS_BIG)
+        assertNull(ViewerGridCacheThumbnail.currentSpec())
+        ViewerGridCacheThumbnail.recordSpec(360, 360, true, ROUNDED_CORNERS_BIG)
+        assertEquals(360, ViewerGridCacheThumbnail.currentSpec()?.width)
+
+        val bridgeText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedServiceBridge.kt",
+        ).readText()
+        assertTrue(bridgeText.contains("immediateDecodeExecutor"))
+        assertTrue(bridgeText.contains("if (priority == PRIORITY_IMMEDIATE) immediateDecodeExecutor"))
+
+        val cacheThumbText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/ViewerGridCacheThumbnail.kt",
+        ).readText()
+        assertTrue(cacheThumbText.contains("onlyRetrieveFromCache(true)"))
+        assertTrue(cacheThumbText.contains("CryptoManager.isEncryptedFile(path)"))
+
+        val photoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt",
+        ).readText()
+        assertTrue(photoFragmentText.contains("ViewerGridCacheThumbnail"))
+        assertTrue(photoFragmentText.contains("resolveEffectivePreloadDelayMs"))
+        assertTrue(photoFragmentText.contains("shouldUpgradeVisiblePhotoLoad"))
+
+        val videoFragmentText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt",
+        ).readText()
+        assertTrue(videoFragmentText.contains("ViewerGridCacheThumbnail"))
+        assertTrue(videoFragmentText.contains("resolveEffectivePreloadDelayMs"))
     }
 }
