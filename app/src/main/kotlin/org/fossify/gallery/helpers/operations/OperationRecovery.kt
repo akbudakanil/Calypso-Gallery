@@ -1,24 +1,19 @@
 package org.fossify.gallery.helpers.operations
 
 import android.content.Context
-import android.net.Uri
 import androidx.appcompat.app.AlertDialog
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import java.io.File
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.internalStoragePath
-import org.fossify.commons.extensions.getFilenameFromPath
-import org.fossify.commons.extensions.getParentPath
-import org.fossify.commons.extensions.recycleBinPath
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
-import org.fossify.commons.views.MyTextView
-import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
-import org.fossify.commons.helpers.CONFLICT_OVERWRITE
-import org.fossify.commons.helpers.CONFLICT_SKIP
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.App
 import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.CryptoProgressDialog
@@ -26,43 +21,15 @@ import org.fossify.gallery.dialogs.deleteSkippedCryptoSourcesBlocking
 import org.fossify.gallery.dialogs.getSkippedEncryptFilesMode
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
 import org.fossify.gallery.extensions.TransferPairSpec
-import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
-import org.fossify.gallery.extensions.config
-import org.fossify.gallery.extensions.directoryDB
 import org.fossify.gallery.extensions.ensureVaultUnlocked
-import org.fossify.gallery.extensions.markReferencesOnDecrypt
-import org.fossify.gallery.extensions.markReferencesOnEncrypt
-import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.resolveCryptoTransferConflicts
-import org.fossify.gallery.extensions.updateDBMediaPath
-import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_DELETE
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_KEEP
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.DeleteOperationEngine
-import org.fossify.gallery.helpers.MediaIdentity
-import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.OperationNotificationCategory
-import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.VaultSessionManager
-import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
-import org.fossify.gallery.helpers.clearAppImageCaches
-import org.fossify.gallery.helpers.copyOrMoveEncryptedFileToDirectory
-import org.fossify.gallery.helpers.decryptFileToDirectory
-import org.fossify.gallery.helpers.encryptFileToDirectory
 import org.fossify.gallery.helpers.ensureNotificationPermissionThenRun
-import org.fossify.gallery.helpers.findVaultRoot
-import org.fossify.gallery.helpers.isEncryptedFolder
-import org.fossify.gallery.helpers.purgeMediaTracesPreservingReferences
-import org.fossify.gallery.helpers.reconcileVaultRecycleBin
-import org.fossify.gallery.helpers.resolvePlainMediaType
-import org.fossify.gallery.helpers.secureWipeAndDeleteFile
-import org.fossify.gallery.helpers.verifyFileIntegrity
-import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.PendingOperation
-import java.io.File
-import java.io.RandomAccessFile
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * ADR 0003 §7/§9 — process-death recovery.
@@ -73,12 +40,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object OperationRecovery {
 
-
     private val promptedOperationIds = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private val promptCheckInFlight = AtomicBoolean(false)
     private val pendingPromptRecheck = AtomicBoolean(false)
     private val idleRetryRegistered = AtomicBoolean(false)
+    private val pendingResumeObservers = WeakHashMap<Lifecycle, LifecycleEventObserver>()
 
     @Volatile
     private var pendingActivityRef: WeakReference<BaseSimpleActivity>? = null
@@ -87,21 +54,18 @@ object OperationRecovery {
     private var activeResumeDialogRef: WeakReference<AlertDialog>? = null
 
     private val registryIdleListener: () -> Unit = {
-        val target = pendingActivityRef?.get()
-        if (target != null && !target.isFinishing && !target.isDestroyed) {
-            target.runOnUiThread {
-                val resumed = pendingActivityRef?.get()
-                if (resumed != null && !isPromptUiBlocked(resumed) && !ForegroundOperationRegistry.isActive) {
-                    maybePromptResume(resumed)
-                }
+        val target = pendingActivityRef?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+        target?.runOnUiThread {
+            val resumed = pendingActivityRef?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+            if (resumed != null && !ForegroundOperationRegistry.isActive) {
+                maybePromptResume(resumed)
             }
         }
     }
 
-    internal enum class PromptMode {
-        NONE,
-        STANDARD
-    }
+    internal enum class PromptMode { NONE, STANDARD }
+
+    internal enum class PromptEntryAction { PROCEED, DEFER_UNTIL_RESUMED, SKIP }
 
     internal data class PromptSelection(
         val operationIds: Set<String>,
@@ -134,6 +98,9 @@ object OperationRecovery {
         pendingPromptRecheck.set(false)
         pendingActivityRef = null
         activeResumeDialogRef = null
+        synchronized(pendingResumeObservers) {
+            pendingResumeObservers.clear()
+        }
     }
 
     internal fun shouldDeferPromptForUiState(
@@ -144,14 +111,84 @@ object OperationRecovery {
         isVaultReauthPending: Boolean,
     ): Boolean = isFinishing || isDestroyed || !isActivityResumed || isAppLockGateOpen || isVaultReauthPending
 
-    private fun isPromptUiBlocked(activity: BaseSimpleActivity): Boolean =
-        shouldDeferPromptForUiState(
+    internal fun resolvePromptEntryAction(
+        isFinishing: Boolean,
+        isDestroyed: Boolean,
+        lifecycleState: Lifecycle.State,
+        isAppLockGateOpen: Boolean,
+        isVaultReauthPending: Boolean,
+    ): PromptEntryAction = when {
+        isFinishing || isDestroyed || lifecycleState == Lifecycle.State.DESTROYED -> PromptEntryAction.SKIP
+        isAppLockGateOpen || isVaultReauthPending -> PromptEntryAction.SKIP
+        !lifecycleState.isAtLeast(Lifecycle.State.RESUMED) -> PromptEntryAction.DEFER_UNTIL_RESUMED
+        else -> PromptEntryAction.PROCEED
+    }
+
+    private fun resolvePromptEntryAction(activity: BaseSimpleActivity): PromptEntryAction =
+        resolvePromptEntryAction(
             isFinishing = activity.isFinishing,
             isDestroyed = activity.isDestroyed,
-            isActivityResumed = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+            lifecycleState = activity.lifecycle.currentState,
             isAppLockGateOpen = App.shouldSuppressAppUnlockLaunch(),
             isVaultReauthPending = VaultSessionManager.isReauthPending(),
         )
+
+    private fun detachOnResumeObserver(lifecycle: Lifecycle, observer: LifecycleEventObserver) {
+        synchronized(pendingResumeObservers) {
+            if (pendingResumeObservers[lifecycle] === observer) pendingResumeObservers.remove(lifecycle)
+        }
+        lifecycle.removeObserver(observer)
+    }
+
+    internal fun registerOneShotOnResumeObserver(lifecycle: Lifecycle, onResume: () -> Unit): Boolean {
+        val state = lifecycle.currentState
+        if (state == Lifecycle.State.DESTROYED) return false
+        if (state.isAtLeast(Lifecycle.State.RESUMED)) {
+            onResume()
+            return false
+        }
+        val observer = synchronized(pendingResumeObservers) {
+            if (pendingResumeObservers.containsKey(lifecycle)) {
+                null
+            } else {
+                lateinit var created: LifecycleEventObserver
+                created = LifecycleEventObserver { source, event ->
+                    if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_DESTROY) {
+                        detachOnResumeObserver(source.lifecycle, created)
+                        if (event == Lifecycle.Event.ON_RESUME) onResume()
+                    }
+                }
+                pendingResumeObservers[lifecycle] = created
+                created
+            }
+        }
+        observer?.let { lifecycle.addObserver(it) }
+        return observer != null
+    }
+
+    private fun scheduleOnResumeRetry(activity: BaseSimpleActivity) {
+        val targetRef = WeakReference(activity)
+        activity.runOnUiThread {
+            val target = targetRef.get()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return@runOnUiThread
+            registerOneShotOnResumeObserver(target.lifecycle) {
+                targetRef.get()?.takeUnless { it.isFinishing || it.isDestroyed }?.let(::maybePromptResume)
+            }
+        }
+    }
+
+    private fun canStartPromptCheck(activity: BaseSimpleActivity): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
+        pendingActivityRef = WeakReference(activity)
+        val entryAction = resolvePromptEntryAction(activity)
+        return when {
+            ForegroundOperationRegistry.isActive -> { scheduleIdleRetry(activity); false }
+            entryAction == PromptEntryAction.DEFER_UNTIL_RESUMED -> { scheduleOnResumeRetry(activity); false }
+            entryAction == PromptEntryAction.SKIP -> false
+            activeResumeDialogRef?.get()?.isShowing == true -> false
+            !promptCheckInFlight.compareAndSet(false, true) -> { pendingPromptRecheck.set(true); false }
+            else -> true
+        }
+    }
 
 
     /** Number of interrupted operations still needing a user decision. */
@@ -391,17 +428,7 @@ object OperationRecovery {
      *    requests the vault password via [ensureVaultUnlocked] and freshly re-asks every conflict.
      */
     fun maybePromptResume(activity: BaseSimpleActivity) {
-        pendingActivityRef = WeakReference(activity)
-        if (ForegroundOperationRegistry.isActive) {
-            scheduleIdleRetry(activity)
-            return
-        }
-        if (isPromptUiBlocked(activity)) return
-        if (activeResumeDialogRef?.get()?.isShowing == true) return
-        if (!promptCheckInFlight.compareAndSet(false, true)) {
-            pendingPromptRecheck.set(true)
-            return
-        }
+        if (!canStartPromptCheck(activity)) return
 
         val appContext = activity.applicationContext
         ensureBackgroundThread {
@@ -437,8 +464,12 @@ object OperationRecovery {
                 val abortedMessage = appContext.getString(R.string.resume_operation_aborted_message, opLabel)
 
                 activity.runOnUiThread {
-                    if (isPromptUiBlocked(activity)) {
+                    val uiAction = resolvePromptEntryAction(activity)
+                    if (uiAction != PromptEntryAction.PROCEED) {
                         pendingActivityRef = WeakReference(activity)
+                        if (uiAction == PromptEntryAction.DEFER_UNTIL_RESUMED) {
+                            scheduleOnResumeRetry(activity)
+                        }
                         return@runOnUiThread
                     }
                     if (ForegroundOperationRegistry.isActive) {
@@ -652,7 +683,7 @@ object OperationRecovery {
                 if (pendingPromptRecheck.compareAndSet(true, false)) {
                     val target = pendingActivityRef?.get() ?: activity
                     target.runOnUiThread {
-                        if (!isPromptUiBlocked(target)) {
+                        if (!target.isFinishing && !target.isDestroyed) {
                             maybePromptResume(target)
                         }
                     }
