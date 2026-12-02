@@ -22,12 +22,13 @@ import org.fossify.gallery.dialogs.resolveAlbumCryptoOptions
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CopyMovePolicy
+import org.fossify.gallery.helpers.CryptoByteProgressScope
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.DELETE_UI_PROGRESS_INTERVAL_MS
-import org.fossify.gallery.helpers.FolderCryptoProgressTracker
 import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.PickDirectoryMode
 import org.fossify.gallery.helpers.ReferenceBackupManager
+import org.fossify.gallery.helpers.bindDualTracker
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.decryptFileToDirectory
@@ -86,7 +87,8 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                     activity = this,
                     max = fileDirItems.size,
                     titleId = R.string.decrypting_files,
-                    enableNotification = false
+                    enableNotification = false,
+                    cleanupTitleId = R.string.deleting_encrypted_source_files
                 )
                 val runWithResolutions = {
                     conflictResolutions: LinkedHashMap<String, Int>,
@@ -99,7 +101,8 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                         activity = this,
                         max = fileDirItems.size,
                         titleId = R.string.decrypting_files,
-                        enableNotification = false
+                        enableNotification = false,
+                        cleanupTitleId = R.string.deleting_encrypted_source_files
                     )
                     ensureNotificationPermissionThenRun { notificationsAllowed ->
                         progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -124,7 +127,14 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                             var skippedCount = 0
                             var allSuccess = true
                             var anyFavoriteUpdated = false
-                            var lastUiProgressMs = 0L
+                            val totalBytes = fileDirItems.sumOf { File(it.path).length().coerceAtLeast(0L) }
+                            val progressTracker = CryptoDualProgressTracker(
+                                totalItems = fileDirItems.size,
+                                totalBytes = totalBytes,
+                                isEncrypt = false
+                            )
+                            progressDialog.publishDualProgress(progressTracker, force = true)
+                            val byteCallbacks = progressDialog.bindDualTracker(progressTracker)
 
                             val encDecryptItems = fileDirItems.filter { CryptoManager.isEncryptedFile(it.name) }
                             val batchOp = if (encDecryptItems.isNotEmpty()) {
@@ -159,12 +169,14 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                             }
                             val encIndexByPath = encDecryptItems.mapIndexed { idx, item -> item.path to idx }.toMap()
 
+                            CryptoByteProgressScope.withCallbacks(byteCallbacks) {
                             for (item in fileDirItems) {
                                 if (ForegroundOperationRegistry.isCancelled) {
                                     allSuccess = false
                                     break
                                 }
                                 val srcFile = File(item.path)
+                                val srcBytes = srcFile.length().coerceAtLeast(0L)
                                 val itemOp = encIndexByPath[item.path]?.let { idx ->
                                     OperationContext(batchOp.operationId, idx, OperationJournal.KIND_DECRYPT, batchOp.batch)
                                 } ?: OperationContext.NONE
@@ -186,6 +198,11 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                     OperationJournal.markSkipped(itemOp)
                                     skippedCount++
                                     skippedSourceFiles.add(srcFile)
+                                    progressDialog.publishDualProgress(
+                                        progressTracker,
+                                        progressTracker.completeSkippedItem(srcBytes),
+                                        force = true
+                                    )
                                 } else {
                                     val identicalTarget = findIdenticalTransferTarget(
                                         sourceFile = srcFile,
@@ -202,6 +219,11 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                         skippedCount++
                                         skippedSourceFiles.add(srcFile)
                                         identicalTargetMap[srcFile.absolutePath] = identicalTarget
+                                        progressDialog.publishDualProgress(
+                                            progressTracker,
+                                            progressTracker.completeSkippedItem(srcBytes),
+                                            force = true
+                                        )
                                     } else {
                                         val decFile = if (isEnc) {
                                             CryptoManager.decryptFileToDirectory(
@@ -233,6 +255,11 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                                 execPlainIndex.recordFile(target)
                                                 updateDBMediaPath(srcFile.absolutePath, target.absolutePath)
                                                 rescanPaths(arrayListOf(target.absolutePath))
+                                                progressDialog.publishDualProgress(
+                                                    progressTracker,
+                                                    progressTracker.completeSkippedItem(srcBytes),
+                                                    force = true
+                                                )
                                                 target
                                             } else {
                                                 null
@@ -259,15 +286,7 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                         }
                                     }
                                 }
-
-                                val doneCount = processedCount + skippedCount
-                                val now = System.currentTimeMillis()
-                                if (doneCount >= fileDirItems.size || now - lastUiProgressMs >= 80L) {
-                                    lastUiProgressMs = now
-                                    runOnUiThread {
-                                        progressDialog.updateProgress(doneCount, fileDirItems.size)
-                                    }
-                                }
+                            }
                             }
 
                             batchOp.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
@@ -534,7 +553,8 @@ private fun BaseSimpleActivity.executeFolderDecryption(
             activity = this,
             max = 0,
             titleId = R.string.decrypting_folder,
-            enableNotification = false
+            enableNotification = false,
+            cleanupTitleId = R.string.deleting_encrypted_source_files
         )
         resolveCryptoTransferConflicts(
             progressDialog = initialProgressDialog,
@@ -564,7 +584,8 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                 activity = this,
                 max = 0,
                 titleId = R.string.decrypting_folder,
-                enableNotification = false
+                enableNotification = false,
+                cleanupTitleId = R.string.deleting_encrypted_source_files
             )
             ensureNotificationPermissionThenRun { notificationsAllowed ->
                 progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -578,14 +599,18 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                         return@ensureBackgroundThread
                     }
                     try {
-                    val totalFilesCount = folderPaths.sumOf { folderPath ->
-                        File(folderPath).listFiles()?.count { it.isFile && CryptoManager.isEncryptedFile(it.name) } ?: 0
+                    val encFiles = folderPaths.flatMap { folderPath ->
+                        File(folderPath).listFiles()
+                            ?.filter { it.isFile && CryptoManager.isEncryptedFile(it.name) }
+                            .orEmpty()
                     }
-                    runOnUiThread {
-                        progressDialog.updateProgress(0, totalFilesCount)
-                    }
-                    val progressTracker = FolderCryptoProgressTracker(totalFilesCount)
-                    val cleanupMsg = getString(R.string.cleaning_up_source_files)
+                    val totalFilesCount = encFiles.size
+                    val progressTracker = CryptoDualProgressTracker(
+                        totalItems = totalFilesCount,
+                        totalBytes = encFiles.sumOf { it.length() },
+                        isEncrypt = false
+                    )
+                    progressDialog.publishDualProgress(progressTracker, force = true)
                     var allSuccess = true
                     var lastDestination = ""
                     val deferredSkippedFiles = java.util.Collections.synchronizedList(ArrayList<File>())
@@ -596,7 +621,6 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                             allSuccess = false
                             break
                         }
-                        progressTracker.beginFolder()
                         val folderOptions = albumOptions.copy(
                             deleteIdenticalSource = false,
                             conflictResolutions = scan.resolutions,
@@ -604,13 +628,9 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                             precheckedNonIdenticalPaths = scan.nonIdenticalPaths,
                             deferredSkippedSourceCollector = if (isMerge) deferredSkippedFiles else null,
                             deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null,
-                            onPhaseProgress = { p ->
-                                progressDialog.publishFolderPhaseProgress(
-                                    tracker = progressTracker,
-                                    rawProgress = p,
-                                    cleanupMessage = cleanupMsg,
-                                    minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
-                                )
+                            progressTracker = progressTracker,
+                            onDualProgress = { snap ->
+                                progressDialog.publishDualProgress(progressTracker, snap)
                             }
                         )
                         val result = try {

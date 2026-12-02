@@ -64,19 +64,20 @@ when `useStreamCopy == true`; it compared `Σ source.size` with `>= availableSpa
 check entirely when the API returned `-1`. Encrypt, decrypt, album operations and plain → vault
 copies had no space check at all. `SpaceEstimator` now covers a **subset**: `CopyMoveHelper.prepareAndRunCopyMove` (stream copy only), `encryptFolderRegistered`, `decryptFolderRegistered`, plus per-item polling in `TransientOperationWaiter`. There is still **no batch space check** in `tryCopyMoveFilesTo`, single/multi-file encrypt/decrypt, `encryptStreamToDirectory`, `exportEncryptedVault` or `syncVaultFromExternalDirectory`, and an insufficient verifiable space still produces only a `no_space` toast (not a required/available dialog).
 
-- **Estimator (bounded scope).** The component is `SpaceEstimator` with result type `SpaceEstimate` (there is no `OperationSpaceEstimate`). It takes source sizes / names only — not operation kind, conflict mode or `resolvedDestName` — and returns `requiredBytes == peakBytes == total` with `SpaceConfidence.EXACT`. `forDecrypt` and `forEncryptedCopy` exist but have zero production callers.
+- **Estimator (bounded scope).** The component is `SpaceEstimator` with result type `SpaceEstimate` (there is no `OperationSpaceEstimate`). It takes source sizes / names only — not operation kind, conflict mode or `resolvedDestName`. `forPlain` / `forEncrypted` return `peakBytes == total` (simultaneous copy), while `forSequentialPlain` / `forSequentialEncrypted` return `requiredBytes == total` and `peakBytes == max single item` (item-by-item move/encrypt/decrypt). `forDecrypt` and `forEncryptedCopy` exist as plain aliases.
 - **Size formulas.**
   - Plain copy: `Σ source.length()` (`getProperSize` fallback when size is 0).
   - Encrypt: `143 + UTF8(resolvedName) + thumbnailBytes + expectedCiphertextSize(originalSize, segmentSize)`
     — 143 = `FIXED_PREFIX_LENGTH` (43) + fixed header fields (84) + GCM tag (16). A **pure**
     `VaultContainerWriter.estimateEncryptedSize(...)` mirrors `prepare()` so the formula has one
     source of truth. The thumbnail header field can be up to 5 MiB.
-  - Decrypt: intended as `Σ meta.originalSize`, but `decryptFolderRegistered` currently uses `SpaceEstimator.forPlain(...)` with the sum of `.bin` file lengths, not the header's `originalSize`.
+  - Decrypt: intended as `Σ meta.originalSize`, while `decryptFolderRegistered` uses `SpaceEstimator.forSequentialPlain(...)` with `.bin` file lengths (upper bound).
   - Encrypted `.bin` copy/move: `Σ sourceBin.length()` (exact).
-  - **Album operations are the dominating case:** both `encryptFolder` and `decryptFolder` write
-    *all* outputs before wiping *any* source, so `peakBytes = Σ(all outputs)` while all sources are
-    still present — not one item at a time. Generic batched operations commit item by item and need
-    only one output at a time.
+  - **Sequential item-by-item album moves:** `encryptFolder` and `decryptFolder` verify each committed
+    output and immediately wipe/delete its source before moving to the next item (identical to
+    multi-file batches), so `peakBytes = max(single output)` rather than `Σ(all outputs)` — avoiding
+    the 2x storage requirement on large albums while preserving zero data loss (`SOURCE_DELETED` only
+    after `VERIFIED`, with `OperationJournal` resume on process death).
   - A small fixed margin covers journal rows, `.nomedia`, `.meta`, manifests and DB writes.
 - **When to check.** Compute `peakBytes` at batch start, then re-check before each item enters
   `IN_FLIGHT` (external volume may be removed, other apps may consume space, orphans from dead
@@ -157,7 +158,7 @@ Details and code pointers are in §11 and in `docs/transfer-data-integrity.md` �
 4. **[DONE]** Journal hooks in encrypt/decrypt paths (file, album, and `tryCopyMoveFilesTo` / `MediaAdapter`
    batches), including per-item `kind`, `conflictResolution`, `resolvedDestName` suffix pinning,
    album `mergeTargetRoot` / `foldedSourceRoots` tracking, actual committed `destPath` on `markVerified`,
-   and rollback cleanup.
+   and item-by-item cleanup (no destructive album rollback; verified items stay safe and failed items keep their source intact).
 5. **[PARTIAL]** Staging + same-directory atomic commit (`ATOMIC_MOVE`, SAF `DocumentFile.renameTo`) in
    the four core paths. `syncVaultFromExternalDirectory` uses `.sync_tmp_*.bin` (no `OperationJournal`,
    no `fd.sync()`, with a `renameTo` fallback on the same store); `exportEncryptedVault`,

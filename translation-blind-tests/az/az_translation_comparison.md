@@ -1345,3 +1345,12 @@ Added 1 new fork-only PIN dots max-length notice string in `values-az/strings.xm
 | Key (`name`) | English (`values/strings.xml`) | Azerbaijani (`values-az/strings.xml`) | Notes |
 |---|---|---|---|
 | `pin_dots_max_length_notice` | This view is only available for PINs up to 12 digits. | Bu görünüş yalnız ən çoxu 12 rəqəmli PIN-lər üçün əlçatandır. | Notice dialog body shown when a user with a >12-digit PIN tries to enable `show_pin_dots` |
+
+## Dual-bar crypto progress cleanup labels (this revision)
+
+Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-az/strings.xml` (Azerbaijani). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `wiping_source_files` | Securely wiping source files… | Mənbə fayllar təhlükəsiz silinir… | Progress label shown while securely wiping plaintext source files after encryption |
+| `deleting_encrypted_source_files` | Deleting encrypted source files… | Şifrəli mənbə fayllar silinir… | Progress label shown while deleting encrypted source files from the vault after decryption |

@@ -97,6 +97,14 @@ class ResumableOperationsTest {
         val items = (1..10).map { EncryptedSizeInput(it * 1_000L, "f$it.jpg") }
         val estimate = SpaceEstimator.forEncrypted(items)
         assertEquals(items.sumOf { VaultContainerWriter.estimateEncryptedSize(it) }, estimate.peakBytes)
+
+        val sequential = SpaceEstimator.forSequentialEncrypted(items)
+        assertEquals(items.sumOf { VaultContainerWriter.estimateEncryptedSize(it) }, sequential.requiredBytes)
+        assertEquals(items.maxOf { VaultContainerWriter.estimateEncryptedSize(it) }, sequential.peakBytes)
+
+        val sequentialPlain = SpaceEstimator.forSequentialPlain(listOf(1_000L, 5_000L, 2_000L))
+        assertEquals(8_000L, sequentialPlain.requiredBytes)
+        assertEquals(5_000L, sequentialPlain.peakBytes)
     }
 
     @Test

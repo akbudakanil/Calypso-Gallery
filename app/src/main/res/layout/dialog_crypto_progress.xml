@@ -28,4 +28,36 @@
         android:layout_marginTop="@dimen/small_margin"
         android:textAlignment="viewEnd"
         android:textSize="@dimen/smaller_text_size" />
+
+    <LinearLayout
+        android:id="@+id/crypto_cleanup_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/activity_margin"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <org.fossify.commons.views.MyTextView
+            android:id="@+id/crypto_cleanup_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/wiping_source_files"
+            android:textSize="@dimen/normal_text_size" />
+
+        <ProgressBar
+            android:id="@+id/crypto_cleanup_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/activity_margin"
+            android:max="1000" />
+
+        <org.fossify.commons.views.MyTextView
+            android:id="@+id/crypto_cleanup_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_margin"
+            android:textAlignment="viewEnd"
+            android:textSize="@dimen/smaller_text_size" />
+    </LinearLayout>
 </LinearLayout>

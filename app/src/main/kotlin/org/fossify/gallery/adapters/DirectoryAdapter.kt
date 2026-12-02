@@ -129,9 +129,9 @@ import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CalypsoActionModeController
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CopyMovePolicy
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DELETE_UI_PROGRESS_INTERVAL_MS
-import org.fossify.gallery.helpers.FolderCryptoProgressTracker
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -738,7 +738,8 @@ class DirectoryAdapter(
                 activity = activity,
                 max = 0,
                 titleId = R.string.encrypting_folder,
-                enableNotification = false
+                enableNotification = false,
+                cleanupTitleId = R.string.wiping_source_files
             )
             activity.resolveCryptoTransferConflicts(
                 progressDialog = initialProgressDialog,
@@ -764,7 +765,8 @@ class DirectoryAdapter(
                     activity = activity,
                     max = 0,
                     titleId = R.string.encrypting_folder,
-                    enableNotification = false
+                    enableNotification = false,
+                    cleanupTitleId = R.string.wiping_source_files
                 )
                 activity.ensureNotificationPermissionThenRun { notificationsAllowed ->
                     progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -780,14 +782,13 @@ class DirectoryAdapter(
                             return@ensureBackgroundThread
                         }
                         try {
-                        val totalFilesCount = paths.sumOf { path ->
-                            File(path).listFiles()?.count { CryptoManager.isEncryptableMediaFile(it) } ?: 0
+                        val encryptableFiles = paths.flatMap { path ->
+                            File(path).listFiles()?.filter { CryptoManager.isEncryptableMediaFile(it) }.orEmpty()
                         }
-                        activity.runOnUiThread {
-                            progressDialog.updateProgress(0, totalFilesCount)
-                        }
-                        val progressTracker = FolderCryptoProgressTracker(totalFilesCount)
-                        val cleanupMsg = activity.getString(R.string.cleaning_up_source_files)
+                        val totalFilesCount = encryptableFiles.size
+                        val totalBytes = encryptableFiles.sumOf { it.length() }
+                        val progressTracker = CryptoDualProgressTracker(totalFilesCount, totalBytes, isEncrypt = true)
+                        progressDialog.publishDualProgress(progressTracker, force = true)
                         var allSuccess = true
                         val deferredSkippedFiles = java.util.Collections.synchronizedList(ArrayList<File>())
                         val deferredIdenticalTargets = java.util.Collections.synchronizedMap(LinkedHashMap<String, File>())
@@ -797,7 +798,6 @@ class DirectoryAdapter(
                                 allSuccess = false
                                 break
                             }
-                            progressTracker.beginFolder()
                             val folderOptions = albumOptions.copy(
                                 deleteIdenticalSource = false,
                                 conflictResolutions = scan.resolutions,
@@ -805,13 +805,9 @@ class DirectoryAdapter(
                                 precheckedNonIdenticalPaths = scan.nonIdenticalPaths,
                                 deferredSkippedSourceCollector = if (isMerge) deferredSkippedFiles else null,
                                 deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null,
-                                onPhaseProgress = { p ->
-                                    progressDialog.publishFolderPhaseProgress(
-                                        tracker = progressTracker,
-                                        rawProgress = p,
-                                        cleanupMessage = cleanupMsg,
-                                        minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
-                                    )
+                                progressTracker = progressTracker,
+                                onDualProgress = { snap ->
+                                    progressDialog.publishDualProgress(progressTracker, snap)
                                 }
                             )
                             val result = try {
@@ -949,7 +945,8 @@ class DirectoryAdapter(
             activity = activity,
             max = 0,
             titleId = R.string.encrypting_folder,
-            enableNotification = false
+            enableNotification = false,
+            cleanupTitleId = R.string.wiping_source_files
         )
 
         activity.ensureNotificationPermissionThenRun { notificationsAllowed ->
@@ -957,20 +954,17 @@ class DirectoryAdapter(
 
             ensureBackgroundThread {
                 val folder = File(path)
-                val totalFiles = folder.listFiles()?.count { CryptoManager.isEncryptableMediaFile(it) } ?: 0
-                activity.runOnUiThread {
-                    progressDialog.updateProgress(0, totalFiles)
-                }
-                val progressTracker = FolderCryptoProgressTracker(totalFiles)
-                val cleanupMsg = activity.getString(R.string.cleaning_up_source_files)
+                val encryptableFiles = folder.listFiles()?.filter { CryptoManager.isEncryptableMediaFile(it) }.orEmpty()
+                val progressTracker = CryptoDualProgressTracker(
+                    totalItems = encryptableFiles.size,
+                    totalBytes = encryptableFiles.sumOf { it.length() },
+                    isEncrypt = true
+                )
+                progressDialog.publishDualProgress(progressTracker, force = true)
                 val folderOptions = CryptoManager.AlbumCryptoOptions(
-                    onPhaseProgress = { p ->
-                        progressDialog.publishFolderPhaseProgress(
-                            tracker = progressTracker,
-                            rawProgress = p,
-                            cleanupMessage = cleanupMsg,
-                            minIntervalMs = DELETE_UI_PROGRESS_INTERVAL_MS
-                        )
+                    progressTracker = progressTracker,
+                    onDualProgress = { snap ->
+                        progressDialog.publishDualProgress(progressTracker, snap)
                     }
                 )
                 val result = CryptoManager.encryptFolder(activity, path, options = folderOptions)

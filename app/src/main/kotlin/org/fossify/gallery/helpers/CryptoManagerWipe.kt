@@ -355,6 +355,7 @@ internal fun CryptoManager.secureWipeFileInternal(file: File): Boolean {
             RandomAccessFile(file, "rw").use { raf ->
                 val ch = raf.channel
                 var rem = length
+                var wipedBytes = 0L
                 ch.position(0L)
                 while (rem > 0L) {
                     val toWrite = minOf(rem, bufSize.toLong()).toInt()
@@ -364,6 +365,8 @@ internal fun CryptoManager.secureWipeFileInternal(file: File): Boolean {
                         ch.write(byteBuf)
                     }
                     rem -= toWrite
+                    wipedBytes += toWrite
+                    CryptoByteProgressScope.reportCleanupBytes(wipedBytes, length)
                 }
                 ch.force(true)
                 ch.truncate(0L)

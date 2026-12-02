@@ -16,10 +16,13 @@ import org.fossify.gallery.dialogs.EncryptConfirmationDialog
 import org.fossify.gallery.dialogs.PickVaultAlbumDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
+import org.fossify.gallery.helpers.CryptoByteProgressScope
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.bindDualTracker
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.decryptFileToDirectory
 import org.fossify.gallery.helpers.encryptFileToDirectory
@@ -34,6 +37,7 @@ import org.fossify.gallery.helpers.operations.OperationContext
 import org.fossify.gallery.helpers.operations.OperationFaults
 import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.helpers.showSkippedIdenticalToast
+import org.fossify.gallery.models.Medium
 import java.io.File
 
 fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, callback: ((newPath: String) -> Unit)? = null) {
@@ -98,7 +102,8 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
                 activity = this,
                 max = 1,
                 titleId = R.string.decrypting_files,
-                enableNotification = false
+                enableNotification = false,
+                cleanupTitleId = R.string.deleting_encrypted_source_files
             )
             val runSingleDecryptWithResolution = {
                 conflictResolution: Int,
@@ -111,7 +116,8 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
                     activity = this,
                     max = 1,
                     titleId = R.string.decrypting_files,
-                    enableNotification = false
+                    enableNotification = false,
+                    cleanupTitleId = R.string.deleting_encrypted_source_files
                 )
                 ensureNotificationPermissionThenRun { notificationsAllowed ->
                     progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -169,21 +175,36 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
                                 )
                                 OperationContext(batchOp.operationId, 0, OperationJournal.KIND_DECRYPT, batchOp.batch)
                             }
+                            val progressTracker = CryptoDualProgressTracker(
+                                totalItems = 1,
+                                totalBytes = srcFile.length(),
+                                isEncrypt = false
+                            )
+                            progressDialog.publishDualProgress(progressTracker, force = true)
                             val decryptedFile = if (isSkipped) {
+                                progressDialog.publishDualProgress(
+                                    progressTracker,
+                                    progressTracker.completeSkippedItem(srcFile.length()),
+                                    force = true
+                                )
                                 null
                             } else {
                                 try {
-                                    CryptoManager.decryptFileToDirectory(
-                                        context = this,
-                                        encryptedFile = srcFile,
-                                        targetDir = targetDir,
-                                        deleteEncryptedSource = true,
-                                        conflictResolution = conflictResolution,
-                                        targetIndex = precheckedIndex,
-                                        skipDuplicateCheck = true,
-                                        deleteSourceOnIdentical = false,
-                                        operation = itemOp
-                                    )
+                                    CryptoByteProgressScope.withCallbacks(
+                                        progressDialog.bindDualTracker(progressTracker)
+                                    ) {
+                                        CryptoManager.decryptFileToDirectory(
+                                            context = this,
+                                            encryptedFile = srcFile,
+                                            targetDir = targetDir,
+                                            deleteEncryptedSource = true,
+                                            conflictResolution = conflictResolution,
+                                            targetIndex = precheckedIndex,
+                                            skipDuplicateCheck = true,
+                                            deleteSourceOnIdentical = false,
+                                            operation = itemOp
+                                        )
+                                    }
                                 } catch (e: Exception) {
                                     if (OperationFaults.isSimulatedAbort(e)) throw e
                                     null
@@ -195,7 +216,6 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
                             CryptoManager.clearAppImageCaches(this)
                             MediaIndexCoordinator.markFoldersDirty(listOfNotNull(srcFile.parent, targetDir.absolutePath))
                             runOnUiThread {
-                                progressDialog.updateProgress(if (isSkipped || decryptedFile != null) 1 else 0, 1)
                                 progressDialog.dismiss()
                                 showSkippedIdenticalToast(if (identicalTarget != null) 1 else 0)
                                 if (isSkipped) {
@@ -312,7 +332,8 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
             activity = this,
             max = 1,
             titleId = R.string.encrypting_files,
-            enableNotification = false
+            enableNotification = false,
+            cleanupTitleId = R.string.wiping_source_files
         )
         val runSingleEncryptWithResolution = {
             conflictResolution: Int,
@@ -325,7 +346,8 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
                 activity = this,
                 max = 1,
                 titleId = R.string.encrypting_files,
-                enableNotification = false
+                enableNotification = false,
+                cleanupTitleId = R.string.wiping_source_files
             )
             ensureNotificationPermissionThenRun { notificationsAllowed ->
                 progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -384,22 +406,35 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
                             )
                             OperationContext(batchOp.operationId, 0, OperationJournal.KIND_ENCRYPT, batchOp.batch)
                         }
+                        val progressTracker = CryptoDualProgressTracker(
+                            totalItems = 1,
+                            totalBytes = srcFile.length(),
+                            isEncrypt = true
+                        )
+                        progressDialog.publishDualProgress(progressTracker, force = true)
                         val encryptedFile = if (isSkipped) {
+                            progressDialog.publishDualProgress(
+                                progressTracker,
+                                progressTracker.completeSkippedItem(srcFile.length()),
+                                force = true
+                            )
                             null
                         } else {
                             try {
-                                CryptoManager.encryptFileToDirectory(
-                                    context = this,
-                                    sourceFile = srcFile,
-                                    targetDir = targetDir,
-                                    wipeSource = true,
-                                    clearCachesNow = true,
-                                    conflictResolution = conflictResolution,
-                                    targetIndex = precheckedEncIndex,
-                                    skipDuplicateCheck = true,
-                                    deleteSourceOnIdentical = false,
-                                    operation = itemOp
-                                )
+                                CryptoByteProgressScope.withCallbacks(progressDialog.bindDualTracker(progressTracker)) {
+                                    CryptoManager.encryptFileToDirectory(
+                                        context = this,
+                                        sourceFile = srcFile,
+                                        targetDir = targetDir,
+                                        wipeSource = true,
+                                        clearCachesNow = true,
+                                        conflictResolution = conflictResolution,
+                                        targetIndex = precheckedEncIndex,
+                                        skipDuplicateCheck = true,
+                                        deleteSourceOnIdentical = false,
+                                        operation = itemOp
+                                    )
+                                }
                             } catch (e: Exception) {
                                 if (OperationFaults.isSimulatedAbort(e)) throw e
                                 null
@@ -410,7 +445,6 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
                         val resultPath = encryptedFile?.absolutePath ?: oldPath
                         MediaIndexCoordinator.markFoldersDirty(listOfNotNull(srcFile.parent, targetDir.absolutePath))
                         runOnUiThread {
-                            progressDialog.updateProgress(if (isSkipped || (encryptedFile != null && encryptedFile.exists())) 1 else 0, 1)
                             progressDialog.dismiss()
                             showSkippedIdenticalToast(if (identicalTarget != null) 1 else 0)
                             if (isSkipped) {
@@ -491,6 +525,253 @@ fun BaseSimpleActivity.ensureVaultUnlocked(
             onUnlocked()
         } else {
             onCancelled()
+        }
+    }
+}
+
+fun BaseSimpleActivity.encryptMediaFilesToAlbum(
+    selectedMedia: List<Medium>,
+    onFinished: () -> Unit
+) {
+    PickVaultAlbumDialog(
+        activity = this,
+        onCancel = { VaultSessionManager.lockVaultIfOutsideSession(this) }
+    ) { targetDir, albumName ->
+        val initialProgressDialog = CryptoProgressDialog(
+            activity = this,
+            max = selectedMedia.size,
+            titleId = R.string.encrypting_files,
+            enableNotification = false,
+            cleanupTitleId = R.string.wiping_source_files
+        )
+        resolveCryptoTransferConflicts(
+            progressDialog = initialProgressDialog,
+            buildPairs = {
+                selectedMedia.mapNotNull { medium ->
+                    val srcFile = File(medium.path)
+                    if (srcFile.exists() && !CryptoManager.isEncryptedFile(srcFile.name)) {
+                        TransferPairSpec(srcFile, targetDir, isTargetEncrypted = true)
+                    } else {
+                        null
+                    }
+                }
+            }
+        ) { scan, activeProgressDialog ->
+            val progressDialog = activeProgressDialog ?: CryptoProgressDialog(
+                activity = this,
+                max = selectedMedia.size,
+                titleId = R.string.encrypting_files,
+                enableNotification = false,
+                cleanupTitleId = R.string.wiping_source_files
+            )
+            ensureNotificationPermissionThenRun { notificationsAllowed ->
+                progressDialog.ensureNotificationStarted(notificationsAllowed)
+                ensureBackgroundThread {
+                    executeMediaAlbumEncryptionBatch(
+                        selectedMedia = selectedMedia,
+                        targetDir = targetDir,
+                        albumName = albumName,
+                        scan = scan,
+                        progressDialog = progressDialog,
+                        onFinished = onFinished
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class MediaBatchRunStats(
+    var processedCount: Int = 0,
+    var skippedCount: Int = 0,
+    var allSuccess: Boolean = true,
+    val skippedSourceFiles: ArrayList<File> = ArrayList(),
+    val identicalTargetMap: HashMap<String, File> = HashMap()
+)
+
+private fun BaseSimpleActivity.executeMediaAlbumEncryptionBatch(
+    selectedMedia: List<Medium>,
+    targetDir: File,
+    albumName: String,
+    scan: TransferConflictScanResult,
+    progressDialog: CryptoProgressDialog,
+    onFinished: () -> Unit
+) {
+    val acquired = ForegroundOperationRegistry.acquire(this, "crypto-encrypt")
+    if (!acquired) {
+        runOnUiThread {
+            try { progressDialog.dismiss() } catch (_: Exception) {}
+            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            VaultSessionManager.lockVaultIfOutsideSession(this)
+        }
+        return
+    }
+    try {
+        val execEncIndex = scan.encIndexes[targetDir.absolutePath] ?: CryptoManager.TargetEncryptedIndex(targetDir)
+        val totalBytes = selectedMedia.sumOf { File(it.path).length().coerceAtLeast(0L) }
+        val progressTracker = CryptoDualProgressTracker(selectedMedia.size, totalBytes, isEncrypt = true)
+        progressDialog.publishDualProgress(progressTracker, force = true)
+        val byteCallbacks = progressDialog.bindDualTracker(progressTracker)
+        val batchOp = createMediaAlbumEncryptBatchOp(selectedMedia, targetDir, scan.resolutions)
+        val stats = MediaBatchRunStats()
+
+        CryptoByteProgressScope.withCallbacks(byteCallbacks) {
+            for ((index, medium) in selectedMedia.withIndex()) {
+                if (ForegroundOperationRegistry.isCancelled) {
+                    stats.allSuccess = false
+                    break
+                }
+                encryptSingleMediaBatchItem(
+                    index = index,
+                    medium = medium,
+                    targetDir = targetDir,
+                    execEncIndex = execEncIndex,
+                    scan = scan,
+                    batchOp = batchOp,
+                    progressTracker = progressTracker,
+                    progressDialog = progressDialog,
+                    stats = stats
+                )
+            }
+        }
+
+        batchOp.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
+        CryptoManager.clearAppImageCaches(this)
+        MediaIndexCoordinator.markPathsDirty(
+            filePaths = selectedMedia.map { it.path },
+            destinationFolder = targetDir.absolutePath
+        )
+        finishMediaAlbumEncryption(progressDialog, albumName, stats, onFinished)
+    } finally {
+        ForegroundOperationRegistry.release(this, "crypto-encrypt")
+    }
+}
+
+private fun createMediaAlbumEncryptBatchOp(
+    selectedMedia: List<Medium>,
+    targetDir: File,
+    conflictResolutions: Map<String, Int>
+): OperationContext {
+    val batchOp = OperationContext(
+        operationId = OperationJournal.newOperationId(),
+        kind = OperationJournal.KIND_ENCRYPT,
+        batch = BatchOperationInfo(
+            sourceRoot = selectedMedia.firstOrNull()?.parentPath ?: "",
+            destRoot = targetDir.absolutePath,
+            isMove = true,
+            wipeSource = true,
+            deleteSource = true
+        )
+    )
+    OperationJournal.beginBatch(
+        batchOp,
+        selectedMedia.map { medium ->
+            val srcAbs = File(medium.path).absolutePath
+            val res = conflictResolutions[srcAbs] ?: CONFLICT_KEEP_BOTH
+            JournalItem(
+                sourcePath = medium.path,
+                destPath = File(targetDir, medium.name).absolutePath,
+                sourceSize = medium.size,
+                resolvedDestName = medium.name,
+                kind = OperationJournal.KIND_ENCRYPT,
+                conflictResolution = res.toString()
+            )
+        }
+    )
+    return batchOp
+}
+
+private fun BaseSimpleActivity.encryptSingleMediaBatchItem(
+    index: Int,
+    medium: Medium,
+    targetDir: File,
+    execEncIndex: CryptoManager.TargetEncryptedIndex,
+    scan: TransferConflictScanResult,
+    batchOp: OperationContext,
+    progressTracker: CryptoDualProgressTracker,
+    progressDialog: CryptoProgressDialog,
+    stats: MediaBatchRunStats
+) {
+    val srcFile = File(medium.path)
+    val srcBytes = srcFile.length().coerceAtLeast(0L)
+    val itemOp = OperationContext(batchOp.operationId, index, OperationJournal.KIND_ENCRYPT, batchOp.batch)
+    if (!srcFile.exists()) {
+        OperationJournal.markFailed(itemOp, "source missing")
+        return
+    }
+    val resolution = scan.resolutions[srcFile.absolutePath] ?: CONFLICT_KEEP_BOTH
+    if (resolution == CONFLICT_SKIP) {
+        OperationJournal.markSkipped(itemOp)
+        stats.skippedCount++
+        stats.skippedSourceFiles.add(srcFile)
+        progressDialog.publishDualProgress(progressTracker, progressTracker.completeSkippedItem(srcBytes), force = true)
+        return
+    }
+    val identicalTarget = findIdenticalTransferTarget(
+        sourceFile = srcFile,
+        targetDir = targetDir,
+        isTargetEncrypted = true,
+        encryptedIndex = execEncIndex,
+        precheckedIdenticalTargets = scan.identicalTargets,
+        precheckedIdenticalPaths = scan.identicalPaths,
+        precheckedNonIdenticalPaths = scan.nonIdenticalPaths
+    )
+    if (identicalTarget != null) {
+        OperationJournal.markSkipped(itemOp)
+        stats.skippedCount++
+        stats.skippedSourceFiles.add(srcFile)
+        stats.identicalTargetMap[srcFile.absolutePath] = identicalTarget
+        progressDialog.publishDualProgress(progressTracker, progressTracker.completeSkippedItem(srcBytes), force = true)
+        return
+    }
+    val encFile = CryptoManager.encryptFileToDirectory(
+        context = this,
+        sourceFile = srcFile,
+        targetDir = targetDir,
+        wipeSource = true,
+        clearCachesNow = false,
+        conflictResolution = resolution,
+        targetIndex = execEncIndex,
+        skipDuplicateCheck = true,
+        deleteSourceOnIdentical = false,
+        operation = itemOp
+    )
+    if (encFile != null && encFile.exists() && encFile.length() > 0L) {
+        stats.processedCount++
+    } else {
+        stats.allSuccess = false
+    }
+}
+
+private fun BaseSimpleActivity.finishMediaAlbumEncryption(
+    progressDialog: CryptoProgressDialog,
+    albumName: String,
+    stats: MediaBatchRunStats,
+    onFinished: () -> Unit
+) {
+    runOnUiThread {
+        try {
+            progressDialog.dismiss()
+        } catch (_: Exception) {}
+
+        if (stats.allSuccess && stats.processedCount > 0) {
+            val msg = if (stats.processedCount == 1) {
+                getString(R.string.file_hidden_to_album, albumName)
+            } else {
+                getString(R.string.files_hidden_to_album, stats.processedCount, albumName)
+            }
+            toast(msg)
+        } else if (!stats.allSuccess || stats.skippedCount == 0) {
+            toast(org.fossify.commons.R.string.unknown_error_occurred)
+        }
+        showSkippedIdenticalToast(stats.identicalTargetMap.size)
+        resolveSkippedCryptoFiles(
+            isEncrypt = true,
+            skippedFiles = stats.skippedSourceFiles,
+            identicalTargetMap = stats.identicalTargetMap
+        ) {
+            VaultSessionManager.lockVaultIfOutsideSession(this)
+            onFinished()
         }
     }
 }

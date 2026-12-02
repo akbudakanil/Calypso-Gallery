@@ -1371,3 +1371,12 @@ Added 1 new fork-only PIN dots max-length notice string in `values-nb-rNO/string
 | Key (`name`) | English (`values/strings.xml`) | Norwegian Bokmål (`values-nb-rNO/strings.xml`) | Notes |
 |---|---|---|---|
 | `pin_dots_max_length_notice` | This view is only available for PINs up to 12 digits. | Denne visningen er bare tilgjengelig for PIN-koder på opptil 12 siffer. | Notice dialog body shown when a user with a >12-digit PIN tries to enable `show_pin_dots` |
+
+## Dual-bar crypto progress cleanup labels (this revision)
+
+Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-nb-rNO/strings.xml` (Norwegian Bokmål). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Norwegian Bokmål (`values-nb-rNO/strings.xml`) | Notes |
+|---|---|---|---|
+| `wiping_source_files` | Securely wiping source files… | Sletter kildefiler sikkert… | Progress label shown while securely wiping plaintext source files after encryption |
+| `deleting_encrypted_source_files` | Deleting encrypted source files… | Sletter krypterte kildefiler… | Progress label shown while deleting encrypted source files from the vault after decryption |

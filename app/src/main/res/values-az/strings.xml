@@ -352,6 +352,8 @@
     <string name="file_decrypted_successfully">Fayl uğurla şifrəsi açıldı</string>
     <string name="files_decrypted_successfully">Fayllar uğurla şifrəsi açıldı</string>
     <string name="decrypting_files">Faylların şifrəsi açılır…</string>
+    <string name="wiping_source_files">Mənbə fayllar təhlükəsiz silinir…</string>
+    <string name="deleting_encrypted_source_files">Şifrəli mənbə fayllar silinir…</string>
     <string name="place_finger_prompt">Zəhmət olmasa, barmağınızı barmaq izi sensoruna qoyun</string>
     <string name="connect_at_least_4_dots_prompt">Ən azı 4 nöqtəni birləşdirin</string>
     <string name="password_must_be_at_least_4_characters">Parol ən azı 4 simvoldan ibarət olmalıdır</string>

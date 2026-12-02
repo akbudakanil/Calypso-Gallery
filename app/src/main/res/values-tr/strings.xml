@@ -363,6 +363,8 @@
     <string name="file_decrypted_successfully">Dosyanın şifresi başarıyla çözüldü</string>
     <string name="files_decrypted_successfully">Dosyaların şifresi başarıyla çözüldü</string>
     <string name="decrypting_files">Şifre çözülüyor…</string>
+    <string name="wiping_source_files">Kaynak dosyalar güvenli siliniyor…</string>
+    <string name="deleting_encrypted_source_files">Şifreli kaynak dosyalar siliniyor…</string>
     <string name="encrypt_decrypt_notifications">Şifreleme / Şifre Çözme</string>
     <string name="file_operations_notifications">Dosya işlemleri</string>
     <string name="file_operation_copy_move">Dosyalar kopyalanıyor / taşınıyor…</string>

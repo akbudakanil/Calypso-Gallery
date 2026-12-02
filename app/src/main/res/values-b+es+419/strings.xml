@@ -320,6 +320,8 @@
     <string name="file_decrypted_successfully">Archivo descifrado correctamente</string>
     <string name="files_decrypted_successfully">Archivos descifrados correctamente</string>
     <string name="decrypting_files">Descifrando archivos…</string>
+    <string name="wiping_source_files">Eliminando archivos de origen de forma segura…</string>
+    <string name="deleting_encrypted_source_files">Eliminando archivos de origen cifrados…</string>
     <string name="place_finger_prompt">Por favor, apoya tu dedo sobre el sensor de huellas</string>
     <string name="connect_at_least_4_dots_prompt">Conecta al menos 4 puntos</string>
     <string name="password_must_be_at_least_4_characters">La contraseña debe tener al menos 4 caracteres</string>

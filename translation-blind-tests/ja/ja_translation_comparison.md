@@ -1348,3 +1348,12 @@ Added 1 new fork-only PIN dots max-length notice string in `values-ja/strings.xm
 | Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
 |---|---|---|---|
 | `pin_dots_max_length_notice` | This view is only available for PINs up to 12 digits. | この表示は 12 桁以下の PIN でのみ利用できます。 | Notice dialog body shown when a user with a >12-digit PIN tries to enable `show_pin_dots` |
+
+## Dual-bar crypto progress cleanup labels (this revision)
+
+Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `wiping_source_files` | Securely wiping source files… | 元ファイルを安全に消去しています… | Progress label shown while securely wiping plaintext source files after encryption |
+| `deleting_encrypted_source_files` | Deleting encrypted source files… | 暗号化された元ファイルを削除しています… | Progress label shown while deleting encrypted source files from the vault after decryption |

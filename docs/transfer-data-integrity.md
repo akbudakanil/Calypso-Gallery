@@ -232,8 +232,10 @@ The space check was defined as part of ADR 0003 in the **"Decision — space bud
    of scope. `forDecrypt` / `forEncryptedCopy` are not called; `decryptFolder` uses `.bin` lengths
    instead of the real `meta.originalSize`. Encrypt formula:
    `143 + UTF8(name) + thumbnail + expectedCiphertextSize(size)` (143 = 43 fixed prefix + 84 fixed header fields + 16 GCM tag).
-2. **Album peak usage:** because `encryptFolder`/`decryptFolder` write all outputs and only then
-   delete the sources, `peakBytes = Σ(all outputs)` — not a single file but the whole batch.
+2. **Album peak usage (sequential item-by-item):** `encryptFolder` and `decryptFolder` commit,
+   verify, and wipe/delete each file one by one (`forSequentialEncrypted` / `forSequentialPlain`), so
+   `peakBytes = max(single output)` instead of `Σ(all outputs)`. This eliminates the 2x free-space
+   requirement for large albums without weakening data safety.
 3. **Timing:** at batch start (on in-scope paths) + per-item `TransientOperationWaiter` check;
    during resume, `estimatedRequiredBytes` / `peakBytes` are **not re-checked**.
 4. **`-1` / unverifiable-space policy:** `SpaceEstimator.probe` returns `verifiable = false` even in
@@ -295,10 +297,10 @@ accumulation, disk removal and reinsertion, `KEEP_BOTH`, mid-write ENOSPC, resum
 
 **Album/Activity batch hooks were also wired up:**
 
-- `encryptFolder` / `decryptFolder`: batch journal, `peakBytes = Σ outputs` space check, per-item
-  item context, fault injection, journal cleanup after success/full rollback, `SOURCE_DELETED` /
-  `SKIPPED_CONFLICT` recording at the `wipeSource` / `deleteSource` source-deletion steps. Moving
-  existing `.bin` files is also journaled as a separate item.
+- `encryptFolder` / `decryptFolder`: batch journal, `peakBytes = max(single output)` sequential space check,
+  per-item context, fault injection, journal cleanup after completion/cancellation, `SOURCE_DELETED` /
+  `SKIPPED_CONFLICT` recording as each item completes (preserving verified items and intact failed/unprocessed
+  sources on partial runs). Moving existing `.bin` files is also journaled as a separate item.
 - `tryCopyMoveFilesTo` (Activity): a single journal for mixed batches inside/outside the encrypted
   vault, item context per element, duplicates `SKIPPED_CONFLICT`, staging + fingerprint verification
   in mixed plain→plain copies, journal cleanup on success.

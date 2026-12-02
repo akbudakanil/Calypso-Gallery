@@ -1345,3 +1345,12 @@ Added 1 new fork-only PIN dots max-length notice string in `values-b+es+419/stri
 | Key (`name`) | English (`values/strings.xml`) | Spanish (Latin America) (`values-b+es+419/strings.xml`) | Notes |
 |---|---|---|---|
 | `pin_dots_max_length_notice` | This view is only available for PINs up to 12 digits. | Esta vista solo está disponible para códigos PIN de hasta 12 dígitos. | Notice dialog body shown when a user with a >12-digit PIN tries to enable `show_pin_dots` |
+
+## Dual-bar crypto progress cleanup labels (this revision)
+
+Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-b+es+419/strings.xml` (Spanish — Latin America). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Spanish (Latin America) (`values-b+es+419/strings.xml`) | Notes |
+|---|---|---|---|
+| `wiping_source_files` | Securely wiping source files… | Eliminando archivos de origen de forma segura… | Progress label shown while securely wiping plaintext source files after encryption |
+| `deleting_encrypted_source_files` | Deleting encrypted source files… | Eliminando archivos de origen cifrados… | Progress label shown while deleting encrypted source files from the vault after decryption |

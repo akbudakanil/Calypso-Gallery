@@ -17,6 +17,8 @@ import org.fossify.gallery.dialogs.PickDirectoryDialog
 import org.fossify.gallery.dialogs.PickVirtualAlbumDialog
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
 import org.fossify.gallery.helpers.CopyMovePolicy
+import org.fossify.gallery.helpers.CryptoByteProgressScope
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.MediaIndexCoordinator
@@ -25,6 +27,7 @@ import org.fossify.gallery.helpers.PickDirectoryMode
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.ReferenceBackupManager
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.bindDualTracker
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.copyMoveFilesWithProgress
@@ -187,13 +190,24 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                     OperationNotificationCategory.CHANNEL_CRYPTO
                 }
 
+                val cleanupTitleId = if (!isCopyOperation) {
+                    when (operationOwner) {
+                        "crypto-encrypt" -> R.string.wiping_source_files
+                        "crypto-decrypt" -> R.string.deleting_encrypted_source_files
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+
                 val destDir = File(destination)
                 val initialProgressDialog = CryptoProgressDialog(
                     activity = this,
                     max = cryptoItems.size,
                     titleId = progressTitleId,
                     notificationChannelId = dialogChannel,
-                    enableNotification = false
+                    enableNotification = false,
+                    cleanupTitleId = cleanupTitleId
                 )
                 val runCryptoWithResolutions = {
                     conflictResolutions: LinkedHashMap<String, Int>,
@@ -208,7 +222,8 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                         max = cryptoItems.size,
                         titleId = progressTitleId,
                         notificationChannelId = dialogChannel,
-                        enableNotification = false
+                        enableNotification = false,
+                        cleanupTitleId = cleanupTitleId
                     )
                     ensureNotificationPermissionThenRun { notificationsAllowed ->
                         progressDialog.ensureNotificationStarted(notificationsAllowed)
@@ -245,6 +260,17 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                             var anyPlaintextWiped = false
                             var anyFavoriteUpdated = false
                             var lastUiProgressMs = 0L
+                            val dualTracker = if (cleanupTitleId != null) {
+                                val totalBytes = cryptoItems.sumOf { File(it.path).length().coerceAtLeast(0L) }
+                                CryptoDualProgressTracker(
+                                    totalItems = cryptoItems.size,
+                                    totalBytes = totalBytes,
+                                    isEncrypt = (operationOwner == "crypto-encrypt")
+                                ).also { progressDialog.publishDualProgress(it, force = true) }
+                            } else {
+                                null
+                            }
+                            val byteCallbacks = dualTracker?.let { progressDialog.bindDualTracker(it) }
 
                             // ADR 0003: one batch journal for the whole crypto copy/move, with per-item kind.
                             fun itemKindFor(path: String): String {
@@ -288,13 +314,17 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 }
                             )
 
+                            CryptoByteProgressScope.withCallbacks(byteCallbacks) {
                             for ((itemIndex, item) in cryptoItems.withIndex()) {
                                 if (ForegroundOperationRegistry.isCancelled) break
                                 val srcFile = File(item.path)
-                                val now = System.currentTimeMillis()
-                                if (itemIndex == 0 || now - lastUiProgressMs >= 80L) {
-                                    lastUiProgressMs = now
-                                    runOnUiThread { progressDialog.updateProgress(itemIndex, cryptoItems.size) }
+                                val srcBytes = srcFile.length().coerceAtLeast(0L)
+                                if (dualTracker == null) {
+                                    val now = System.currentTimeMillis()
+                                    if (itemIndex == 0 || now - lastUiProgressMs >= 80L) {
+                                        lastUiProgressMs = now
+                                        runOnUiThread { progressDialog.updateProgress(itemIndex, cryptoItems.size) }
+                                    }
                                 }
                                 val itemKind = itemKindFor(item.path)
                                 val itemOperation = OperationContext(
@@ -324,6 +354,13 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 if (identicalTarget != null) {
                                     // Settled duplicate: source stays intact, no I/O was attempted.
                                     OperationJournal.markSkipped(itemOperation)
+                                    if (dualTracker != null) {
+                                        progressDialog.publishDualProgress(
+                                            dualTracker,
+                                            dualTracker.completeSkippedItem(srcBytes),
+                                            force = true
+                                        )
+                                    }
                                     if (!isCopyOperation) {
                                         if (isDestEncrypted && !CryptoManager.isEncryptedFile(srcFile.name)) {
                                             skippedEncryptFiles.add(srcFile)
@@ -339,6 +376,13 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 if (isDestEncrypted && !CryptoManager.isEncryptedFile(srcFile.name)) {
                                     if (resolution == CONFLICT_SKIP) {
                                         OperationJournal.markSkipped(itemOperation)
+                                        if (dualTracker != null) {
+                                            progressDialog.publishDualProgress(
+                                                dualTracker,
+                                                dualTracker.completeSkippedItem(srcBytes),
+                                                force = true
+                                            )
+                                        }
                                         if (!isCopyOperation) {
                                             skippedEncryptFiles.add(srcFile)
                                         }
@@ -362,6 +406,13 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 } else if (!isDestEncrypted && CryptoManager.isEncryptedFile(srcFile.name)) {
                                     if (resolution == CONFLICT_SKIP) {
                                         OperationJournal.markSkipped(itemOperation)
+                                        if (dualTracker != null) {
+                                            progressDialog.publishDualProgress(
+                                                dualTracker,
+                                                dualTracker.completeSkippedItem(srcBytes),
+                                                force = true
+                                            )
+                                        }
                                         if (!isCopyOperation) {
                                             skippedDecryptFiles.add(srcFile)
                                         }
@@ -410,6 +461,13 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                             )
                                             anyFavoriteUpdated = true
                                         }
+                                    }
+                                    if (dualTracker != null) {
+                                        progressDialog.publishDualProgress(
+                                            dualTracker,
+                                            dualTracker.completeSkippedItem(srcBytes),
+                                            force = true
+                                        )
                                     }
                                 } else {
                                     // Plaintext-to-plaintext within a mixed batch
@@ -473,6 +531,13 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                                 OperationJournal.markSourceDeleted(itemOperation)
                                                 anyPlaintextWiped = true
                                             }
+                                            if (dualTracker != null) {
+                                                progressDialog.publishDualProgress(
+                                                    dualTracker,
+                                                    dualTracker.completeSkippedItem(srcBytes),
+                                                    force = true
+                                                )
+                                            }
                                             pathsToRescan.add(targetFile.absolutePath)
                                         } catch (e: Exception) {
                                             AtomicStaging.discard(plainStaging, containsPlaintext = true, context = this)
@@ -483,6 +548,7 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 if (OperationFaults.abortAfterItem(batchOperation, itemIndex)) {
                                     throw IOException("Fault injection: simulated process death after item $itemIndex")
                                 }
+                            }
                             }
 
                             batchOperation.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
@@ -509,7 +575,9 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 includeFavorites = anyFavoriteUpdated
                             )
                             runOnUiThread {
-                                progressDialog.updateProgress(cryptoItems.size, cryptoItems.size)
+                                if (dualTracker == null) {
+                                    progressDialog.updateProgress(cryptoItems.size, cryptoItems.size)
+                                }
                                 progressDialog.dismiss()
                                 showSkippedIdenticalToast(
                                     identicalEncryptTargetMap.size + identicalDecryptTargetMap.size

@@ -67,6 +67,7 @@ fun CryptoManager.decryptFileToDirectory(
 
     val index = targetIndex ?: TargetPlainIndex(targetDir)
     val encCanon = runCatching { encryptedFile.canonicalPath }.getOrDefault(encryptedFile.absolutePath)
+    val encSourceLength = encryptedFile.length()
 
     if (!skipDuplicateCheck) {
         val existingVariants = index.findCandidates(meta.originalName, matchCollisionVariants)
@@ -85,6 +86,7 @@ fun CryptoManager.decryptFileToDirectory(
                 applyDuplicateDateToPlainFile(context, existingPlain, meta.lastModified, meta.dateTaken)
                 val plainCanon = runCatching { existingPlain.canonicalPath }.getOrDefault(existingPlain.absolutePath)
                 val dupFingerprint = MediaIdentity.computeFingerprint(existingPlain)
+                CryptoByteProgressScope.reportTransferItemCompleted(encSourceLength)
                 if (deleteEncryptedSource && deleteSourceOnIdentical && encCanon != plainCanon) {
                     val encPath = encryptedFile.absolutePath
                     runCatching {
@@ -97,6 +99,7 @@ fun CryptoManager.decryptFileToDirectory(
                     metadataCache.remove(encPath)
                     runCatching { context.mediaDB.deleteMediumPath(encPath) }
                     encryptedFile.delete()
+                    CryptoByteProgressScope.reportCleanupItemCompleted(encSourceLength)
                     OperationJournal.markVerified(operation, dupFingerprint, existingPlain.absolutePath)
                     OperationJournal.markSourceDeleted(operation)
                 } else if (deleteSourceOnIdentical && encCanon != plainCanon) {
@@ -179,8 +182,16 @@ fun CryptoManager.decryptFileToDirectory(
                     BufferedOutputStream(fos, 256 * 1024).use { bos ->
                         val buffer = ByteArray(256 * 1024)
                         var read: Int
+                        var written = 0L
                         while (cis.read(buffer).also { read = it } != -1) {
                             bos.write(buffer, 0, read)
+                            written += read
+                            val scaled = if (meta.originalSize > 0L) {
+                                (written * encSourceLength) / meta.originalSize
+                            } else {
+                                encSourceLength
+                            }
+                            CryptoByteProgressScope.reportTransferBytes(scaled, encSourceLength)
                         }
                         bos.flush()
                         fos.fd.sync()
@@ -195,6 +206,7 @@ fun CryptoManager.decryptFileToDirectory(
             throw IOException("Decrypted output size does not match the container header")
         }
         OperationJournal.markVerified(operation, MediaIdentity.computeFingerprint(outFile), outFile.absolutePath)
+        CryptoByteProgressScope.reportTransferItemCompleted(encSourceLength)
 
         outFile.setLastModified(meta.lastModified)
         persistDecryptedDateTaken(context, outFile, meta.dateTaken, meta.lastModified)
@@ -211,6 +223,7 @@ fun CryptoManager.decryptFileToDirectory(
             metadataCache.remove(encPath)
             runCatching { context.mediaDB.deleteMediumPath(encPath) }
             encryptedFile.delete()
+            CryptoByteProgressScope.reportCleanupItemCompleted(encSourceLength)
             OperationJournal.markSourceDeleted(operation)
         } else {
             runCatching {

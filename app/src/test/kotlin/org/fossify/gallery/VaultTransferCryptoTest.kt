@@ -535,4 +535,50 @@ class VaultTransferCryptoTest : VaultTestBase() {
         assertEquals(CryptoManager.TransferConflictStatus.NO_CONFLICT, encVariantOnly.status)
     }
 
+    @Test
+    fun decryptFolder_preservesCorruptBitRotSourceWithoutDataLossWhileDecryptingHealthyFiles() {
+        val random = SecureRandom()
+        val masterKey = ByteArray(32).also { random.nextBytes(it) }
+        val vaultRoot = File(tempRoot, "BitRotVault/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultRoot, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        setMasterKey(masterKey)
+        CryptoManager.setVaultRootLocation(testContext, vaultRoot)
+        testContext.config.internalStoragePath = tempRoot.absolutePath
+
+        val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "SafePartial")!!
+        val payloadHealthy = ByteArray(16 * 1024).also { random.nextBytes(it) }
+        val payloadCorrupt = ByteArray(16 * 1024).also { random.nextBytes(it) }
+        val healthyBin = encryptBytesForTest(album, "healthy.jpg", payloadHealthy)
+        val corruptBin = encryptBytesForTest(album, "corrupt.jpg", payloadCorrupt)
+
+        // Flip a byte near the end of corruptBin to simulate storage bit-rot.
+        val bytes = corruptBin.readBytes()
+        bytes[bytes.size - 8] = (bytes[bytes.size - 8].toInt() xor 0xFF).toByte()
+        corruptBin.writeBytes(bytes)
+
+        val targetPlain = File(tempRoot, "SafePartialOut").apply { mkdirs() }
+        val snapshots = ArrayList<org.fossify.gallery.helpers.CryptoDualProgressSnapshot>()
+        val result = CryptoManager.decryptFolder(
+            context = testContext,
+            folderPath = album.absolutePath,
+            targetFolderOverride = targetPlain,
+            options = CryptoManager.AlbumCryptoOptions(
+                onDualProgress = { snapshots.add(it) }
+            )
+        )
+
+        // Partial run reports failure (null) because corrupt.jpg failed integrity verification.
+        assertEquals(null, result)
+        // Healthy file decrypted and its .bin was cleaned up.
+        assertFalse(healthyBin.exists())
+        val outHealthy = File(targetPlain, "healthy.jpg")
+        assertTrue(outHealthy.exists())
+        assertArrayEquals(payloadHealthy, outHealthy.readBytes())
+        // Corrupted .bin was NOT deleted and no corrupt plaintext file was committed.
+        assertTrue(corruptBin.exists())
+        assertFalse(File(targetPlain, "corrupt.jpg").exists())
+        assertTrue(album.exists())
+        assertTrue(snapshots.any { it.transferCurrent == 1 && it.cleanupCurrent == 1 })
+    }
+
 }

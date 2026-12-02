@@ -318,6 +318,8 @@
     <string name="file_decrypted_successfully">Datei erfolgreich entschlüsselt</string>
     <string name="files_decrypted_successfully">Dateien erfolgreich entschlüsselt</string>
     <string name="decrypting_files">Dateien werden entschlüsselt…</string>
+    <string name="wiping_source_files">Quelldateien werden sicher gelöscht…</string>
+    <string name="deleting_encrypted_source_files">Verschlüsselte Quelldateien werden gelöscht…</string>
     <string name="place_finger_prompt">Bitte den Finger auf den Fingerabdrucksensor legen</string>
     <string name="connect_at_least_4_dots_prompt">Mindestens 4 Punkte verbinden</string>
     <string name="password_must_be_at_least_4_characters">Das Passwort muss mindestens 4 Zeichen lang sein</string>

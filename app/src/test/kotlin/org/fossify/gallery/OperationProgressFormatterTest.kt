@@ -1,8 +1,6 @@
 package org.fossify.gallery
 
-import org.fossify.gallery.helpers.FolderCryptoPhase
-import org.fossify.gallery.helpers.FolderCryptoProgress
-import org.fossify.gallery.helpers.FolderCryptoProgressTracker
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
 import org.fossify.gallery.helpers.OperationProgressFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -75,98 +73,65 @@ class OperationProgressFormatterTest {
     }
 
     @Test
-    fun folderCryptoProgressTrackerKeepsTrueItemCountsAcross70And30PercentPhases() {
-        val tracker = FolderCryptoProgressTracker(totalItems = 770)
-        tracker.beginFolder()
-
-        val midTransfer = tracker.onProgress(
-            FolderCryptoProgress(
-                phase = FolderCryptoPhase.TRANSFER,
-                current = 385,
-                total = 770,
-                barCurrent = 35,
-                barMax = 100
-            )
+    fun cryptoDualProgressTrackerTracksIndependentTransferAndCleanupBarsWithByteGranularity() {
+        val tracker = CryptoDualProgressTracker(
+            totalItems = 2,
+            totalBytes = 1000L,
+            isEncrypt = true
         )
-        assertEquals(385, midTransfer.current)
-        assertEquals(770, midTransfer.total)
-        assertEquals(35, midTransfer.barCurrent)
-        assertEquals("385 / 770 (35%)", OperationProgressFormatter.formatCountSummary(
-            midTransfer.current,
-            midTransfer.total,
-            midTransfer.barCurrent,
-            midTransfer.barMax
-        ))
 
-        val endTransfer = tracker.onProgress(
-            FolderCryptoProgress(
-                phase = FolderCryptoPhase.TRANSFER,
-                current = 770,
-                total = 770,
-                barCurrent = 70,
-                barMax = 100
-            )
-        )
-        assertEquals(770, endTransfer.current)
-        assertEquals(70, endTransfer.barCurrent)
-        assertEquals("770 / 770 (70%)", OperationProgressFormatter.formatCountSummary(
-            endTransfer.current,
-            endTransfer.total,
-            endTransfer.barCurrent,
-            endTransfer.barMax
-        ))
+        val midFirstTransfer = tracker.updateTransferBytes(bytesDone = 250L, itemTotalBytes = 500L)
+        assertEquals(0, midFirstTransfer.transferCurrent)
+        assertEquals(2, midFirstTransfer.transferTotal)
+        assertEquals(250, midFirstTransfer.transferBarCurrent)
+        assertEquals(0, midFirstTransfer.cleanupBarCurrent)
+        assertEquals(175, midFirstTransfer.notificationCurrent) // 250 * 70 / 100
 
-        val midCleanup = tracker.onProgress(
-            FolderCryptoProgress(
-                phase = FolderCryptoPhase.CLEANUP,
-                current = 385,
-                total = 770,
-                barCurrent = 85,
-                barMax = 100
-            )
-        )
-        assertEquals(385, midCleanup.current)
-        assertEquals(770, midCleanup.total)
-        assertEquals(85, midCleanup.barCurrent)
+        val doneFirstTransfer = tracker.completeTransferItem(500L)
+        assertEquals(1, doneFirstTransfer.transferCurrent)
+        assertEquals(500, doneFirstTransfer.transferBarCurrent)
+        assertEquals(0, doneFirstTransfer.cleanupCurrent)
+        assertEquals(350, doneFirstTransfer.notificationCurrent)
 
-        val endCleanup = tracker.onProgress(
-            FolderCryptoProgress(
-                phase = FolderCryptoPhase.CLEANUP,
-                current = 770,
-                total = 770,
-                barCurrent = 100,
-                barMax = 100
-            )
-        )
-        assertEquals(770, endCleanup.current)
-        assertEquals(100, endCleanup.barCurrent)
+        val midFirstCleanup = tracker.updateCleanupBytes(bytesDone = 250L, itemTotalBytes = 500L)
+        assertEquals(0, midFirstCleanup.cleanupCurrent)
+        assertEquals(250, midFirstCleanup.cleanupBarCurrent)
+        assertEquals(425, midFirstCleanup.notificationCurrent) // (500*70 + 250*30) / 100
+
+        val doneFirstCleanup = tracker.completeCleanupItem(500L)
+        assertEquals(1, doneFirstCleanup.cleanupCurrent)
+        assertEquals(500, doneFirstCleanup.cleanupBarCurrent)
+        assertEquals(500, doneFirstCleanup.notificationCurrent)
+
+        val doneAll = tracker.completeSkippedItem(500L)
+        assertEquals(2, doneAll.transferCurrent)
+        assertEquals(1000, doneAll.transferBarCurrent)
+        assertEquals(2, doneAll.cleanupCurrent)
+        assertEquals(1000, doneAll.cleanupBarCurrent)
+        assertEquals(1000, doneAll.notificationCurrent)
     }
 
     @Test
-    fun folderCryptoProgressTrackerAggregatesMultipleFoldersAndPublishesPhaseTransitions() {
-        val tracker = FolderCryptoProgressTracker(totalItems = 150)
+    fun cryptoDualProgressTrackerWeightsDecryptNotificationAndThrottlesByteUpdates() {
+        val tracker = CryptoDualProgressTracker(
+            totalItems = 2,
+            totalBytes = 1000L,
+            isEncrypt = false
+        )
 
-        tracker.beginFolder()
-        val f1Transfer = tracker.onProgress(FolderCryptoProgress(FolderCryptoPhase.TRANSFER, 100, 100, 70, 100))
-        val f1Cleanup = tracker.onProgress(FolderCryptoProgress(FolderCryptoPhase.CLEANUP, 100, 100, 100, 100))
-        assertEquals(100, f1Transfer.current)
-        assertEquals(46, f1Transfer.barCurrent)
-        assertEquals(100, f1Cleanup.current)
-        assertEquals(90, f1Cleanup.barCurrent)
+        val s1 = tracker.completeTransferItem(500L)
+        assertEquals(500, s1.transferBarCurrent)
+        assertEquals(0, s1.cleanupBarCurrent)
+        assertEquals(475, s1.notificationCurrent) // 500 * 95 / 100
 
-        tracker.beginFolder()
-        val f2Transfer = tracker.onProgress(FolderCryptoProgress(FolderCryptoPhase.TRANSFER, 50, 50, 70, 100))
-        val f2Cleanup = tracker.onProgress(FolderCryptoProgress(FolderCryptoPhase.CLEANUP, 50, 50, 100, 100))
-        assertEquals(150, f2Transfer.current)
-        assertEquals(70, f2Transfer.barCurrent)
-        assertEquals(150, f2Cleanup.current)
-        assertEquals(100, f2Cleanup.barCurrent)
+        assertEquals(true, tracker.shouldPublishUiUpdate(s1, nowMs = 1_000L, minIntervalMs = 80L))
 
-        val t1 = FolderCryptoProgress(FolderCryptoPhase.TRANSFER, 10, 150, 4, 100)
-        val t2 = FolderCryptoProgress(FolderCryptoPhase.TRANSFER, 11, 150, 5, 100)
-        val c1 = FolderCryptoProgress(FolderCryptoPhase.CLEANUP, 1, 150, 70, 100)
-        assertEquals(true, tracker.shouldPublishUiUpdate(t1, nowMs = 1_000L, minIntervalMs = 80L))
-        assertEquals(false, tracker.shouldPublishUiUpdate(t2, nowMs = 1_020L, minIntervalMs = 80L))
-        assertEquals(true, tracker.shouldPublishUiUpdate(c1, nowMs = 1_020L, minIntervalMs = 80L))
+        val byteTick = tracker.updateTransferBytes(bytesDone = 100L, itemTotalBytes = 500L)
+        assertEquals(false, tracker.shouldPublishUiUpdate(byteTick, nowMs = 1_020L, minIntervalMs = 80L))
+        assertEquals(true, tracker.shouldPublishUiUpdate(byteTick, nowMs = 1_100L, minIntervalMs = 80L))
+
+        val doneCleanup1 = tracker.completeCleanupItem(500L)
+        // Item count changed (cleanupCurrent 0 -> 1), so publishes immediately even within interval.
+        assertEquals(true, tracker.shouldPublishUiUpdate(doneCleanup1, nowMs = 1_110L, minIntervalMs = 80L))
     }
 }

@@ -316,6 +316,8 @@
     <string name="file_decrypted_successfully">ファイルを復号しました</string>
     <string name="files_decrypted_successfully">ファイルを復号しました</string>
     <string name="decrypting_files">ファイルを復号しています…</string>
+    <string name="wiping_source_files">元ファイルを安全に消去しています…</string>
+    <string name="deleting_encrypted_source_files">暗号化された元ファイルを削除しています…</string>
     <string name="place_finger_prompt">指紋センサーに指を置いてください</string>
     <string name="connect_at_least_4_dots_prompt">4つ以上の点をつなげてください</string>
     <string name="password_must_be_at_least_4_characters">パスワードは4文字以上で入力してください</string>

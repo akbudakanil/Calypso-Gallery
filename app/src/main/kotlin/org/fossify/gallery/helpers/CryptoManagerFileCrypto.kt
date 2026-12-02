@@ -191,6 +191,7 @@ fun CryptoManager.encryptFileToDirectory(
                 if (arePlainAndEncryptedIdentical(sourceFile, existingBin, existingMeta)) {
                     applyDuplicateDateToEncryptedFile(context, existingBin, sourceLastModified)
                     val dupFingerprint = MediaIdentity.computeFingerprint(existingBin)
+                    CryptoByteProgressScope.reportTransferItemCompleted(originalSize)
                     if (wipeSource && deleteSourceOnIdentical) {
                         val duplicateSourcePath = sourceFile.absolutePath
                         val plainIdentity = runCatching {
@@ -207,6 +208,7 @@ fun CryptoManager.encryptFileToDirectory(
                         if (secureWipeAndDeleteFile(sourceFile, context, syncParentDir = true, purgeTraces = false)) {
                             runCatching { purgeMediaTracesPreservingReferences(context, duplicateSourcePath) }
                         }
+                        CryptoByteProgressScope.reportCleanupItemCompleted(originalSize)
                         OperationJournal.markVerified(operation, dupFingerprint, existingBin.absolutePath)
                         OperationJournal.markSourceDeleted(operation)
                     } else if (!wipeSource && deleteSourceOnIdentical) {
@@ -308,7 +310,8 @@ fun CryptoManager.encryptFileToDirectory(
                 VaultContainerWriter.writeContainer(
                     target = staging,
                     prepared = prepared,
-                    payloadProvider = { fis }
+                    payloadProvider = { fis },
+                    onPayloadBytes = { written -> CryptoByteProgressScope.reportTransferBytes(written, originalSize) }
                 )
             }
             AtomicStaging.commit(staging, encryptedFile, alreadyFileSynced = true)
@@ -342,6 +345,7 @@ fun CryptoManager.encryptFileToDirectory(
             MediaIdentity.computeFingerprint(encryptedFile),
             encryptedFile.absolutePath
         )
+        CryptoByteProgressScope.reportTransferItemCompleted(originalSize)
 
         if (pendingOverwriteBins.isNotEmpty()) {
             pendingOverwriteBins.forEach { existingBin ->
@@ -371,6 +375,7 @@ fun CryptoManager.encryptFileToDirectory(
             if (secureWipeAndDeleteFile(sourceFile, context, syncParentDir = true, purgeTraces = false)) {
                 runCatching { purgeMediaTracesPreservingReferences(context, sourcePath) }
             }
+            CryptoByteProgressScope.reportCleanupItemCompleted(originalSize)
             OperationJournal.markSourceDeleted(operation)
         }
         if (clearCachesNow) {

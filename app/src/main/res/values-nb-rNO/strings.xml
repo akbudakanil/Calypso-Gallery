@@ -322,6 +322,8 @@
     <string name="file_decrypted_successfully">Filen ble dekryptert</string>
     <string name="files_decrypted_successfully">Filene ble dekryptert</string>
     <string name="decrypting_files">Dekrypterer filer…</string>
+    <string name="wiping_source_files">Sletter kildefiler sikkert…</string>
+    <string name="deleting_encrypted_source_files">Sletter krypterte kildefiler…</string>
     <string name="place_finger_prompt">Plasser fingeren på fingeravtrykkssensoren</string>
     <string name="connect_at_least_4_dots_prompt">Koble sammen minst 4 punkter</string>
     <string name="password_must_be_at_least_4_characters">Passordet må være minst 4 tegn</string>

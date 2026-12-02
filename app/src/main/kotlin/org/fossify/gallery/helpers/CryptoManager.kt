@@ -552,7 +552,8 @@ object CryptoManager {
         val precheckedNonIdenticalPaths: Set<String> = emptySet(),
         val deferredSkippedSourceCollector: MutableList<File>? = null,
         val deferredIdenticalTargetMap: MutableMap<String, File>? = null,
-        val onPhaseProgress: ((FolderCryptoProgress) -> Unit)? = null
+        val progressTracker: CryptoDualProgressTracker? = null,
+        val onDualProgress: ((CryptoDualProgressSnapshot) -> Unit)? = null
     )
 
 

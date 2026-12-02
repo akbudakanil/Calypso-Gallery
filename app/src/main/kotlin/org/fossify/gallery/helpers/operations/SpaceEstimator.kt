@@ -43,10 +43,26 @@ object SpaceEstimator {
         return SpaceEstimate(total, total, SpaceConfidence.EXACT)
     }
 
+    /** Sequential item-by-item move: each source is deleted after its output commits, so peak is max single item. */
+    fun forSequentialPlain(sizes: Collection<Long>): SpaceEstimate {
+        val coerced = sizes.map { it.coerceAtLeast(0L) }
+        val total = coerced.sum()
+        val peak = coerced.maxOrNull() ?: 0L
+        return SpaceEstimate(total, peak, SpaceConfidence.EXACT)
+    }
+
     fun forEncrypted(items: Collection<EncryptedSizeInput>): SpaceEstimate {
         val sizes = items.map { VaultContainerWriter.estimateEncryptedSize(it) }
         val total = sizes.sumOf { it }
         return SpaceEstimate(total, total, SpaceConfidence.EXACT)
+    }
+
+    /** Sequential item-by-item encrypt: each source is wiped after verification, so peak is max single output. */
+    fun forSequentialEncrypted(items: Collection<EncryptedSizeInput>): SpaceEstimate {
+        val sizes = items.map { VaultContainerWriter.estimateEncryptedSize(it) }
+        val total = sizes.sum()
+        val peak = sizes.maxOrNull() ?: 0L
+        return SpaceEstimate(total, peak, SpaceConfidence.EXACT)
     }
 
     /** Decrypt output size is exact: it is stored in the container header. */

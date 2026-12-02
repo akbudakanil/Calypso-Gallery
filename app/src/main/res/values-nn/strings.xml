@@ -352,6 +352,8 @@
     <string name="file_decrypted_successfully">Fila vart dekryptert</string>
     <string name="files_decrypted_successfully">Filene vart dekrypterte</string>
     <string name="decrypting_files">Dekrypterer filer…</string>
+    <string name="wiping_source_files">Sletter kjeldefiler trygt…</string>
+    <string name="deleting_encrypted_source_files">Sletter krypterte kjeldefiler…</string>
     <string name="place_finger_prompt">Plasser fingeren på fingeravtrykkssensoren</string>
     <string name="connect_at_least_4_dots_prompt">Kopla saman minst 4 punkt</string>
     <string name="password_must_be_at_least_4_characters">Passordet må vere minst 4 teikn</string>

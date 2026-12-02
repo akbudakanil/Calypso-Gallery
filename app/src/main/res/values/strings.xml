@@ -418,6 +418,8 @@
     <string name="files_decrypted_successfully">Files decrypted successfully</string>
     <string name="decrypting_files">Decrypting files…</string>
     <string name="cleaning_up_source_files">Cleaning up source files…</string>
+    <string name="wiping_source_files">Securely wiping source files…</string>
+    <string name="deleting_encrypted_source_files">Deleting encrypted source files…</string>
     <string name="encrypt_decrypt_notifications">Encrypt / Decrypt</string>
     <string name="file_operations_notifications">File operations</string>
     <string name="file_operation_copy_move">Copying / moving files…</string>

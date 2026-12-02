@@ -5,6 +5,7 @@ import org.fossify.gallery.extensions.secureVaultWindow
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.view.KeyEvent
+import android.view.View
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
@@ -12,9 +13,9 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogCryptoProgressBinding
-import org.fossify.gallery.helpers.FolderCryptoPhase
-import org.fossify.gallery.helpers.FolderCryptoProgress
-import org.fossify.gallery.helpers.FolderCryptoProgressTracker
+import org.fossify.gallery.helpers.CryptoDualProgressSnapshot
+import org.fossify.gallery.helpers.CryptoDualProgressTracker
+import org.fossify.gallery.helpers.DELETE_UI_PROGRESS_INTERVAL_MS
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.OperationProgressFormatter
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -30,7 +31,8 @@ class CryptoProgressDialog(
     private val titleId: Int = R.string.encrypting_folder,
     private val notificationChannelId: String = OperationNotificationCategory.CHANNEL_CRYPTO,
     private val notificationIconRes: Int = defaultNotificationIcon(titleId),
-    @Suppress("UNUSED_PARAMETER") enableNotification: Boolean = true
+    @Suppress("UNUSED_PARAMETER") enableNotification: Boolean = true,
+    private val cleanupTitleId: Int? = null
 ) {
     private val category: String = OperationNotificationCategory.fromChannel(notificationChannelId)
     private var dialog: AlertDialog? = null
@@ -54,6 +56,25 @@ class CryptoProgressDialog(
         }
         val initialSummary = OperationProgressFormatter.formatCountSummary(current = 0, total = max)
         binding.cryptoProgressCount.text = initialSummary
+
+        if (cleanupTitleId != null) {
+            binding.cryptoCleanupContainer.visibility = View.VISIBLE
+            binding.cryptoCleanupMessage.setText(cleanupTitleId)
+            binding.cryptoCleanupBar.apply {
+                progressTintList = primaryTint
+                indeterminateTintList = primaryTint
+                progressBackgroundTintList = trackTint
+                this.max = CryptoDualProgressTracker.BAR_MAX
+                progress = 0
+                isIndeterminate = this@CryptoProgressDialog.max <= 0
+            }
+            binding.cryptoCleanupCount.text = OperationProgressFormatter.formatCountSummary(
+                current = 0,
+                total = max,
+                barCurrent = 0,
+                barMax = CryptoDualProgressTracker.BAR_MAX
+            )
+        }
 
         activity.getAlertDialogBuilder().apply {
             setCancelable(false)
@@ -130,25 +151,66 @@ class CryptoProgressDialog(
         }
     }
 
-    internal fun publishFolderPhaseProgress(
-        tracker: FolderCryptoProgressTracker,
-        rawProgress: FolderCryptoProgress,
-        cleanupMessage: String,
-        minIntervalMs: Long
-    ) {
-        val mapped = tracker.onProgress(rawProgress)
-        val now = System.currentTimeMillis()
-        if (!tracker.shouldPublishUiUpdate(mapped, now, minIntervalMs)) {
+    fun updateDualProgress(snapshot: CryptoDualProgressSnapshot) {
+        if (isDismissed) {
             return
         }
-        val msg = if (mapped.phase == FolderCryptoPhase.CLEANUP) cleanupMessage else null
-        updateProgress(
-            current = mapped.current,
-            total = mapped.total,
-            barCurrent = mapped.barCurrent,
-            barMax = mapped.barMax,
-            messageText = msg
+        val transferSummary = OperationProgressFormatter.formatCountSummary(
+            current = snapshot.transferCurrent,
+            total = snapshot.transferTotal,
+            barCurrent = snapshot.transferBarCurrent,
+            barMax = snapshot.transferBarMax
         )
+        val cleanupSummary = OperationProgressFormatter.formatCountSummary(
+            current = snapshot.cleanupCurrent,
+            total = snapshot.cleanupTotal,
+            barCurrent = snapshot.cleanupBarCurrent,
+            barMax = snapshot.cleanupBarMax
+        )
+        val notificationSummary = OperationProgressFormatter.formatCountSummary(
+            current = snapshot.cleanupCurrent,
+            total = snapshot.cleanupTotal,
+            barCurrent = snapshot.notificationCurrent,
+            barMax = snapshot.notificationMax
+        )
+        val isIndeterminate = snapshot.transferTotal <= 0 && snapshot.transferBarMax <= 0
+
+        ForegroundOperationRegistry.updateProgress(
+            context = activity.applicationContext,
+            category = category,
+            current = snapshot.notificationCurrent.coerceIn(0, maxOf(snapshot.notificationMax, 1)),
+            max = if (isIndeterminate) 0 else maxOf(snapshot.notificationMax, 1),
+            text = notificationSummary
+        )
+
+        activity.runOnUiThread {
+            if (isDismissed) return@runOnUiThread
+            val transferMax = maxOf(snapshot.transferBarMax, 1)
+            binding.cryptoProgressBar.isIndeterminate = isIndeterminate
+            binding.cryptoProgressBar.max = transferMax
+            binding.cryptoProgressBar.progress = snapshot.transferBarCurrent.coerceIn(0, transferMax)
+            binding.cryptoProgressCount.text = transferSummary
+
+            if (binding.cryptoCleanupContainer.visibility != View.VISIBLE) {
+                binding.cryptoCleanupContainer.visibility = View.VISIBLE
+            }
+            binding.cryptoCleanupBar.isIndeterminate = isIndeterminate
+            binding.cryptoCleanupBar.max = maxOf(snapshot.cleanupBarMax, 1)
+            binding.cryptoCleanupBar.progress = snapshot.cleanupBarCurrent.coerceIn(0, maxOf(snapshot.cleanupBarMax, 1))
+            binding.cryptoCleanupCount.text = cleanupSummary
+        }
+    }
+
+    internal fun publishDualProgress(
+        tracker: CryptoDualProgressTracker,
+        snapshot: CryptoDualProgressSnapshot = tracker.snapshot(),
+        force: Boolean = false,
+        minIntervalMs: Long = DELETE_UI_PROGRESS_INTERVAL_MS
+    ) {
+        val now = System.currentTimeMillis()
+        if (force || tracker.shouldPublishUiUpdate(snapshot, now, minIntervalMs)) {
+            updateDualProgress(snapshot)
+        }
     }
 
     fun updateNotifierOnly(
