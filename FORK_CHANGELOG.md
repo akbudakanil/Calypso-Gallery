@@ -4,6 +4,17 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-03
+### Changed
+
+- **Fullscreen preview caching** — reuse grid covers and cache public video previews as WebP.
+  Encrypted vault media and resumed video frames remain disk-cache free.
+
+### Fixed
+
+- **GIF display and covers** — reset zoom on GIF load and skip cropped fullscreen covers.
+  This preserves image fit while the full image loads.
+
 ## [1.2.3] - 2026-12-02
 ### Added
 
@@ -219,7 +230,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.3...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.4...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -232,3 +243,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...1.2.1
 [1.2.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...1.2.2
 [1.2.3]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...1.2.3
+[1.2.4]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.3...1.2.4

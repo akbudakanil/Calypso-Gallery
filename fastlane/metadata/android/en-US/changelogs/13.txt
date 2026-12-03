@@ -1,0 +1,10 @@
+Changed:
+
+• **Fullscreen preview caching** — reuse grid covers and cache public video previews as WebP.
+
+Fixed:
+
+• **GIF display and covers** — reset zoom on GIF load and skip cropped fullscreen covers.
+
+Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.4
+Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.4.tar.gz
