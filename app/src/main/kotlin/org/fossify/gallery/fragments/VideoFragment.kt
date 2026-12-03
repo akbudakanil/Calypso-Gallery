@@ -1432,9 +1432,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mPlayerListener?.let { removeListener(it) }
         val playerListener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
-                mHasRenderedFirstFrame = true
+                mHasRenderedFirstFrame = isRenderSurfaceCurrent()
                 // Fade the preview cover out over the real frame once this page is visible.
-                if (mIsFragmentVisible) {
+                if (mIsFragmentVisible && mHasRenderedFirstFrame) {
                     revealRenderedSurface()
                 }
                 if (mIsPlaying || mPlayOnPrepared || mExoPlayer?.isPlaying == true || mWasVideoStarted) {
@@ -2380,7 +2380,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             notifyDestroyedSurfacePreviewCover()
             return false
         }
-        if (mExoPlayer != null && !mUsingSharedPlayer) {
+        if (mExoPlayer != null && !mUsingSharedPlayer && isActiveSurface) {
             mDeferredSurfaceTexture = surface
             notifyDestroyedSurfacePreviewCover()
             return false

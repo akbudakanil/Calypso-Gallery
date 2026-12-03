@@ -11,6 +11,12 @@ private fun VideoFragment.isWatchdogPreconditionsMet(): Boolean {
     return isAdded && !mIsViewDestroyed && mIsFragmentVisible && mExoPlayer != null
 }
 
+/** True when the player's surface is the live, valid surface of the current TextureView (or none is used). */
+internal fun VideoFragment.isRenderSurfaceCurrent(): Boolean {
+    val textureView = mTextureView ?: return true
+    return mVideoSurface?.isValid == true && mVideoSurfaceTexture === textureView.surfaceTexture
+}
+
 internal fun VideoFragment.scheduleRenderStallWatchdogIfNeeded() {
     cancelRenderStallWatchdog()
     if (!isWatchdogPreconditionsMet() || !mIsPlaying) {
