@@ -33,6 +33,15 @@ class PhotoFragmentGifZoomTest {
     }
 
     @Test
+    fun loadGifResetsGestureStateAfterAttachingDrawable() {
+        val body = source.substringAfter("private fun loadGif(").substringBefore("private fun loadSVG(")
+        val attachIndex = body.indexOf("binding.gesturesView.setImageDrawable(drawable)")
+        val resetStateIndex = body.indexOf("binding.gesturesView.controller.resetState()")
+        assertTrue("loadGif must reset gesture state", resetStateIndex >= 0)
+        assertTrue("resetState must follow the drawable attach", resetStateIndex > attachIndex)
+    }
+
+    @Test
     fun swipeDownGateStillComparesCurrentZoomToInitialZoom() {
         assertTrue(
             source.contains("abs(mCurrentGestureViewZoom - mInitialZoom) < MAX_ZOOM_EQUALITY_TOLERANCE")

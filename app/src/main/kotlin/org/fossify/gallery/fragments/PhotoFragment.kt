@@ -586,6 +586,8 @@ class PhotoFragment : ViewPagerFragment() {
                 mHasInitialZoom = false
                 binding.gesturesView.beVisible()
                 binding.gesturesView.setImageDrawable(drawable)
+                // Drop zoom/pan state computed for the previous cover so the GIF is fitted to the screen.
+                binding.gesturesView.controller.resetState()
                 applyProperColorMode(drawable)
                 if (PhotoSwipeOptimizer.shouldKeepAnimatedPlaying(
                         mIsFragmentVisible,

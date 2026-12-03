@@ -101,6 +101,15 @@ internal object ViewerGridCacheThumbnail {
 
     fun currentSpec(): GridThumbnailCacheSpec? = latestGridSpec
 
+    /**
+     * A grid thumbnail may only cover the fullscreen viewer when it keeps the media's aspect ratio.
+     * Center-cropped or rounded-corner grid thumbnails would show as a cropped rectangle with empty
+     * sides until the full image replaces them.
+     */
+    internal fun isViewerCoverCompatible(spec: GridThumbnailCacheSpec): Boolean {
+        return !spec.cropThumbnails && spec.roundCorners == ROUNDED_CORNERS_NONE
+    }
+
     fun clearSpec() {
         latestGridSpec = null
         pendingLayoutCapture.set(false)
@@ -145,6 +154,7 @@ internal object ViewerGridCacheThumbnail {
         if (path.isEmpty() || CryptoManager.isEncryptedFile(path)) return null
         val spec = latestGridSpec ?: return null
         if (spec.width <= 0 || spec.height <= 0) return null
+        if (!isViewerCoverCompatible(spec)) return null
 
         val options = buildGridMatchingOptions(context, spec, sourceSignature)
         var builder = requestManager.load(path).apply(options)
