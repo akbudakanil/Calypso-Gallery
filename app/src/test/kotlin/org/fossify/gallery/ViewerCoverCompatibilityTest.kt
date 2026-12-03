@@ -31,7 +31,9 @@ class ViewerCoverCompatibilityTest {
     fun cacheOnlyRequestBuilderChecksCompatibilityBeforeBuildingOptions() {
         val direct = File("src/main/kotlin/org/fossify/gallery/helpers/media/ViewerGridCacheThumbnail.kt")
         val file = if (direct.exists()) direct else File("app", direct.path)
-        val body = file.readText().substringAfter("fun buildCacheOnlyRequest(").substringBefore("fun drawableReadyListener")
+        val body = file.readText()
+            .substringAfter("fun buildCacheOnlyRequest(")
+            .substringBefore("fun drawableReadyListener")
         val checkIndex = body.indexOf("isViewerCoverCompatible(spec)")
         val optionsIndex = body.indexOf("buildGridMatchingOptions(")
         assertTrue(checkIndex in 0 until optionsIndex)
