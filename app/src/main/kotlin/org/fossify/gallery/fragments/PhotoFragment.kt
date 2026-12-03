@@ -582,6 +582,8 @@ class PhotoFragment : ViewPagerFragment() {
 
                 clearIsolatedGifDrawable()
                 mIsolatedGifDrawable = drawable
+                // Re-derive the swipe-down baseline zoom for the GIF's own size (not the preview's).
+                mHasInitialZoom = false
                 binding.gesturesView.beVisible()
                 binding.gesturesView.setImageDrawable(drawable)
                 applyProperColorMode(drawable)
