@@ -25,7 +25,7 @@ object NoMediaRestrictionPolicy {
             if (current is SecurityException) {
                 return true
             }
-            if (current is ErrnoException && isPermissionOrAccessError(current)) {
+            if (isPermissionOrAccessError(current)) {
                 return true
             }
             if (current is IOException) {
@@ -43,8 +43,13 @@ object NoMediaRestrictionPolicy {
         return false
     }
 
-    private fun isPermissionOrAccessError(error: ErrnoException): Boolean =
-        error.errno == OsConstants.EPERM || error.errno == OsConstants.EACCES
+    private fun isPermissionOrAccessError(error: Throwable): Boolean {
+        val errnoError = error as? ErrnoException ?: return false
+        return when (errnoError.errno) {
+            OsConstants.EPERM, OsConstants.EACCES -> true
+            else -> false
+        }
+    }
 
     internal fun isRootOrTopLevelFolder(folderPath: String, storageBasePath: String): Boolean {
         val normalizedPath = folderPath.trimEnd('/')
