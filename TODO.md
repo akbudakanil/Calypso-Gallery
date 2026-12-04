@@ -50,7 +50,7 @@
   3. Restore `CATEGORY_NOTIFICATIONS` in `SettingsActivity.kt` (`categorySpecs`, `settingsHubGeneralCard`, and `setupNotifications()`, referencing commit `9b55e8faf` if needed).
   4. Preserve the two-tier design: a minimal "in progress" notification while the app is in the foreground, a progress bar + anonymous `"current / total (%x)"` summary when backgrounded, and immediate removal (`STOP_FOREGROUND_REMOVE`) with no completion notification when finished.
 
-### [ ] Show a dedicated explanation (and Exclude fallback) when Android 11+ blocks `.nomedia` creation
+### [x] Show a dedicated explanation (and Exclude fallback) when Android 11+ blocks `.nomedia` creation
 
 - **Context:** On Android 11+ (`API 30+`), `MediaProvider` (FUSE) blocks creating `.nomedia` files in the storage root and top-level public/system directories (such as `Audiobooks`, `Alarms`, `DCIM`, `Documents`, `Download`, `Movies`, `Music`, `Notifications`, `Pictures`, `Podcasts`, `Ringtones`, `Recordings`), even when `MANAGE_EXTERNAL_STORAGE` (All Files access) is granted. Currently, [ActivityNoMedia.kt](app/src/main/kotlin/org/fossify/gallery/extensions/ActivityNoMedia.kt) surfaces the raw OS error (e.g., `Operation not permitted`) or a generic unknown-error toast, which looks like an app bug.
 - **Proposed UX & Implementation:**
@@ -126,6 +126,10 @@
   - Run inference and local embedding indexing strictly on-device, respecting battery/thermal limits and ensuring encrypted vault media are never indexed into unencrypted caches.
 
 ## Viewer & UI
+
+### [ ] Research video and other media metadata removal, then offer GPS-only and all-metadata options in Properties
+
+- **Goal:** Research what the share flow's all-metadata removal means for each supported file type, then expose both **Remove GPS metadata** and **Remove all metadata** in Properties for every supported media type, using the same removal scope as sharing.
 
 ### [ ] Hide "Show on map" in viewer overflow menu when photo has no GPS EXIF data
 

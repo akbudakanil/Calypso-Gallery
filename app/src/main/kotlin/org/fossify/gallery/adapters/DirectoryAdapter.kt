@@ -1086,15 +1086,17 @@ class DirectoryAdapter(
         }
     }
 
+    private fun isEligibleForNoMedia(path: String): Boolean {
+        if (path == FAVORITES || path == RECYCLE_BIN) return false
+        if (path.isVirtualAlbumPath()) return false
+        if (CryptoManager.isVaultRecycleBinPath(activity, path)) return false
+        if (CryptoManager.isEncryptedFolderPath(activity, path)) return false
+        if (activity.isDirectoryHiddenForBadge(path)) return false
+        return true
+    }
+
     private fun tryHideFoldersWithNoMedia() {
-        val paths = getSelectedPaths().filter {
-            it != FAVORITES &&
-                it != RECYCLE_BIN &&
-                !it.isVirtualAlbumPath() &&
-                !CryptoManager.isVaultRecycleBinPath(activity, it) &&
-                !CryptoManager.isEncryptedFolderPath(activity, it) &&
-                !activity.isDirectoryHiddenForBadge(it)
-        }
+        val paths = getSelectedPaths().filter(::isEligibleForNoMedia)
         if (paths.isEmpty()) {
             return
         }
