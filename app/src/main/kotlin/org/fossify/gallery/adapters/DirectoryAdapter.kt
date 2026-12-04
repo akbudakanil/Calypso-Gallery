@@ -82,12 +82,14 @@ import org.fossify.gallery.dialogs.EncryptConfirmationDialog
 import org.fossify.gallery.dialogs.resolveAlbumCryptoOptions
 import org.fossify.gallery.dialogs.ExcludeFolderDialog
 import org.fossify.gallery.dialogs.GrantAllFilesDialog
+import org.fossify.gallery.dialogs.NoMediaBlockedDialog
 import org.fossify.gallery.dialogs.PickMediumDialog
 import org.fossify.gallery.dialogs.RenameEncryptedFolderDialog
 import org.fossify.gallery.dialogs.RenameVirtualAlbumDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
 import org.fossify.gallery.extensions.TransferPairSpec
+import org.fossify.gallery.extensions.NoMediaResult
 import org.fossify.gallery.extensions.addNoMedia
 import org.fossify.gallery.extensions.checkAppendingHidden
 import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
@@ -1101,9 +1103,45 @@ class DirectoryAdapter(
             return
         }
 
-        runFolderVisibilityAction(paths) { folderPath, onDone ->
-            config.removeIncludedFolder(folderPath)
-            activity.addNoMedia(folderPath, onDone)
+        val blockedPaths = java.util.Collections.synchronizedList(ArrayList<String>())
+        collectUnlockedPaths(paths) { unlockedPaths ->
+            if (unlockedPaths.isEmpty()) {
+                return@collectUnlockedPaths
+            }
+            var remaining = unlockedPaths.size
+            unlockedPaths.forEach { folderPath ->
+                config.removeIncludedFolder(folderPath)
+                activity.addNoMedia(folderPath) { result ->
+                    if (result is NoMediaResult.BlockedBySystemRestriction) {
+                        blockedPaths.add(folderPath)
+                    }
+                    remaining--
+                    if (remaining <= 0) {
+                        activity.runOnUiThread {
+                            listener?.refreshItems()
+                            finishActMode()
+                            if (blockedPaths.isNotEmpty() && !activity.isDestroyed && !activity.isFinishing) {
+                                NoMediaBlockedDialog(activity, blockedPaths.size) {
+                                    if (blockedPaths.size == 1) {
+                                        ExcludeFolderDialog(activity, blockedPaths.toMutableList()) {
+                                            listener?.refreshItems()
+                                        }
+                                    } else {
+                                        config.addExcludedFolders(blockedPaths.toSet())
+                                        activity.toast(
+                                            activity.resources.getQuantityString(
+                                                R.plurals.folder_excluded,
+                                                blockedPaths.size
+                                            )
+                                        )
+                                        listener?.refreshItems()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -1380,3 +1380,17 @@ Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-
 |---|---|---|---|
 | `wiping_source_files` | Securely wiping source files… | Sletter kildefiler sikkert… | Progress label shown while securely wiping plaintext source files after encryption |
 | `deleting_encrypted_source_files` | Deleting encrypted source files… | Sletter krypterte kildefiler… | Progress label shown while deleting encrypted source files from the vault after decryption |
+## Android 11+ .nomedia restriction explanation (this revision)
+
+Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<plurals>` with CLDR `one`/`other` forms + 2 `<string>`) in `values-nb-rNO/strings.xml` (Norwegian Bokmål). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Norwegian Bokmål (`values-nb-rNO/strings.xml`) | Notes |
+|---|---|---|---|
+| `nomedia_blocked_title` (`one`) | Folder cannot be hidden with .nomedia | Mappen kan ikke skjules med .nomedia | Dialog title when `.nomedia` creation is blocked on Android 11+ (singular) |
+| `nomedia_blocked_title` (`other`) | Folders cannot be hidden with .nomedia | Mapper kan ikke skjules med .nomedia | Dialog title when `.nomedia` creation is blocked on Android 11+ (plural) |
+| `nomedia_blocked_description` (`one`) | Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folder so it is hidden inside Calypso Gallery, or move its media into the Encrypted Vault to hide it from other apps as well. | Systembegrensninger i Android 11+ hindrer oppretting av .nomedia-filer i lagringsroten eller systemmapper på øverste nivå. Hvis du foretrekker det, kan du ekskludere den valgte mappen slik at den skjules inne i Calypso Gallery, eller flytte mediene inn i Kryptert hvelv for å skjule dem for andre apper også. | Dialog body explaining Android 11+ `.nomedia` restriction and offering Exclude or Encrypted Vault (singular) |
+| `nomedia_blocked_description` (`other`) | Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folders so they are hidden inside Calypso Gallery, or move their media into the Encrypted Vault to hide it from other apps as well. | Systembegrensninger i Android 11+ hindrer oppretting av .nomedia-filer i lagringsroten eller systemmapper på øverste nivå. Hvis du foretrekker det, kan du ekskludere de valgte mappene slik at de skjules inne i Calypso Gallery, eller flytte mediene inn i Kryptert hvelv for å skjule dem for andre apper også. | Dialog body explaining Android 11+ `.nomedia` restriction and offering Exclude or Encrypted Vault (plural) |
+| `exclude_instead` | Exclude | Ekskluder | Positive/alternative action button to exclude the folder(s) instead |
+| `nomedia_create_failed` | Could not hide the folder with .nomedia. | Kunne ikke skjule mappen med .nomedia. | Error toast/message when creating `.nomedia` fails |
+| `folder_excluded` (`one`) | Folder excluded | Mappe ekskludert | Confirmation message when a folder is excluded (singular) |
+| `folder_excluded` (`other`) | Folders excluded | Mapper ekskludert | Confirmation message when folders are excluded (plural) |

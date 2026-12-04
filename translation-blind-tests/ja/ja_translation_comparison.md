@@ -1357,3 +1357,15 @@ Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-
 |---|---|---|---|
 | `wiping_source_files` | Securely wiping source files… | 元ファイルを安全に消去しています… | Progress label shown while securely wiping plaintext source files after encryption |
 | `deleting_encrypted_source_files` | Deleting encrypted source files… | 暗号化された元ファイルを削除しています… | Progress label shown while deleting encrypted source files from the vault after decryption |
+
+## Android 11+ .nomedia restriction explanation (this revision)
+
+Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<plurals>` + 2 `<string>`) in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `nomedia_blocked_title` | one: "Folder cannot be hidden with .nomedia" / other: "Folders cannot be hidden with .nomedia" | other: "フォルダーを .nomedia で非表示にできません" | Dialog title when `.nomedia` creation is blocked on Android 11+ (CLDR `other` only, `<plurals>`) |
+| `nomedia_blocked_description` | one: "Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folder so it is hidden inside Calypso Gallery, or move its media into the Encrypted Vault to hide it from other apps as well." / other: "Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folders so it is hidden inside Calypso Gallery, or move its media into the Encrypted Vault to hide it from other apps as well." | other: "Android 11 以降のシステム制限により、ストレージのルートや最上位のシステムフォルダーには .nomedia ファイルを作成できません。必要に応じて、選択したフォルダーを除外して Calypso Gallery 内で非表示にするか、メディアを暗号化された保管庫に移動して他のアプリからも隠すことができます。" | Dialog body explaining Android 11+ `.nomedia` restriction and offering Exclude or Encrypted Vault alternatives (CLDR `other` only, `<plurals>`) |
+| `exclude_instead` | Exclude | 除外する | Dialog action button to exclude the folder instead of hiding with `.nomedia` |
+| `nomedia_create_failed` | Could not hide the folder with .nomedia. | フォルダーを .nomedia で非表示にできませんでした。 | Error toast/message when creating `.nomedia` fails |
+| `folder_excluded` | one: "Folder excluded" / other: "Folders excluded" | other: "フォルダーを除外しました" | Confirmation toast after excluding folder(s) (CLDR `other` only, `<plurals>`) |

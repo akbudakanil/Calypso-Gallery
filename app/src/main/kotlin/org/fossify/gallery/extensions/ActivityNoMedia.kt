@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.provider.MediaStore.Files
 import android.util.Log
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.extensions.getBasePath
 import org.fossify.commons.extensions.getDocumentFile
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.needsStupidWritePermissions
@@ -12,30 +13,51 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
-import java.io.File
 import org.fossify.gallery.BuildConfig
+import org.fossify.gallery.R
+import org.fossify.gallery.helpers.NoMediaRestrictionPolicy
+import java.io.File
 import java.io.FileOutputStream
 
 private const val TAG = "AddNoMedia"
+
+sealed interface NoMediaResult {
+    data object Success : NoMediaResult
+    data object BlockedBySystemRestriction : NoMediaResult
+    data class Failed(val error: Throwable?) : NoMediaResult
+}
 
 /**
  * Hides the album at [path] by creating a `.nomedia` file in it. [callback] is always invoked on the UI thread,
  * whether the file could be created or not. File I/O never runs on the UI thread, and callers may invoke this from
  * either thread.
  */
-fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
+fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Unit) {
     ensureBackgroundThread {
         val file = File(path, NOMEDIA)
         val error = createNoMediaDirect(file)
         if (error == null) {
-            onNoMediaCreated(path, file, callback)
+            onNoMediaCreated(path, file) {
+                callback(NoMediaResult.Success)
+            }
         } else if (needsStupidWritePermissions(path) && !isDirectWriteAllowed()) {
             runOnUiThread { addNoMediaViaSaf(path, file, callback) }
         } else {
             if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
+            val isBlocked = NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = error,
+                folderPath = path,
+                storageBasePath = path.getBasePath(this),
+                isAndroid11Plus = isRPlus(),
+                hasAllFilesAccess = isDirectWriteAllowed()
+            )
             runOnUiThread {
-                toast(error.message ?: getString(org.fossify.commons.R.string.unknown_error_occurred))
-                callback()
+                if (isBlocked) {
+                    callback(NoMediaResult.BlockedBySystemRestriction)
+                } else {
+                    toast(R.string.nomedia_create_failed)
+                    callback(NoMediaResult.Failed(error))
+                }
             }
         }
     }
@@ -71,10 +93,10 @@ private fun BaseSimpleActivity.onNoMediaCreated(path: String, file: File, callba
     runOnUiThread { callback() }
 }
 
-private fun BaseSimpleActivity.addNoMediaViaSaf(path: String, file: File, callback: () -> Unit) {
+private fun BaseSimpleActivity.addNoMediaViaSaf(path: String, file: File, callback: (NoMediaResult) -> Unit) {
     handleSAFDialog(file.absolutePath) { granted ->
         if (!granted) {
-            callback()
+            callback(NoMediaResult.Failed(null))
             return@handleSAFDialog
         }
         ensureBackgroundThread {
@@ -86,9 +108,9 @@ private fun BaseSimpleActivity.addNoMediaViaSaf(path: String, file: File, callba
             }
             runOnUiThread {
                 if (!created) {
-                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                    toast(R.string.nomedia_create_failed)
                 }
-                callback()
+                callback(if (created) NoMediaResult.Success else NoMediaResult.Failed(null))
             }
         }
     }

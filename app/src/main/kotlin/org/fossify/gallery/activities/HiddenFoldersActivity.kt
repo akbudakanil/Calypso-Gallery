@@ -5,15 +5,17 @@ import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.isExternalStorageManager
+import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.commons.interfaces.RefreshRecyclerViewListener
 import org.fossify.gallery.R
 import org.fossify.gallery.adapters.ManageHiddenFoldersAdapter
 import org.fossify.gallery.databinding.ActivityManageFoldersBinding
 import org.fossify.gallery.dialogs.GrantAllFilesDialog
+import org.fossify.gallery.dialogs.NoMediaBlockedDialog
+import org.fossify.gallery.extensions.NoMediaResult
 import org.fossify.gallery.extensions.addNoMedia
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.getHiddenFoldersList
@@ -86,12 +88,18 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             config.shouldShowHidden || config.temporarilyShowHiddenFolders,
             false,
             true
-        ) {
-            config.lastFilepickerPath = it
-            ensureBackgroundThread {
-                addNoMedia(it) {
-                    config.addKnownHiddenFolder(it)
-                    updateFolders()
+        ) { selectedPath ->
+            config.lastFilepickerPath = selectedPath
+            addNoMedia(selectedPath) { result ->
+                when (result) {
+                    NoMediaResult.Success -> updateFolders()
+                    NoMediaResult.BlockedBySystemRestriction -> {
+                        NoMediaBlockedDialog(this, 1) {
+                            config.addExcludedFolders(setOf(selectedPath))
+                            toast(resources.getQuantityString(R.plurals.folder_excluded, 1))
+                        }
+                    }
+                    is NoMediaResult.Failed -> Unit
                 }
             }
         }

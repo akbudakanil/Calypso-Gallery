@@ -1354,3 +1354,15 @@ Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-
 |---|---|---|---|
 | `wiping_source_files` | Securely wiping source files… | Mənbə fayllar təhlükəsiz silinir… | Progress label shown while securely wiping plaintext source files after encryption |
 | `deleting_encrypted_source_files` | Deleting encrypted source files… | Şifrəli mənbə fayllar silinir… | Progress label shown while deleting encrypted source files from the vault after decryption |
+
+## Android 11+ .nomedia restriction explanation (this revision)
+
+Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<plurals>` + 2 `<string>`) in `values-az/strings.xml` (Azerbaijani). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `nomedia_blocked_title` | one: "Folder cannot be hidden with .nomedia" / other: "Folders cannot be hidden with .nomedia" | one: "Qovluq .nomedia ilə gizlədilə bilmir" / other: "Qovluqlar .nomedia ilə gizlədilə bilmir" | Dialog title when `.nomedia` creation is blocked on Android 11+ (`<plurals>`) |
+| `nomedia_blocked_description` | one: "Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folder so it is hidden inside Calypso Gallery, or move its media into the Encrypted Vault to hide it from other apps as well." / other: "Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folders so it is hidden inside Calypso Gallery, or move its media into the Encrypted Vault to hide it from other apps as well." | one: "Android 11+ sistem məhdudiyyətləri yaddaşın kökündə və ya üst səviyyəli sistem qovluqlarında .nomedia faylı yaratmağa icazə vermir. İstəsəniz, seçilmiş qovluğu yalnız Calypso Qalereya daxilində gizlətmək üçün istisna edə bilər və ya digər tətbiqlərdən də gizlətmək üçün içindəki medianı Şifrəli Seyfə köçürə bilərsiniz." / other: "Android 11+ sistem məhdudiyyətləri yaddaşın kökündə və ya üst səviyyəli sistem qovluqlarında .nomedia faylları yaratmağa icazə vermir. İstəsəniz, seçilmiş qovluqları yalnız Calypso Qalereya daxilində gizlətmək üçün istisna edə bilər və ya digər tətbiqlərdən də gizlətmək üçün içindəki medianı Şifrəli Seyfə köçürə bilərsiniz." | Dialog body explaining Android 11+ `.nomedia` restriction and offering Exclude or Encrypted Vault alternatives (`<plurals>`) |
+| `exclude_instead` | Exclude | İstisna et | Dialog action button to exclude the folder instead of hiding with `.nomedia` |
+| `nomedia_create_failed` | Could not hide the folder with .nomedia. | Qovluğu .nomedia ilə gizlətmək mümkün olmadı. | Error toast/message when creating `.nomedia` fails |
+| `folder_excluded` | one: "Folder excluded" / other: "Folders excluded" | one: "Qovluq istisna edildi" / other: "Qovluqlar istisna edildi" | Confirmation toast after excluding folder(s) (`<plurals>`) |

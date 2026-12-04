@@ -836,4 +836,20 @@
     <string name="show_svg_files">SVG dosyalarını göster</string>
     <string name="show_svg_files_warning">SVG dosyaları, artık güncelleme almayan eski bir üçüncü parti kütüphane ile izole bir süreçte işlenir. Yalnızca SVG dosyalarını görüntülemeniz gerekiyorsa etkinleştirin.</string>
     <string name="enable_svg_files">Etkinleştir</string>
+
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="one">Klasör .nomedia ile gizlenemiyor</item>
+        <item quantity="other">Klasörler .nomedia ile gizlenemiyor</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="one">Android 11 ve üzeri sistem kısıtlamaları, depolama kökünde veya üst düzey sistem klasörlerinde .nomedia dosyası oluşturulmasına izin vermiyor. İsterseniz seçili klasörü hariç tutarak yalnızca Calypso Galeri içerisinde görünmemesini sağlayabilir veya diğer uygulamalardan da gizlemek için medyaları Şifreli Kasa\'ya taşıyabilirsiniz.</item>
+        <item quantity="other">Android 11 ve üzeri sistem kısıtlamaları, depolama kökünde veya üst düzey sistem klasörlerinde .nomedia dosyası oluşturulmasına izin vermiyor. İsterseniz seçili klasörleri hariç tutarak yalnızca Calypso Galeri içerisinde görünmemesini sağlayabilir veya diğer uygulamalardan da gizlemek için medyaları Şifreli Kasa\'ya taşıyabilirsiniz.</item>
+    </plurals>
+    <string name="exclude_instead">Hariç tut</string>
+    <string name="nomedia_create_failed">Klasör .nomedia ile gizlenemedi.</string>
+    <plurals name="folder_excluded">
+        <item quantity="one">Klasör hariç tutuldu</item>
+        <item quantity="other">Klasörler hariç tutuldu</item>
+    </plurals>
 </resources>

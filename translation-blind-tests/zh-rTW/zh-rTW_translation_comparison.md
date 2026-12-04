@@ -1365,3 +1365,14 @@ Added 2 new fork-only Dual-bar crypto progress cleanup label strings in `values-
 |---|---|---|---|
 | `wiping_source_files` | Securely wiping source files… | 正在安全抹除來源檔案… | Progress label shown while securely wiping plaintext source files after encryption |
 | `deleting_encrypted_source_files` | Deleting encrypted source files… | 正在刪除已加密的來源檔案… | Progress label shown while deleting encrypted source files from the vault after decryption |
+## Android 11+ .nomedia restriction explanation (this revision)
+
+Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<plurals>` with CLDR `other`-only form + 2 `<string>`) in `values-zh-rTW/strings.xml` (Traditional Chinese — Taiwan). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `nomedia_blocked_title` (`other`) | Folders cannot be hidden with .nomedia | 無法使用 .nomedia 隱藏資料夾 | Dialog title when `.nomedia` creation is blocked on Android 11+ (CLDR `other` only) |
+| `nomedia_blocked_description` (`other`) | Android 11+ system restrictions prevent creating .nomedia files in the storage root or top-level system folders. If you prefer, you can exclude the selected folders so they are hidden inside Calypso Gallery, or move their media into the Encrypted Vault to hide it from other apps as well. | Android 11+ 系統限制無法在儲存空間根目錄或頂層系統資料夾中建立 .nomedia 檔案。如有需要，您可以排除所選資料夾，使其僅在 Calypso Gallery 內隱藏，或將其中的媒體移至加密保險箱，以同時對其他應用程式隱藏。 | Dialog body explaining Android 11+ `.nomedia` restriction and offering Exclude or Encrypted Vault (CLDR `other` only) |
+| `exclude_instead` | Exclude | 排除 | Positive/alternative action button to exclude the folder(s) instead |
+| `nomedia_create_failed` | Could not hide the folder with .nomedia. | 無法使用 .nomedia 隱藏該資料夾。 | Error toast/message when creating `.nomedia` fails |
+| `folder_excluded` (`other`) | Folders excluded | 已排除資料夾 | Confirmation message when folder(s) are excluded (CLDR `other` only) |
