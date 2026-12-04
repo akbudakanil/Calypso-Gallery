@@ -309,7 +309,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
         }
     } else {
         try {
-            if (file.createNewFile()) {
+            if (file.createNewFile() || file.exists()) {
                 config.addKnownHiddenFolder(path)
                 ensureBackgroundThread {
                     addNoMediaIntoMediaStore(file.absolutePath)
@@ -332,8 +332,13 @@ fun BaseSimpleActivity.addNoMediaIntoMediaStore(path: String) {
             put(Files.FileColumns.MEDIA_TYPE, Files.FileColumns.MEDIA_TYPE_NONE)
         }
         contentResolver.insert(Files.getContentUri("external"), content)
-    } catch (e: Exception) {
-        showErrorToast(e)
+    } catch (ignored: Exception) {
+        // Best effort only: the .nomedia file already exists; MediaStore may reject manual inserts (Android 10+).
+        try {
+            rescanPaths(arrayListOf(path))
+        } catch (ignoredToo: Exception) {
+            // ignore
+        }
     }
 }
 
