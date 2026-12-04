@@ -72,4 +72,39 @@ class NoMediaRestrictionPolicyTest {
             )
         )
     }
+
+    @Test
+    fun `detects EINVAL or unable to create on top-level Audiobooks with root base fallback`() {
+        val einvalError = IOException("open failed: EINVAL (Invalid argument)")
+        assertTrue(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = einvalError,
+                folderPath = "/storage/emulated/0/Audiobooks",
+                storageBasePath = "/",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+
+        val fallbackError = IOException("Unable to create /storage/emulated/0/Audiobooks/.nomedia")
+        assertTrue(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = fallbackError,
+                folderPath = "/storage/emulated/0/Audiobooks",
+                storageBasePath = "/storage/emulated/0",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+
+        assertFalse(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = einvalError,
+                folderPath = "/storage/emulated/0/Audiobooks/Sub",
+                storageBasePath = "/",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+    }
 }

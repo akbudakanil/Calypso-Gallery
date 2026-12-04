@@ -10,7 +10,15 @@ object NoMediaRestrictionPolicy {
         "permission denied",
         "eperm",
         "eacces",
+        "invalid argument",
+        "einval",
+        "read-only",
+        "erofs",
+        "unable to create",
     )
+
+    private val externalVolumeTopLevelRegex = Regex("^/storage/(?:emulated/\\d+|[^/]+)/[^/]+$")
+    private val sdcardTopLevelRegex = Regex("^/sdcard/[^/]+$")
 
 
     fun isSystemRestrictedError(
@@ -53,7 +61,7 @@ object NoMediaRestrictionPolicy {
     private fun isPermissionOrAccessError(error: Throwable): Boolean {
         val errnoError = error as? ErrnoException ?: return false
         return when (errnoError.errno) {
-            OsConstants.EPERM, OsConstants.EACCES -> true
+            OsConstants.EPERM, OsConstants.EACCES, OsConstants.EINVAL, OsConstants.EROFS -> true
             else -> false
         }
     }
@@ -64,13 +72,14 @@ object NoMediaRestrictionPolicy {
         if (normalizedPath == normalizedBase) {
             return true
         }
-        if (normalizedBase.isEmpty() || !normalizedPath.startsWith("$normalizedBase/")) {
-            return false
+        if (normalizedBase.isNotEmpty() && normalizedPath.startsWith("$normalizedBase/")) {
+            val relativeSegments = normalizedPath
+                .removePrefix("$normalizedBase/")
+                .split('/')
+                .filter { it.isNotEmpty() }
+            return relativeSegments.size <= 1
         }
-        val relativeSegments = normalizedPath
-            .removePrefix("$normalizedBase/")
-            .split('/')
-            .filter { it.isNotEmpty() }
-        return relativeSegments.size <= 1
+        return externalVolumeTopLevelRegex.matches(normalizedPath) ||
+            sdcardTopLevelRegex.matches(normalizedPath)
     }
 }
