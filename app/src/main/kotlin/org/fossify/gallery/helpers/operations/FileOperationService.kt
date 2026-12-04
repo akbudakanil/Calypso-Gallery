@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import org.fossify.gallery.App
+import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.OperationProgressFormatter
@@ -116,7 +117,9 @@ class FileOperationService : Service() {
                     appContext.startService(intent)
                 }
             }.onFailure { err ->
-                runCatching { Log.w(TAG, "Unable to start FileOperationService", err) }
+                if (BuildConfig.DEBUG) {
+                    runCatching { Log.w(TAG, "Unable to start FileOperationService", err) }
+                }
             }
         }
 

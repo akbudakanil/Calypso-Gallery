@@ -6,15 +6,14 @@ import android.util.Log
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getDocumentFile
 import org.fossify.commons.extensions.getDoesFilePathExist
-import org.fossify.commons.extensions.handleSAFDialog
 import org.fossify.commons.extensions.needsStupidWritePermissions
 import org.fossify.commons.extensions.rescanPaths
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
-import org.fossify.gallery.helpers.config
 import java.io.File
+import org.fossify.gallery.BuildConfig
 import java.io.FileOutputStream
 
 private const val TAG = "AddNoMedia"
@@ -33,7 +32,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
         } else if (needsStupidWritePermissions(path) && !isDirectWriteAllowed()) {
             runOnUiThread { addNoMediaViaSaf(path, file, callback) }
         } else {
-            Log.e(TAG, "Could not create $file", error)
+            if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
             runOnUiThread {
                 toast(error.message ?: getString(org.fossify.commons.R.string.unknown_error_occurred))
                 callback()

@@ -6,9 +6,7 @@ import org.fossify.gallery.BuildConfig
 /**
  * ADR §11.1 - oynaticinin gercek okuma desenini cihazda olcmek icin probe.
  *
- * Debug derlemelerde **varsayilan aciktir** (SELinux setprop kisitlarina bagli
- * degildir). Release derlemelerde yalnizca sistem ozelligi ile acilir:
- *   adb shell setprop cipher.measure_reads 1
+ * Debug derlemelerde **varsayilan aciktir**; release derlemelerde kapalidir.
  *
  * Kullanim: debug APK'yi kur, bir sifreli video oynat/scrub yap, sonra:
  *   adb logcat -s CipherReadProbe
@@ -16,9 +14,7 @@ import org.fossify.gallery.BuildConfig
  * Bu sinif sadece olcum verisi toplar; kriptografik bir islem yapmaz.
  */
 internal class MediaReadPatternProbe {
-    private val enabled = BuildConfig.DEBUG || runCatching {
-        System.getProperty("cipher.measure_reads") == "1"
-    }.getOrDefault(false)
+    private val enabled = BuildConfig.DEBUG
 
     private var opens = 0
     private var seeks = 0
