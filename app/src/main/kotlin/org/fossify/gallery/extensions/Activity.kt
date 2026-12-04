@@ -2,7 +2,6 @@ package org.fossify.gallery.extensions
 
 import android.app.Activity
 import android.content.ContentProviderOperation
-import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat
@@ -13,7 +12,6 @@ import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.provider.MediaStore.Files
 import android.provider.MediaStore.Images
 import android.provider.Settings
 import android.util.DisplayMetrics
@@ -280,66 +278,6 @@ fun AppCompatActivity.showSystemUI() {
 
 fun AppCompatActivity.hideSystemUI() {
     window.hideBars(transient = false)
-}
-
-fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
-    val file = File(path, NOMEDIA)
-    if (getDoesFilePathExist(file.absolutePath)) {
-        config.addKnownHiddenFolder(path)
-        callback()
-        return
-    }
-
-    if (needsStupidWritePermissions(path)) {
-        handleSAFDialog(file.absolutePath) {
-            if (!it) {
-                return@handleSAFDialog
-            }
-
-            val fileDocument = getDocumentFile(path)
-            if (fileDocument?.exists() == true && fileDocument.isDirectory) {
-                fileDocument.createFile("", NOMEDIA)
-                addNoMediaIntoMediaStore(file.absolutePath)
-                config.addKnownHiddenFolder(path)
-                callback()
-            } else {
-                toast(org.fossify.commons.R.string.unknown_error_occurred)
-                callback()
-            }
-        }
-    } else {
-        try {
-            if (file.createNewFile() || file.exists()) {
-                config.addKnownHiddenFolder(path)
-                ensureBackgroundThread {
-                    addNoMediaIntoMediaStore(file.absolutePath)
-                }
-            } else {
-                toast(org.fossify.commons.R.string.unknown_error_occurred)
-            }
-        } catch (e: Exception) {
-            showErrorToast(e)
-        }
-        callback()
-    }
-}
-
-fun BaseSimpleActivity.addNoMediaIntoMediaStore(path: String) {
-    try {
-        val content = ContentValues().apply {
-            put(Files.FileColumns.TITLE, NOMEDIA)
-            put(Files.FileColumns.DATA, path)
-            put(Files.FileColumns.MEDIA_TYPE, Files.FileColumns.MEDIA_TYPE_NONE)
-        }
-        contentResolver.insert(Files.getContentUri("external"), content)
-    } catch (ignored: Exception) {
-        // Best effort only: the .nomedia file already exists; MediaStore may reject manual inserts (Android 10+).
-        try {
-            rescanPaths(arrayListOf(path))
-        } catch (ignoredToo: Exception) {
-            // ignore
-        }
-    }
 }
 
 fun BaseSimpleActivity.removeNoMedia(path: String, callback: (() -> Unit)? = null) {
