@@ -5,6 +5,13 @@ import android.system.OsConstants
 import java.io.IOException
 
 object NoMediaRestrictionPolicy {
+    private val permissionErrorMarkers = setOf(
+        "operation not permitted",
+        "permission denied",
+        "eperm",
+        "eacces",
+    )
+
 
     fun isSystemRestrictedError(
         error: Throwable?,
@@ -29,18 +36,18 @@ object NoMediaRestrictionPolicy {
                 return true
             }
             if (current is IOException) {
-                val msg = current.message?.lowercase().orEmpty()
-                if (msg.contains("operation not permitted") ||
-                    msg.contains("permission denied") ||
-                    msg.contains("eperm") ||
-                    msg.contains("eacces")
-                ) {
+                if (isPermissionErrorMessage(current.message)) {
                     return true
                 }
             }
             current = current.cause
         }
         return false
+    }
+
+    private fun isPermissionErrorMessage(message: String?): Boolean {
+        val normalizedMessage = message?.lowercase() ?: return false
+        return permissionErrorMarkers.any(normalizedMessage::contains)
     }
 
     private fun isPermissionOrAccessError(error: Throwable): Boolean {
