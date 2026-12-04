@@ -50,6 +50,16 @@
   3. Restore `CATEGORY_NOTIFICATIONS` in `SettingsActivity.kt` (`categorySpecs`, `settingsHubGeneralCard`, and `setupNotifications()`, referencing commit `9b55e8faf` if needed).
   4. Preserve the two-tier design: a minimal "in progress" notification while the app is in the foreground, a progress bar + anonymous `"current / total (%x)"` summary when backgrounded, and immediate removal (`STOP_FOREGROUND_REMOVE`) with no completion notification when finished.
 
+### [ ] Show a dedicated explanation (and Exclude fallback) when Android 11+ blocks `.nomedia` creation
+
+- **Context:** On Android 11+ (`API 30+`), `MediaProvider` (FUSE) blocks creating `.nomedia` files in the storage root and top-level public/system directories (such as `Audiobooks`, `Alarms`, `DCIM`, `Documents`, `Download`, `Movies`, `Music`, `Notifications`, `Pictures`, `Podcasts`, `Ringtones`, `Recordings`), even when `MANAGE_EXTERNAL_STORAGE` (All Files access) is granted. Currently, [ActivityNoMedia.kt](app/src/main/kotlin/org/fossify/gallery/extensions/ActivityNoMedia.kt) surfaces the raw OS error (e.g., `Operation not permitted`) or a generic unknown-error toast, which looks like an app bug.
+- **Proposed UX & Implementation:**
+  1. **Detect at failure time (no upfront static blocklist):** Still attempt `.nomedia` creation first so OEM/ROM/SD-card differences and subfolders (e.g., `DCIM/MyAlbum`) are never needlessly blocked. When direct creation fails despite All Files access on Android 11+ (e.g., `IOException` / `EPERM` / `SecurityException` on a top-level public directory or storage root), show a dedicated localized explanation instead of a raw OS toast.
+  2. **Explain why and offer actionable alternatives:** Inform the user in a clear dialog that Android 11+ system restrictions prevent `.nomedia` files in top-level system folders, and suggest/offer the built-in alternatives:
+     - **Exclude (`Exclude` / Hariç Tut):** Hides the folder inside Calypso Gallery without touching disk (offer a direct "Exclude instead" action when triggered from the album menu in [DirectoryAdapter.kt](app/src/main/kotlin/org/fossify/gallery/adapters/DirectoryAdapter.kt)).
+     - **Encrypt (`Encrypt` / Şifrele):** Moves the media into the Encrypted Vault if hiding from other apps is required.
+  3. **Cover both entry points:** Ensure both the main album overflow menu ([DirectoryAdapter.kt](app/src/main/kotlin/org/fossify/gallery/adapters/DirectoryAdapter.kt)) and Settings → Manage hidden folders ([HiddenFoldersActivity.kt](app/src/main/kotlin/org/fossify/gallery/activities/HiddenFoldersActivity.kt)) present the localized message cleanly on the UI thread.
+
 ## Isolated Media Decoding
 
 ### [ ] Evaluate pure-Rust AVIF decoding (`rav1d` + `mp4parse`) in `rust/calypso-media/`
