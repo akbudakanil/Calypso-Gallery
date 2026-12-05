@@ -137,7 +137,8 @@ private fun Activity.sanitizeForSharing(paths: List<String>): List<String>? = tr
     runOnUiThread { toast(R.string.share_metadata_failed) }
     null
 } catch (_: Throwable) {
-    paths
+    runOnUiThread { toast(R.string.share_metadata_failed) }
+    null
 }
 
 fun Activity.shareMediumPath(path: String) {

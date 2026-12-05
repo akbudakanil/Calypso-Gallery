@@ -42,7 +42,7 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.google.android.material.appbar.AppBarLayout
-import org.fossify.commons.dialogs.PropertiesDialog
+import org.fossify.gallery.dialogs.MediaPropertiesDialog
 import org.fossify.commons.dialogs.RenameItemDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
@@ -1411,7 +1411,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             if (CryptoManager.isEncryptedFile(currentPath)) {
                 EncryptedPropertiesDialog(this, currentPath)
             } else {
-                PropertiesDialog(this, currentPath, false)
+                MediaPropertiesDialog(this, currentPath)
             }
         }
     }

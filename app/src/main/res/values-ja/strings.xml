@@ -844,4 +844,19 @@
     <plurals name="folder_excluded">
         <item quantity="other">フォルダーを除外しました</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">メタデータを削除</string>
+    <string name="remove_gps_metadata">GPSメタデータを削除</string>
+    <string name="remove_all_metadata">すべてのメタデータを削除</string>
+    <string name="remove_gps_metadata_desc">カメラ情報と撮影日時を保持したまま、位置情報（EXIFおよびXMPのGPS）を削除します。</string>
+    <string name="remove_all_metadata_desc">画質と向きを保持したまま、EXIF、IPTC、XMP、コメント、動画コンテナのメタデータを削除します。</string>
+    <string name="remove_metadata_video_all_note">動画ファイルは無劣化で再多重化され、コンテナ内のすべてのメタデータ（位置情報、端末情報、作成タグ）が削除されます。</string>
+    <string name="remove_metadata_mixed_gps_note">対応している画像にのみ適用されます。動画や非対応ファイルはスキップされます。</string>
+    <string name="remove_metadata_confirm_title">メタデータを完全に削除しますか？</string>
+    <string name="remove_metadata_confirm_message">元のファイルを直接変更します。この操作は元に戻せません。</string>
+    <string name="remove_metadata_progress">メタデータを削除中 (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">メタデータを削除しました</string>
+    <string name="remove_metadata_partial">更新: %1$d、スキップ: %2$d、失敗: %3$d</string>
+    <string name="remove_metadata_failed">メタデータを削除できませんでした。</string>
 </resources>

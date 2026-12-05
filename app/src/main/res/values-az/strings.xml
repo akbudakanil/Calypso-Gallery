@@ -918,4 +918,19 @@
         <item quantity="one">Qovluq istisna edildi</item>
         <item quantity="other">Qovluqlar istisna edildi</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Metadatı sil</string>
+    <string name="remove_gps_metadata">GPS metadatını sil</string>
+    <string name="remove_all_metadata">Bütün metadatı sil</string>
+    <string name="remove_gps_metadata_desc">Kamera məlumatlarını və çəkiliş tarixini saxlayaraq məkan koordinatlarını (EXIF və XMP GPS) silir.</string>
+    <string name="remove_all_metadata_desc">Təsvir keyfiyyətini və istiqamətini saxlayaraq EXIF, IPTC, XMP, şərhləri və video konteyner metadatını silir.</string>
+    <string name="remove_metadata_video_all_note">Video faylları itkisiz yenidən paketlənir və bu, bütün konteyner metadatını (məkan, cihaz və yaradılma teqləri) silir.</string>
+    <string name="remove_metadata_mixed_gps_note">Yalnız dəstəklənən şəkillərə tətbiq olunur; videolar və dəstəklənməyən fayllar ötürüləcək.</string>
+    <string name="remove_metadata_confirm_title">Metadat həmişəlik silinsin?</string>
+    <string name="remove_metadata_confirm_message">Bu əməliyyat orijinal faylı yerində dəyişdirir və geri qaytarıla bilməz.</string>
+    <string name="remove_metadata_progress">Metadat silinir (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Metadat silindi</string>
+    <string name="remove_metadata_partial">Yeniləndi: %1$d, ötürüldü: %2$d, uğursuz: %3$d</string>
+    <string name="remove_metadata_failed">Metadat silinə bilmədi.</string>
 </resources>

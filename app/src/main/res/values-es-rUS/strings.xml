@@ -889,4 +889,19 @@
         <item quantity="one">Carpeta excluida</item>
         <item quantity="other">Carpetas excluidas</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Eliminar metadatos</string>
+    <string name="remove_gps_metadata">Eliminar metadatos GPS</string>
+    <string name="remove_all_metadata">Eliminar todos los metadatos</string>
+    <string name="remove_gps_metadata_desc">Elimina las coordenadas de ubicación (EXIF y XMP GPS) conservando los detalles de la cámara y la fecha de captura.</string>
+    <string name="remove_all_metadata_desc">Elimina EXIF, IPTC, XMP, comentarios y metadatos del contenedor de video conservando la calidad y la orientación.</string>
+    <string name="remove_metadata_video_all_note">Los archivos de video se remultiplexan sin pérdida, lo que elimina todos los metadatos del contenedor (ubicación, dispositivo y etiquetas de creación).</string>
+    <string name="remove_metadata_mixed_gps_note">Se aplica solo a imágenes compatibles; se omitirán los videos y archivos no compatibles.</string>
+    <string name="remove_metadata_confirm_title">¿Eliminar metadatos permanentemente?</string>
+    <string name="remove_metadata_confirm_message">Esto modifica el archivo original directamente y no se puede deshacer.</string>
+    <string name="remove_metadata_progress">Eliminando metadatos (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Metadatos eliminados</string>
+    <string name="remove_metadata_partial">Actualizados: %1$d, omitidos: %2$d, fallidos: %3$d</string>
+    <string name="remove_metadata_failed">No se pudieron eliminar los metadatos.</string>
 </resources>

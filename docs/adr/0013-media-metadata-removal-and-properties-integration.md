@@ -1,6 +1,6 @@
 # ADR 0013: Media Metadata Sanitization Architecture and Properties Integration
 
-- **Status:** Proposed — Current share sanitization documented (as-built); Properties integration and format expansion options pending selection
+- **Status:** Accepted (Phase 1 Implemented) — O1 Option A, O2 Option A, O3 (XMP GPS stripping + `lastModified` preserved in both modes), O4 Option A, and Section 2.5 audit hardening implemented
 - **Date:** 2026-12-05
 - **Scope:** Outgoing share sanitization (`ShareMetadataSanitizer`, `ImageContainerMetadataStripper`, `VideoMetadataSanitizer`, `ExifUtils`), media Properties UI (`PropertiesDialog` / `EncryptedPropertiesDialog`), and supported image/video format policies.
 - **Relates to:** [ADR 0002](0002-operational-security-hardening.md) (operational security & trace hygiene), [ADR 0009](0009-isolated-media-decoding.md) (isolated media decoding), [DOCS.md](../../DOCS.md), [FORK_CHANGELOG.md](../../FORK_CHANGELOG.md) (`v1.1.1`), [TODO.md](../../TODO.md) (*Viewer & UI — Research video and other media metadata removal, then offer GPS-only and all-metadata options in Properties*)
@@ -114,11 +114,11 @@ Because `org.fossify.commons.dialogs.PropertiesDialog` is an external library cl
   - Requires an explicit confirmation warning that the change modifies the original file in place and cannot be undone.
   - Shows a progress indicator for videos or multi-file batches (never blocking the main thread) and reports per-file failures cleanly without leaving corrupted originals.
 
-## 5. Open Decisions & Options to Select (Pending)
+## 5. Finalized Decisions (Phase 1)
 
-Before implementing the Properties integration, the following four architectural decisions must be finalized:
+The following four architectural decisions have been finalized and implemented in Phase 1 (alongside all Section 2.5 audit hardening items: PNG `tIME` stripping, JPEG `APP1` XMP + `APP12` stripping while keeping `APP1` EXIF/`APP0`/`APP2`/`APP14`, skipping redundant WebP Pass 2 in `ALL_METADATA`, and fail-closed `Throwable` handling in `Activity.kt`'s `sanitizeForSharing()`):
 
-### O1 — Video "Remove GPS metadata" Behavior in Properties (and Share)
+### O1 — Video "Remove GPS metadata" Behavior in Properties (and Share) — **Selected: Option A**
 
 Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a separate **Remove GPS metadata** button on `.mp4`/`.mov` files without selective atom editing would silently strip creation dates, device info, and chapters.
 
@@ -131,7 +131,7 @@ Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a 
   - **Pros:** True GPS-only removal for MP4/MOV while preserving creation date, device tags, and chapters; also upgrades `SHARE_METADATA_MODE_LOCATION` for videos.
   - **Cons:** Higher implementation and device-testing effort across OEM camera atom layouts (Samsung, Pixel, iPhone MOV).
 
-### O2 — Supported Format Scope for Phase 1 vs. Phase 2
+### O2 — Supported Format Scope for Phase 1 vs. Phase 2 — **Selected: Option A**
 
 - **Option A (Recommended for Phase 1) — Exact Parity with Current Share Flow (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `mov`):**
   - Ship Properties support for the exact 6 extensions currently supported by `ShareMetadataSanitizer`, plus optional `tIME` stripping for PNG in `All metadata` mode.
@@ -144,20 +144,19 @@ Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a 
   - **Pros:** Covers modern iPhone/Android HEIC camera photos.
   - **Cons:** High complexity (`iloc` offset recalculation and multi-item grid safety); best deferred to a dedicated follow-up ADR.
 
-### O3 — Hardening `Location only` (XMP GPS) & `lastModified` Handling in Properties
+### O3 — Hardening `Location only` (XMP GPS) & `lastModified` Handling in Properties — **Selected: XMP GPS Stripping + Option B (`lastModified` Preserved in Both Modes)**
 
-- **XMP GPS in `Location only`:** Should `Location only` also strip XMP `exif:GPS*` elements (or strip the XMP block when it contains GPS tags) so location data cannot survive inside PNG `iTXt`, WebP `XMP `, or JPEG `APP1` XMP? *(Recommended: Yes — at minimum detect `exif:GPS` in XMP and scrub those elements or warn/strip.)*
-- **Filesystem `lastModified` in Properties:**
-  - **Option A (Recommended):** Preserve filesystem `lastModified` during **Remove GPS metadata** (so gallery sort order is unaffected), and optionally preserve or reset `lastModified` during **Remove all metadata** (note: in-place `lastModified` is local filesystem state, not embedded file metadata, whereas EXIF `DateTimeOriginal` *is* stripped).
-  - **Option B:** Always preserve `lastModified` in Properties for both modes to avoid unexpectedly reordering the user's gallery timeline.
+- **XMP GPS in `Location only` (Implemented):** Both outgoing Share and in-place Properties use `ContainerStripMode.LOCATION_ONLY_XMP`, which drops `APP1` XMP (JPEG), `iTXt` `XML:com.adobe.xmp` (PNG, including bounded zlib decompression with fail-closed fallback on unreadable compressed XMP), and `XMP ` + `VP8X_XMP_FLAG` (WebP) whenever GPS markers are present, while preserving non-GPS XMP.
+- **Filesystem `lastModified` in Properties (Implemented — Option B):** `InPlaceMetadataSanitizer` preserves filesystem `lastModified` in **both** `Remove GPS metadata` and `Remove all metadata` so gallery chronological sorting never unexpectedly jumps, while invalidating `IsolatedMetadataCache` and clearing `dateTakensDB` in `ALL_METADATA` mode.
 
-### O4 — Encrypted Vault (`EncryptedPropertiesDialog`) Support
+### O4 — Encrypted Vault (`EncryptedPropertiesDialog`) Support — **Selected: Option A (Phase 1 Plaintext First)**
 
-- **Option A (Recommended for Phase 1) — Plaintext Media First:**
-  - Expose GPS-only and all-metadata removal in plaintext Properties first; keep `EncryptedPropertiesDialog` read-only until Phase 2.
-  - **Pros:** Avoids complex in-place decrypt → strip → re-encrypt streaming, Tink AEAD re-wrapping, and `.bin` header `dateTaken`/thumbnail regeneration during Phase 1.
-- **Option B — Full Vault Support:**
-  - Decrypt the vault `.bin` payload into a secure temp stream, run `MediaMetadataSanitizer`, re-encrypt with a fresh `DEK` via `CryptoManager`, atomically swap the `.bin` file, and zero/wipe temp data (updating the `.bin` header's `dateTaken` in `All metadata` mode).
+- **Option A (Selected & Implemented for Phase 1) — Plaintext Media First:**
+  - Plaintext media Properties (`MediaPropertiesDialog`) exposes **Remove GPS metadata** and **Remove all metadata**; `EncryptedPropertiesDialog` remains untouched and read-only in Phase 1.
+- **Option B (Deferred to Phase 2 — Zero-Plaintext-on-Disk Invariant):**
+  - Any future Phase 2 vault metadata removal **MUST** uphold Calypso Gallery's **zero-plaintext-on-disk invariant**: decrypted vault media MUST NEVER be written to disk in plaintext (including app-private cache/temp files).
+  - **Images:** Decrypt and strip container/EXIF metadata purely in RAM via in-memory stream / `ByteArray` processing before re-encrypting directly into `VaultContainerWriter` with a fresh `DEK`, zeroizing buffers in `finally`.
+  - **Videos:** Must use a RAM-backed `MediaDataSource` paired with a RAM-backed `memfd` (`Os.memfd_create`) or a pure-Kotlin streaming/in-place ISO-BMFF rewriter so that decrypted video bytes never touch persistent storage.
 
 ## 6. Verification & Testing Plan
 

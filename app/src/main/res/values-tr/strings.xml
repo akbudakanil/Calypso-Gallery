@@ -852,4 +852,19 @@
         <item quantity="one">Klasör hariç tutuldu</item>
         <item quantity="other">Klasörler hariç tutuldu</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Meta verileri kaldır</string>
+    <string name="remove_gps_metadata">GPS meta verilerini kaldır</string>
+    <string name="remove_all_metadata">Tüm meta verileri kaldır</string>
+    <string name="remove_gps_metadata_desc">Kamera ayrıntılarını ve çekim tarihini koruyarak konum koordinatlarını (EXIF ve XMP GPS) kaldırır.</string>
+    <string name="remove_all_metadata_desc">Görüntü kalitesini ve yönlendirmeyi koruyarak EXIF, IPTC, XMP, yorumları ve video kapsayıcı meta verilerini kaldırır.</string>
+    <string name="remove_metadata_video_all_note">Video dosyaları kayıpsız olarak yeniden paketlenir; bu işlem tüm kapsayıcı meta verilerini (konum, cihaz ve oluşturma etiketleri) kaldırır.</string>
+    <string name="remove_metadata_mixed_gps_note">Yalnızca desteklenen görsellere uygulanır; videolar ve desteklenmeyen dosyalar atlanır.</string>
+    <string name="remove_metadata_confirm_title">Meta veriler kalıcı olarak kaldırılsın mı?</string>
+    <string name="remove_metadata_confirm_message">Bu işlem orijinal dosyayı yerinde değiştirir ve geri alınamaz.</string>
+    <string name="remove_metadata_progress">Meta veriler kaldırılıyor (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Meta veriler kaldırıldı</string>
+    <string name="remove_metadata_partial">Güncellenen: %1$d, atlanan: %2$d, başarısız: %3$d</string>
+    <string name="remove_metadata_failed">Meta veriler kaldırılamadı.</string>
 </resources>

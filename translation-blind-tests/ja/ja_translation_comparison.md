@@ -1369,3 +1369,23 @@ Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<
 | `exclude_instead` | Exclude | 除外する | Dialog action button to exclude the folder instead of hiding with `.nomedia` |
 | `nomedia_create_failed` | Could not hide the folder with .nomedia. | フォルダーを .nomedia で非表示にできませんでした。 | Error toast/message when creating `.nomedia` fails |
 | `folder_excluded` | one: "Folder excluded" / other: "Folders excluded" | other: "フォルダーを除外しました" | Confirmation toast after excluding folder(s) (CLDR `other` only, `<plurals>`) |
+
+## Properties metadata removal (this revision)
+
+Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `remove_metadata` | Remove metadata | メタデータを削除 | Properties dialog neutral action button and choice dialog title |
+| `remove_gps_metadata` | Remove GPS metadata | GPSメタデータを削除 | Scope option to remove GPS location metadata only |
+| `remove_all_metadata` | Remove all metadata | すべてのメタデータを削除 | Scope option to remove all non-essential metadata |
+| `remove_gps_metadata_desc` | Removes location coordinates (EXIF & XMP GPS) while keeping camera details and capture date. | カメラ情報と撮影日時を保持したまま、位置情報（EXIFおよびXMPのGPS）を削除します。 | Subtitle explaining GPS-only metadata removal for images |
+| `remove_all_metadata_desc` | Removes EXIF, IPTC, XMP, comments, and video container metadata while keeping image quality and orientation. | 画質と向きを保持したまま、EXIF、IPTC、XMP、コメント、動画コンテナのメタデータを削除します。 | Subtitle explaining all-metadata removal for images and videos |
+| `remove_metadata_video_all_note` | Video files are losslessly remuxed, which removes all container metadata (location, device, and creation tags). | 動画ファイルは無劣化で再多重化され、コンテナ内のすべてのメタデータ（位置情報、端末情報、作成タグ）が削除されます。 | Explanation shown for video-only selections (lossless remux strips all container metadata) |
+| `remove_metadata_mixed_gps_note` | Applies to supported images only; videos and unsupported files will be skipped. | 対応している画像にのみ適用されます。動画や非対応ファイルはスキップされます。 | Subtitle shown on GPS-only option when mixed media is selected |
+| `remove_metadata_confirm_title` | Remove metadata permanently? | メタデータを完全に削除しますか？ | Confirmation dialog title before in-place metadata removal |
+| `remove_metadata_confirm_message` | This modifies the original file in place and cannot be undone. | 元のファイルを直接変更します。この操作は元に戻せません。 | Confirmation dialog body warning that in-place removal cannot be undone |
+| `remove_metadata_progress` | Removing metadata (%1$d/%2$d)… | メタデータを削除中 (%1$d/%2$d)… | Progress dialog message during video or batch metadata removal |
+| `remove_metadata_success` | Metadata removed | メタデータを削除しました | Toast shown when metadata removal succeeds for all selected files |
+| `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | 更新: %1$d、スキップ: %2$d、失敗: %3$d | Toast shown when batch metadata removal has skipped or failed items |
+| `remove_metadata_failed` | Could not remove metadata. | メタデータを削除できませんでした。 | Toast shown when metadata removal fails |

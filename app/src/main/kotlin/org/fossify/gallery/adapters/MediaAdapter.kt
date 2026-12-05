@@ -18,7 +18,7 @@ import com.bumptech.glide.Glide
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
-import org.fossify.commons.dialogs.PropertiesDialog
+import org.fossify.gallery.dialogs.MediaPropertiesDialog
 import org.fossify.commons.dialogs.RenameDialog
 import org.fossify.commons.dialogs.RenameItemDialog
 import org.fossify.commons.extensions.applyColorFilter
@@ -622,14 +622,14 @@ class MediaAdapter(
             if (CryptoManager.isEncryptedFile(path)) {
                 EncryptedPropertiesDialog(activity, path)
             } else {
-                PropertiesDialog(activity, path, config.shouldShowHidden)
+                MediaPropertiesDialog(activity, path)
             }
         } else {
             val paths = getSelectedPaths()
             if (paths.all { CryptoManager.isEncryptedFile(it) }) {
                 EncryptedPropertiesDialog(activity, paths)
             } else {
-                PropertiesDialog(activity, paths, config.shouldShowHidden)
+                MediaPropertiesDialog(activity, paths)
             }
         }
     }

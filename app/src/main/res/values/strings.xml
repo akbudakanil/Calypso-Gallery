@@ -936,4 +936,19 @@
         <item quantity="one">Folder excluded</item>
         <item quantity="other">Folders excluded</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Remove metadata</string>
+    <string name="remove_gps_metadata">Remove GPS metadata</string>
+    <string name="remove_all_metadata">Remove all metadata</string>
+    <string name="remove_gps_metadata_desc">Removes location coordinates (EXIF &amp; XMP GPS) while keeping camera details and capture date.</string>
+    <string name="remove_all_metadata_desc">Removes EXIF, IPTC, XMP, comments, and video container metadata while keeping image quality and orientation.</string>
+    <string name="remove_metadata_video_all_note">Video files are losslessly remuxed, which removes all container metadata (location, device, and creation tags).</string>
+    <string name="remove_metadata_mixed_gps_note">Applies to supported images only; videos and unsupported files will be skipped.</string>
+    <string name="remove_metadata_confirm_title">Remove metadata permanently?</string>
+    <string name="remove_metadata_confirm_message">This modifies the original file in place and cannot be undone.</string>
+    <string name="remove_metadata_progress">Removing metadata (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Metadata removed</string>
+    <string name="remove_metadata_partial">Updated: %1$d, skipped: %2$d, failed: %3$d</string>
+    <string name="remove_metadata_failed">Could not remove metadata.</string>
 </resources>

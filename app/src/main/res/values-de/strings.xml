@@ -847,4 +847,19 @@
         <item quantity="one">Ordner ausgeschlossen</item>
         <item quantity="other">Ordner ausgeschlossen</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Metadaten entfernen</string>
+    <string name="remove_gps_metadata">GPS-Metadaten entfernen</string>
+    <string name="remove_all_metadata">Alle Metadaten entfernen</string>
+    <string name="remove_gps_metadata_desc">Entfernt Standortkoordinaten (EXIF- und XMP-GPS), während Kameradetails und Aufnahmedatum erhalten bleiben.</string>
+    <string name="remove_all_metadata_desc">Entfernt EXIF, IPTC, XMP, Kommentare und Video-Container-Metadaten, während Bildqualität und Ausrichtung erhalten bleiben.</string>
+    <string name="remove_metadata_video_all_note">Videodateien werden verlustfrei neu gemuxt, wodurch alle Container-Metadaten (Standort-, Geräte- und Erstellungs-Tags) entfernt werden.</string>
+    <string name="remove_metadata_mixed_gps_note">Gilt nur für unterstützte Bilder; Videos und nicht unterstützte Dateien werden übersprungen.</string>
+    <string name="remove_metadata_confirm_title">Metadaten dauerhaft entfernen?</string>
+    <string name="remove_metadata_confirm_message">Dadurch wird die Originaldatei direkt geändert und dies kann nicht rückgängig gemacht werden.</string>
+    <string name="remove_metadata_progress">Metadaten werden entfernt (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Metadaten entfernt</string>
+    <string name="remove_metadata_partial">Aktualisiert: %1$d, übersprungen: %2$d, fehlgeschlagen: %3$d</string>
+    <string name="remove_metadata_failed">Metadaten konnten nicht entfernt werden.</string>
 </resources>

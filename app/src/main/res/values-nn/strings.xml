@@ -920,4 +920,19 @@
         <item quantity="one">Mappe ekskludert</item>
         <item quantity="other">Mapper ekskludert</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">Fjern metadata</string>
+    <string name="remove_gps_metadata">Fjern GPS-metadata</string>
+    <string name="remove_all_metadata">Fjern alle metadata</string>
+    <string name="remove_gps_metadata_desc">Fjernar posisjonskoordinatar (EXIF- og XMP-GPS) medan kameradetaljar og opptaksdato blir tekne vare på.</string>
+    <string name="remove_all_metadata_desc">Fjernar EXIF, IPTC, XMP, kommentarar og videokontainer-metadata medan biletkvalitet og orientering blir tekne vare på.</string>
+    <string name="remove_metadata_video_all_note">Videofiler blir remuksa tapsfritt, noko som fjernar alle kontainer-metadata (posisjon, eining og opprettingsmerke).</string>
+    <string name="remove_metadata_mixed_gps_note">Gjeld berre støtta bilete; videoar og ustøtta filer blir hoppa over.</string>
+    <string name="remove_metadata_confirm_title">Fjerne metadata permanent?</string>
+    <string name="remove_metadata_confirm_message">Dette endrar originalfila direkte og kan ikkje angrast.</string>
+    <string name="remove_metadata_progress">Fjernar metadata (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">Metadata fjerna</string>
+    <string name="remove_metadata_partial">Oppdatert: %1$d, hoppa over: %2$d, mislukkast: %3$d</string>
+    <string name="remove_metadata_failed">Kunne ikkje fjerne metadata.</string>
 </resources>

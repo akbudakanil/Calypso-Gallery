@@ -1376,3 +1376,23 @@ Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<
 | `exclude_instead` | Exclude | 排除 | Positive/alternative action button to exclude the folder(s) instead |
 | `nomedia_create_failed` | Could not hide the folder with .nomedia. | 無法使用 .nomedia 隱藏該資料夾。 | Error toast/message when creating `.nomedia` fails |
 | `folder_excluded` (`other`) | Folders excluded | 已排除資料夾 | Confirmation message when folder(s) are excluded (CLDR `other` only) |
+
+## Properties metadata removal (this revision)
+
+Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (Taiwan) (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `remove_metadata` | Remove metadata | 移除中繼資料 | Properties dialog neutral action button and choice dialog title |
+| `remove_gps_metadata` | Remove GPS metadata | 移除 GPS 中繼資料 | Scope option to remove GPS location metadata only |
+| `remove_all_metadata` | Remove all metadata | 移除所有中繼資料 | Scope option to remove all non-essential metadata |
+| `remove_gps_metadata_desc` | Removes location coordinates (EXIF & XMP GPS) while keeping camera details and capture date. | 移除位置座標（EXIF 與 XMP GPS），同時保留相機資訊與拍攝日期。 | Subtitle explaining GPS-only metadata removal for images |
+| `remove_all_metadata_desc` | Removes EXIF, IPTC, XMP, comments, and video container metadata while keeping image quality and orientation. | 移除 EXIF、IPTC、XMP、註解與影片容器中繼資料，同時保留畫質與方向。 | Subtitle explaining all-metadata removal for images and videos |
+| `remove_metadata_video_all_note` | Video files are losslessly remuxed, which removes all container metadata (location, device, and creation tags). | 影片檔案會進行無損重新封裝，這會移除所有容器中繼資料（位置、裝置與建立標籤）。 | Explanation shown for video-only selections (lossless remux strips all container metadata) |
+| `remove_metadata_mixed_gps_note` | Applies to supported images only; videos and unsupported files will be skipped. | 僅套用於支援的圖片；影片與不支援的檔案將略過。 | Subtitle shown on GPS-only option when mixed media is selected |
+| `remove_metadata_confirm_title` | Remove metadata permanently? | 要永久移除中繼資料嗎？ | Confirmation dialog title before in-place metadata removal |
+| `remove_metadata_confirm_message` | This modifies the original file in place and cannot be undone. | 這會直接修改原始檔案，且無法復原。 | Confirmation dialog body warning that in-place removal cannot be undone |
+| `remove_metadata_progress` | Removing metadata (%1$d/%2$d)… | 正在移除中繼資料 (%1$d/%2$d)… | Progress dialog message during video or batch metadata removal |
+| `remove_metadata_success` | Metadata removed | 已移除中繼資料 | Toast shown when metadata removal succeeds for all selected files |
+| `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | 已更新：%1$d，已略過：%2$d，失敗：%3$d | Toast shown when batch metadata removal has skipped or failed items |
+| `remove_metadata_failed` | Could not remove metadata. | 無法移除中繼資料。 | Toast shown when metadata removal fails |

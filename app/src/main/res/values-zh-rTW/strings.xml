@@ -841,4 +841,19 @@
     <plurals name="folder_excluded">
         <item quantity="other">已排除資料夾</item>
     </plurals>
+
+    <!-- Properties metadata removal (ADR 0013 Phase 1) -->
+    <string name="remove_metadata">移除中繼資料</string>
+    <string name="remove_gps_metadata">移除 GPS 中繼資料</string>
+    <string name="remove_all_metadata">移除所有中繼資料</string>
+    <string name="remove_gps_metadata_desc">移除位置座標（EXIF 與 XMP GPS），同時保留相機資訊與拍攝日期。</string>
+    <string name="remove_all_metadata_desc">移除 EXIF、IPTC、XMP、註解與影片容器中繼資料，同時保留畫質與方向。</string>
+    <string name="remove_metadata_video_all_note">影片檔案會進行無損重新封裝，這會移除所有容器中繼資料（位置、裝置與建立標籤）。</string>
+    <string name="remove_metadata_mixed_gps_note">僅套用於支援的圖片；影片與不支援的檔案將略過。</string>
+    <string name="remove_metadata_confirm_title">要永久移除中繼資料嗎？</string>
+    <string name="remove_metadata_confirm_message">這會直接修改原始檔案，且無法復原。</string>
+    <string name="remove_metadata_progress">正在移除中繼資料 (%1$d/%2$d)…</string>
+    <string name="remove_metadata_success">已移除中繼資料</string>
+    <string name="remove_metadata_partial">已更新：%1$d，已略過：%2$d，失敗：%3$d</string>
+    <string name="remove_metadata_failed">無法移除中繼資料。</string>
 </resources>

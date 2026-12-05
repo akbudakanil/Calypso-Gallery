@@ -41,6 +41,7 @@ class ShareMetadataPolicyTest {
         assertTrue("Multiple share must sanitize every copy", sharePaths.contains("sanitizeForSharing"))
 
         val fallback = activity.substringAfter("private fun Activity.sanitizeForSharing")
+            .substringBefore("fun Activity.shareMediumPath")
         assertTrue(
             "Sanitizer must be used",
             fallback.contains("ShareMetadataSanitizer.sanitizedPaths")
@@ -51,13 +52,30 @@ class ShareMetadataPolicyTest {
                 fallback.contains("R.string.share_metadata_failed") &&
                 fallback.contains("null")
         )
+        val catchAll = fallback.substringAfter("catch (_: Throwable)")
+        assertTrue(
+            "Unexpected Throwable during share sanitization must also fail closed",
+            catchAll.contains("R.string.share_metadata_failed") &&
+                catchAll.contains("null") &&
+                !catchAll.contains("paths")
+        )
 
         val sanitizer = locate(
             "src/main/kotlin/org/fossify/gallery/helpers/ShareMetadataSanitizer.kt"
         ).readText()
         assertTrue(
-            sanitizer.contains("AllNonDimensionExifAttributes.filter { it.startsWith(\"GPS\") }") &&
-                sanitizer.contains("SHARE_METADATA_MODE_ALL -> AllNonDimensionExifAttributes")
+            "ShareMetadataSanitizer must delegate to MediaMetadataSanitizer",
+            sanitizer.contains("MetadataRemovalScope.LOCATION_ONLY") &&
+                sanitizer.contains("MetadataRemovalScope.ALL_METADATA") &&
+                sanitizer.contains("MediaMetadataSanitizer.copyImageContainer") &&
+                sanitizer.contains("MediaMetadataSanitizer.needsExifPass")
+        )
+        val core = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/MediaMetadataSanitizer.kt"
+        ).readText()
+        assertTrue(
+            core.contains("AllNonDimensionExifAttributes.filter { it.startsWith(\"GPS\") }") &&
+                core.contains("MetadataRemovalScope.ALL_METADATA -> AllNonDimensionExifAttributes")
         )
     }
 
@@ -66,10 +84,14 @@ class ShareMetadataPolicyTest {
         val sanitizer = locate(
             "src/main/kotlin/org/fossify/gallery/helpers/ShareMetadataSanitizer.kt"
         ).readText()
+        val core = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/MediaMetadataSanitizer.kt"
+        ).readText()
         assertTrue(
             "Bytes must be streamed directly into the published MediaStore entry",
             sanitizer.contains("resolver.openOutputStream(uri)") &&
-                sanitizer.contains("source.inputStream().use")
+                sanitizer.contains("MediaMetadataSanitizer.copyImageContainer") &&
+                core.contains("source.inputStream().use")
         )
         assertTrue(
             "No intermediate cache copy may be created",
@@ -78,7 +100,8 @@ class ShareMetadataPolicyTest {
         assertTrue(
             "EXIF must be stripped in place on the published copy",
             sanitizer.contains("openFileDescriptor(uri, \"rw\")") &&
-                sanitizer.contains("ExifInterface(pfd.fileDescriptor)")
+                sanitizer.contains("MediaMetadataSanitizer.stripExif(pfd, scope)") &&
+                core.contains("ExifInterface(pfd.fileDescriptor)")
         )
         assertTrue(
             "Cleaned copies must be published to MediaStore",
@@ -126,7 +149,20 @@ class ShareMetadataPolicyTest {
             "share_metadata_off",
             "share_metadata_location_only",
             "share_metadata_all",
-            "share_metadata_failed"
+            "share_metadata_failed",
+            "remove_metadata",
+            "remove_gps_metadata",
+            "remove_all_metadata",
+            "remove_gps_metadata_desc",
+            "remove_all_metadata_desc",
+            "remove_metadata_video_all_note",
+            "remove_metadata_mixed_gps_note",
+            "remove_metadata_confirm_title",
+            "remove_metadata_confirm_message",
+            "remove_metadata_progress",
+            "remove_metadata_success",
+            "remove_metadata_partial",
+            "remove_metadata_failed"
         )
         val locales = listOf(
             "", "-tr", "-az", "-de", "-es", "-b+es+419", "-es-rUS", "-ja", "-nb-rNO", "-nn", "-zh-rTW"
@@ -153,5 +189,17 @@ class ShareMetadataPolicyTest {
         assertFalse(ShareMetadataSanitizer.isShareTempPath(""))
         assertFalse(ShareMetadataSanitizer.isShareTempPath("/storage/emulated/0/Pictures/Shared"))
         assertFalse(ShareMetadataSanitizer.isShareTempPath("/storage/emulated/0/DCIM/Camera"))
+    }
+
+    @Test
+    fun plaintextPropertiesCallSitesUseMediaPropertiesDialog() {
+        val viewPager = locate("src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt").readText()
+        val mediaAdapter = locate("src/main/kotlin/org/fossify/gallery/adapters/MediaAdapter.kt").readText()
+        val photoVideo = locate("src/main/kotlin/org/fossify/gallery/activities/PhotoVideoActivity.kt").readText()
+
+        assertTrue(viewPager.contains("MediaPropertiesDialog(this, currentPath)"))
+        assertTrue(mediaAdapter.contains("MediaPropertiesDialog(activity, path)"))
+        assertTrue(mediaAdapter.contains("MediaPropertiesDialog(activity, paths)"))
+        assertTrue(photoVideo.contains("MediaPropertiesDialog(this, mUri!!.path!!)"))
     }
 }

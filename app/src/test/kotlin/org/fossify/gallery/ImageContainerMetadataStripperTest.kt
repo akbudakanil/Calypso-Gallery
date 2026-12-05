@@ -1,5 +1,6 @@
 package org.fossify.gallery
 
+import org.fossify.gallery.helpers.ContainerStripMode
 import org.fossify.gallery.helpers.ImageContainerMetadataStripper
 import org.fossify.gallery.helpers.SHARE_METADATA_MODE_ALL
 import org.fossify.gallery.helpers.SHARE_METADATA_MODE_LOCATION
@@ -11,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
 
 class ImageContainerMetadataStripperTest {
 
@@ -149,6 +151,225 @@ class ImageContainerMetadataStripperTest {
         assertTrue(locationName.matches(Regex("IMG_20261128_001500_[0-9a-f]{8}\\.jpg")))
         assertFalse(locationName.contains("calypso", ignoreCase = true))
         assertFalse(locationName.contains("shared", ignoreCase = true))
+    }
+
+    @Test
+    fun jpegStripsApp1XmpAndApp12InAllModeWhilePreservingExifIccAndAdobeApp14() {
+        val app0 = jpegSegment(0xE0, byteArrayOf(0x4A, 0x46, 0x49, 0x46, 0x00))
+        val app1Exif = jpegSegment(0xE1, "Exif\u0000\u0000EXIF_PAYLOAD".toByteArray())
+        val app1Xmp = jpegSegment(0xE1, "http://ns.adobe.com/xap/1.0/\u0000<x:xmpmeta>Author</x:xmpmeta>".toByteArray())
+        val app2Icc = jpegSegment(0xE2, "ICC_PROFILE_DATA".toByteArray())
+        val app12Ducky = jpegSegment(0xEC, "Ducky_SECRET".toByteArray())
+        val app14Adobe = jpegSegment(0xEE, "Adobe_COLOR_TRANSFORM".toByteArray())
+        val scanAndEoi = byteArrayOf(0xFF.toByte(), 0xDA.toByte(), 0x00, 0x08, 1, 2, 3, 4, 0xFF.toByte(), 0xD9.toByte())
+
+        val input = ByteArrayOutputStream().apply {
+            write(0xFF)
+            write(0xD8)
+            write(app0)
+            write(app1Exif)
+            write(app1Xmp)
+            write(app2Icc)
+            write(app12Ducky)
+            write(app14Adobe)
+            write(scanAndEoi)
+        }.toByteArray()
+
+        val output = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(input),
+            output,
+            "jpg",
+            ContainerStripMode.ALL_METADATA
+        )
+        val strippedStr = String(output.toByteArray(), Charsets.ISO_8859_1)
+
+        assertTrue(strippedStr.contains("EXIF_PAYLOAD"))
+        assertTrue(strippedStr.contains("ICC_PROFILE_DATA"))
+        assertTrue(strippedStr.contains("Adobe_COLOR_TRANSFORM"))
+        assertFalse(strippedStr.contains("x:xmpmeta"))
+        assertFalse(strippedStr.contains("Ducky_SECRET"))
+    }
+
+    @Test
+    fun jpegLocationOnlyDropsXmpWithGpsAndPreservesNonGpsXmp() {
+        val xmpWithGps = jpegSegment(
+            0xE1,
+            "http://ns.adobe.com/xap/1.0/\u0000<rdf:Description exif:GPSLatitude=\"37,25.3N\"/>".toByteArray()
+        )
+        val xmpWithoutGps = jpegSegment(
+            0xE1,
+            "http://ns.adobe.com/xap/1.0/\u0000<rdf:Description dc:creator=\"Alice\"/>".toByteArray()
+        )
+        val comment = jpegSegment(0xFE, "KEEP_COMMENT_IN_LOCATION_MODE".toByteArray())
+        val scanAndEoi = byteArrayOf(0xFF.toByte(), 0xDA.toByte(), 0x00, 0x08, 1, 2, 3, 4, 0xFF.toByte(), 0xD9.toByte())
+
+        val input = ByteArrayOutputStream().apply {
+            write(0xFF)
+            write(0xD8)
+            write(xmpWithGps)
+            write(xmpWithoutGps)
+            write(comment)
+            write(scanAndEoi)
+        }.toByteArray()
+
+        val output = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(input),
+            output,
+            "jpeg",
+            ContainerStripMode.LOCATION_ONLY_XMP
+        )
+        val strippedStr = String(output.toByteArray(), Charsets.ISO_8859_1)
+
+        assertFalse(strippedStr.contains("GPSLatitude"))
+        assertTrue(strippedStr.contains("dc:creator=\"Alice\""))
+        assertTrue(strippedStr.contains("KEEP_COMMENT_IN_LOCATION_MODE"))
+    }
+
+    @Test
+    fun pngStripsTimeChunkInAllModeAndDropsOnlyGpsXmpInLocationOnlyMode() {
+        val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val ihdr = pngChunk("IHDR", byteArrayOf(0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0))
+        val timeChunk = pngChunk("tIME", byteArrayOf(0x07, 0xEA.toByte(), 12, 5, 10, 20, 30))
+        val itxtGps = pngChunk(
+            "iTXt",
+            "XML:com.adobe.xmp\u0000\u0000\u0000\u0000\u0000<xmp exif:GPSLongitude=\"122,5W\"/>".toByteArray()
+        )
+        val itxtSafe = pngChunk(
+            "iTXt",
+            "XML:com.adobe.xmp\u0000\u0000\u0000\u0000\u0000<xmp dc:title=\"Sunset\"/>".toByteArray()
+        )
+        val compressedGps = zlibCompress("<xmp exif:GPSAltitude=\"42\"/>".toByteArray())
+        val itxtCompressedGps = pngChunk(
+            "iTXt",
+            "XML:com.adobe.xmp\u0000\u0001\u0000\u0000\u0000".toByteArray() + compressedGps
+        )
+        val itxtCorruptCompressed = pngChunk(
+            "iTXt",
+            "XML:com.adobe.xmp\u0000\u0001\u0000\u0000\u0000CORRUPT_ZLIB".toByteArray()
+        )
+        val idat = pngChunk("IDAT", byteArrayOf(10, 20, 30, 40))
+        val iend = pngChunk("IEND", byteArrayOf())
+
+        val input = ByteArrayOutputStream().apply {
+            write(signature)
+            write(ihdr)
+            write(timeChunk)
+            write(itxtGps)
+            write(itxtSafe)
+            write(itxtCompressedGps)
+            write(itxtCorruptCompressed)
+            write(idat)
+            write(iend)
+        }.toByteArray()
+
+        val allOut = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(input),
+            allOut,
+            "png",
+            ContainerStripMode.ALL_METADATA
+        )
+        val allStr = String(allOut.toByteArray(), Charsets.ISO_8859_1)
+        assertFalse(allStr.contains("tIME"))
+        assertFalse(allStr.contains("iTXt"))
+
+        val locOut = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(input),
+            locOut,
+            "png",
+            ContainerStripMode.LOCATION_ONLY_XMP
+        )
+        val locStr = String(locOut.toByteArray(), Charsets.ISO_8859_1)
+        assertTrue(locStr.contains("tIME"))
+        assertTrue(locStr.contains("Sunset"))
+        assertFalse(locStr.contains("GPSLongitude"))
+        assertFalse(locStr.contains("CORRUPT_ZLIB"))
+        assertFalse(locOut.toByteArray().containsSubarray(compressedGps))
+    }
+
+    @Test
+    fun webpLocationOnlyDropsGpsXmpAndClearsOnlyXmpFlagWhileKeepingExifAndIccp() {
+        val vp8xPayload = ByteArray(10).apply { this[0] = 0x2C } // ICCP(0x20) + EXIF(0x08) + XMP(0x04)
+        val vp8x = riffChunk("VP8X", vp8xPayload)
+        val vp8 = riffChunk("VP8 ", byteArrayOf(1, 2, 3, 4))
+        val exif = riffChunk("EXIF", "CAMERA_EXIF".toByteArray())
+        val gpsXmp = riffChunk("XMP ", "<xmp exif:GPSPosition=\"37,122\"/>".toByteArray())
+        val safeXmp = riffChunk("XMP ", "<xmp dc:title=\"Safe\"/>".toByteArray())
+
+        val inputWithGps = buildWebp(vp8x, vp8, exif, gpsXmp)
+        val gpsOut = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(inputWithGps),
+            gpsOut,
+            "webp",
+            ContainerStripMode.LOCATION_ONLY_XMP
+        )
+        val gpsStripped = gpsOut.toByteArray()
+        val gpsStr = String(gpsStripped, Charsets.ISO_8859_1)
+        assertTrue(gpsStr.contains("CAMERA_EXIF"))
+        assertFalse(gpsStr.contains("GPSPosition"))
+        assertEquals(gpsStripped.size - 8, readInt32LE(gpsStripped, 4))
+        // 0x2C (ICCP+EXIF+XMP) -> 0x28 (ICCP+EXIF)
+        assertEquals(0x28, gpsStripped[20].toInt() and 0xFF)
+
+        val inputWithSafeXmp = buildWebp(vp8x, vp8, exif, safeXmp)
+        val safeOut = ByteArrayOutputStream()
+        ImageContainerMetadataStripper.copyStripped(
+            ByteArrayInputStream(inputWithSafeXmp),
+            safeOut,
+            "webp",
+            ContainerStripMode.LOCATION_ONLY_XMP
+        )
+        val safeStripped = safeOut.toByteArray()
+        val safeStr = String(safeStripped, Charsets.ISO_8859_1)
+        assertTrue(safeStr.contains("CAMERA_EXIF"))
+        assertTrue(safeStr.contains("Safe"))
+        assertEquals(safeStripped.size - 8, readInt32LE(safeStripped, 4))
+        assertEquals(0x2C, safeStripped[20].toInt() and 0xFF)
+    }
+
+    private fun buildWebp(vararg chunks: ByteArray): ByteArray {
+        val body = ByteArrayOutputStream().apply {
+            chunks.forEach { write(it) }
+        }.toByteArray()
+        return ByteArrayOutputStream().apply {
+            write("RIFF".toByteArray())
+            write(int32LE(4 + body.size))
+            write("WEBP".toByteArray())
+            write(body)
+        }.toByteArray()
+    }
+
+    private fun zlibCompress(raw: ByteArray): ByteArray {
+        val deflater = Deflater()
+        deflater.setInput(raw)
+        deflater.finish()
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(256)
+        while (!deflater.finished()) {
+            val n = deflater.deflate(buf)
+            out.write(buf, 0, n)
+        }
+        deflater.end()
+        return out.toByteArray()
+    }
+
+    private fun ByteArray.containsSubarray(sub: ByteArray): Boolean {
+        if (sub.isEmpty() || sub.size > size) return false
+        for (i in 0..(size - sub.size)) {
+            var match = true
+            for (j in sub.indices) {
+                if (this[i + j] != sub[j]) {
+                    match = false
+                    break
+                }
+            }
+            if (match) return true
+        }
+        return false
     }
 
     private fun jpegSegment(marker: Int, payload: ByteArray): ByteArray {

@@ -9,12 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
-import androidx.exifinterface.media.ExifInterface
-import org.fossify.gallery.extensions.AllNonDimensionExifAttributes
 import org.fossify.gallery.extensions.config
 import java.io.File
 import java.io.IOException
-import java.io.OutputStream
 import java.security.SecureRandom
 
 /** A metadata-free copy could not be produced; sharing must not continue silently. */
@@ -50,8 +47,6 @@ object ShareMetadataSanitizer {
      */
     private const val CLEANUP_DELAY_MS = 30 * 60 * 1000L
 
-    private val SANITIZABLE_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
-    private val SANITIZABLE_VIDEO_EXTENSIONS = setOf("mp4", "mov")
     private val secureRandom = SecureRandom()
 
     @Suppress("DEPRECATION")
@@ -93,14 +88,12 @@ object ShareMetadataSanitizer {
         val mode = context.config.shareMetadataMode
         if (mode == SHARE_METADATA_MODE_OFF || paths.isEmpty()) return paths
 
-        val attributes = when (mode) {
-            SHARE_METADATA_MODE_LOCATION -> AllNonDimensionExifAttributes.filter { it.startsWith("GPS") }
-            SHARE_METADATA_MODE_ALL -> AllNonDimensionExifAttributes
+        val scope = when (mode) {
+            SHARE_METADATA_MODE_LOCATION -> MetadataRemovalScope.LOCATION_ONLY
+            SHARE_METADATA_MODE_ALL -> MetadataRemovalScope.ALL_METADATA
             else -> return paths
         }
-        if (attributes.isEmpty()) return paths
-
-        return paths.map { path -> sanitizeOne(context, path, mode, attributes) }
+        return paths.map { path -> sanitizeOne(context, path, mode, scope) }
     }
 
     internal fun buildShareDisplayName(sourceName: String, extension: String, mode: Int): String {
@@ -118,25 +111,26 @@ object ShareMetadataSanitizer {
         context: Context,
         path: String,
         mode: Int,
-        attributes: List<String>
+        scope: MetadataRemovalScope
     ): String {
         // Content URIs and unsupported formats have no file-backed metadata we can safely rewrite.
-        if (path.startsWith("content://") || path.startsWith("file://")) return path
-        val extension = path.substringAfterLast('.', "").lowercase()
-        val isImage = extension in SANITIZABLE_IMAGE_EXTENSIONS
-        val isVideo = extension in SANITIZABLE_VIDEO_EXTENSIONS
+        val isImage = MediaMetadataSanitizer.isSupportedImage(path)
+        val isVideo = MediaMetadataSanitizer.isSupportedVideo(path)
         if (!isImage && !isVideo) return path
 
         val source = File(path)
         if (!source.isFile) return path
+        val extension = mediaExtensionOf(path)
 
         return try {
             val displayName = buildShareDisplayName(source.name, extension, mode)
             val published = if (isVideo) {
                 publishVideoToMediaStore(context, source, extension, displayName)
             } else {
-                publishToMediaStore(context, source, extension, mode, displayName)?.also { pair ->
-                    stripImageExifOrDelete(context, pair, attributes)
+                publishToMediaStore(context, source, extension, scope, displayName)?.also { pair ->
+                    if (MediaMetadataSanitizer.needsExifPass(extension, scope)) {
+                        stripImageExifOrDelete(context, pair, scope)
+                    }
                 }
             }
             requireNotNull(published) { "Failed to publish sanitized media copy" }
@@ -171,10 +165,10 @@ object ShareMetadataSanitizer {
     private fun stripImageExifOrDelete(
         context: Context,
         published: Pair<String, Uri>,
-        attributes: List<String>
+        scope: MetadataRemovalScope
     ) {
         try {
-            stripExif(context, published.first, published.second, attributes)
+            stripExif(context, published.first, published.second, scope)
         } catch (_: Throwable) {
             // Never hand out a copy whose metadata was not actually removed.
             runCatching { context.contentResolver.delete(published.second, null, null) }
@@ -186,7 +180,7 @@ object ShareMetadataSanitizer {
         context: Context,
         source: File,
         extension: String,
-        mode: Int,
+        scope: MetadataRemovalScope,
         displayName: String
     ): Pair<String, Uri>? {
         ensureNoMediaMarker(context)
@@ -196,9 +190,9 @@ object ShareMetadataSanitizer {
             else -> "image/jpeg"
         }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            publishImageModern(context, source, extension, mode, displayName, mimeType)
+            publishImageModern(context, source, extension, scope, displayName, mimeType)
         } else {
-            publishImageLegacy(context, source, extension, mode, displayName, mimeType)
+            publishImageLegacy(context, source, extension, scope, displayName, mimeType)
         }
     }
 
@@ -206,7 +200,7 @@ object ShareMetadataSanitizer {
         context: Context,
         source: File,
         extension: String,
-        mode: Int,
+        scope: MetadataRemovalScope,
         displayName: String,
         mimeType: String
     ): Pair<String, Uri>? {
@@ -221,7 +215,7 @@ object ShareMetadataSanitizer {
             ?: return null
         return try {
             resolver.openOutputStream(uri)?.use { output ->
-                copyImageStream(source, output, extension, mode)
+                MediaMetadataSanitizer.copyImageContainer(source, output, extension, scope)
             } ?: error("MediaStore returned no output stream")
             if (!File(getPublicShareDirectory(), ".nomedia").exists()) {
                 ensureNoMediaMarker(context)
@@ -243,7 +237,7 @@ object ShareMetadataSanitizer {
         context: Context,
         source: File,
         extension: String,
-        mode: Int,
+        scope: MetadataRemovalScope,
         displayName: String,
         mimeType: String
     ): Pair<String, Uri>? {
@@ -254,7 +248,9 @@ object ShareMetadataSanitizer {
         if ((!publicDir.exists() && !publicDir.mkdirs()) || !publicDir.canWrite()) return null
         val publicFile = File(publicDir, displayName)
         val copied = runCatching {
-            publicFile.outputStream().use { output -> copyImageStream(source, output, extension, mode) }
+            publicFile.outputStream().use { output ->
+                MediaMetadataSanitizer.copyImageContainer(source, output, extension, scope)
+            }
         }.isSuccess
         if (!copied) {
             publicFile.delete()
@@ -272,21 +268,6 @@ object ShareMetadataSanitizer {
             return null
         }
         return publicFile.absolutePath to uri
-    }
-
-    private fun copyImageStream(
-        source: File,
-        output: OutputStream,
-        extension: String,
-        mode: Int
-    ) {
-        source.inputStream().use { input ->
-            if (mode == SHARE_METADATA_MODE_ALL) {
-                ImageContainerMetadataStripper.copyStripped(input, output, extension)
-            } else {
-                input.copyTo(output)
-            }
-        }
     }
 
     private fun publishVideoToMediaStore(
@@ -379,18 +360,14 @@ object ShareMetadataSanitizer {
     }
 
     /** Strips EXIF from the published copy itself, without creating another full copy. */
-    private fun stripExif(context: Context, publicPath: String, uri: Uri, attributes: List<String>) {
-        val strip: (ExifInterface) -> Unit = { exif ->
-            attributes.forEach { tag -> runCatching { exif.setAttribute(tag, null) } }
-            exif.saveAttributes()
-        }
+    private fun stripExif(context: Context, publicPath: String, uri: Uri, scope: MetadataRemovalScope) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             context.contentResolver.openFileDescriptor(uri, "rw").use { pfd ->
                 requireNotNull(pfd)
-                strip(ExifInterface(pfd.fileDescriptor))
+                MediaMetadataSanitizer.stripExif(pfd, scope)
             }
         } else {
-            strip(ExifInterface(publicPath))
+            MediaMetadataSanitizer.stripExif(File(publicPath), scope)
         }
     }
 

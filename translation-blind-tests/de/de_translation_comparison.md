@@ -1328,3 +1328,23 @@ Added 5 new fork-only Android 11+ .nomedia restriction explanation entries (3 `<
 | `exclude_instead` | Exclude | Ausschließen | Dialog action button to exclude the folder instead of hiding with `.nomedia` |
 | `nomedia_create_failed` | Could not hide the folder with .nomedia. | Der Ordner konnte nicht mit .nomedia versteckt werden. | Error toast/message when creating `.nomedia` fails |
 | `folder_excluded` | one: "Folder excluded" / other: "Folders excluded" | one: "Ordner ausgeschlossen" / other: "Ordner ausgeschlossen" | Confirmation toast after excluding folder(s) (`<plurals>`) |
+
+## Properties metadata removal (this revision)
+
+Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in `values-de/strings.xml` (German). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | German (`values-de/strings.xml`) | Notes |
+|---|---|---|---|
+| `remove_metadata` | Remove metadata | Metadaten entfernen | Properties dialog neutral action button and choice dialog title |
+| `remove_gps_metadata` | Remove GPS metadata | GPS-Metadaten entfernen | Scope option to remove GPS location metadata only |
+| `remove_all_metadata` | Remove all metadata | Alle Metadaten entfernen | Scope option to remove all non-essential metadata |
+| `remove_gps_metadata_desc` | Removes location coordinates (EXIF & XMP GPS) while keeping camera details and capture date. | Entfernt Standortkoordinaten (EXIF- und XMP-GPS), während Kameradetails und Aufnahmedatum erhalten bleiben. | Subtitle explaining GPS-only metadata removal for images |
+| `remove_all_metadata_desc` | Removes EXIF, IPTC, XMP, comments, and video container metadata while keeping image quality and orientation. | Entfernt EXIF, IPTC, XMP, Kommentare und Video-Container-Metadaten, während Bildqualität und Ausrichtung erhalten bleiben. | Subtitle explaining all-metadata removal for images and videos |
+| `remove_metadata_video_all_note` | Video files are losslessly remuxed, which removes all container metadata (location, device, and creation tags). | Videodateien werden verlustfrei neu gemuxt, wodurch alle Container-Metadaten (Standort-, Geräte- und Erstellungs-Tags) entfernt werden. | Explanation shown for video-only selections (lossless remux strips all container metadata) |
+| `remove_metadata_mixed_gps_note` | Applies to supported images only; videos and unsupported files will be skipped. | Gilt nur für unterstützte Bilder; Videos und nicht unterstützte Dateien werden übersprungen. | Subtitle shown on GPS-only option when mixed media is selected |
+| `remove_metadata_confirm_title` | Remove metadata permanently? | Metadaten dauerhaft entfernen? | Confirmation dialog title before in-place metadata removal |
+| `remove_metadata_confirm_message` | This modifies the original file in place and cannot be undone. | Dadurch wird die Originaldatei direkt geändert und dies kann nicht rückgängig gemacht werden. | Confirmation dialog body warning that in-place removal cannot be undone |
+| `remove_metadata_progress` | Removing metadata (%1$d/%2$d)… | Metadaten werden entfernt (%1$d/%2$d)… | Progress dialog message during video or batch metadata removal |
+| `remove_metadata_success` | Metadata removed | Metadaten entfernt | Toast shown when metadata removal succeeds for all selected files |
+| `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | Aktualisiert: %1$d, übersprungen: %2$d, fehlgeschlagen: %3$d | Toast shown when batch metadata removal has skipped or failed items |
+| `remove_metadata_failed` | Could not remove metadata. | Metadaten konnten nicht entfernt werden. | Toast shown when metadata removal fails |

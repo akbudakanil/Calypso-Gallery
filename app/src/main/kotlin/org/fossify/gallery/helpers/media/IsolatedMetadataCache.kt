@@ -71,6 +71,20 @@ internal object IsolatedMetadataCache {
         }
     }
 
+    fun invalidate(file: File, isVault: Boolean = false) {
+        val prefix = "${file.absolutePath}|"
+        val lock = if (isVault) vaultLock else publicLock
+        val map = if (isVault) vaultCache else publicCache
+        synchronized(lock) {
+            val iterator = map.keys.iterator()
+            while (iterator.hasNext()) {
+                if (iterator.next().startsWith(prefix)) {
+                    iterator.remove()
+                }
+            }
+        }
+    }
+
     fun clearVault() {
         synchronized(vaultLock) {
             vaultCache.clear()
