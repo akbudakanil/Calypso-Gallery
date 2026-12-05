@@ -1,6 +1,7 @@
 package org.fossify.gallery.extensions
 
 import android.content.ContentValues
+import android.media.MediaScannerConnection
 import android.os.Environment
 import android.provider.MediaStore.Files
 import android.util.Log
@@ -18,8 +19,11 @@ import org.fossify.gallery.R
 import org.fossify.gallery.helpers.NoMediaRestrictionPolicy
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "AddNoMedia"
+private const val SCAN_VERIFICATION_TIMEOUT_MS = 2000L
 
 sealed interface NoMediaResult {
     data object Success : NoMediaResult
@@ -35,32 +39,46 @@ sealed interface NoMediaResult {
 fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Unit) {
     ensureBackgroundThread {
         val file = File(path, NOMEDIA)
-        val error = createNoMediaDirect(file)
-        if (error == null) {
-            onNoMediaCreated(path, file) {
-                callback(NoMediaResult.Success)
+        val createError = createNoMediaDirect(file)
+        if (createError == null) {
+            val persistedError = syncAndVerifyNoMedia(file)
+            if (persistedError == null) {
+                onNoMediaCreated(path) {
+                    callback(NoMediaResult.Success)
+                }
+            } else {
+                handleNoMediaFailure(path, file, persistedError, callback)
             }
         } else if (!isRPlus() && needsStupidWritePermissions(path)) {
             runOnUiThread { addNoMediaViaSaf(path, file, callback) }
         } else {
-            if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
-            val folderDir = File(path)
-            val isBlocked = NoMediaRestrictionPolicy.isSystemRestrictedError(
-                error = error,
-                folderPath = path,
-                storageBasePath = path.getBasePath(this),
-                isAndroid11Plus = isRPlus(),
-                hasAllFilesAccess = isRPlus() && Environment.isExternalStorageManager(),
-                folderExists = folderDir.exists() && folderDir.isDirectory
-            )
-            runOnUiThread {
-                if (isBlocked) {
-                    callback(NoMediaResult.BlockedBySystemRestriction)
-                } else {
-                    toast(R.string.nomedia_create_failed)
-                    callback(NoMediaResult.Failed(error))
-                }
-            }
+            handleNoMediaFailure(path, file, createError, callback)
+        }
+    }
+}
+
+private fun BaseSimpleActivity.handleNoMediaFailure(
+    path: String,
+    file: File,
+    error: Throwable,
+    callback: (NoMediaResult) -> Unit
+) {
+    if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
+    val folderDir = File(path)
+    val isBlocked = NoMediaRestrictionPolicy.isSystemRestrictedError(
+        error = error,
+        folderPath = path,
+        storageBasePath = path.getBasePath(this),
+        isAndroid11Plus = isRPlus(),
+        hasAllFilesAccess = isRPlus() && Environment.isExternalStorageManager(),
+        folderExists = folderDir.exists() && folderDir.isDirectory
+    )
+    runOnUiThread {
+        if (isBlocked) {
+            callback(NoMediaResult.BlockedBySystemRestriction)
+        } else {
+            toast(R.string.nomedia_create_failed)
+            callback(NoMediaResult.Failed(error))
         }
     }
 }
@@ -85,10 +103,44 @@ private fun BaseSimpleActivity.createNoMediaDirect(file: File): Throwable? {
     }
 }
 
-private fun BaseSimpleActivity.onNoMediaCreated(path: String, file: File, callback: () -> Unit) {
+private fun BaseSimpleActivity.onNoMediaCreated(path: String, callback: () -> Unit) {
     config.addKnownHiddenFolder(path)
-    addNoMediaIntoMediaStore(file.absolutePath)
     runOnUiThread { callback() }
+}
+
+private fun BaseSimpleActivity.syncAndVerifyNoMedia(file: File): Throwable? {
+    val insertedUri = try {
+        val content = ContentValues().apply {
+            put(Files.FileColumns.TITLE, NOMEDIA)
+            put(Files.FileColumns.DATA, file.absolutePath)
+            put(Files.FileColumns.MEDIA_TYPE, Files.FileColumns.MEDIA_TYPE_NONE)
+        }
+        contentResolver.insert(Files.getContentUri("external"), content)
+    } catch (ignored: Exception) {
+        null
+    }
+
+    if (insertedUri == null || isRPlus()) {
+        awaitMediaScan(file.absolutePath)
+    }
+
+    return if (file.exists()) {
+        null
+    } else {
+        java.io.IOException("System removed or blocked ${file.absolutePath}")
+    }
+}
+
+private fun BaseSimpleActivity.awaitMediaScan(path: String) {
+    val latch = CountDownLatch(1)
+    try {
+        MediaScannerConnection.scanFile(applicationContext, arrayOf(path), null) { _, _ ->
+            latch.countDown()
+        }
+        latch.await(SCAN_VERIFICATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    } catch (ignored: Exception) {
+        // Best effort only; caller verifies file.exists() afterwards.
+    }
 }
 
 private fun BaseSimpleActivity.addNoMediaViaSaf(path: String, file: File, callback: (NoMediaResult) -> Unit) {
