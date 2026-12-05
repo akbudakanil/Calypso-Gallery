@@ -34,7 +34,6 @@ import org.fossify.commons.extensions.deleteFromMediaStore
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getCompressionFormat
 import org.fossify.commons.extensions.getCurrentFormattedDateTime
-import org.fossify.commons.extensions.getDocumentFile
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getFileInputStreamSync
 import org.fossify.commons.extensions.getFileOutputStream

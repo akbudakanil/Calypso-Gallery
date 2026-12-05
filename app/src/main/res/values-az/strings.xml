@@ -903,4 +903,19 @@
     <string name="show_svg_files">SVG fayllarını göstər</string>
     <string name="show_svg_files_warning">SVG faylları artıq yeniləmə almayan köhnə üçüncü tərəf kitabxanası vasitəsilə təcrid olunmuş prosesdə emal edilir. Yalnız SVG fayllarına baxmağa ehtiyacınız varsa aktivləşdirin.</string>
     <string name="enable_svg_files">Aktivləşdir</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="one">Qovluq .nomedia ilə gizlədilə bilmir</item>
+        <item quantity="other">Qovluqlar .nomedia ilə gizlədilə bilmir</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="one">Android 11+ sistem məhdudiyyətləri yaddaşın kökündə və ya üst səviyyəli sistem qovluqlarında .nomedia faylı yaratmağa icazə vermir. İstəsəniz, seçilmiş qovluğu yalnız Calypso Qalereya daxilində gizlətmək üçün istisna edə bilər və ya digər tətbiqlərdən də gizlətmək üçün içindəki medianı Şifrəli Seyfə köçürə bilərsiniz.</item>
+        <item quantity="other">Android 11+ sistem məhdudiyyətləri yaddaşın kökündə və ya üst səviyyəli sistem qovluqlarında .nomedia faylları yaratmağa icazə vermir. İstəsəniz, seçilmiş qovluqları yalnız Calypso Qalereya daxilində gizlətmək üçün istisna edə bilər və ya digər tətbiqlərdən də gizlətmək üçün içindəki medianı Şifrəli Seyfə köçürə bilərsiniz.</item>
+    </plurals>
+    <string name="exclude_instead">İstisna et</string>
+    <string name="nomedia_create_failed">Qovluğu .nomedia ilə gizlətmək mümkün olmadı.</string>
+    <plurals name="folder_excluded">
+        <item quantity="one">Qovluq istisna edildi</item>
+        <item quantity="other">Qovluqlar istisna edildi</item>
+    </plurals>
 </resources>

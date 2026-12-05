@@ -832,4 +832,19 @@
     <string name="show_svg_files">SVG-Dateien anzeigen</string>
     <string name="show_svg_files_warning">SVG-Dateien werden in einem isolierten Prozess mit einer älteren Drittanbieter-Bibliothek dargestellt, die keine Updates mehr erhält. Aktiviere dies nur, wenn du SVG-Dateien ansehen musst.</string>
     <string name="enable_svg_files">Aktivieren</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="one">Ordner kann nicht mit .nomedia versteckt werden</item>
+        <item quantity="other">Ordner können nicht mit .nomedia versteckt werden</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="one">Systemeinschränkungen ab Android 11 verhindern das Erstellen von .nomedia-Dateien im Stammverzeichnis des Speichers oder in Systemordnern der obersten Ebene. Wenn du möchtest, kannst du den ausgewählten Ordner ausschließen, sodass er in Calypso Gallery versteckt wird, oder seine Medien in den Verschlüsselten Tresor verschieben, um sie auch vor anderen Apps zu verbergen.</item>
+        <item quantity="other">Systemeinschränkungen ab Android 11 verhindern das Erstellen von .nomedia-Dateien im Stammverzeichnis des Speichers oder in Systemordnern der obersten Ebene. Wenn du möchtest, kannst du die ausgewählten Ordner ausschließen, sodass sie in Calypso Gallery versteckt werden, oder ihre Medien in den Verschlüsselten Tresor verschieben, um sie auch vor anderen Apps zu verbergen.</item>
+    </plurals>
+    <string name="exclude_instead">Ausschließen</string>
+    <string name="nomedia_create_failed">Der Ordner konnte nicht mit .nomedia versteckt werden.</string>
+    <plurals name="folder_excluded">
+        <item quantity="one">Ordner ausgeschlossen</item>
+        <item quantity="other">Ordner ausgeschlossen</item>
+    </plurals>
 </resources>

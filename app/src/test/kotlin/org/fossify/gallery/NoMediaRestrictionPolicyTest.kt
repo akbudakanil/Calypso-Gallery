@@ -9,12 +9,21 @@ import java.io.IOException
 class NoMediaRestrictionPolicyTest {
 
     @Test
-    fun `detects EPERM on top-level public directory on Android 11+`() {
+    fun `detects EPERM on top-level and nested public directories on primary storage`() {
         val error = IOException("open failed: EPERM (Operation not permitted)")
         assertTrue(
             NoMediaRestrictionPolicy.isSystemRestrictedError(
                 error = error,
                 folderPath = "/storage/emulated/0/Download",
+                storageBasePath = "/storage/emulated/0",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+        assertTrue(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = error,
+                folderPath = "/storage/emulated/0/DCIM/Camera",
                 storageBasePath = "/storage/emulated/0",
                 isAndroid11Plus = true,
                 hasAllFilesAccess = true
@@ -37,12 +46,35 @@ class NoMediaRestrictionPolicyTest {
     }
 
     @Test
-    fun `does not flag nested subfolder`() {
+    fun `does not flag external SD card or USB drive paths`() {
         val error = IOException("open failed: EPERM (Operation not permitted)")
         assertFalse(
             NoMediaRestrictionPolicy.isSystemRestrictedError(
                 error = error,
-                folderPath = "/storage/emulated/0/DCIM/MyAlbum",
+                folderPath = "/storage/1234-5678/DCIM/Camera",
+                storageBasePath = "/storage/1234-5678",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+        assertFalse(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = error,
+                folderPath = "/storage/ABCD-1234/Audiobooks",
+                storageBasePath = "/storage/ABCD-1234",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true
+            )
+        )
+    }
+
+    @Test
+    fun `does not flag read-only filesystem errors as system nomedia restriction`() {
+        val erofsError = IOException("open failed: EROFS (Read-only file system)")
+        assertFalse(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = erofsError,
+                folderPath = "/storage/emulated/0/Pictures",
                 storageBasePath = "/storage/emulated/0",
                 isAndroid11Plus = true,
                 hasAllFilesAccess = true
@@ -74,7 +106,7 @@ class NoMediaRestrictionPolicyTest {
     }
 
     @Test
-    fun `detects EINVAL or unable to create on top-level Audiobooks with root base fallback`() {
+    fun `detects EINVAL or unable to create on Audiobooks with root base fallback`() {
         val einvalError = IOException("open failed: EINVAL (Invalid argument)")
         assertTrue(
             NoMediaRestrictionPolicy.isSystemRestrictedError(
@@ -92,16 +124,6 @@ class NoMediaRestrictionPolicyTest {
                 error = fallbackError,
                 folderPath = "/storage/emulated/0/Audiobooks",
                 storageBasePath = "/storage/emulated/0",
-                isAndroid11Plus = true,
-                hasAllFilesAccess = true
-            )
-        )
-
-        assertFalse(
-            NoMediaRestrictionPolicy.isSystemRestrictedError(
-                error = einvalError,
-                folderPath = "/storage/emulated/0/Audiobooks/Sub",
-                storageBasePath = "/",
                 isAndroid11Plus = true,
                 hasAllFilesAccess = true
             )

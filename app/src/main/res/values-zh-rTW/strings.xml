@@ -829,4 +829,16 @@
     <string name="show_svg_files">顯示 SVG 檔案</string>
     <string name="show_svg_files_warning">SVG 檔案會透過已不再接收更新的舊版第三方程式庫，在隔離的處理程序中算繪。僅在需要檢視 SVG 檔案時才啟用此選項。</string>
     <string name="enable_svg_files">啟用</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="other">無法使用 .nomedia 隱藏資料夾</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="other">Android 11+ 系統限制無法在儲存空間根目錄或頂層系統資料夾中建立 .nomedia 檔案。如有需要，您可以排除所選資料夾，使其僅在 Calypso Gallery 內隱藏，或將其中的媒體移至加密保險箱，以同時對其他應用程式隱藏。</item>
+    </plurals>
+    <string name="exclude_instead">排除</string>
+    <string name="nomedia_create_failed">無法使用 .nomedia 隱藏該資料夾。</string>
+    <plurals name="folder_excluded">
+        <item quantity="other">已排除資料夾</item>
+    </plurals>
 </resources>

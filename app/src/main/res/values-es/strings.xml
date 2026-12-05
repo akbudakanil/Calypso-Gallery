@@ -835,4 +835,19 @@
     <string name="show_svg_files">Mostrar archivos SVG</string>
     <string name="show_svg_files_warning">Los archivos SVG se renderizan en un proceso aislado mediante una biblioteca de terceros antigua que ya no recibe actualizaciones. Actívelo solo si necesita ver archivos SVG.</string>
     <string name="enable_svg_files">Activar</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="one">No se puede ocultar la carpeta con .nomedia</item>
+        <item quantity="other">No se pueden ocultar las carpetas con .nomedia</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="one">Las restricciones del sistema de Android 11+ impiden crear archivos .nomedia en la raíz del almacenamiento o en carpetas del sistema de nivel superior. Si lo prefiere, puede excluir la carpeta seleccionada para ocultarla dentro de Calypso Gallery, o mover sus archivos multimedia a la Bóveda cifrada para ocultarlos también de otras aplicaciones.</item>
+        <item quantity="other">Las restricciones del sistema de Android 11+ impiden crear archivos .nomedia en la raíz del almacenamiento o en carpetas del sistema de nivel superior. Si lo prefiere, puede excluir las carpetas seleccionadas para ocultarlas dentro de Calypso Gallery, o mover sus archivos multimedia a la Bóveda cifrada para ocultarlos también de otras aplicaciones.</item>
+    </plurals>
+    <string name="exclude_instead">Excluir</string>
+    <string name="nomedia_create_failed">No se pudo ocultar la carpeta con .nomedia.</string>
+    <plurals name="folder_excluded">
+        <item quantity="one">Carpeta excluida</item>
+        <item quantity="other">Carpetas excluidas</item>
+    </plurals>
 </resources>

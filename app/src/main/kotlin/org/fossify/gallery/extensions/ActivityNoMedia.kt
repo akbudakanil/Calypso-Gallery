@@ -1,6 +1,7 @@
 package org.fossify.gallery.extensions
 
 import android.content.ContentValues
+import android.os.Environment
 import android.provider.MediaStore.Files
 import android.util.Log
 import org.fossify.commons.activities.BaseSimpleActivity
@@ -40,7 +41,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Uni
             onNoMediaCreated(path, file) {
                 callback(NoMediaResult.Success)
             }
-        } else if (needsStupidWritePermissions(path) && !isDirectWriteAllowed()) {
+        } else if (!isRPlus() && needsStupidWritePermissions(path)) {
             runOnUiThread { addNoMediaViaSaf(path, file, callback) }
         } else {
             if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
@@ -49,7 +50,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Uni
                 folderPath = path,
                 storageBasePath = path.getBasePath(this),
                 isAndroid11Plus = isRPlus(),
-                hasAllFilesAccess = isDirectWriteAllowed()
+                hasAllFilesAccess = isRPlus() && Environment.isExternalStorageManager()
             )
             runOnUiThread {
                 if (isBlocked) {
@@ -62,10 +63,6 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Uni
         }
     }
 }
-
-// With "all files access" a plain File write always works, even where the SAF-only heuristics say otherwise.
-private fun BaseSimpleActivity.isDirectWriteAllowed(): Boolean =
-    !isRPlus() || android.os.Environment.isExternalStorageManager()
 
 /** Returns null on success (file exists afterwards), or the failure cause. */
 private fun BaseSimpleActivity.createNoMediaDirect(file: File): Throwable? {

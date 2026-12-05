@@ -12,14 +12,13 @@ object NoMediaRestrictionPolicy {
         "eacces",
         "invalid argument",
         "einval",
-        "read-only",
-        "erofs",
+        "operation not supported",
+        "eopnotsupp",
         "unable to create",
     )
 
-    private val externalVolumeTopLevelRegex = Regex("^/storage/(?:emulated/\\d+|[^/]+)/[^/]+$")
-    private val sdcardTopLevelRegex = Regex("^/sdcard/[^/]+$")
-
+    private val primaryEmulatedStorageRegex = Regex("^/storage/emulated/\\d+(?:/.*)?$")
+    private val sdcardStorageRegex = Regex("^/sdcard(?:/.*)?$")
 
     fun isSystemRestrictedError(
         error: Throwable?,
@@ -31,7 +30,7 @@ object NoMediaRestrictionPolicy {
         if (!isAndroid11Plus || !hasAllFilesAccess || error == null) {
             return false
         }
-        return isPermissionOrFuseError(error) && isRootOrTopLevelFolder(folderPath, storageBasePath)
+        return isPermissionOrFuseError(error) && isPrimarySharedStorage(folderPath, storageBasePath)
     }
 
     internal fun isPermissionOrFuseError(error: Throwable): Boolean {
@@ -43,10 +42,8 @@ object NoMediaRestrictionPolicy {
             if (isPermissionOrAccessError(current)) {
                 return true
             }
-            if (current is IOException) {
-                if (isPermissionErrorMessage(current.message)) {
-                    return true
-                }
+            if (current is IOException && isPermissionErrorMessage(current.message)) {
+                return true
             }
             current = current.cause
         }
@@ -61,25 +58,19 @@ object NoMediaRestrictionPolicy {
     private fun isPermissionOrAccessError(error: Throwable): Boolean {
         val errnoError = error as? ErrnoException ?: return false
         return when (errnoError.errno) {
-            OsConstants.EPERM, OsConstants.EACCES, OsConstants.EINVAL, OsConstants.EROFS -> true
+            OsConstants.EPERM, OsConstants.EACCES, OsConstants.EINVAL -> true
             else -> false
         }
     }
 
-    internal fun isRootOrTopLevelFolder(folderPath: String, storageBasePath: String): Boolean {
+    internal fun isPrimarySharedStorage(folderPath: String, storageBasePath: String): Boolean {
         val normalizedPath = folderPath.trimEnd('/')
         val normalizedBase = storageBasePath.trimEnd('/')
-        if (normalizedPath == normalizedBase) {
-            return true
-        }
-        if (normalizedBase.isNotEmpty() && normalizedPath.startsWith("$normalizedBase/")) {
-            val relativeSegments = normalizedPath
-                .removePrefix("$normalizedBase/")
-                .split('/')
-                .filter { it.isNotEmpty() }
-            return relativeSegments.size <= 1
-        }
-        return externalVolumeTopLevelRegex.matches(normalizedPath) ||
-            sdcardTopLevelRegex.matches(normalizedPath)
+        return isPrimaryStoragePath(normalizedPath) || isPrimaryStoragePath(normalizedBase)
+    }
+
+    private fun isPrimaryStoragePath(path: String): Boolean {
+        if (path.isEmpty()) return false
+        return primaryEmulatedStorageRegex.matches(path) || sdcardStorageRegex.matches(path)
     }
 }

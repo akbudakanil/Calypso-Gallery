@@ -905,4 +905,19 @@
     <string name="show_svg_files">Vis SVG-filer</string>
     <string name="show_svg_files_warning">SVG-filer blir attgjevne i ein isolert prosess ved hjelp av eit eldre tredjepartsbibliotek som ikkje lenger får oppdateringar. Aktiver dette berre om du treng å sjå SVG-filer.</string>
     <string name="enable_svg_files">Aktiver</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="one">Mappa kan ikkje skjulast med .nomedia</item>
+        <item quantity="other">Mapper kan ikkje skjulast med .nomedia</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="one">Systemavgrensingar i Android 11+ hindrar oppretting av .nomedia-filer i lagringsrota eller systemmapper på øvste nivå. Om du føretrekkjer det, kan du ekskludere den valde mappa slik at ho blir skjult inne i Calypso Gallery, eller flytte media inn i Kryptert kvelv for å skjule dei for andre appar òg.</item>
+        <item quantity="other">Systemavgrensingar i Android 11+ hindrar oppretting av .nomedia-filer i lagringsrota eller systemmapper på øvste nivå. Om du føretrekkjer det, kan du ekskludere dei valde mappene slik at dei blir skjulte inne i Calypso Gallery, eller flytte media inn i Kryptert kvelv for å skjule dei for andre appar òg.</item>
+    </plurals>
+    <string name="exclude_instead">Ekskluder</string>
+    <string name="nomedia_create_failed">Kunne ikkje skjule mappa med .nomedia.</string>
+    <plurals name="folder_excluded">
+        <item quantity="one">Mappe ekskludert</item>
+        <item quantity="other">Mapper ekskludert</item>
+    </plurals>
 </resources>

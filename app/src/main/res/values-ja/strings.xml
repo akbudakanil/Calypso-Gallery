@@ -832,4 +832,16 @@
     <string name="show_svg_files">SVG ファイルを表示</string>
     <string name="show_svg_files_warning">SVG ファイルは、更新されなくなった古いサードパーティ製ライブラリを使用して、分離されたプロセスでレンダリングされます。SVG ファイルを表示する必要がある場合のみ有効にしてください。</string>
     <string name="enable_svg_files">有効にする</string>
+    <!-- Android 11+ .nomedia restriction explanation (this revision) -->
+    <plurals name="nomedia_blocked_title">
+        <item quantity="other">フォルダーを .nomedia で非表示にできません</item>
+    </plurals>
+    <plurals name="nomedia_blocked_description">
+        <item quantity="other">Android 11 以降のシステム制限により、ストレージのルートや最上位のシステムフォルダーには .nomedia ファイルを作成できません。必要に応じて、選択したフォルダーを除外して Calypso Gallery 内で非表示にするか、メディアを暗号化された保管庫に移動して他のアプリからも隠すことができます。</item>
+    </plurals>
+    <string name="exclude_instead">除外する</string>
+    <string name="nomedia_create_failed">フォルダーを .nomedia で非表示にできませんでした。</string>
+    <plurals name="folder_excluded">
+        <item quantity="other">フォルダーを除外しました</item>
+    </plurals>
 </resources>

@@ -1112,9 +1112,10 @@ class DirectoryAdapter(
             }
             var remaining = unlockedPaths.size
             unlockedPaths.forEach { folderPath ->
-                config.removeIncludedFolder(folderPath)
                 activity.addNoMedia(folderPath) { result ->
-                    if (result is NoMediaResult.BlockedBySystemRestriction) {
+                    if (result is NoMediaResult.Success) {
+                        config.removeIncludedFolder(folderPath)
+                    } else if (result is NoMediaResult.BlockedBySystemRestriction) {
                         blockedPaths.add(folderPath)
                     }
                     remaining--
