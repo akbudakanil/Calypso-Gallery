@@ -7,7 +7,6 @@ import android.util.Log
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getBasePath
 import org.fossify.commons.extensions.getDocumentFile
-import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.needsStupidWritePermissions
 import org.fossify.commons.extensions.rescanPaths
 import org.fossify.commons.extensions.toast
@@ -69,7 +68,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Uni
 /** Returns null on success (file exists afterwards), or the failure cause. */
 private fun BaseSimpleActivity.createNoMediaDirect(file: File): Throwable? {
     return try {
-        if (getDoesFilePathExist(file.absolutePath) || file.exists()) {
+        if (file.exists()) {
             return null
         }
         file.parentFile?.takeIf { !it.exists() }?.mkdirs()

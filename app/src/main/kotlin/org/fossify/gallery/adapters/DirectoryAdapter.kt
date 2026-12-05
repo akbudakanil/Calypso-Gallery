@@ -1111,9 +1111,11 @@ class DirectoryAdapter(
                 return@collectUnlockedPaths
             }
             var remaining = unlockedPaths.size
+            var anySucceeded = false
             unlockedPaths.forEach { folderPath ->
                 activity.addNoMedia(folderPath) { result ->
                     if (result is NoMediaResult.Success) {
+                        anySucceeded = true
                         config.removeIncludedFolder(folderPath)
                     } else if (result is NoMediaResult.BlockedBySystemRestriction) {
                         blockedPaths.add(folderPath)
@@ -1121,8 +1123,10 @@ class DirectoryAdapter(
                     remaining--
                     if (remaining <= 0) {
                         activity.runOnUiThread {
-                            listener?.refreshItems()
                             finishActMode()
+                            if (anySucceeded) {
+                                listener?.refreshItems()
+                            }
                             if (blockedPaths.isNotEmpty() && !activity.isDestroyed && !activity.isFinishing) {
                                 NoMediaBlockedDialog(activity, blockedPaths.size) {
                                     if (blockedPaths.size == 1) {
