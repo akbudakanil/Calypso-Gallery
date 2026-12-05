@@ -25,7 +25,10 @@ object NoMediaRestrictionPolicy {
         hasAllFilesAccess: Boolean,
         folderExists: Boolean = true
     ): Boolean {
-        if (!isAndroid11Plus || !hasAllFilesAccess || !folderExists || error == null) {
+        if (!isAndroid11Plus || !hasAllFilesAccess) {
+            return false
+        }
+        if (!folderExists || error == null) {
             return false
         }
         if (!isPrimarySharedStorage(folderPath, storageBasePath)) {
