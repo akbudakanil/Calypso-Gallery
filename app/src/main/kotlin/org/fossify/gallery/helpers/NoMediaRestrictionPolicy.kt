@@ -5,16 +5,13 @@ import android.system.OsConstants
 import java.io.IOException
 
 object NoMediaRestrictionPolicy {
-    private val permissionErrorMarkers = setOf(
-        "operation not permitted",
-        "permission denied",
-        "eperm",
-        "eacces",
-        "invalid argument",
-        "einval",
-        "operation not supported",
-        "eopnotsupp",
-        "unable to create",
+    private val nonRestrictionErrorMarkers = setOf(
+        "read-only",
+        "erofs",
+        "no space left",
+        "enospc",
+        "disk quota",
+        "edquot",
     )
 
     private val primaryEmulatedStorageRegex = Regex("^/storage/emulated/\\d+(?:/.*)?$")
@@ -25,24 +22,25 @@ object NoMediaRestrictionPolicy {
         folderPath: String,
         storageBasePath: String,
         isAndroid11Plus: Boolean,
-        hasAllFilesAccess: Boolean
+        hasAllFilesAccess: Boolean,
+        folderExists: Boolean = true
     ): Boolean {
-        if (!isAndroid11Plus || !hasAllFilesAccess || error == null) {
+        if (!isAndroid11Plus || !hasAllFilesAccess || !folderExists || error == null) {
             return false
         }
-        return isPermissionOrFuseError(error) && isPrimarySharedStorage(folderPath, storageBasePath)
+        if (!isPrimarySharedStorage(folderPath, storageBasePath)) {
+            return false
+        }
+        if (isNonRestrictionFilesystemError(error)) {
+            return false
+        }
+        return hasRestrictionExceptionType(error)
     }
 
-    internal fun isPermissionOrFuseError(error: Throwable): Boolean {
+    private fun hasRestrictionExceptionType(error: Throwable): Boolean {
         var current: Throwable? = error
         while (current != null) {
-            if (current is SecurityException) {
-                return true
-            }
-            if (isPermissionOrAccessError(current)) {
-                return true
-            }
-            if (current is IOException && isPermissionErrorMessage(current.message)) {
+            if (current is SecurityException || current is IOException || current is ErrnoException) {
                 return true
             }
             current = current.cause
@@ -50,17 +48,21 @@ object NoMediaRestrictionPolicy {
         return false
     }
 
-    private fun isPermissionErrorMessage(message: String?): Boolean {
-        val normalizedMessage = message?.lowercase() ?: return false
-        return permissionErrorMarkers.any(normalizedMessage::contains)
-    }
-
-    private fun isPermissionOrAccessError(error: Throwable): Boolean {
-        val errnoError = error as? ErrnoException ?: return false
-        return when (errnoError.errno) {
-            OsConstants.EPERM, OsConstants.EACCES, OsConstants.EINVAL -> true
-            else -> false
+    private fun isNonRestrictionFilesystemError(error: Throwable): Boolean {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is ErrnoException) {
+                when (current.errno) {
+                    OsConstants.EROFS, OsConstants.ENOSPC, OsConstants.EDQUOT -> return true
+                }
+            }
+            val msg = current.message?.lowercase()
+            if (msg != null && nonRestrictionErrorMarkers.any(msg::contains)) {
+                return true
+            }
+            current = current.cause
         }
+        return false
     }
 
     internal fun isPrimarySharedStorage(folderPath: String, storageBasePath: String): Boolean {

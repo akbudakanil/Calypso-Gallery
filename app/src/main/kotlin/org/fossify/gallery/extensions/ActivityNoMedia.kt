@@ -45,12 +45,14 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: (NoMediaResult) -> Uni
             runOnUiThread { addNoMediaViaSaf(path, file, callback) }
         } else {
             if (BuildConfig.DEBUG) Log.e(TAG, "Could not create $file", error)
+            val folderDir = File(path)
             val isBlocked = NoMediaRestrictionPolicy.isSystemRestrictedError(
                 error = error,
                 folderPath = path,
                 storageBasePath = path.getBasePath(this),
                 isAndroid11Plus = isRPlus(),
-                hasAllFilesAccess = isRPlus() && Environment.isExternalStorageManager()
+                hasAllFilesAccess = isRPlus() && Environment.isExternalStorageManager(),
+                folderExists = folderDir.exists() && folderDir.isDirectory
             )
             runOnUiThread {
                 if (isBlocked) {

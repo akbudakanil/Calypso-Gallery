@@ -20,6 +20,17 @@ class NoMediaRestrictionPolicyTest {
                 hasAllFilesAccess = true
             )
         )
+        val missingNoMedia = IOException("open failed: ENOENT (No such file or directory)")
+        assertTrue(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = missingNoMedia,
+                folderPath = "/storage/emulated/0/Pictures/Screenshots",
+                storageBasePath = "/storage/emulated/0",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true,
+                folderExists = true
+            )
+        )
         assertTrue(
             NoMediaRestrictionPolicy.isSystemRestrictedError(
                 error = error,
@@ -78,6 +89,36 @@ class NoMediaRestrictionPolicyTest {
                 storageBasePath = "/storage/emulated/0",
                 isAndroid11Plus = true,
                 hasAllFilesAccess = true
+            )
+        )
+    }
+
+    @Test
+    fun `does not flag missing folder as a system restriction`() {
+        val error = IOException("open failed: ENOENT (No such file or directory)")
+        assertFalse(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = error,
+                folderPath = "/storage/emulated/0/Pictures/Missing",
+                storageBasePath = "/storage/emulated/0",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true,
+                folderExists = false
+            )
+        )
+    }
+
+    @Test
+    fun `does not flag out of space filesystem errors as system restriction`() {
+        val error = IOException("open failed: ENOSPC (No space left on device)")
+        assertFalse(
+            NoMediaRestrictionPolicy.isSystemRestrictedError(
+                error = error,
+                folderPath = "/storage/emulated/0/Pictures",
+                storageBasePath = "/storage/emulated/0",
+                isAndroid11Plus = true,
+                hasAllFilesAccess = true,
+                folderExists = true
             )
         )
     }
