@@ -210,27 +210,41 @@ object CryptoManager {
         lockVaultInternal(context)
     }
 
+    /**
+     * Forces immediate key zeroization even while [activeCryptoOperations] is non-zero, used by the
+     * stalled-operation watchdog so a permanently hung SAF/USB I/O call cannot retain `VMK`/`KEK`
+     * in RAM indefinitely.
+     */
+    internal fun forceClearKeysOnStall(context: android.content.Context? = null) {
+        pendingLock.set(true)
+        lockVaultInternal(context)
+    }
 
-    private fun lockVaultInternal(context: android.content.Context? = null) {
-        NativeVaultSession.lockSessionNative()
+    /**
+     * Clears non-essential decrypted viewing/playback caches and vault-derived clipboard content
+     * without wiping `VMK`/`KEK`, unbinding `IsolatedServiceBridge`, or deleting `cacheDir/images`.
+     * Safe to invoke on background/screen-off while a foreground file operation is active.
+     */
+    fun clearViewingCachesOnly(context: android.content.Context? = null) {
         try {
             org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry.onVaultLocked()
         } catch (_: Throwable) {}
-        metadataCache.clear()
-        folderNameCache.clear()
-        encryptedFolderCache.clear()
-        vaultRecycleBinFolder = null
-        vaultRecycleBinResolved = false
-        VirtualAlbumSyncManager.invalidateDirectoryCache()
         try {
             VideoFragment.clearEncryptedFrameCache()
         } catch (_: Throwable) {}
         try {
-            org.fossify.gallery.helpers.media.VaultDecoderLifecycle.onVaultLocked(context)
+            org.fossify.gallery.helpers.media.IsolatedMetadataCache.clearVault()
         } catch (_: Throwable) {}
         try {
-            MediaIndexCoordinator.clearVaultPaths(cachedVaultRoot?.absolutePath)
+            org.fossify.gallery.helpers.media.VaultBitmapPool.clearAndZeroize()
         } catch (_: Throwable) {}
+        if (context != null) {
+            runCatching { clearMemoryImageCaches(context) }
+        }
+        clearVaultClipboardIfTouched(context)
+    }
+
+    internal fun clearVaultClipboardIfTouched(context: android.content.Context?) {
         if (context != null && vaultClipboardTouched) {
             vaultClipboardTouched = false
             runCatching {
@@ -242,6 +256,24 @@ object CryptoManager {
                 }
             }
         }
+    }
+
+
+    private fun lockVaultInternal(context: android.content.Context? = null) {
+        NativeVaultSession.lockSessionNative()
+        clearViewingCachesOnly(context)
+        metadataCache.clear()
+        folderNameCache.clear()
+        encryptedFolderCache.clear()
+        vaultRecycleBinFolder = null
+        vaultRecycleBinResolved = false
+        VirtualAlbumSyncManager.invalidateDirectoryCache()
+        try {
+            org.fossify.gallery.helpers.media.VaultDecoderLifecycle.onVaultLocked(context)
+        } catch (_: Throwable) {}
+        try {
+            MediaIndexCoordinator.clearVaultPaths(cachedVaultRoot?.absolutePath)
+        } catch (_: Throwable) {}
     }
 
 

@@ -47,6 +47,12 @@ object VaultSessionManager {
     private const val DECLINE_WINDOW_MS = 3000L
 
     /**
+     * Maximum inactivity window (zero progress heartbeats) before a backgrounded foreground
+     * operation is considered stalled (e.g. hung SAF/USB I/O) and force-cancelled + key-wiped.
+     */
+    internal const val FOREGROUND_OP_STALL_TIMEOUT_MS = 15L * 60L * 1000L
+
+    /**
      * True after the timeout wiped an unlocked vault, until the person unlocked it again or declined. Only an
      * automatic wipe leads to the "enter the password to continue where you left off" prompt; locking on purpose
      * (settings, leaving the vault) must not.
@@ -103,7 +109,11 @@ object VaultSessionManager {
     /** Called when the first activity of the app becomes visible. */
     fun onAppForegrounded(context: Context) {
         handler?.removeCallbacksAndMessages(null)
-        if (isInBackground && isExpired() && !ForegroundOperationRegistry.isActive) {
+        val shouldLock = isInBackground &&
+            isExpired() &&
+            (!ForegroundOperationRegistry.isActive ||
+                ForegroundOperationRegistry.isStalled(FOREGROUND_OP_STALL_TIMEOUT_MS))
+        if (shouldLock) {
             lockNow(context)
         }
         isInBackground = false
@@ -142,19 +152,35 @@ object VaultSessionManager {
         }
     }
 
+    private fun hasVaultSessionData(appContext: Context): Boolean {
+        return CryptoManager.isVaultUnlocked ||
+            requiresVaultReauth ||
+            appContext.config.temporarilyShowHidden ||
+            appContext.config.temporarilyShowVaultExcluded ||
+            CryptoManager.metadataCache.isNotEmpty()
+    }
+
     /**
-     * Zeroizes vault keys and decrypted image caches from RAM immediately on background/screen-off,
-     * while preserving [requiresVaultReauth] and UI state for the 30-minute re-auth window.
+     * Immediately clears decrypted viewing/playback caches and vault-derived clipboard content,
+     * even when a foreground file operation is active and defers key zeroization.
+     */
+    private fun clearNonEssentialViewingCaches(appContext: Context) {
+        runCatching { CryptoManager.clearViewingCachesOnly(appContext) }
+    }
+
+    /**
+     * Zeroizes non-essential viewing caches immediately on background/screen-off, and wipes vault
+     * keys + disk caches whenever no registered foreground operation is active, while preserving
+     * [requiresVaultReauth] and UI state for the 30-minute re-auth window.
      */
     private fun wipeRamKeysPreservingSession(context: Context) {
-        if (ForegroundOperationRegistry.isActive) return
         try {
             val appContext = context.applicationContext
-            val hadVaultSessionData = CryptoManager.isVaultUnlocked ||
-                requiresVaultReauth ||
-                appContext.config.temporarilyShowHidden ||
-                appContext.config.temporarilyShowVaultExcluded ||
-                CryptoManager.metadataCache.isNotEmpty()
+            val hadVaultSessionData = hasVaultSessionData(appContext)
+            if (hadVaultSessionData) {
+                clearNonEssentialViewingCaches(appContext)
+            }
+            if (ForegroundOperationRegistry.isActive) return
             CryptoManager.clearKeys(appContext)
             if (hadVaultSessionData) {
                 runCatching { CryptoManager.clearAppImageCaches(appContext) }
@@ -202,23 +228,25 @@ object VaultSessionManager {
 
     /** Expires the full vault session (wipes RAM keys and closes resumable UI flags after 30 min). */
     fun lockNow(context: Context) {
+        var forceStallWipe = false
         if (ForegroundOperationRegistry.isActive) {
-            // ADR 0002 §7 & ADR 0003 §2: keep vault keys in RAM while a registered foreground
-            // file operation is running; reschedule the background timeout check.
-            val timeout = timeoutMs()
-            if (timeout > 0) {
-                val appContext = context.applicationContext
-                handler?.postDelayed({ lockNow(appContext) }, timeout)
+            if (!ForegroundOperationRegistry.isStalled(FOREGROUND_OP_STALL_TIMEOUT_MS)) {
+                // ADR 0002 §7 & ADR 0003 §2: keep vault keys in RAM while a healthy foreground
+                // file operation is actively making progress; reschedule the background timeout.
+                val timeout = timeoutMs()
+                if (timeout > 0) {
+                    val appContext = context.applicationContext
+                    handler?.postDelayed({ lockNow(appContext) }, timeout)
+                }
+                return
             }
-            return
+            // Watchdog: zero progress past FOREGROUND_OP_STALL_TIMEOUT_MS (e.g. hung SAF/USB I/O).
+            ForegroundOperationRegistry.cancelStalledOperation()
+            forceStallWipe = true
         }
         try {
             val appContext = context.applicationContext
-            val hadVaultSessionData = CryptoManager.isVaultUnlocked ||
-                requiresVaultReauth ||
-                appContext.config.temporarilyShowHidden ||
-                appContext.config.temporarilyShowVaultExcluded ||
-                CryptoManager.metadataCache.isNotEmpty()
+            val hadVaultSessionData = hasVaultSessionData(appContext)
             if (CryptoManager.isVaultUnlocked || requiresVaultReauth) {
                 autoWiped = true
                 if (appContext.config.temporarilyShowHidden) {
@@ -227,7 +255,11 @@ object VaultSessionManager {
             }
             requiresVaultReauth = false
             preserveVaultOnSwitch = false
-            CryptoManager.clearKeys(appContext)
+            if (forceStallWipe) {
+                CryptoManager.forceClearKeysOnStall(appContext)
+            } else {
+                CryptoManager.clearKeys(appContext)
+            }
             if (hadVaultSessionData) {
                 runCatching { CryptoManager.clearAppImageCaches(appContext) }
             }

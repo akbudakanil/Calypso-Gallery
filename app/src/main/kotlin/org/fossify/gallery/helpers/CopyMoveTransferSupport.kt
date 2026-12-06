@@ -198,6 +198,7 @@ internal fun streamCopyWithProgress(
         outputStream.write(buffer, 0, bytesRead)
         digest?.update(buffer, 0, bytesRead)
         bytesCopied += bytesRead
+        ForegroundOperationRegistry.touchHeartbeat()
         onChunkCopied(bytesRead)
         bytesRead = inputStream.read(buffer)
     }

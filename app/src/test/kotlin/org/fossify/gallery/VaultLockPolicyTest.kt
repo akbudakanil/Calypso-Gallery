@@ -9,6 +9,7 @@ import com.bumptech.glide.request.RequestOptions
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.gallery.activities.MediaActivity
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.vault.VaultLockAwareStream
 import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.models.Medium
@@ -558,6 +559,109 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
             VaultPlaybackSessionRegistry.unregisterSessionExpiryListener(listener)
             MediaActivity.mMedia = ArrayList()
         }
+    }
+
+    @Test
+    fun backgroundAndScreenOffStillWipeViewingCachesDuringActiveForegroundOperation() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.temporarilyShowHidden = true
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { 13 })
+
+        var streamClosedCount = 0
+        val stream1 = object : VaultLockAwareStream {
+            override fun closeAndZeroizeOnLock() {
+                streamClosedCount++
+            }
+        }
+        val stream2 = object : VaultLockAwareStream {
+            override fun closeAndZeroizeOnLock() {
+                streamClosedCount++
+            }
+        }
+
+        ForegroundOperationRegistry.withOperation(testContext, "album-encrypt") {
+            VaultPlaybackSessionRegistry.registerStream(stream1)
+            CryptoManager.vaultClipboardTouched = true
+            val genBeforeBg = VaultPlaybackSessionRegistry.currentGeneration()
+
+            VaultSessionManager.onAppBackgrounded(testContext)
+
+            assertTrue("VMK/KEK must stay alive during active transfer", CryptoManager.isVaultUnlocked)
+            assertTrue(VaultPlaybackSessionRegistry.currentGeneration() > genBeforeBg)
+            assertEquals(1, streamClosedCount)
+            assertFalse(CryptoManager.vaultClipboardTouched)
+
+            VaultPlaybackSessionRegistry.registerStream(stream2)
+            CryptoManager.vaultClipboardTouched = true
+            val genBeforeScreenOff = VaultPlaybackSessionRegistry.currentGeneration()
+
+            VaultSessionManager.onScreenOff(testContext)
+
+            assertTrue("VMK/KEK must stay alive on screen-off during active transfer", CryptoManager.isVaultUnlocked)
+            assertTrue(VaultPlaybackSessionRegistry.currentGeneration() > genBeforeScreenOff)
+            assertEquals(2, streamClosedCount)
+            assertFalse(CryptoManager.vaultClipboardTouched)
+        }
+
+        assertFalse(CryptoManager.isVaultUnlocked)
+        assertTrue(VaultSessionManager.isReauthPending())
+    }
+
+    @Test
+    fun stalledForegroundOperationIsCancelledAndKeysWipedByWatchdog() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.temporarilyShowHidden = true
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { 17 })
+
+        var fakeClockMs = 1_000L
+        ForegroundOperationRegistry.elapsedRealtimeProvider = { fakeClockMs }
+
+        ForegroundOperationRegistry.withOperation(testContext, "album-encrypt") {
+            // Healthy operation with fresh heartbeat is NOT cancelled or wiped by lockNow().
+            fakeClockMs += VaultSessionManager.FOREGROUND_OP_STALL_TIMEOUT_MS - 1_000L
+            ForegroundOperationRegistry.touchHeartbeat()
+            fakeClockMs += VaultSessionManager.FOREGROUND_OP_STALL_TIMEOUT_MS - 1_000L
+            assertFalse(ForegroundOperationRegistry.isStalled(VaultSessionManager.FOREGROUND_OP_STALL_TIMEOUT_MS))
+            VaultSessionManager.lockNow(testContext)
+            assertFalse(ForegroundOperationRegistry.isCancelled)
+            assertTrue(CryptoManager.isVaultUnlocked)
+
+            // Zero progress past stall threshold cancels operation and force-wipes keys even while
+            // activeCryptoOperations > 0 (simulating a permanently hung SAF/USB I/O call).
+            fakeClockMs += VaultSessionManager.FOREGROUND_OP_STALL_TIMEOUT_MS
+            assertTrue(ForegroundOperationRegistry.isStalled(VaultSessionManager.FOREGROUND_OP_STALL_TIMEOUT_MS))
+            CryptoManager.runCryptoOperation {
+                VaultSessionManager.lockNow(testContext)
+                assertTrue(ForegroundOperationRegistry.isCancelled)
+                assertFalse(
+                    "Watchdog must force-wipe keys even while crypto op is in flight",
+                    CryptoManager.isVaultUnlocked
+                )
+                assertTrue(VaultSessionManager.isAutoWiped())
+            }
+            // Clear interrupt flag set by cancelStalledOperation() on the current test thread.
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun fileOperationNotificationUsesPrivateLockscreenVisibility() {
+        val serviceText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/FileOperationService.kt"
+        ).readText()
+        assertTrue(serviceText.contains("lockscreenVisibility = Notification.VISIBILITY_PRIVATE"))
+        assertFalse(serviceText.contains("lockscreenVisibility = Notification.VISIBILITY_PUBLIC"))
+        assertTrue(serviceText.contains(".setVisibility(Notification.VISIBILITY_PRIVATE)"))
+        assertTrue(serviceText.contains(".setPublicVersion("))
+        assertTrue(serviceText.contains("COUNT_SUMMARY_REGEX"))
+        assertTrue(serviceText.contains("WAKE_LOCK_REFRESH_INTERVAL_MS"))
+        assertTrue(serviceText.contains("fun refreshWakeLockIfNeeded()"))
     }
 
 }

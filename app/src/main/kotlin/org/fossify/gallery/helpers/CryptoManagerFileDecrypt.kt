@@ -186,6 +186,7 @@ fun CryptoManager.decryptFileToDirectory(
                         while (cis.read(buffer).also { read = it } != -1) {
                             bos.write(buffer, 0, read)
                             written += read
+                            ForegroundOperationRegistry.touchHeartbeat()
                             val scaled = if (meta.originalSize > 0L) {
                                 (written * encSourceLength) / meta.originalSize
                             } else {

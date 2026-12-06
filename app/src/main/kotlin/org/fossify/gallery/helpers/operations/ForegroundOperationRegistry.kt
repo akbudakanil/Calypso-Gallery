@@ -1,6 +1,7 @@
 package org.fossify.gallery.helpers.operations
 
 import android.content.Context
+import android.os.SystemClock
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import java.util.concurrent.CopyOnWriteArraySet
@@ -10,6 +11,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * on different threads are serialized so wipe/key decisions cannot race, while same-thread nested
  * calls (e.g. a batch loop calling `encryptFolder`) share the outer token cleanly.
  */
+@Suppress("TooManyFunctions")
 object ForegroundOperationRegistry {
 
     @Volatile
@@ -22,6 +24,20 @@ object ForegroundOperationRegistry {
 
     @Volatile
     private var cancelRequested = false
+
+    private val defaultElapsedRealtimeProvider: () -> Long = {
+        runCatching { SystemClock.elapsedRealtime() }.getOrElse { System.currentTimeMillis() }
+    }
+
+    @Volatile
+    internal var elapsedRealtimeProvider: () -> Long = defaultElapsedRealtimeProvider
+
+    @Volatile
+    private var lastHeartbeatElapsedMs: Long = 0L
+
+    internal fun resetElapsedRealtimeProvider() {
+        elapsedRealtimeProvider = defaultElapsedRealtimeProvider
+    }
 
     @Volatile
     var onStateChanged: ((isActive: Boolean) -> Unit)? = null
@@ -45,6 +61,7 @@ object ForegroundOperationRegistry {
         if (currentOwner != null) {
             if (ownerThread === thread) {
                 depth++
+                lastHeartbeatElapsedMs = elapsedRealtimeProvider()
                 return true
             }
             return false
@@ -53,6 +70,7 @@ object ForegroundOperationRegistry {
         ownerThread = thread
         depth = 1
         cancelRequested = false
+        lastHeartbeatElapsedMs = elapsedRealtimeProvider()
         val category = OperationNotificationCategory.fromOwner(owner)
         FileOperationService.start(context, owner, context.config.shouldShowOperationProgress(category))
         runCatching { onStateChanged?.invoke(true) }
@@ -63,8 +81,38 @@ object ForegroundOperationRegistry {
         cancelRequested = true
     }
 
+    /** Records forward I/O progress so the stalled-operation watchdog knows the transfer is alive. */
+    fun touchHeartbeat() {
+        if (isActive) {
+            lastHeartbeatElapsedMs = elapsedRealtimeProvider()
+            FileOperationService.refreshWakeLockIfNeeded()
+        }
+    }
+
+    /**
+     * Returns true when an active operation has recorded no heartbeat for at least [thresholdMs].
+     */
+    fun isStalled(thresholdMs: Long): Boolean {
+        if (!isActive || thresholdMs <= 0L) return false
+        val last = lastHeartbeatElapsedMs
+        return last > 0L && elapsedRealtimeProvider() - last >= thresholdMs
+    }
+
+    /**
+     * Cancels a stalled foreground operation and interrupts its owner thread so blocked I/O can unwind.
+     */
+    @Synchronized
+    fun cancelStalledOperation(): Boolean {
+        if (!isActive) return false
+        cancelRequested = true
+        runCatching { ownerThread?.interrupt() }
+        return true
+    }
+
     fun updateStatus(context: Context, label: String) {
         if (isActive) {
+            lastHeartbeatElapsedMs = elapsedRealtimeProvider()
+            FileOperationService.refreshWakeLockIfNeeded()
             FileOperationService.updateStatus(context, label)
         }
     }
@@ -84,7 +132,10 @@ object ForegroundOperationRegistry {
 
     /** Publishes progress for an explicit category (used by the pre-flight check dialog). */
     fun updateProgress(context: Context, category: String, current: Int, max: Int, text: String?) {
-        if (!isActive || !context.config.shouldShowOperationProgress(category)) return
+        if (!isActive) return
+        lastHeartbeatElapsedMs = elapsedRealtimeProvider()
+        FileOperationService.refreshWakeLockIfNeeded()
+        if (!context.config.shouldShowOperationProgress(category)) return
         FileOperationService.updateProgress(context, current, max, text)
     }
 
@@ -100,6 +151,7 @@ object ForegroundOperationRegistry {
             ownerThread = null
             depth = 0
             cancelRequested = false
+            lastHeartbeatElapsedMs = 0L
             FileOperationService.stop(context)
             runCatching { onStateChanged?.invoke(false) }
             idleListeners.forEach { listener -> runCatching { listener.invoke() } }

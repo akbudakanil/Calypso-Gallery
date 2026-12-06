@@ -9,6 +9,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import org.fossify.gallery.helpers.NativeVaultSession
 import org.fossify.gallery.helpers.operations.EncryptedSizeInput
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 
 /**
  * Kanonik konteynerin **tek yazma yolu**.
@@ -195,6 +196,7 @@ internal object VaultContainerWriter {
                 while (input.read(buf).also { read = it } != -1) {
                     out.write(buf, 0, read)
                     written += read
+                    ForegroundOperationRegistry.touchHeartbeat()
                     onPayloadBytes?.invoke(written)
                 }
             }
@@ -332,6 +334,7 @@ internal object VaultContainerWriter {
                     raf.readFully(buf, 0, chunk)
                     dos.write(buf, 0, chunk)
                     remaining -= chunk
+                    ForegroundOperationRegistry.touchHeartbeat()
                 }
             }
             dos.flush()

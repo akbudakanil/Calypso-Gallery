@@ -39,6 +39,7 @@ class FileOperationService : Service() {
         private const val EXTRA_LABEL = "label"
         private const val ACTION_CANCEL = "org.fossify.gallery.action.CANCEL_FILE_OPERATION"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val WAKE_LOCK_REFRESH_INTERVAL_MS = 60 * 1000L
         private const val NOTIFICATION_UPDATE_INTERVAL_MS = 250L
         private val COUNT_SUMMARY_REGEX = Regex("""^\d+ / \d+ \(\d+%\)$""")
 
@@ -69,6 +70,12 @@ class FileOperationService : Service() {
         @Volatile
         private var lastNotifyElapsedMs = 0L
 
+        @Volatile
+        private var lastWakeLockRefreshElapsedMs = 0L
+
+        private fun elapsedNowMs(): Long =
+            runCatching { SystemClock.elapsedRealtime() }.getOrElse { System.currentTimeMillis() }
+
         private fun acquireSuspendedWakeLock(context: Context) {
             runCatching {
                 val lock = suspendedWakeLock ?: run {
@@ -78,6 +85,7 @@ class FileOperationService : Service() {
                     }.also { suspendedWakeLock = it }
                 }
                 lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                lastWakeLockRefreshElapsedMs = elapsedNowMs()
             }
         }
 
@@ -86,6 +94,27 @@ class FileOperationService : Service() {
                 suspendedWakeLock?.let { if (it.isHeld) it.release() }
             }
             suspendedWakeLock = null
+            lastWakeLockRefreshElapsedMs = 0L
+        }
+
+        /**
+         * Throttled wake-lock renewal called from operation heartbeats/progress updates so >10 min
+         * screen-off transfers stay awake without spamming PowerManager Binder IPC on every chunk.
+         */
+        fun refreshWakeLockIfNeeded() {
+            if (!shouldRun) return
+            val now = elapsedNowMs()
+            if (lastWakeLockRefreshElapsedMs != 0L &&
+                now - lastWakeLockRefreshElapsedMs < WAKE_LOCK_REFRESH_INTERVAL_MS
+            ) {
+                return
+            }
+            lastWakeLockRefreshElapsedMs = now
+            if (ANDROID_NOTIFICATIONS_SUSPENDED) {
+                runCatching { suspendedWakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS) }
+            } else {
+                activeInstance?.acquireOrRefreshWakeLock()
+            }
         }
 
         fun start(context: Context, label: String, showProgress: Boolean = true) {
@@ -97,6 +126,7 @@ class FileOperationService : Service() {
             progressMax = 0
             progressText = null
             lastNotifyElapsedMs = 0L
+            lastWakeLockRefreshElapsedMs = 0L
             if (ANDROID_NOTIFICATIONS_SUSPENDED) {
                 acquireSuspendedWakeLock(appContext)
                 return
@@ -172,6 +202,7 @@ class FileOperationService : Service() {
         fun stop(context: Context) {
             val appContext = context.applicationContext
             shouldRun = false
+            lastWakeLockRefreshElapsedMs = 0L
             releaseSuspendedWakeLock()
             val instance = activeInstance
             if (instance != null) {
@@ -198,7 +229,7 @@ class FileOperationService : Service() {
                         enableLights(false)
                         enableVibration(false)
                         setShowBadge(false)
-                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                        lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                     }
                     manager.createNotificationChannel(channel)
                 }
@@ -227,6 +258,16 @@ class FileOperationService : Service() {
             }
         }
 
+        private fun buildPublicLockscreenNotification(context: Context): Notification {
+            return Notification.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_files_vector)
+                .setContentTitle(context.getString(R.string.file_operation_generic))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .build()
+        }
+
         private fun buildNotificationFor(context: Context, label: String): Notification {
             val cancelIntent = Intent(context, FileOperationService::class.java).setAction(ACTION_CANCEL)
             val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -247,6 +288,8 @@ class FileOperationService : Service() {
                 .setContentTitle(titleFor(context, label))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(buildPublicLockscreenNotification(context))
                 .addAction(cancelAction)
             runCatching {
                 context.packageManager?.getLaunchIntentForPackage(context.packageName)?.let { launchIntent ->
@@ -369,6 +412,7 @@ class FileOperationService : Service() {
                 }.also { wakeLock = it }
             }
             lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            lastWakeLockRefreshElapsedMs = elapsedNowMs()
         }
     }
 

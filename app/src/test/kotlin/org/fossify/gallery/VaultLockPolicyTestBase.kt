@@ -58,19 +58,23 @@ abstract class VaultLockPolicyTestBase {
 
     @Before
     fun setUp() {
+        Thread.interrupted()
         tempRoot = Files.createTempDirectory("vault_lock_policy_test").toFile()
         testContext = FakeContext(tempRoot)
         CryptoManager.clearKeys()
         CryptoManager.cachedVaultRoot = null
         CryptoManager.vaultRecycleBinFolder = null
         ForegroundOperationRegistry.onStateChanged = null
+        ForegroundOperationRegistry.resetElapsedRealtimeProvider()
         VaultSessionManager.onAppForegrounded(testContext)
         VaultSessionManager.onVaultExited()
     }
 
     @After
     fun tearDown() {
+        Thread.interrupted()
         ForegroundOperationRegistry.onStateChanged = null
+        ForegroundOperationRegistry.resetElapsedRealtimeProvider()
         VaultSessionManager.onAppForegrounded(testContext)
         VaultSessionManager.onVaultExited()
         CryptoManager.clearKeys()

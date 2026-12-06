@@ -231,7 +231,7 @@ fun CryptoManager.purgeFolderTraces(context: Context, folderPath: String) {
 
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-fun CryptoManager.clearAppImageCaches(context: Context) {
+internal fun CryptoManager.clearMemoryImageCaches(context: Context) {
     runCatching { SeekableExtractorsFactory.clearEncryptedCache() }
     val appContext = context.applicationContext
     val clearMemory = {
@@ -239,13 +239,21 @@ fun CryptoManager.clearAppImageCaches(context: Context) {
             Glide.get(appContext).clearMemory()
         } catch (_: Exception) {}
     }
-    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+    val mainLooper = runCatching { android.os.Looper.getMainLooper() }.getOrNull()
+    if (mainLooper != null && android.os.Looper.myLooper() == mainLooper) {
         clearMemory()
-    } else {
+    } else if (mainLooper != null) {
         try {
-            android.os.Handler(android.os.Looper.getMainLooper()).post(clearMemory)
+            android.os.Handler(mainLooper).post(clearMemory)
         } catch (_: Exception) {}
     }
+}
+
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+fun CryptoManager.clearAppImageCaches(context: Context) {
+    clearMemoryImageCaches(context)
+    val appContext = context.applicationContext
 
     ensureBackgroundThread {
         try {
@@ -366,6 +374,7 @@ internal fun CryptoManager.secureWipeFileInternal(file: File): Boolean {
                     }
                     rem -= toWrite
                     wipedBytes += toWrite
+                    ForegroundOperationRegistry.touchHeartbeat()
                     CryptoByteProgressScope.reportCleanupBytes(wipedBytes, length)
                 }
                 ch.force(true)
