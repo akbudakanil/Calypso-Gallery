@@ -58,5 +58,18 @@ abstract class GalleryDatabase : RoomDatabase() {
                 // Ignore or log best-effort scrub failure
             }
         }
+
+        internal fun isInitializedOrPresent(context: Context): Boolean {
+            val appCtx = runCatching { context.applicationContext }.getOrNull() ?: return false
+            return db != null || runCatching {
+                appCtx.getDatabasePath("gallery.db")?.exists() == true
+            }.getOrDefault(false)
+        }
+
+        fun scrubDatabaseIfPresent(context: Context) {
+            val appCtx = runCatching { context.applicationContext }.getOrNull() ?: return
+            if (!isInitializedOrPresent(appCtx)) return
+            scrubDatabase(appCtx)
+        }
     }
 }

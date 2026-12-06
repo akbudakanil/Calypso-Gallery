@@ -85,6 +85,28 @@ internal object IsolatedMetadataCache {
         }
     }
 
+    fun invalidatePrefix(folderPath: String, isVault: Boolean = false) {
+        val clean = folderPath.trimEnd('/', '\\')
+        if (clean.isEmpty()) return
+        val slashPrefix = "$clean/"
+        val sepPrefix = "$clean${File.separatorChar}"
+        val exactKeyPrefix = "$clean|"
+        val lock = if (isVault) vaultLock else publicLock
+        val map = if (isVault) vaultCache else publicCache
+        synchronized(lock) {
+            val iterator = map.keys.iterator()
+            while (iterator.hasNext()) {
+                val key = iterator.next()
+                if (key.startsWith(slashPrefix) ||
+                    key.startsWith(sepPrefix) ||
+                    key.startsWith(exactKeyPrefix)
+                ) {
+                    iterator.remove()
+                }
+            }
+        }
+    }
+
     fun clearVault() {
         synchronized(vaultLock) {
             vaultCache.clear()

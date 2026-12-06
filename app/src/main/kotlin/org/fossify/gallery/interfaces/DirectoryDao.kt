@@ -7,6 +7,7 @@ import androidx.room.Query
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.models.Directory
 
+@Suppress("TooManyFunctions")
 @Dao
 interface DirectoryDao {
     @Query("SELECT path, thumbnail, filename, media_count, last_modified, date_taken, size, location, media_types, sort_value FROM directories")
@@ -35,4 +36,10 @@ interface DirectoryDao {
 
     @Query("SELECT thumbnail FROM directories WHERE path = :path")
     fun getDirectoryThumbnail(path: String): String?
+
+    @Query("UPDATE directories SET thumbnail = '' WHERE thumbnail = :thumbnailPath COLLATE NOCASE")
+    fun clearThumbnailPath(thumbnailPath: String)
+
+    @Query("UPDATE directories SET thumbnail = '' WHERE thumbnail LIKE :folderPrefix || '/%' COLLATE NOCASE")
+    fun clearThumbnailPrefix(folderPrefix: String)
 }

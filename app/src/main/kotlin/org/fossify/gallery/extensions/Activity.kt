@@ -105,6 +105,7 @@ import org.fossify.gallery.helpers.ShareMetadataSanitizationException
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
 import org.fossify.gallery.helpers.applyEncryptedCachePolicy
+import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.secureWipeAndDeleteFile
 import org.fossify.gallery.models.DateTaken
 import java.io.ByteArrayOutputStream
@@ -548,12 +549,8 @@ fun Activity.fileRotatedSuccessfully(path: String, lastModified: Long) {
         updateLastModified(path, lastModified)
     }
 
-    // we cannot refresh a specific image in Glide Cache, so just clear it all
-    val glide = Glide.get(applicationContext)
-    glide.clearDiskCache()
-    runOnUiThread {
-        glide.clearMemory()
-    }
+    // we cannot refresh a specific image in Glide Cache, so securely wipe and clear it all
+    CryptoManager.clearAppImageCaches(this)
 }
 
 fun BaseSimpleActivity.copyFile(source: String, destination: String) {

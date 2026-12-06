@@ -151,9 +151,9 @@ object MediaDimensions {
             CryptoManager.readMetadata(file)?.thumbnailBytes
         } catch (e: Exception) {
             null
-        }
+        } ?: return null
 
-        if (bytes == null || bytes.isEmpty()) {
+        if (bytes.isEmpty()) {
             return null
         }
 
@@ -172,6 +172,8 @@ object MediaDimensions {
             null
         } catch (e: OutOfMemoryError) {
             null
+        } finally {
+            bytes.fill(0)
         }
     }
 

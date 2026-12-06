@@ -199,7 +199,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             val bitmap = sVideoFrameCache.remove(path)
             sVideoFramePositions.remove(path)
             sVideoFrameTimestamps.remove(path)
-            if (bitmap != null && !bitmap.isRecycled && CryptoManager.isEncryptedFile(path)) {
+            if (bitmap != null && !bitmap.isRecycled) {
                 runCatching { bitmap.eraseColor(0) }
             }
         }

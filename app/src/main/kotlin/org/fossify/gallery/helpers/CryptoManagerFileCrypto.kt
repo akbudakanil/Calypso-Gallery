@@ -257,36 +257,36 @@ fun CryptoManager.encryptFileToDirectory(
         0
     }
     val thumbBytes = runCatching { generateEmbeddedThumbnail(sourceFile, mediaType) }.getOrDefault(ByteArray(0))
-    val thumbnailForContainer = if (thumbBytes.isNotEmpty()) thumbBytes else null
-
-    val prepared = VaultContainerWriter.prepare(
-        keyId = 1,
-        originalName = originalName,
-        lastModified = lastModified,
-        dateTaken = dateTaken,
-        originalSize = originalSize,
-        mediaType = mediaType,
-        videoDuration = videoDuration,
-        thumbnail = thumbnailForContainer,
-        version = versionByte
+    val expectedOutBytes = VaultContainerWriter.estimateEncryptedSize(
+        EncryptedSizeInput(originalSize, originalName, thumbBytes.size)
     )
-
     var encryptedFile = File(targetDir, "${randomHex(8)}$ENCRYPTED_BIN_EXT")
     while (encryptedFile.exists()) {
         encryptedFile = File(targetDir, "${randomHex(8)}$ENCRYPTED_BIN_EXT")
     }
-
-    val expectedOutBytes = VaultContainerWriter.estimateEncryptedSize(
-        EncryptedSizeInput(originalSize, originalName, thumbBytes.size)
-    )
-    if (!TransientOperationWaiter.awaitDestinationReady(context, operation, targetDir, expectedOutBytes)) {
-        prepared.wipe()
-        OperationJournal.markFailed(operation, "destination unavailable or insufficient space")
-        return null
-    }
-
     val staging = AtomicStaging.fileFor(encryptedFile, operation)
     val sourceFp = MediaIdentity.computeFingerprint(sourceFile)
+
+    val prepared = try {
+        if (!TransientOperationWaiter.awaitDestinationReady(context, operation, targetDir, expectedOutBytes)) {
+            OperationJournal.markFailed(operation, "destination unavailable or insufficient space")
+            return null
+        }
+        val thumbnailForContainer = if (thumbBytes.isNotEmpty()) thumbBytes else null
+        VaultContainerWriter.prepare(
+            keyId = 1,
+            originalName = originalName,
+            lastModified = lastModified,
+            dateTaken = dateTaken,
+            originalSize = originalSize,
+            mediaType = mediaType,
+            videoDuration = videoDuration,
+            thumbnail = thumbnailForContainer,
+            version = versionByte
+        )
+    } finally {
+        thumbBytes.fill(0)
+    }
 
     return try {
         val sourcePath = sourceFile.absolutePath
@@ -328,7 +328,7 @@ fun CryptoManager.encryptFileToDirectory(
             contentIv = ByteArray(0),
             version = versionByte,
             isMacAuthenticated = true,
-            thumbnailBytes = thumbnailForContainer,
+            thumbnailBytes = null,
             fileId = prepared.fileId.copyOf(),
             keyId = 1,
             ciphertextLength = prepared.ciphertextLength,
@@ -468,10 +468,6 @@ fun CryptoManager.encryptStreamToDirectory(
 
             encryptedFile.setLastModified(lastModified)
 
-            val finalThumbBytes = if (mediaType == TYPE_IMAGES) {
-                generateEmbeddedThumbnailFromEncryptedFile(encryptedFile)
-            } else null
-
             metadataCache[encryptedFile.absolutePath] = EncryptedFileMetadata(
                 originalName = originalName,
                 lastModified = lastModified,
@@ -483,7 +479,7 @@ fun CryptoManager.encryptStreamToDirectory(
                 contentIv = ByteArray(0),
                 version = versionByte,
                 isMacAuthenticated = true,
-                thumbnailBytes = finalThumbBytes,
+                thumbnailBytes = null,
                 fileId = prepared.fileId.copyOf(),
                 keyId = 1,
                 ciphertextLength = TinkStreamSpec.expectedCiphertextSize(totalBytesRead),
@@ -504,41 +500,6 @@ fun CryptoManager.encryptStreamToDirectory(
         ForegroundOperationRegistry.withOperation(context, "stream-encrypt") { perform() }
     } else {
         perform()
-    }
-}
-
-
-internal fun CryptoManager.generateEmbeddedThumbnailFromEncryptedFile(encryptedFile: File): ByteArray? {
-    return try {
-        val bitmap = IsolatedDecoderClient.decodeEncryptedFile(
-            context = IsolatedDecoderClient.appContextOrNull,
-            file = encryptedFile,
-            maxWidth = THUMB_MAX_DIMENSION * 2,
-            maxHeight = THUMB_MAX_DIMENSION * 2,
-            preferEmbeddedThumbnail = false,
-            preferFullContent = true,
-        ) ?: return null
-
-        val width = bitmap.width
-        val height = bitmap.height
-        val scale = THUMB_MAX_DIMENSION.toFloat() / maxOf(width, height).coerceAtLeast(1)
-        val scaled = if (scale < 1f) {
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (width * scale).toInt().coerceAtLeast(1),
-                (height * scale).toInt().coerceAtLeast(1),
-                true
-            )
-        } else {
-            bitmap
-        }
-        val baos = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, THUMB_JPEG_QUALITY, baos)
-        if (scaled !== bitmap) scaled.recycle()
-        bitmap.recycle()
-        baos.toByteArray()
-    } catch (_: Exception) {
-        null
     }
 }
 

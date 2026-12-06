@@ -29,8 +29,10 @@ class ShareMetadataSanitizationException : IOException("Unable to create a metad
  */
 object ShareMetadataSanitizer {
 
+    internal const val SHARE_TEMP_DIR = "share_sanitized"
+
     /** Legacy location, kept only so old cache copies are cleaned up on app start. */
-    private const val SHARE_TEMP_DIR = "images/share_clean"
+    internal const val LEGACY_SHARE_TEMP_DIR = "images/share_clean"
 
     private const val MEDIA_RELATIVE_PATH = "Pictures/Calypso/Shared"
     private const val VIDEO_MEDIA_RELATIVE_PATH = "Movies/Calypso/Shared"
@@ -445,23 +447,32 @@ object ShareMetadataSanitizer {
 
     /** Called on app start so copies left behind by a killed process are removed as well. */
     fun clearTemp(context: Context) {
-        if (getPublicShareDirectory().exists()) {
-            ensureNoMediaMarker(context)
+        runCatching {
+            if (getPublicShareDirectory().exists()) {
+                ensureNoMediaMarker(context)
+            }
+            val videoDir = getPublicVideoShareDirectory()
+            if (videoDir.exists()) {
+                ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
+            }
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getStringSet(PENDING_MEDIA_URIS, null).orEmpty().forEach { entry ->
+                runCatching { context.contentResolver.delete(Uri.parse(entry.substringBefore('|')), null, null) }
+            }
+            prefs.edit().remove(PENDING_MEDIA_URIS).apply()
         }
-        val videoDir = getPublicVideoShareDirectory()
-        if (videoDir.exists()) {
-            ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
-        }
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.getStringSet(PENDING_MEDIA_URIS, null).orEmpty().forEach { entry ->
-            runCatching { context.contentResolver.delete(Uri.parse(entry.substringBefore('|')), null, null) }
-        }
-        prefs.edit().remove(PENDING_MEDIA_URIS).apply()
 
+        val externalFilesRoot = runCatching { context.getExternalFilesDir(null) }.getOrNull()
         listOfNotNull(
-            File(context.cacheDir, SHARE_TEMP_DIR),
-            context.externalCacheDir?.let { File(it, SHARE_TEMP_DIR) },
-            context.getExternalFilesDir(null)?.let { File(it, SHARE_TEMP_DIR) }
-        ).forEach { dir -> runCatching { dir.deleteRecursively() } }
+            runCatching { context.cacheDir }.getOrNull()?.let { File(it, SHARE_TEMP_DIR) },
+            runCatching { context.cacheDir }.getOrNull()?.let { File(it, LEGACY_SHARE_TEMP_DIR) },
+            runCatching { context.externalCacheDir }.getOrNull()?.let { File(it, SHARE_TEMP_DIR) },
+            runCatching { context.externalCacheDir }.getOrNull()?.let { File(it, LEGACY_SHARE_TEMP_DIR) },
+            externalFilesRoot?.let { File(it, SHARE_TEMP_DIR) },
+            externalFilesRoot?.let { File(it, LEGACY_SHARE_TEMP_DIR) }
+        ).forEach { dir ->
+            CryptoManager.secureWipeDirectoryContents(dir, deleteRoot = true)
+            runCatching { dir.deleteRecursively() }
+        }
     }
 }

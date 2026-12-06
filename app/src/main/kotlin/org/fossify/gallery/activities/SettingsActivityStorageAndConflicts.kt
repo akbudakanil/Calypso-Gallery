@@ -33,8 +33,10 @@ import org.fossify.gallery.helpers.DATE_TIE_BREAK_ASK
 import org.fossify.gallery.helpers.DATE_TIE_BREAK_KEEP_TARGET
 import org.fossify.gallery.helpers.DATE_TIE_BREAK_USE_SOURCE
 import org.fossify.gallery.helpers.RECYCLE_BIN
+import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.emptyVaultRecycleBinWithProgress
 import org.fossify.gallery.helpers.getVaultRecycleBinSize
+import org.fossify.gallery.helpers.secureWipeDirectoryContents
 import java.io.File
 
 internal fun SettingsActivity.setupConflictHandlingMode() {
@@ -310,7 +312,9 @@ internal fun SettingsActivity.setupClearCache() {
 
     binding.settingsClearCacheHolder.setOnClickListener {
         ensureBackgroundThread {
+            CryptoManager.secureWipeDirectoryContents(cacheDir, deleteRoot = false)
             cacheDir.deleteRecursively()
+            CryptoManager.clearAppImageCaches(this)
             runOnUiThread {
                 binding.settingsClearCacheSize.text = cacheDir.getProperSize(true).formatSize()
             }

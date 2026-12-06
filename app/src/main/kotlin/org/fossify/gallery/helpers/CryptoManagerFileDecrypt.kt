@@ -285,7 +285,7 @@ fun CryptoManager.renameEncryptedFile(
     if (trimmedName.isEmpty()) return false
     if (!isVaultUnlocked) return false
 
-    val meta = readMetadata(encryptedFile) ?: return false
+    val meta = readMetadata(encryptedFile, includeThumbnail = false) ?: return false
     if (meta.originalName == trimmedName) return true
 
     if (!skipIntegrityCheck && meta.isMacAuthenticated && !verifyFileIntegrity(encryptedFile)) {
@@ -294,6 +294,7 @@ fun CryptoManager.renameEncryptedFile(
 
     val parentDir = encryptedFile.parentFile ?: return false
     val tempFile = File(parentDir, ".tmp_${randomHex(8)}$ENCRYPTED_BIN_EXT")
+    val thumbBytes = readEmbeddedThumbnailBytes(encryptedFile) ?: ByteArray(0)
 
     return try {
         val newExt = trimmedName.substringAfterLast('.', "")
@@ -306,8 +307,6 @@ fun CryptoManager.renameEncryptedFile(
         } else {
             meta.mediaType
         }
-
-        val thumbBytes = readEmbeddedThumbnailBytes(encryptedFile) ?: meta.thumbnailBytes ?: ByteArray(0)
 
         val fileId = meta.fileId ?: return false
         val newPayloadOffset = VaultContainerWriter.rewriteContainer(
@@ -346,12 +345,14 @@ fun CryptoManager.renameEncryptedFile(
             originalName = trimmedName,
             mediaType = updatedMediaType,
             payloadOffset = newPayloadOffset,
-            thumbnailBytes = if (thumbBytes.isNotEmpty()) thumbBytes else null
+            thumbnailBytes = null
         )
         true
     } catch (e: Exception) {
         tempFile.delete()
         false
+    } finally {
+        thumbBytes.fill(0)
     }
 }
 

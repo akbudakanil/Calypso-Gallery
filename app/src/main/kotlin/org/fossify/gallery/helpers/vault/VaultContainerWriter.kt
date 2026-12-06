@@ -6,6 +6,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import org.fossify.gallery.helpers.NativeVaultSession
 import org.fossify.gallery.helpers.operations.EncryptedSizeInput
@@ -73,24 +74,30 @@ internal object VaultContainerWriter {
             videoDuration = videoDuration,
             thumbnail = thumbnail
         )
-        val packed = NativeVaultSession.encryptNewFileHeaderNative(
-            version = version.toInt(),
-            keyId = keyId.toInt(),
-            segmentSize = TinkStreamSpec.CIPHERTEXT_SEGMENT_SIZE,
-            ciphertextLength = ciphertextLength,
-            metaTail = metaTail
-        )
-        val parsed = NativeVaultSession.unpackNewFileHeader(packed)
-        return Prepared(
-            version = version,
-            keyId = keyId,
-            fileId = parsed.fileId,
-            dek = parsed.dek,
-            headerIv = parsed.headerIv,
-            encryptedHeader = parsed.encHeader,
-            payloadOffset = VaultContainer.payloadOffset(parsed.encHeader.size),
-            ciphertextLength = ciphertextLength
-        )
+        var packed = ByteArray(0)
+        return try {
+            packed = NativeVaultSession.encryptNewFileHeaderNative(
+                version = version.toInt(),
+                keyId = keyId.toInt(),
+                segmentSize = TinkStreamSpec.CIPHERTEXT_SEGMENT_SIZE,
+                ciphertextLength = ciphertextLength,
+                metaTail = metaTail
+            )
+            val parsed = NativeVaultSession.unpackNewFileHeader(packed)
+            Prepared(
+                version = version,
+                keyId = keyId,
+                fileId = parsed.fileId,
+                dek = parsed.dek,
+                headerIv = parsed.headerIv,
+                encryptedHeader = parsed.encHeader,
+                payloadOffset = VaultContainer.payloadOffset(parsed.encHeader.size),
+                ciphertextLength = ciphertextLength
+            )
+        } finally {
+            metaTail.fill(0)
+            packed.fill(0)
+        }
     }
 
     private fun buildMetaTail(
@@ -177,34 +184,49 @@ internal object VaultContainerWriter {
         onPayloadBytes: ((Long) -> Unit)? = null
     ): Long {
         var written = 0L
-        FileOutputStream(target).use { fos ->
-            val dos = DataOutputStream(BufferedOutputStream(fos, BUFFER_SIZE))
-            dos.write(VaultContainer.VAULT_MAGIC.toByteArray(Charsets.US_ASCII))
-            dos.writeByte(prepared.version.toInt())
-            dos.writeShort(prepared.keyId.toInt())
-            dos.write(prepared.fileId)
-            dos.write(prepared.headerIv)
-            dos.writeInt(prepared.encryptedHeader.size)
-            dos.write(prepared.encryptedHeader)
-            dos.flush()
+        val buf = ByteArray(BUFFER_SIZE)
+        try {
+            FileOutputStream(target).use { fos ->
+                val dos = DataOutputStream(BufferedOutputStream(fos, BUFFER_SIZE))
+                dos.write(VaultContainer.VAULT_MAGIC.toByteArray(Charsets.US_ASCII))
+                dos.writeByte(prepared.version.toInt())
+                dos.writeShort(prepared.keyId.toInt())
+                dos.write(prepared.fileId)
+                dos.write(prepared.headerIv)
+                dos.writeInt(prepared.encryptedHeader.size)
+                dos.write(prepared.encryptedHeader)
+                dos.flush()
 
-            val aead = TinkStreamSpec.streamingAead(prepared.dek)
-            val out = aead.newEncryptingStream(fos, prepared.fileId)
-            payloadProvider().use { input ->
-                val buf = ByteArray(BUFFER_SIZE)
-                var read: Int
-                while (input.read(buf).also { read = it } != -1) {
-                    out.write(buf, 0, read)
-                    written += read
-                    ForegroundOperationRegistry.touchHeartbeat()
-                    onPayloadBytes?.invoke(written)
-                }
+                val aead = TinkStreamSpec.streamingAead(prepared.dek)
+                val out = aead.newEncryptingStream(fos, prepared.fileId)
+                written = streamEncryptedPayload(out, payloadProvider, buf, onPayloadBytes)
+                out.close()
             }
-            out.close()
+        } finally {
+            buf.fill(0)
         }
         // Tink'in encrypting stream'i alttaki FileOutputStream'u da kapatir;
         // fsync icin dosyayi yeniden acip fd.sync() yapariz.
         RandomAccessFile(target, "rw").use { it.fd.sync() }
+        return written
+    }
+
+    private fun streamEncryptedPayload(
+        out: OutputStream,
+        payloadProvider: () -> InputStream,
+        buf: ByteArray,
+        onPayloadBytes: ((Long) -> Unit)?
+    ): Long {
+        var written = 0L
+        payloadProvider().use { input ->
+            var read: Int
+            while (input.read(buf).also { read = it } != -1) {
+                out.write(buf, 0, read)
+                written += read
+                ForegroundOperationRegistry.touchHeartbeat()
+                onPayloadBytes?.invoke(written)
+            }
+        }
         return written
     }
 
@@ -229,15 +251,19 @@ internal object VaultContainerWriter {
             videoDuration = metadata.videoDuration,
             thumbnail = metadata.thumbnail
         )
-        val packed = NativeVaultSession.encryptFileHeaderWithDekNative(
-            version = prepared.version.toInt(),
-            keyId = keyId.toInt(),
-            fileId = prepared.fileId,
-            segmentSize = TinkStreamSpec.CIPHERTEXT_SEGMENT_SIZE,
-            ciphertextLength = ciphertextLength,
-            dek = prepared.dek,
-            metaTail = metaTail
-        )
+        val packed = try {
+            NativeVaultSession.encryptFileHeaderWithDekNative(
+                version = prepared.version.toInt(),
+                keyId = keyId.toInt(),
+                fileId = prepared.fileId,
+                segmentSize = TinkStreamSpec.CIPHERTEXT_SEGMENT_SIZE,
+                ciphertextLength = ciphertextLength,
+                dek = prepared.dek,
+                metaTail = metaTail
+            )
+        } finally {
+            metaTail.fill(0)
+        }
         val newIv = packed.copyOfRange(0, VaultContainer.GCM_IV_LENGTH)
         val encHeader = packed.copyOfRange(VaultContainer.GCM_IV_LENGTH, packed.size)
         // Yeni header uzunlugu degisirse yerinde yazim guvenli degildir; boyut ayni
@@ -301,14 +327,18 @@ internal object VaultContainerWriter {
             videoDuration = metadata.videoDuration,
             thumbnail = metadata.thumbnail
         )
-        val packed = NativeVaultSession.reencryptFileHeaderNative(
-            version = version.toInt(),
-            keyId = keyId.toInt(),
-            fileId = fileId,
-            oldHeaderIv = oldHeaderIv,
-            oldEncHeader = oldEncHeader,
-            newMetaTail = newMetaTail
-        ) ?: error("Failed to re-encrypt container header")
+        val packed = try {
+            NativeVaultSession.reencryptFileHeaderNative(
+                version = version.toInt(),
+                keyId = keyId.toInt(),
+                fileId = fileId,
+                oldHeaderIv = oldHeaderIv,
+                oldEncHeader = oldEncHeader,
+                newMetaTail = newMetaTail
+            ) ?: error("Failed to re-encrypt container header")
+        } finally {
+            newMetaTail.fill(0)
+        }
 
         val headerIv = packed.copyOfRange(0, VaultContainer.GCM_IV_LENGTH)
         val encHeader = packed.copyOfRange(VaultContainer.GCM_IV_LENGTH, packed.size)

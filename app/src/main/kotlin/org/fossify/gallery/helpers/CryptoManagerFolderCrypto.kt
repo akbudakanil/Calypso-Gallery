@@ -437,6 +437,7 @@ private fun CryptoManager.encryptFolderRegistered(
     if (!folder.exists()) {
         runCatching { context.config.removeEncryptedFolder(folder.absolutePath) }
         runCatching { context.config.replaceExactExcludedFolder(folder.absolutePath, subfolder.absolutePath) }
+        runCatching { context.config.scrubFolderPreferences(folder.absolutePath) }
         runCatching { context.directoryDB.deleteDirPath(folder.absolutePath) }
         encryptedFolderCache[folder.absolutePath] = false
     }
@@ -480,39 +481,11 @@ private fun CryptoManager.purgeWipedSourcesForFolder(
     wipedFileNames: Set<String>,
     allSourceMediaGone: Boolean
 ) {
-    val cleanFolderPath = folder.absolutePath.trimEnd('/')
-    runCatching {
-        if (allSourceMediaGone) {
-            context.contentResolver.delete(
-                MediaStore.Files.getContentUri("external"),
-                "${MediaStore.MediaColumns.DATA} LIKE ?",
-                arrayOf("$cleanFolderPath/%")
-            )
-            context.mediaDB.deleteMediaFromPath(cleanFolderPath)
-            GalleryDatabase.getInstance(context.applicationContext)
-                .DateTakensDao().deleteDateTakensFromPath(cleanFolderPath)
-        } else {
-            context.deleteDBPaths(wipedPaths, emptyList())
-        }
-        MediaScannerConnection.scanFile(context, wipedPaths.toTypedArray(), null, null)
-    }
-
-    runCatching {
-        val dcimDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
-        val picDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-        val thumbDirs = listOf(
-            File(dcimDir, ".thumbnails"),
-            File(picDir, ".thumbnails"),
-            File(folder, ".thumbnails")
-        )
-        thumbDirs.forEach { tDir ->
-            if (tDir.exists() && tDir.isDirectory) {
-                tDir.listFiles()?.forEach { thumbFile ->
-                    if (wipedFileNames.any { name -> thumbFile.name.contains(name) }) {
-                        secureWipeAndDeleteFile(thumbFile, null, syncParentDir = false, purgeTraces = false)
-                    }
-                }
-            }
-        }
-    }
+    purgeFolderEncryptionTraces(
+        context = context,
+        folder = folder,
+        wipedPaths = wipedPaths,
+        wipedFileNames = wipedFileNames,
+        allSourceMediaGone = allSourceMediaGone
+    )
 }

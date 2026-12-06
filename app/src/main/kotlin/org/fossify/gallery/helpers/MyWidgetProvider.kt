@@ -17,12 +17,14 @@ import org.fossify.commons.extensions.setVisibleIf
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.MediaActivity
+import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.directoryDB
 import org.fossify.gallery.extensions.getFolderNameFromPath
 import org.fossify.gallery.extensions.widgetsDB
 import org.fossify.gallery.extensions.useThumbnailWebpCache
 import org.fossify.gallery.models.Widget
+import java.io.File
 
 class MyWidgetProvider : AppWidgetProvider() {
     private fun setupAppOpenIntent(context: Context, views: RemoteViews, id: Int, widget: Widget) {
@@ -102,6 +104,65 @@ class MyWidgetProvider : AppWidgetProvider() {
             appWidgetIds.forEach {
                 context.widgetsDB.deleteWidgetId(it)
             }
+        }
+    }
+
+    companion object {
+        fun purgePlaintextWidgetPreviews(
+            context: Context,
+            wipedPaths: Collection<String>,
+            wipedFolderPrefix: String? = null
+        ) {
+            if (!GalleryDatabase.isInitializedOrPresent(context)) return
+            if (wipedPaths.isEmpty() && wipedFolderPrefix.isNullOrBlank()) return
+            runCatching {
+                purgeMatchingWidgets(context, wipedPaths, wipedFolderPrefix)
+            }
+        }
+
+        private fun purgeMatchingWidgets(
+            context: Context,
+            wipedPaths: Collection<String>,
+            wipedFolderPrefix: String?
+        ) {
+            val widgets = context.widgetsDB.getWidgets()
+            if (widgets.isEmpty()) return
+            val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
+            val cleanPrefix = wipedFolderPrefix?.trimEnd('/', '\\')?.takeIf { it.isNotEmpty() }
+            val affectedParents = wipedPaths.mapNotNullTo(HashSet()) { path ->
+                File(path).parentFile?.absolutePath?.trimEnd('/', '\\')
+            }
+            val refreshIds = ArrayList<Int>()
+            for (widget in widgets) {
+                if (!doesWidgetMatchPurge(widget.folderPath, cleanPrefix, affectedParents)) continue
+                val clearedViews = RemoteViews(context.packageName, R.layout.widget).apply {
+                    setImageViewBitmap(R.id.widget_imageview, null)
+                }
+                runCatching { appWidgetManager.updateAppWidget(widget.widgetId, clearedViews) }
+                val folderFile = File(widget.folderPath)
+                if (folderFile.exists() && folderFile.isDirectory &&
+                    !CryptoManager.isEncryptedFolderPath(context, widget.folderPath)
+                ) {
+                    refreshIds.add(widget.widgetId)
+                }
+            }
+            if (refreshIds.isNotEmpty()) {
+                MyWidgetProvider().onUpdate(context, appWidgetManager, refreshIds.toIntArray())
+            }
+        }
+
+        private fun doesWidgetMatchPurge(
+            widgetFolderPath: String,
+            cleanPrefix: String?,
+            affectedParents: Set<String>
+        ): Boolean {
+            val cleanWidget = widgetFolderPath.trimEnd('/', '\\')
+            val matchesPrefix = cleanPrefix != null && (
+                cleanWidget.equals(cleanPrefix, ignoreCase = true) ||
+                    cleanWidget.startsWith("$cleanPrefix/", ignoreCase = true) ||
+                    cleanWidget.startsWith("$cleanPrefix\\", ignoreCase = true)
+                )
+            return matchesPrefix || affectedParents.any { it.equals(cleanWidget, ignoreCase = true) }
         }
     }
 }

@@ -23,7 +23,6 @@ data class BatchSanitizeResult(
     val failed: Int
 )
 
-private const val STAGING_DIR_NAME = "metadata_sanitize_tmp"
 private const val STREAM_BUFFER_SIZE = 8192
 
 /**
@@ -34,9 +33,13 @@ private const val STREAM_BUFFER_SIZE = 8192
  */
 object InPlaceMetadataSanitizer {
 
+    internal const val STAGING_DIR_NAME = "metadata_sanitize_tmp"
+
     fun clearTemp(context: Context) {
-        val stagingDir = File(context.cacheDir, STAGING_DIR_NAME)
+        val cacheRoot = runCatching { context.cacheDir }.getOrNull() ?: return
+        val stagingDir = File(cacheRoot, STAGING_DIR_NAME)
         if (stagingDir.exists()) {
+            CryptoManager.secureWipeDirectoryContents(stagingDir, deleteRoot = true)
             runCatching { stagingDir.deleteRecursively() }
         }
     }
@@ -108,6 +111,9 @@ object InPlaceMetadataSanitizer {
         } catch (_: Throwable) {
             false
         } finally {
+            if (stagedFile.exists()) {
+                CryptoManager.secureWipeFileInternal(stagedFile)
+            }
             runCatching { stagedFile.delete() }
         }
     }

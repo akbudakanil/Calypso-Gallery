@@ -118,60 +118,7 @@ internal fun CryptoManager.processPendingWipeJournalSync(context: Context): Int 
 
 
 fun CryptoManager.purgeMediaTracesPreservingReferences(context: Context, plaintextPath: String) {
-    try {
-        val contentResolver = context.contentResolver
-        val filesUri = MediaStore.Files.getContentUri("external")
-
-        val projection = arrayOf(MediaStore.MediaColumns._ID)
-        val selection = "${MediaStore.MediaColumns.DATA} = ?"
-        val selectionArgs = arrayOf(plaintextPath)
-        var mediaId: Long? = null
-        contentResolver.query(filesUri, projection, selection, selectionArgs, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                mediaId = cursor.getLong(0)
-            }
-        }
-
-        if (mediaId != null) {
-            try {
-                contentResolver.delete(
-                    MediaStore.Images.Thumbnails.EXTERNAL_CONTENT_URI,
-                    "${MediaStore.Images.Thumbnails.IMAGE_ID} = ?",
-                    arrayOf(mediaId.toString())
-                )
-            } catch (_: Exception) {}
-            try {
-                contentResolver.delete(
-                    MediaStore.Video.Thumbnails.EXTERNAL_CONTENT_URI,
-                    "${MediaStore.Video.Thumbnails.VIDEO_ID} = ?",
-                    arrayOf(mediaId.toString())
-                )
-            } catch (_: Exception) {}
-        }
-
-        contentResolver.delete(filesUri, selection, selectionArgs)
-        MediaScannerConnection.scanFile(context, arrayOf(plaintextPath), null, null)
-    } catch (_: Exception) {}
-
-    try {
-        context.mediaDB.deleteMediumPath(plaintextPath)
-        GalleryDatabase.getInstance(context.applicationContext).DateTakensDao().deleteDateTaken(plaintextPath)
-    } catch (_: Exception) {}
-
-    try {
-        val fileName = plaintextPath.substringAfterLast('/')
-        val parent = plaintextPath.substringBeforeLast('/')
-        val dcimThumbnails = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), ".thumbnails")
-        val picThumbnails = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), ".thumbnails")
-        val parentThumbnails = File(parent, ".thumbnails")
-        listOf(dcimThumbnails, picThumbnails, parentThumbnails).forEach { tDir ->
-            if (tDir.exists() && tDir.isDirectory) {
-                tDir.listFiles { f -> f.name.contains(fileName) }?.forEach { thumbFile ->
-                    secureWipeAndDeleteFile(thumbFile, null)
-                }
-            }
-        }
-    } catch (_: Exception) {}
+    purgeSinglePlaintextFileTraces(context, plaintextPath)
 }
 
 
@@ -191,49 +138,26 @@ fun CryptoManager.purgeTracesForFile(context: Context, plaintextPath: String) {
 
 
 fun CryptoManager.purgeFolderTraces(context: Context, folderPath: String) {
-    val cleanPath = folderPath.trimEnd('/')
-    try {
-        context.deleteDBPaths(emptyList(), listOf(cleanPath))
-        context.directoryDB.deleteDirPath(cleanPath)
-        context.directoryDB.deleteDirPrefix(cleanPath)
-        val db = GalleryDatabase.getInstance(context.applicationContext)
-        db.DateTakensDao().deleteDateTakensFromPath(cleanPath)
-        db.DateTakensDao().deleteDateTakensByPrefix(cleanPath)
-        GalleryDatabase.scrubDatabase(context)
-    } catch (_: Exception) {}
+    val cleanPath = folderPath.trimEnd('/', '\\')
+    if (cleanPath.isEmpty()) return
+    purgeFolderPlaintextTraces(context, cleanPath)
 
-    try {
-        context.config.scrubFolderPreferences(cleanPath)
-    } catch (_: Exception) {}
-
-    try {
-        val contentResolver = context.contentResolver
-        val filesUri = MediaStore.Files.getContentUri("external")
-        contentResolver.delete(
-            filesUri,
-            "${MediaStore.Files.FileColumns.DATA} LIKE ? OR ${MediaStore.Files.FileColumns.DATA} = ?",
-            arrayOf("$cleanPath/%", cleanPath)
-        )
-        MediaScannerConnection.scanFile(context, arrayOf(cleanPath), null, null)
-    } catch (_: Exception) {}
-
-    try {
-        val recycleBin = File(context.filesDir, RECYCLE_BIN)
+    runCatching {
+        val filesRoot = runCatching { context.filesDir }.getOrNull() ?: return@runCatching
+        val recycleBin = File(filesRoot, RECYCLE_BIN)
         if (recycleBin.exists() && recycleBin.isDirectory) {
-            recycleBin.listFiles()?.forEach { binFile ->
-                if (binFile.absolutePath.contains(cleanPath)) {
-                    secureWipeAndDeleteFile(binFile, null)
-                }
+            recycleBin.listFiles()?.filter { it.absolutePath.contains(cleanPath) }?.forEach { binFile ->
+                secureWipeAndDeleteFile(binFile, null)
             }
         }
-    } catch (_: Exception) {}
+    }
 }
 
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun CryptoManager.clearMemoryImageCaches(context: Context) {
     runCatching { SeekableExtractorsFactory.clearEncryptedCache() }
-    val appContext = context.applicationContext
+    val appContext = context.applicationContext ?: context
     val clearMemory = {
         try {
             Glide.get(appContext).clearMemory()
@@ -250,39 +174,73 @@ internal fun CryptoManager.clearMemoryImageCaches(context: Context) {
 }
 
 
+internal fun CryptoManager.getAppPlaintextCacheDirs(appContext: Context): List<File> {
+    val cacheRoot = runCatching { appContext.cacheDir }.getOrNull()
+    val extCacheRoot = runCatching { appContext.externalCacheDir }.getOrNull()
+    val extFilesRoot = runCatching { appContext.getExternalFilesDir(null) }.getOrNull()
+    val candidates = LinkedHashSet<File>()
+    if (cacheRoot != null) {
+        candidates.add(File(cacheRoot, "image_manager_disk_cache"))
+        candidates.add(File(cacheRoot, "picasso-cache"))
+        candidates.add(File(cacheRoot, "glide"))
+        candidates.add(File(cacheRoot, TEMP_FOLDER_NAME))
+        candidates.add(File(cacheRoot, ShareMetadataSanitizer.SHARE_TEMP_DIR))
+        candidates.add(File(cacheRoot, ShareMetadataSanitizer.LEGACY_SHARE_TEMP_DIR))
+        candidates.add(File(cacheRoot, InPlaceMetadataSanitizer.STAGING_DIR_NAME))
+    }
+    if (extCacheRoot != null) {
+        candidates.add(extCacheRoot)
+    }
+    if (extFilesRoot != null) {
+        candidates.add(File(extFilesRoot, ShareMetadataSanitizer.SHARE_TEMP_DIR))
+        candidates.add(File(extFilesRoot, ShareMetadataSanitizer.LEGACY_SHARE_TEMP_DIR))
+    }
+    return candidates.toList()
+}
+
+
+internal fun CryptoManager.secureWipeDirectoryContents(dir: File, deleteRoot: Boolean = false) {
+    if (!dir.exists() || !dir.isDirectory) return
+    dir.walkBottomUp().forEach { f ->
+        if (f.isFile) {
+            secureWipeFileInternal(f)
+            f.delete()
+        } else if (f.isDirectory && (deleteRoot || f != dir)) {
+            f.delete()
+        }
+    }
+    syncDir(if (deleteRoot) dir.parentFile else dir)
+}
+
+
+internal fun CryptoManager.wipeAppDiskCachesSync(appContext: Context) {
+    runCatching {
+        getAppPlaintextCacheDirs(appContext).forEach { dir ->
+            secureWipeDirectoryContents(dir, deleteRoot = false)
+        }
+    }
+    runCatching { Glide.get(appContext).clearDiskCache() }
+    runCatching {
+        getAppPlaintextCacheDirs(appContext).forEach { dir ->
+            secureWipeDirectoryContents(dir, deleteRoot = false)
+        }
+    }
+    runCatching { GalleryDatabase.scrubDatabaseIfPresent(appContext) }
+}
+
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun CryptoManager.clearAppImageCaches(context: Context) {
     clearMemoryImageCaches(context)
-    val appContext = context.applicationContext
-
-    ensureBackgroundThread {
-        try {
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LOWEST)
-        } catch (_: Exception) {}
-        try {
-            Glide.get(appContext).clearDiskCache()
-        } catch (_: Exception) {}
-        try {
-            val cacheDirs = listOfNotNull(
-                File(appContext.cacheDir, "image_manager_disk_cache"),
-                File(appContext.cacheDir, "picasso-cache"),
-                File(appContext.cacheDir, "glide"),
-                appContext.externalCacheDir,
-                File(appContext.cacheDir, TEMP_FOLDER_NAME)
-            )
-            for (dir in cacheDirs) {
-                if (dir.exists() && dir.isDirectory) {
-                    dir.walkBottomUp().forEach { f ->
-                        if (f.isFile) {
-                            secureWipeFileInternal(f)
-                            f.delete()
-                        } else if (f.isDirectory) {
-                            f.delete()
-                        }
-                    }
-                }
-            }
-        } catch (_: Exception) {}
+    val appContext = context.applicationContext ?: context
+    val mainLooper = runCatching { android.os.Looper.getMainLooper() }.getOrNull()
+    val isOnMainThread = mainLooper != null && android.os.Looper.myLooper() == mainLooper
+    if (!isOnMainThread) {
+        wipeAppDiskCachesSync(appContext)
+    } else {
+        ensureBackgroundThread {
+            wipeAppDiskCachesSync(appContext)
+        }
     }
 }
 
