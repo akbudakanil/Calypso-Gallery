@@ -127,9 +127,13 @@
 
 ## Viewer & UI
 
-### [ ] Research video and other media metadata removal, then offer GPS-only and all-metadata options in Properties
+### [x] Research video and other media metadata removal, then offer GPS-only and all-metadata options in Properties
 
-- **Goal:** Research what the share flow's all-metadata removal means for each supported file type, then expose both **Remove GPS metadata** and **Remove all metadata** in Properties for every supported media type, using the same removal scope as sharing.
+- **Status (Phase 1 Implemented):** Unified share and in-place Properties metadata sanitization via `MediaMetadataSanitizer`, `InPlaceMetadataSanitizer`, and `MediaPropertiesDialog` for `jpg`, `jpeg`, `png`, `webp`, `mp4`, and `mov` (with GPS-only + XMP GPS stripping and All-metadata scopes, minimal orientation-only JPEG EXIF wiping MakerNotes/thumbnails, two-pass streaming WebP stripping, backup-restored direct-FS writes, and Android 11+ `MediaStore.createWriteRequest` support). See [ADR 0013](docs/adr/0013-media-metadata-removal-and-properties-integration.md).
+- **Optional Future Backlog (Phase 2):**
+  - **Track A — Encrypted Vault metadata removal (`EncryptedPropertiesDialog`):** *Medium-High risk.* Must uphold the strict zero-plaintext-on-disk invariant (in-RAM image stripping + `memfd`/in-memory video remuxing before re-encryption with a fresh `DEK`).
+  - **Track B — Additional formats (`gif`, `3gp`, `m4v`, `webm`):** *Low-Medium risk.* Pure-Kotlin GIF comment/XMP block stripping and `MediaMuxer` expansion for `.3gp`/`.m4v`/`.webm`.
+  - **Track C — Pure-Kotlin ISO-BMFF GPS-only atom patcher for `.mp4`/`.mov`:** *Medium-High risk.* Targeted `©xyz`/`loci`/QuickTime ISO-6709 removal via equal-length `free` boxes without shifting `stco`/`co64` chunk offsets.
 
 ### [ ] Hide "Show on map" in viewer overflow menu when photo has no GPS EXIF data
 

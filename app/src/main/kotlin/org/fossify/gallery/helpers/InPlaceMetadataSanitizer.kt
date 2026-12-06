@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers
 
+import android.content.Context
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getFileOutputStreamSync
 import org.fossify.commons.extensions.getMimeType
@@ -22,6 +23,9 @@ data class BatchSanitizeResult(
     val failed: Int
 )
 
+private const val STAGING_DIR_NAME = "metadata_sanitize_tmp"
+private const val STREAM_BUFFER_SIZE = 8192
+
 /**
  * Orchestrates safe, fail-closed in-place metadata sanitization for plaintext media files from
  * Properties. Never anonymizes filenames, stages sanitized output in an app-private temp folder
@@ -30,8 +34,12 @@ data class BatchSanitizeResult(
  */
 object InPlaceMetadataSanitizer {
 
-    private const val STAGING_DIR_NAME = "metadata_sanitize_tmp"
-    private const val STREAM_BUFFER_SIZE = 8192
+    fun clearTemp(context: Context) {
+        val stagingDir = File(context.cacheDir, STAGING_DIR_NAME)
+        if (stagingDir.exists()) {
+            runCatching { stagingDir.deleteRecursively() }
+        }
+    }
 
     fun isEligibleForScope(path: String, scope: MetadataRemovalScope): Boolean = when (scope) {
         MetadataRemovalScope.LOCATION_ONLY -> MediaMetadataSanitizer.isSupportedImage(path)
@@ -94,7 +102,7 @@ object InPlaceMetadataSanitizer {
         val stagedFile = File(stagingDir, "${UUID.randomUUID()}.$extension")
         return try {
             MediaMetadataSanitizer.sanitizeToFile(source, stagedFile, scope)
-            replaceOriginal(activity, source, stagedFile)
+            replaceOriginal(activity, source, stagedFile, stagingDir)
             restoreTimestampAndInvalidate(activity, source, originalLastModified, scope)
             true
         } catch (_: Throwable) {
@@ -107,7 +115,8 @@ object InPlaceMetadataSanitizer {
     private fun replaceOriginal(
         activity: BaseSimpleActivity,
         source: File,
-        stagedFile: File
+        stagedFile: File,
+        stagingDir: File
     ) {
         val path = source.absolutePath
         val canUseDirectFs = source.canWrite() &&
@@ -115,38 +124,63 @@ object InPlaceMetadataSanitizer {
             !activity.isPathOnOTG(path) &&
             !activity.isAccessibleWithSAFSdk30(path)
 
-        if (canUseDirectFs && replaceDirectFilesystem(source, stagedFile)) {
+        if (canUseDirectFs && replaceDirectFilesystem(source, stagedFile, stagingDir)) {
             return
         }
         writeViaScopedOutputStream(activity, source, stagedFile)
     }
 
-    private fun replaceDirectFilesystem(source: File, stagedFile: File): Boolean {
-        val parent = source.parentFile
-        if (parent != null && parent.canWrite()) {
-            val siblingTemp = File(parent, ".calypso_meta_tmp_${UUID.randomUUID()}")
-            try {
-                copyFileBytes(stagedFile, siblingTemp)
-                if (siblingTemp.length() > 0L && siblingTemp.renameTo(source)) {
-                    return true
-                }
-            } catch (_: Throwable) {
-                // Fall through to stream overwrite below.
-            } finally {
-                if (siblingTemp.exists()) {
-                    runCatching { siblingTemp.delete() }
-                }
+    internal fun replaceDirectFilesystem(
+        source: File,
+        stagedFile: File,
+        stagingDir: File,
+        allowAtomicRename: Boolean = true,
+        overwriteAction: (src: File, dst: File) -> Unit = ::copyFileBytesVerified
+    ): Boolean {
+        if (allowAtomicRename && tryAtomicSiblingReplace(source, stagedFile)) {
+            return true
+        }
+        return overwriteWithBackup(source, stagedFile, stagingDir, overwriteAction)
+    }
+
+    private fun tryAtomicSiblingReplace(source: File, stagedFile: File): Boolean {
+        val parent = source.parentFile ?: return false
+        if (!parent.canWrite()) return false
+        val siblingTemp = File(parent, ".calypso_meta_tmp_${UUID.randomUUID()}")
+        return try {
+            copyFileBytesVerified(stagedFile, siblingTemp)
+            siblingTemp.length() > 0L && siblingTemp.renameTo(source)
+        } catch (_: Throwable) {
+            false
+        } finally {
+            if (siblingTemp.exists()) {
+                runCatching { siblingTemp.delete() }
             }
         }
-        return runCatching {
-            FileOutputStream(source, false).use { out ->
-                stagedFile.inputStream().use { input ->
-                    input.copyTo(out, STREAM_BUFFER_SIZE)
-                }
-                out.fd.sync()
+    }
+
+    private fun overwriteWithBackup(
+        source: File,
+        stagedFile: File,
+        stagingDir: File,
+        overwriteAction: (src: File, dst: File) -> Unit
+    ): Boolean {
+        stagingDir.mkdirs()
+        val backupFile = File(stagingDir, ".calypso_meta_bak_${UUID.randomUUID()}")
+        return try {
+            copyFileBytesVerified(source, backupFile)
+            try {
+                overwriteAction(stagedFile, source)
+                true
+            } catch (_: Throwable) {
+                runCatching { copyFileBytesVerified(backupFile, source) }
+                false
             }
-            true
-        }.getOrDefault(false)
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { backupFile.delete() }
+        }
     }
 
     private fun writeViaScopedOutputStream(
@@ -154,22 +188,19 @@ object InPlaceMetadataSanitizer {
         source: File,
         stagedFile: File
     ) {
+        val expectedLength = stagedFile.length()
         val mimeType = source.absolutePath.getMimeType()
         val output = activity.getFileOutputStreamSync(source.absolutePath, mimeType)
             ?: throw IOException("Unable to open output stream for ${source.name}")
-        output.use { out ->
+        val bytesCopied = output.use { out ->
             stagedFile.inputStream().use { input ->
                 input.copyTo(out, STREAM_BUFFER_SIZE)
             }
         }
-    }
-
-    private fun copyFileBytes(src: File, dst: File) {
-        FileOutputStream(dst, false).use { out ->
-            src.inputStream().use { input ->
-                input.copyTo(out, STREAM_BUFFER_SIZE)
-            }
-            out.fd.sync()
+        if (bytesCopied != expectedLength) {
+            throw IOException(
+                "Incomplete scoped write for ${source.name}: copied=$bytesCopied expected=$expectedLength"
+            )
         }
     }
 
@@ -187,5 +218,21 @@ object InPlaceMetadataSanitizer {
         if (scope == MetadataRemovalScope.ALL_METADATA) {
             runCatching { activity.dateTakensDB.deleteDateTaken(source.absolutePath) }
         }
+    }
+}
+
+private fun copyFileBytesVerified(src: File, dst: File) {
+    val expectedLength = src.length()
+    val bytesCopied = FileOutputStream(dst, false).use { out ->
+        src.inputStream().use { input ->
+            input.copyTo(out, STREAM_BUFFER_SIZE)
+        }.also {
+            out.fd.sync()
+        }
+    }
+    if (bytesCopied != expectedLength || dst.length() != expectedLength) {
+        throw IOException(
+            "Incomplete copy to ${dst.name}: copied=$bytesCopied expected=$expectedLength"
+        )
     }
 }

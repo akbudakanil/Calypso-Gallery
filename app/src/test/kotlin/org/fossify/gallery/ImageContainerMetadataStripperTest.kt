@@ -184,7 +184,7 @@ class ImageContainerMetadataStripperTest {
         )
         val strippedStr = String(output.toByteArray(), Charsets.ISO_8859_1)
 
-        assertTrue(strippedStr.contains("EXIF_PAYLOAD"))
+        assertFalse(strippedStr.contains("EXIF_PAYLOAD"))
         assertTrue(strippedStr.contains("ICC_PROFILE_DATA"))
         assertTrue(strippedStr.contains("Adobe_COLOR_TRANSFORM"))
         assertFalse(strippedStr.contains("x:xmpmeta"))

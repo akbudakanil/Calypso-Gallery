@@ -24,6 +24,7 @@ object MediaMetadataSanitizer {
 
     val SUPPORTED_IMAGE_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "png", "webp")
     val SUPPORTED_VIDEO_EXTENSIONS: Set<String> = setOf("mp4", "mov")
+    private val ALL_METADATA_SINGLE_PASS_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "webp")
 
     fun isSupportedImage(path: String): Boolean {
         if (path.startsWith("content://") || path.startsWith("file://")) return false
@@ -48,13 +49,16 @@ object MediaMetadataSanitizer {
     }
 
     /**
-     * WebP in [MetadataRemovalScope.ALL_METADATA] already drops the `EXIF` RIFF chunk in Pass 1,
+     * WebP and JPEG in [MetadataRemovalScope.ALL_METADATA] already strip EXIF in Pass 1 (dropping
+     * WebP `EXIF` chunks and replacing JPEG `APP1` EXIF with a minimal orientation-only segment),
      * making a second `ExifInterface` pass redundant.
      */
     fun needsExifPass(extension: String, scope: MetadataRemovalScope): Boolean {
         val ext = extension.lowercase()
         if (ext !in SUPPORTED_IMAGE_EXTENSIONS) return false
-        if (ext == "webp" && scope == MetadataRemovalScope.ALL_METADATA) return false
+        if (scope == MetadataRemovalScope.ALL_METADATA && ext in ALL_METADATA_SINGLE_PASS_EXTENSIONS) {
+            return false
+        }
         return true
     }
 
@@ -64,14 +68,12 @@ object MediaMetadataSanitizer {
         extension: String,
         scope: MetadataRemovalScope
     ) {
-        source.inputStream().use { input ->
-            ImageContainerMetadataStripper.copyStripped(
-                input = input,
-                output = output,
-                extension = extension,
-                mode = containerStripModeFor(scope)
-            )
-        }
+        ImageContainerMetadataStripper.copyStrippedFile(
+            source = source,
+            output = output,
+            extension = extension,
+            mode = containerStripModeFor(scope)
+        )
     }
 
     fun stripExif(file: File, scope: MetadataRemovalScope) {

@@ -1,6 +1,6 @@
 package org.fossify.gallery.helpers
 
-import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -41,11 +41,6 @@ private val PNG_SIGNATURE = byteArrayOf(
 private val PNG_STRIPPED_CHUNKS = setOf("tEXt", "iTXt", "zTXt", "tIME")
 private val PNG_XMP_KEYWORD = "XML:com.adobe.xmp\u0000".toByteArray(Charsets.US_ASCII)
 
-private const val RIFF_HEADER_SIZE = 12
-private const val RIFF_CHUNK_HEADER_SIZE = 8
-private const val RIFF_SIZE_OFFSET = 4
-private val WEBP_STRIPPED_CHUNKS = setOf("EXIF", "XMP ")
-
 /** Controls which container-level metadata segments are removed by [ImageContainerMetadataStripper]. */
 enum class ContainerStripMode {
     /** Removes all non-essential container metadata (XMP, IPTC, comments, PNG text/tIME, WebP EXIF/XMP). */
@@ -57,15 +52,32 @@ enum class ContainerStripMode {
 
 /**
  * Strips container-level metadata segments from images without re-encoding pixel data:
- * - JPEG: in [ContainerStripMode.ALL_METADATA], removes `APP1` XMP, `APP12`, `APP13` (IPTC), and `COM`
- *   while keeping `APP0`, `APP1` EXIF, `APP2` (ICC), and `APP14` (Adobe). In [ContainerStripMode.LOCATION_ONLY_XMP],
- *   drops `APP1` XMP only when it contains GPS markers.
+ * - JPEG: in [ContainerStripMode.ALL_METADATA], drops the original `APP1` EXIF segment (eliminating
+ *   MakerNotes and embedded EXIF thumbnails) and emits a minimal orientation-only `APP1` EXIF segment
+ *   when orientation is `2..8`, while removing `APP1` XMP, `APP12`, `APP13` (IPTC), and `COM` and
+ *   keeping `APP0`, `APP2` (ICC), and `APP14` (Adobe). In [ContainerStripMode.LOCATION_ONLY_XMP],
+ *   preserves `APP1` EXIF and drops `APP1` XMP only when it contains GPS markers.
  * - PNG: in [ContainerStripMode.ALL_METADATA], removes `tEXt`, `iTXt`, `zTXt`, and `tIME` while keeping
  *   `iCCP`/`sRGB`/`gAMA`. In [ContainerStripMode.LOCATION_ONLY_XMP], drops `iTXt` XMP only when it contains GPS.
  * - WebP: in [ContainerStripMode.ALL_METADATA], removes `EXIF` and `XMP ` RIFF chunks and clears both `VP8X` bits.
  *   In [ContainerStripMode.LOCATION_ONLY_XMP], drops `XMP ` only when it contains GPS and clears only `VP8X_XMP_FLAG`.
  */
 object ImageContainerMetadataStripper {
+
+    fun copyStrippedFile(
+        source: File,
+        output: OutputStream,
+        extension: String,
+        mode: ContainerStripMode = ContainerStripMode.ALL_METADATA
+    ) {
+        if (extension.equals("webp", ignoreCase = true)) {
+            stripWebpFile(source, output, mode)
+        } else {
+            source.inputStream().use { input ->
+                copyStripped(input, output, extension, mode)
+            }
+        }
+    }
 
     fun copyStripped(
         input: InputStream,
@@ -76,7 +88,7 @@ object ImageContainerMetadataStripper {
         when (extension.lowercase()) {
             "jpg", "jpeg" -> stripJpeg(input, output, mode)
             "png" -> stripPng(input, output, mode)
-            "webp" -> stripWebp(input, output, mode)
+            "webp" -> stripWebpStream(input, output, mode)
             else -> input.copyTo(output)
         }
     }
@@ -158,12 +170,28 @@ object ImageContainerMetadataStripper {
     ) {
         val payload = ByteArray(payloadLength)
         readExact(input, payload)
-        val isXmp = startsWithBytes(payload, JPEG_XMP_HEADER) ||
-            startsWithBytes(payload, JPEG_EXTENDED_XMP_HEADER)
+        if (mode == ContainerStripMode.ALL_METADATA && isJpegExifPayload(payload)) {
+            val orientation = parseJpegExifOrientation(payload)
+            if (orientation != null) {
+                val minimalPayload = buildMinimalExifApp1Payload(orientation)
+                val minimalLength = minimalPayload.size + JPEG_MIN_SEGMENT_LENGTH
+                output.write(JPEG_MARKER_PREFIX)
+                output.write(JPEG_APP1)
+                output.write((minimalLength ushr CONTAINER_SHIFT_8) and CONTAINER_BYTE_MASK)
+                output.write(minimalLength and CONTAINER_BYTE_MASK)
+                output.write(minimalPayload)
+            }
+            return
+        }
+        val xmpOffset = when {
+            startsWithBytes(payload, JPEG_XMP_HEADER) -> JPEG_XMP_HEADER.size
+            startsWithBytes(payload, JPEG_EXTENDED_XMP_HEADER) -> JPEG_EXTENDED_XMP_HEADER.size
+            else -> -1
+        }
         val shouldDrop = when {
-            !isXmp -> false
+            xmpOffset < 0 -> false
             mode == ContainerStripMode.ALL_METADATA -> true
-            else -> containsXmpGpsMarkers(payload)
+            else -> containsXmpGpsMarkers(payload.copyOfRange(xmpOffset, payload.size))
         }
         if (!shouldDrop) {
             output.write(JPEG_MARKER_PREFIX)
@@ -256,83 +284,5 @@ object ImageContainerMetadataStripper {
             output.write(keywordPrefix)
             output.write(tailAndCrc)
         }
-    }
-
-    private fun stripWebp(input: InputStream, output: OutputStream, mode: ContainerStripMode) {
-        val riffHeader = ByteArray(RIFF_HEADER_SIZE)
-        readExact(input, riffHeader)
-        val riffTag = String(riffHeader, 0, RIFF_SIZE_OFFSET, Charsets.US_ASCII)
-        val webpTag = String(riffHeader, RIFF_CHUNK_HEADER_SIZE, RIFF_SIZE_OFFSET, Charsets.US_ASCII)
-        if (riffTag != "RIFF" || webpTag != "WEBP") {
-            throw IOException("Invalid WebP header")
-        }
-
-        val chunksBuffer = ByteArrayOutputStream()
-        val chunkHeader = ByteArray(RIFF_CHUNK_HEADER_SIZE)
-        var vp8xFlagsOffset = -1
-        var droppedXmp = false
-        var firstByte = input.read()
-        while (firstByte != -1) {
-            chunkHeader[0] = firstByte.toByte()
-            readExact(
-                input,
-                chunkHeader,
-                offset = CONTAINER_OFFSET_1,
-                length = RIFF_CHUNK_HEADER_SIZE - CONTAINER_OFFSET_1
-            )
-
-            val fourCc = String(chunkHeader, 0, RIFF_SIZE_OFFSET, Charsets.US_ASCII)
-            val chunkSize = readInt32LE(chunkHeader, RIFF_SIZE_OFFSET)
-            if (chunkSize < 0) {
-                throw IOException("Invalid WebP chunk size: $chunkSize")
-            }
-            val paddedSize = chunkSize.toLong() + (chunkSize and 1)
-            if (fourCc == "VP8X" && chunkSize >= 1) {
-                vp8xFlagsOffset = chunksBuffer.size() + RIFF_CHUNK_HEADER_SIZE
-            }
-            if (writeWebpChunk(input, chunksBuffer, chunkHeader, fourCc, paddedSize, mode)) {
-                droppedXmp = true
-            }
-            firstByte = input.read()
-        }
-
-        val bodyBytes = chunksBuffer.toByteArray()
-        applyVp8xFlagUpdate(bodyBytes, vp8xFlagsOffset, mode, droppedXmp)
-        val totalRiffSize = RIFF_SIZE_OFFSET + bodyBytes.size
-        writeInt32LE(riffHeader, RIFF_SIZE_OFFSET, totalRiffSize)
-        output.write(riffHeader)
-        output.write(bodyBytes)
-    }
-
-    /** Returns true if an `XMP ` chunk was dropped. */
-    private fun writeWebpChunk(
-        input: InputStream,
-        chunksBuffer: ByteArrayOutputStream,
-        chunkHeader: ByteArray,
-        fourCc: String,
-        paddedSize: Long,
-        mode: ContainerStripMode
-    ): Boolean {
-        if (mode == ContainerStripMode.ALL_METADATA && fourCc in WEBP_STRIPPED_CHUNKS) {
-            skipExact(input, paddedSize)
-            return fourCc == "XMP "
-        }
-        if (mode == ContainerStripMode.LOCATION_ONLY_XMP && fourCc == "XMP ") {
-            if (paddedSize > MAX_XMP_INSPECT_BYTES) {
-                skipExact(input, paddedSize)
-                return true
-            }
-            val payload = ByteArray(paddedSize.toInt())
-            readExact(input, payload)
-            if (containsXmpGpsMarkers(payload)) {
-                return true
-            }
-            chunksBuffer.write(chunkHeader)
-            chunksBuffer.write(payload)
-            return false
-        }
-        chunksBuffer.write(chunkHeader)
-        copyExact(input, chunksBuffer, paddedSize)
-        return false
     }
 }

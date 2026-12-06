@@ -1,6 +1,7 @@
 package org.fossify.gallery.helpers
 
 import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
 import java.util.zip.Inflater
 
 internal const val MAX_XMP_INSPECT_BYTES = 8 * 1024 * 1024
@@ -8,6 +9,9 @@ internal const val MAX_XMP_INSPECT_BYTES = 8 * 1024 * 1024
 private const val PNG_ITXT_COMPRESSION_NONE = 0
 private const val PNG_ITXT_COMPRESSION_ZLIB = 1
 private const val PNG_ITXT_FLAGS_BYTES = 2
+private const val UTF16_BOM_SIZE = 2
+private const val UTF16_BOM_FE = 0xFE
+private const val UTF16_BOM_FF = 0xFF
 
 internal const val VP8X_EXIF_FLAG = 0x08
 internal const val VP8X_XMP_FLAG = 0x04
@@ -30,8 +34,46 @@ internal fun startsWithBytes(data: ByteArray, prefix: ByteArray): Boolean {
 }
 
 internal fun containsXmpGpsMarkers(bytes: ByteArray): Boolean {
-    val text = String(bytes, Charsets.ISO_8859_1).lowercase()
-    return XMP_GPS_MARKERS.any { marker -> text.contains(marker) }
+    if (bytes.isEmpty()) return false
+    val bomCharset = detectUtf16Bom(bytes)
+    return when {
+        bomCharset != null -> {
+            val decoded = String(bytes, UTF16_BOM_SIZE, bytes.size - UTF16_BOM_SIZE, bomCharset)
+            matchesGpsMarker(decoded)
+        }
+        matchesGpsMarker(String(bytes, Charsets.ISO_8859_1)) -> true
+        bytes.any { it == 0.toByte() } -> matchesUtf16WithoutBom(bytes)
+        else -> false
+    }
+}
+
+private fun detectUtf16Bom(bytes: ByteArray): Charset? {
+    if (bytes.size < UTF16_BOM_SIZE) return null
+    val b0 = bytes[0].toInt() and CONTAINER_BYTE_MASK
+    val b1 = bytes[CONTAINER_OFFSET_1].toInt() and CONTAINER_BYTE_MASK
+    return when {
+        b0 == UTF16_BOM_FE && b1 == UTF16_BOM_FF -> Charsets.UTF_16BE
+        b0 == UTF16_BOM_FF && b1 == UTF16_BOM_FE -> Charsets.UTF_16LE
+        else -> null
+    }
+}
+
+private fun matchesUtf16WithoutBom(bytes: ByteArray): Boolean {
+    for (offset in 0..CONTAINER_OFFSET_1) {
+        val evenLength = (bytes.size - offset) and CONTAINER_OFFSET_1.inv()
+        if (evenLength < UTF16_BOM_SIZE) continue
+        if (matchesGpsMarker(String(bytes, offset, evenLength, Charsets.UTF_16BE)) ||
+            matchesGpsMarker(String(bytes, offset, evenLength, Charsets.UTF_16LE))
+        ) {
+            return true
+        }
+    }
+    return false
+}
+
+private fun matchesGpsMarker(text: String): Boolean {
+    val lower = text.lowercase()
+    return XMP_GPS_MARKERS.any { marker -> lower.contains(marker) }
 }
 
 internal fun pngItxtXmpContainsGpsOrUnreadable(tailAndCrc: ByteArray, tailLength: Int): Boolean {

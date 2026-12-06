@@ -3,13 +3,18 @@ package org.fossify.gallery.dialogs
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.extensions.canManageMedia
 import org.fossify.commons.extensions.copyToClipboard
 import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getFileUrisFromFileDirItems
+import org.fossify.commons.extensions.isExternalStorageManager
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.showLocationOnMap
+import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.helpers.isRPlus
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogMediaPropertiesBinding
 import org.fossify.gallery.databinding.ItemMediaPropertyBinding
@@ -19,6 +24,7 @@ import org.fossify.gallery.helpers.InPlaceMetadataSanitizer
 import org.fossify.gallery.helpers.MediaPropertiesLoader
 import org.fossify.gallery.helpers.MediaPropertiesSnapshot
 import org.fossify.gallery.helpers.MetadataRemovalScope
+import java.io.File
 
 /**
  * Displays plaintext media properties and provides in-place metadata removal backed by
@@ -170,12 +176,45 @@ class MediaPropertiesDialog(
     }
 
     private fun runSanitization(scope: MetadataRemovalScope) {
+        if (isRPlus() && !activity.canManageMedia() && !isExternalStorageManager()) {
+            val eligibleItems = paths
+                .filter { InPlaceMetadataSanitizer.isEligibleForScope(it, scope) }
+                .map { File(it).toFileDirItem(activity) }
+                .toCollection(ArrayList())
+            val uris = if (eligibleItems.isNotEmpty()) {
+                activity.getFileUrisFromFileDirItems(eligibleItems)
+            } else {
+                emptyList()
+            }
+            if (uris.isNotEmpty()) {
+                activity.updateSDK30Uris(uris) { granted ->
+                    if (granted) {
+                        executeSanitization(scope)
+                    }
+                }
+                return
+            }
+        }
+        executeSanitization(scope)
+    }
+
+    private fun executeSanitization(scope: MetadataRemovalScope) {
         val snapshot = latestSnapshot
-        val showProgress = paths.size > 1 || (snapshot?.supportedVideoCount ?: 0) > 0
+        val eligibleCount = if (snapshot != null) {
+            when (scope) {
+                MetadataRemovalScope.LOCATION_ONLY -> snapshot.supportedImageCount
+                MetadataRemovalScope.ALL_METADATA ->
+                    snapshot.supportedImageCount + snapshot.supportedVideoCount
+            }
+        } else {
+            paths.size
+        }
+        val showProgress = eligibleCount > 1 ||
+            (scope == MetadataRemovalScope.ALL_METADATA && (snapshot?.supportedVideoCount ?: 0) > 0)
         val progressDialog = if (showProgress) {
             activity.getAlertDialogBuilder()
                 .setTitle(R.string.remove_metadata)
-                .setMessage(activity.getString(R.string.remove_metadata_progress, 0, paths.size))
+                .setMessage(activity.getString(R.string.remove_metadata_progress, 0, eligibleCount))
                 .setCancelable(false)
                 .show()
         } else {

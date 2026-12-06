@@ -42,15 +42,13 @@ class MediaMetadataSanitizerTest {
     }
 
     @Test
-    fun needsExifPassSkipsWebpInAllMetadataModeOnly() {
-        assertFalse(MediaMetadataSanitizer.needsExifPass("webp", MetadataRemovalScope.ALL_METADATA))
-        assertFalse(MediaMetadataSanitizer.needsExifPass("WEBP", MetadataRemovalScope.ALL_METADATA))
-        assertTrue(MediaMetadataSanitizer.needsExifPass("webp", MetadataRemovalScope.LOCATION_ONLY))
-
-        listOf("jpg", "jpeg", "png").forEach { ext ->
+    fun needsExifPassSkipsJpegAndWebpInAllMetadataMode() {
+        listOf("jpg", "jpeg", "JPG", "webp", "WEBP").forEach { ext ->
+            assertFalse(MediaMetadataSanitizer.needsExifPass(ext, MetadataRemovalScope.ALL_METADATA))
             assertTrue(MediaMetadataSanitizer.needsExifPass(ext, MetadataRemovalScope.LOCATION_ONLY))
-            assertTrue(MediaMetadataSanitizer.needsExifPass(ext, MetadataRemovalScope.ALL_METADATA))
         }
+        assertTrue(MediaMetadataSanitizer.needsExifPass("png", MetadataRemovalScope.LOCATION_ONLY))
+        assertTrue(MediaMetadataSanitizer.needsExifPass("png", MetadataRemovalScope.ALL_METADATA))
         listOf("mp4", "mov", "gif", "heic").forEach { ext ->
             assertFalse(MediaMetadataSanitizer.needsExifPass(ext, MetadataRemovalScope.LOCATION_ONLY))
             assertFalse(MediaMetadataSanitizer.needsExifPass(ext, MetadataRemovalScope.ALL_METADATA))

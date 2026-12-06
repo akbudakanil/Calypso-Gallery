@@ -1,6 +1,6 @@
 # ADR 0013: Media Metadata Sanitization Architecture and Properties Integration
 
-- **Status:** Accepted (Phase 1 Implemented) — O1 Option A, O2 Option A, O3 (XMP GPS stripping + `lastModified` preserved in both modes), O4 Option A, and Section 2.5 audit hardening implemented
+- **Status:** Accepted (Phase 1 Implemented & Safety-Hardened) — O1 Option A, O2 Option A, O3 (XMP GPS stripping incl. UTF-16 + `lastModified` preserved in both modes), O4 Option A, Section 2.5 audit hardening, and Phase 1 safety hardening (R1–R6 + minimal orientation-only JPEG `APP1` EXIF wiping MakerNotes & embedded thumbnails) implemented
 - **Date:** 2026-12-05
 - **Scope:** Outgoing share sanitization (`ShareMetadataSanitizer`, `ImageContainerMetadataStripper`, `VideoMetadataSanitizer`, `ExifUtils`), media Properties UI (`PropertiesDialog` / `EncryptedPropertiesDialog`), and supported image/video format policies.
 - **Relates to:** [ADR 0002](0002-operational-security-hardening.md) (operational security & trace hygiene), [ADR 0009](0009-isolated-media-decoding.md) (isolated media decoding), [DOCS.md](../../DOCS.md), [FORK_CHANGELOG.md](../../FORK_CHANGELOG.md) (`v1.1.1`), [TODO.md](../../TODO.md) (*Viewer & UI — Research video and other media metadata removal, then offer GPS-only and all-metadata options in Properties*)
@@ -116,7 +116,7 @@ Because `org.fossify.commons.dialogs.PropertiesDialog` is an external library cl
 
 ## 5. Finalized Decisions (Phase 1)
 
-The following four architectural decisions have been finalized and implemented in Phase 1 (alongside all Section 2.5 audit hardening items: PNG `tIME` stripping, JPEG `APP1` XMP + `APP12` stripping while keeping `APP1` EXIF/`APP0`/`APP2`/`APP14`, skipping redundant WebP Pass 2 in `ALL_METADATA`, and fail-closed `Throwable` handling in `Activity.kt`'s `sanitizeForSharing()`):
+The following four architectural decisions have been finalized and implemented in Phase 1 (alongside all Section 2.5 audit hardening items and Phase 1 safety hardening R1–R6: PNG `tIME` stripping, minimal orientation-only JPEG `APP1` EXIF in `ALL_METADATA` wiping 100% of MakerNotes and embedded EXIF thumbnails, JPEG `APP1` XMP + `APP12` stripping while keeping `APP0`/`APP2`/`APP14`, UTF-16BE/LE XMP GPS detection, two-pass file-backed streaming WebP stripping, backup-restored direct-FS replacement + scoped write byte-count verification, Android 11+ `updateSDK30Uris` write-consent flow, startup staging cleanup, and fail-closed `Throwable` handling in `Activity.kt`'s `sanitizeForSharing()`):
 
 ### O1 — Video "Remove GPS metadata" Behavior in Properties (and Share) — **Selected: Option A**
 

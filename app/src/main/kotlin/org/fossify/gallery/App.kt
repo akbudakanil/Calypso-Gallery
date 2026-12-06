@@ -24,6 +24,7 @@ import org.fossify.gallery.activities.VaultLockActivity
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.Config
+import org.fossify.gallery.helpers.InPlaceMetadataSanitizer
 import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.RandomOrderManager
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
@@ -111,6 +112,7 @@ class App : FossifyApp() {
         // ADR 0003: durable operation journal must be available before any file operation starts.
         OperationJournal.init(this)
         ShareMetadataSanitizer.clearTemp(this)
+        InPlaceMetadataSanitizer.clearTemp(this)
         val mainHandler = runCatching { Handler(Looper.getMainLooper()) }.getOrNull()
         ForegroundOperationRegistry.onStateChanged = { active ->
             mainHandler?.post { syncKeepScreenOnForTrackedActivities(active) }

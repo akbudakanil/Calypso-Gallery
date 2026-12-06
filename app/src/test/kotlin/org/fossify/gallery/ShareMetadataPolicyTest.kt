@@ -87,11 +87,18 @@ class ShareMetadataPolicyTest {
         val core = locate(
             "src/main/kotlin/org/fossify/gallery/helpers/MediaMetadataSanitizer.kt"
         ).readText()
+        val stripper = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/ImageContainerMetadataStripper.kt"
+        ).readText()
         assertTrue(
             "Bytes must be streamed directly into the published MediaStore entry",
-            sanitizer.contains("resolver.openOutputStream(uri)") &&
-                sanitizer.contains("MediaMetadataSanitizer.copyImageContainer") &&
-                core.contains("source.inputStream().use")
+            sanitizer.contains("resolver.openOutputStream(uri)")
+        )
+        assertTrue(
+            "Share sanitizer must copy via MediaMetadataSanitizer and streaming stripper",
+            sanitizer.contains("MediaMetadataSanitizer.copyImageContainer") &&
+                core.contains("ImageContainerMetadataStripper.copyStrippedFile") &&
+                stripper.contains("source.inputStream().use")
         )
         assertTrue(
             "No intermediate cache copy may be created",
