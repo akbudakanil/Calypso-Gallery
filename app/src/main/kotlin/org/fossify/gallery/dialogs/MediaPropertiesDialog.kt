@@ -142,37 +142,24 @@ class MediaPropertiesDialog(
         } else {
             activity.getString(R.string.remove_gps_metadata_desc)
         }
-        val items = arrayOf<CharSequence>(
-            "${activity.getString(R.string.remove_gps_metadata)}\n$gpsSubtitle",
-            "${activity.getString(R.string.remove_all_metadata)}\n" +
-                activity.getString(R.string.remove_all_metadata_desc)
-        )
-        activity.getAlertDialogBuilder()
-            .setTitle(R.string.remove_metadata)
-            .setItems(items) { _, which ->
-                val scope = if (which == 0) {
-                    MetadataRemovalScope.LOCATION_ONLY
-                } else {
-                    MetadataRemovalScope.ALL_METADATA
-                }
-                confirmRemoval(
-                    scope = scope,
-                    message = activity.getString(R.string.remove_metadata_confirm_message)
-                )
-            }
-            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .show()
+        showMetadataScopeChoiceDialog(
+            activity = activity,
+            gpsSubtitle = gpsSubtitle,
+        ) { scope ->
+            confirmRemoval(
+                scope = scope,
+                message = activity.getString(R.string.remove_metadata_confirm_message)
+            )
+        }
     }
 
     private fun confirmRemoval(scope: MetadataRemovalScope, message: String) {
-        activity.getAlertDialogBuilder()
-            .setTitle(R.string.remove_metadata_confirm_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.remove_metadata) { _, _ ->
-                runSanitization(scope)
-            }
-            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .show()
+        showMetadataRemovalConfirmDialog(
+            activity = activity,
+            message = message,
+        ) {
+            runSanitization(scope)
+        }
     }
 
     private fun runSanitization(scope: MetadataRemovalScope) {
@@ -212,11 +199,10 @@ class MediaPropertiesDialog(
         val showProgress = eligibleCount > 1 ||
             (scope == MetadataRemovalScope.ALL_METADATA && (snapshot?.supportedVideoCount ?: 0) > 0)
         val progressDialog = if (showProgress) {
-            activity.getAlertDialogBuilder()
-                .setTitle(R.string.remove_metadata)
-                .setMessage(activity.getString(R.string.remove_metadata_progress, 0, eligibleCount))
-                .setCancelable(false)
-                .show()
+            showMetadataRemovalProgressDialog(
+                activity = activity,
+                initialMessage = activity.getString(R.string.remove_metadata_progress, 0, eligibleCount),
+            )
         } else {
             null
         }
@@ -230,7 +216,7 @@ class MediaPropertiesDialog(
                     if (progressDialog != null) {
                         activity.runOnUiThread {
                             if (!activity.isFinishing && !activity.isDestroyed) {
-                                progressDialog.setMessage(
+                                progressDialog.updateMessage(
                                     activity.getString(R.string.remove_metadata_progress, completed, total)
                                 )
                             }
@@ -239,7 +225,7 @@ class MediaPropertiesDialog(
                 }
             )
             activity.runOnUiThread {
-                runCatching { progressDialog?.dismiss() }
+                progressDialog?.dismiss()
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 reportResult(result)
                 reloadRows()

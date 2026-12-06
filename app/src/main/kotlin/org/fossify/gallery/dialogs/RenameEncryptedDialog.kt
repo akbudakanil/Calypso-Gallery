@@ -10,10 +10,7 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatEditText
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.extensions.formatDate
-import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.getFormattedDuration
 import org.fossify.commons.extensions.isAValidFilename
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.showKeyboard
@@ -24,9 +21,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogRenameEncryptedFolderBinding
 import org.fossify.gallery.databinding.DialogRenameEncryptedItemBinding
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.TYPE_VIDEOS
 import java.io.File
-import org.fossify.gallery.helpers.getDecryptedFolderName
 import org.fossify.gallery.helpers.getDisplayName
 import org.fossify.gallery.helpers.renameEncryptedFile
 import org.fossify.gallery.helpers.renameEncryptedFolder
@@ -212,57 +207,5 @@ class RenameEncryptedFolderDialog(
                     }
                 }
             }
-    }
-}
-
-class EncryptedPropertiesDialog(
-    val activity: BaseSimpleActivity,
-    val paths: List<String>
-) {
-    constructor(activity: BaseSimpleActivity, path: String) : this(activity, listOf(path))
-
-    init {
-        ensureBackgroundThread {
-            val message = if (paths.size == 1) {
-                val file = File(paths.first())
-                val meta = CryptoManager.readMetadata(file)
-                val displayName = meta?.originalName ?: file.name
-                val albumName = file.parentFile?.let { CryptoManager.getDecryptedFolderName(it, activity) }
-                    ?: activity.getString(R.string.secret_vault)
-                val sb = StringBuilder()
-                sb.appendLine("${activity.getString(org.fossify.commons.R.string.filename)}: $displayName")
-                sb.appendLine("${activity.getString(R.string.album_name)}: $albumName")
-                if (meta != null) {
-                    sb.appendLine("${activity.getString(org.fossify.commons.R.string.size)}: ${meta.originalSize.formatSize()}")
-                    if (meta.lastModified > 0L) {
-                        sb.appendLine("${activity.getString(org.fossify.commons.R.string.last_modified)}: ${meta.lastModified.formatDate(activity)}")
-                    }
-                    if (meta.dateTaken > 0L) {
-                        sb.appendLine("${activity.getString(org.fossify.commons.R.string.date_taken)}: ${meta.dateTaken.formatDate(activity)}")
-                    }
-                    if (meta.mediaType == TYPE_VIDEOS && meta.videoDuration > 0) {
-                        sb.appendLine(meta.videoDuration.getFormattedDuration())
-                    }
-                }
-                sb.toString().trim()
-            } else {
-                var totalSize = 0L
-                paths.forEach { p ->
-                    val meta = CryptoManager.readMetadata(File(p))
-                    totalSize += meta?.originalSize ?: File(p).length()
-                }
-                "${activity.getString(org.fossify.commons.R.string.size)}: ${totalSize.formatSize()}"
-            }
-
-            activity.runOnUiThread {
-                if (!activity.isFinishing && !activity.isDestroyed) {
-                    activity.getAlertDialogBuilder()
-                        .setTitle(org.fossify.commons.R.string.properties)
-                        .setMessage(message)
-                        .setPositiveButton(org.fossify.commons.R.string.ok, null)
-                        .show()
-                }
-            }
-        }
     }
 }

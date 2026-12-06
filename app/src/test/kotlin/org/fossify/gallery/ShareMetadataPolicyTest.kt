@@ -209,4 +209,27 @@ class ShareMetadataPolicyTest {
         assertTrue(mediaAdapter.contains("MediaPropertiesDialog(activity, paths)"))
         assertTrue(photoVideo.contains("MediaPropertiesDialog(this, mUri!!.path!!)"))
     }
+
+    @Test
+    fun metadataRemovalAndEncryptedPropertiesDialogsUseThemePaletteWithoutRawShow() {
+        val mediaProps = locate("src/main/kotlin/org/fossify/gallery/dialogs/MediaPropertiesDialog.kt").readText()
+        val removalDialogs = locate("src/main/kotlin/org/fossify/gallery/dialogs/MetadataRemovalDialogs.kt").readText()
+        val encryptedProps = locate(
+            "src/main/kotlin/org/fossify/gallery/dialogs/EncryptedPropertiesDialog.kt"
+        ).readText()
+
+        assertFalse("MediaPropertiesDialog must not call raw .show()", mediaProps.contains(".show()"))
+        assertFalse("MetadataRemovalDialogs must not call raw .show()", removalDialogs.contains(".show()"))
+        assertFalse("EncryptedPropertiesDialog must not call raw .show()", encryptedProps.contains(".show()"))
+
+        assertTrue(removalDialogs.contains("AppearanceManager.resolve("))
+        assertTrue(removalDialogs.contains("setupDialogStuff("))
+        assertTrue(removalDialogs.contains("CompactDialogSizing.applyResponsiveWidth("))
+        assertTrue(removalDialogs.contains("R.drawable.ic_settings_chevron"))
+
+        assertTrue(encryptedProps.contains("AppearanceManager.resolve("))
+        assertTrue(encryptedProps.contains("setupDialogStuff("))
+        assertTrue(encryptedProps.contains("CompactDialogSizing.applyResponsiveWidth("))
+        assertTrue(encryptedProps.contains("secureVaultWindow()"))
+    }
 }
