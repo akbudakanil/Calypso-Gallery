@@ -4,6 +4,27 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-07
+### Added
+
+- **In-place metadata removal from Properties** — the media Properties dialog now offers **Remove GPS metadata** and **Remove all metadata** actions that sanitize the original file in place using the same fail-closed rules as secure sharing: EXIF and XMP location tags for location-only, and EXIF, IPTC, XMP, comments, a minimal-EXIF JPEG rewrite (keeping only orientation, so MakerNotes and embedded thumbnails are dropped) and a lossless MP4/MOV container remux for all metadata, behind a confirmation with progress and per-file results (ADR 0013, phase 1).
+- **Fallback when Android blocks `.nomedia`** — hiding a folder at the storage root or a top-level system folder on Android 11+ now explains the system restriction and offers to exclude the folder inside Calypso Gallery instead, pointing to the encrypted vault for hiding media from other apps as well.
+
+### Changed
+
+- Updated translations
+- **Vault security hardening on background and screen-off** — decrypted viewing caches (vault playback sessions, encrypted frame caches, Glide RAM cache, and vault clipboard) are wiped immediately when the app is backgrounded or the screen turns off even while a foreground transfer keeps the vault keys alive; progress notifications show a neutral lockscreen placeholder without file, album, or destination names; and a 15-minute stalled-operation watchdog force-clears vault keys when a transfer stops reporting progress.
+- **Secure cache clearing** — Settings › Clear cache now securely overwrites cache contents and clears decrypted image caches instead of only deleting files.
+- **No logging in release builds** — all `android.util.Log` calls, including those from third-party libraries, are stripped from minified release builds.
+- **CI dependency upkeep** — bumped the `ruby/setup-ruby` GitHub Action to 1.345.0.
+
+### Fixed
+
+- **Frozen videos after a shuffle swipe** — the player now ignores a stale-surface first frame, so swiping into a video after reordering the grid no longer leaves it frozen on the preview cover.
+- **Plaintext traces after vault encryption and secure wipe** — encrypting or wiping plaintext media now purges its thumbnails, MediaStore rows, gallery database entries, disk-cache copies, widget previews, and RAM traces along with the file.
+- **`.nomedia` hiding reliability** — folder hiding runs off the UI thread, treats an existing `.nomedia` as success, verifies the marker still exists after the MediaProvider scan, recognizes Android 11+ `EINVAL`/`EROFS`/FUSE restriction errors, and surfaces the real failure instead of failing silently.
+- **Themed metadata removal and encrypted Properties dialogs** — the new metadata removal flow and the encrypted media Properties dialog now follow the active theme instead of inheriting the default dialog accents.
+
 ## [1.2.4] - 2026-12-03
 ### Changed
 
@@ -230,7 +251,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.4...HEAD
+[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.5...HEAD
 [1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -244,3 +265,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...1.2.2
 [1.2.3]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...1.2.3
 [1.2.4]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.3...1.2.4
+[1.2.5]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.4...1.2.5

@@ -1,0 +1,11 @@
+Added:
+
+• **In-place metadata removal from Properties** — the media Properties dialog now offers **Remove GPS metadata** and…
+• **Fallback when Android blocks `.nomedia`** — hiding a folder at the storage root or a top-level system folder on…
+
+Changed:
+
+• Updated translations
+
+Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.5
+Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.5.tar.gz
