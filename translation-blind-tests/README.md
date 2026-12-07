@@ -192,3 +192,9 @@ Each `<lang>_translation_comparison.md` ends with a `## PIN dots max-length noti
 Thirteen fork-only keys (`remove_metadata`, `remove_gps_metadata`, `remove_all_metadata`, `remove_gps_metadata_desc`, `remove_all_metadata_desc`, `remove_metadata_video_all_note`, `remove_metadata_mixed_gps_note`, `remove_metadata_confirm_title`, `remove_metadata_confirm_message`, `remove_metadata_progress`, `remove_metadata_success`, `remove_metadata_partial`, `remove_metadata_failed`) were added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) for ADR 0013 Phase 1 plaintext Properties metadata removal.
 
 Each `<lang>_translation_comparison.md` ends with a `## Properties metadata removal (this revision)` table pairing the English source and localized counterpart.
+
+### Sorting option string (this revision)
+
+The `sort_numeric_parts` checkbox (`Sort numeric parts by actual value`, shown in the Sort dialog when sorting by Name or Path) is inherited from `org.fossify:commons:7.1.3`. It is already localized in `values-de`, `values-es`, `values-b+es+419`, `values-ja`, `values-nb-rNO`, and `values-zh-rTW`, and was missing in `values-az`, `values-es-rUS`, and `values-nn`, where local overrides were added in `app/src/main/res/values-<lang>/strings.xml`.
+
+Each `<lang>_translation_comparison.md` ends with a `## Sorting option string (this revision)` table pairing the English source and localized counterpart.

@@ -1386,3 +1386,11 @@ Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in
 | `remove_metadata_success` | Metadata removed | Metadat silindi | Toast shown when metadata removal succeeds for all selected files |
 | `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | Yeniləndi: %1$d, ötürüldü: %2$d, uğursuz: %3$d | Toast shown when batch metadata removal has skipped or failed items |
 | `remove_metadata_failed` | Could not remove metadata. | Metadat silinə bilmədi. | Toast shown when metadata removal fails |
+
+## Sorting option string (this revision)
+
+Added 1 missing `fossify-commons` inherited UI override (`sort_numeric_parts`) in `values-az/strings.xml` (Azerbaijani). English source: `org.fossify:commons:7.1.3` (`res/values/values.xml`).
+
+| Key (`name`) | English (`fossify-commons`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `sort_numeric_parts` | Sort numeric parts by actual value | Rəqəmsal hissələri həqiqi dəyərinə görə sırala | Local override in `values-az/strings.xml` (Sort dialog checkbox shown when sorting by Name or Path); key missing in `fossify-commons` `values-az` |

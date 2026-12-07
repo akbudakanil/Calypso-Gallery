@@ -1389,3 +1389,11 @@ Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in
 | `remove_metadata_success` | Metadata removed | メタデータを削除しました | Toast shown when metadata removal succeeds for all selected files |
 | `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | 更新: %1$d、スキップ: %2$d、失敗: %3$d | Toast shown when batch metadata removal has skipped or failed items |
 | `remove_metadata_failed` | Could not remove metadata. | メタデータを削除できませんでした。 | Toast shown when metadata removal fails |
+
+## Sorting option string (this revision)
+
+Documented 1 `fossify-commons` inherited UI string (`sort_numeric_parts`), which is already localized in `org.fossify:commons:7.1.3` (`res/values-ja/values-ja.xml`); no local override in `values-ja/strings.xml` was required.
+
+| Key (`name`) | English (`fossify-commons`) | Japanese (`fossify-commons`) | Notes |
+|---|---|---|---|
+| `sort_numeric_parts` | Sort numeric parts by actual value | 数値を実際の値で並べ替える | Inherited from `fossify-commons` (Sort dialog checkbox shown when sorting by Name or Path) |

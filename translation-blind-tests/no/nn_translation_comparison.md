@@ -1405,3 +1405,11 @@ Added 13 new fork-only Properties metadata removal strings (ADR 0013 Phase 1) in
 | `remove_metadata_success` | Metadata removed | Metadata fjerna | Toast shown when metadata removal succeeds for all selected files |
 | `remove_metadata_partial` | Updated: %1$d, skipped: %2$d, failed: %3$d | Oppdatert: %1$d, hoppa over: %2$d, mislukkast: %3$d | Toast shown when batch metadata removal has skipped or failed items |
 | `remove_metadata_failed` | Could not remove metadata. | Kunne ikkje fjerne metadata. | Toast shown when metadata removal fails |
+
+## Sorting option string (this revision)
+
+Added 1 missing `fossify-commons` inherited UI override (`sort_numeric_parts`) in `values-nn/strings.xml` (Norwegian Nynorsk). English source: `org.fossify:commons:7.1.3` (`res/values/values.xml`).
+
+| Key (`name`) | English (`fossify-commons`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
+|---|---|---|---|
+| `sort_numeric_parts` | Sort numeric parts by actual value | Sorter numeriske delar etter faktisk verdi | Local override in `values-nn/strings.xml` (Sort dialog checkbox shown when sorting by Name or Path); key missing in `fossify-commons` `values-nn` |

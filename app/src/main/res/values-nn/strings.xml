@@ -402,6 +402,7 @@
     <string name="list">Liste</string>
     <string name="resize">Endra storleik</string>
     <string name="version_placeholder">Versjon %s</string>
+    <string name="sort_numeric_parts">Sorter numeriske delar etter faktisk verdi</string>
     <string name="access_hidden_items_with_biometrics">Få tilgang til skjulte element med biometri</string>
     <string name="enable_hidden_protection_first_prompt">Ver venleg og aktiver passordvern for skjulte element fyrst</string>
     <string name="biometric_unlock_vault">Lås opp kryptert kvelv</string>
