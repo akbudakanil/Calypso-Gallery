@@ -254,6 +254,41 @@ class VaultPullTonePaletteTest {
         )
     }
 
+    @Test
+    fun hybridRetractTracksFingerCapsGlowAndExitsContinuously() {
+        fun locate(relPath: String): File {
+            val direct = File(relPath)
+            return if (direct.exists()) direct else File("app", relPath)
+        }
+
+        val handler = locate("src/main/kotlin/org/fossify/gallery/helpers/VaultPullGestureHandler.kt").readText()
+        val retract = locate("src/main/kotlin/org/fossify/gallery/helpers/VaultPullGestureHandlerRetract.kt").readText()
+        val indicator = locate("src/main/kotlin/org/fossify/gallery/views/VaultPullIndicatorView.kt").readText()
+
+        assertTrue(
+            "Handler must drive the hybrid finger-linked retract",
+            handler.contains("applyTrackingRetract(translation)"),
+        )
+        assertTrue(
+            "Retract drop must derive continuously from the captured start",
+            retract.contains("retractStartDrop * dropFactor"),
+        )
+        assertTrue(
+            "Retract must enable the album-edge glow guard",
+            retract.contains("indicatorView.glowGuardActive = true"),
+        )
+        assertTrue("Final exit must animate instead of vanishing", handler.contains("startFinalExit()"))
+        assertTrue("Indicator must expose the glow guard", indicator.contains("glowGuardActive"))
+        assertTrue(
+            "Guarded aura radius must clamp to the free gap",
+            indicator.contains("min(nominalOuterDp, gapDp)"),
+        )
+        assertFalse(
+            "Breathing must not grow the aura radius",
+            indicator.contains("breathePhase * AURA_BREATHE_DP"),
+        )
+    }
+
     private companion object {
         const val EXPECTED_CLOSED_CENTER_Y = 10.615f
         const val MIN_OPEN_CENTER_Y = 8.5f

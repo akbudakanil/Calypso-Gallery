@@ -30,43 +30,54 @@ import kotlin.math.sin
  *    radial aura blooms, and the calm breathing glow starts, while the closed lock icon remains
  *    completely unchanged.
  * 4. Short/early releases only snap back; releasing once armed opens the vault.
+ * 5. Hybrid retract: once the finger reverses below the threshold, the lock retraces its descent
+ *    finger-linked (drop/aura derived from translation), the aura pre-fades by 55dp and stays
+ *    capped by the indicator's album-edge guard, and the final exit below 26dp (or past the
+ *    origin) animates through the slit instead of vanishing in one frame.
  */
 class VaultPullGestureHandler(
-    private val containerView: View,
-    private val indicatorView: VaultPullIndicatorView,
+    internal val containerView: View,
+    internal val indicatorView: VaultPullIndicatorView,
     private val isListAtTop: () -> Boolean,
     private val paletteProvider: () -> AppearancePalette,
     private val dispatchToChildren: (MotionEvent) -> Unit,
     private val onVaultOpen: () -> Unit,
 ) {
     private val touchSlop = ViewConfiguration.get(containerView.context).scaledTouchSlop
-    private val density = containerView.context.resources.displayMetrics.density
+    internal val density = containerView.context.resources.displayMetrics.density
     private val prePullStart = PRE_PULL_START_DP * density
     private val holdThreshold = HOLD_OPEN_THRESHOLD_DP * density
-    private val retractThreshold = RETRACT_HIDE_THRESHOLD_DP * density
+    internal val retractThreshold = RETRACT_HIDE_THRESHOLD_DP * density
 
     private var startRawX = 0f
     private var startRawY = 0f
     private var gestureStarted = false
     private var cancelDispatched = false
-    private var thresholdMet = false
-    private var armed = false
-    private var armRunnable: Runnable? = null
-    private val choreographyAnimators = mutableListOf<Animator>()
-    private var breatheAnimator: ValueAnimator? = null
+    internal var thresholdMet = false
+    internal var armed = false
+    internal var armRunnable: Runnable? = null
+    internal val choreographyAnimators = mutableListOf<Animator>()
+    internal var breatheAnimator: ValueAnimator? = null
+    internal var retracting = false
+    internal var finalExitRunning = false
+    internal var retractStartTranslation = 0f
+    internal var retractStartDrop = 0f
+    internal var retractStartAura = 0f
+    internal var retractStartWarmup = 0f
+    internal var retractStartSwell = 1f
 
-    private val linearInterpolator = LinearInterpolator()
+    internal val linearInterpolator = LinearInterpolator()
 
-    private val easeOutCubicInterpolator = TimeInterpolator { t ->
+    internal val easeOutCubicInterpolator = TimeInterpolator { t ->
         val inv = 1f - t.coerceIn(0f, 1f)
         1f - inv * inv * inv
     }
 
-    private val easeInOutSineInterpolator = TimeInterpolator { t ->
+    internal val easeInOutSineInterpolator = TimeInterpolator { t ->
         (-(cos(PI * t.coerceIn(0f, 1f)) - 1.0) / 2.0).toFloat()
     }
 
-    private val dropSettleInterpolator = TimeInterpolator { t ->
+    internal val dropSettleInterpolator = TimeInterpolator { t ->
         if (t < DROP_SETTLE_SPLIT) {
             val u = t / DROP_SETTLE_SPLIT
             val quad = if (u < 0.5f) 2f * u * u else 1f - (-2f * u + 2f) * (-2f * u + 2f) / 2f
@@ -85,7 +96,7 @@ class VaultPullGestureHandler(
                 if (gestureStarted) {
                     startRawX = ev.rawX
                     startRawY = ev.rawY
-                    refreshPalette()
+                    indicatorView.applyTonePalette(VaultPullTonePalette.resolve(paletteProvider()))
                 }
                 resetThresholdState()
                 cancelDispatched = false
@@ -112,28 +123,23 @@ class VaultPullGestureHandler(
                                     if (!thresholdMet) {
                                         thresholdMet = true
                                         triggerThresholdEnter(translation)
+                                    } else if (retracting) {
+                                        resumeThresholdEnter(translation)
                                     }
                                 }
 
-                                thresholdMet && translation >= retractThreshold -> {
-                                    // Stay active within the 76..95dp hysteresis band so minor
-                                    // finger jitter near the threshold never cancels an in-progress arm.
+                                thresholdMet && translation >= prePullStart -> {
+                                    // Hybrid retract (incl. the 76..95dp hysteresis band): the lock
+                                    // retraces its descent finger-linked and the aura pre-fades
+                                    // instead of snapping off in a single frame.
+                                    applyTrackingRetract(translation)
+                                }
+
+                                thresholdMet -> {
+                                    startFinalExit()
                                 }
 
                                 translation >= prePullStart -> {
-                                    if (thresholdMet || armed) {
-                                        thresholdMet = false
-                                        armed = false
-                                        cancelChoreography()
-                                        indicatorView.thresholdActive = false
-                                        indicatorView.dropProgress = 0f
-                                        indicatorView.discWarmupProgress = 0f
-                                        indicatorView.toneProgress = 1f
-                                        indicatorView.auraProgress = 0f
-                                        indicatorView.shackleOpen = 0f
-                                        indicatorView.swellScale = 1f
-                                        indicatorView.breathePhase = 0f
-                                    }
                                     val preFraction = ((translation - prePullStart) / (holdThreshold - prePullStart))
                                         .coerceIn(0f, 1f)
                                     showPrePullSlit(preFraction)
@@ -148,10 +154,14 @@ class VaultPullGestureHandler(
                             return true
                         }
                     } else if (deltaY <= 0 && containerView.translationY > 0f) {
-                        containerView.translationY = 0f
-                        thresholdMet = false
-                        armed = false
-                        hideIndicator()
+                        if (indicatorView.visibility == View.VISIBLE) {
+                            startFinalExit()
+                        } else {
+                            containerView.translationY = 0f
+                            thresholdMet = false
+                            armed = false
+                            hideIndicator()
+                        }
                         if (isListAtTop()) gestureStarted = false
                     }
                 }
@@ -159,7 +169,7 @@ class VaultPullGestureHandler(
 
             MotionEvent.ACTION_UP -> {
                 if (gestureStarted) {
-                    val shouldOpenVault = thresholdMet && armed
+                    val shouldOpenVault = thresholdMet && armed && !finalExitRunning
                     resetGesture()
                     gestureStarted = false
                     if (shouldOpenVault) onVaultOpen()
@@ -177,10 +187,6 @@ class VaultPullGestureHandler(
         return false
     }
 
-    private fun refreshPalette() {
-        indicatorView.applyTonePalette(VaultPullTonePalette.resolve(paletteProvider()))
-    }
-
     private fun showPrePullSlit(preFraction: Float) {
         indicatorView.animate().cancel()
         indicatorView.alpha = 1f
@@ -195,11 +201,13 @@ class VaultPullGestureHandler(
 
     private fun triggerThresholdEnter(translation: Float) {
         cancelChoreography()
-        refreshPalette()
+        indicatorView.applyTonePalette(VaultPullTonePalette.resolve(paletteProvider()))
         indicatorView.animate().cancel()
         indicatorView.alpha = 1f
         indicatorView.pullTranslationPx = translation
         indicatorView.thresholdActive = true
+        retracting = false
+        indicatorView.glowGuardActive = false
         indicatorView.breathePhase = 0f
         if (indicatorView.visibility != View.VISIBLE) {
             indicatorView.beVisible()
@@ -258,13 +266,15 @@ class VaultPullGestureHandler(
         armAfterDelay()
     }
 
-    private fun armAfterDelay() {
+    internal fun armAfterDelay() {
         val runnable = Runnable {
             armRunnable = null
-            if (thresholdMet) {
+            if (thresholdMet && containerView.translationY >= retractThreshold) {
                 armed = true
                 indicatorView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                startArmedReveal()
+                // While retracting inside the hysteresis band the arm is latched but the
+                // reveal is deferred; resumeThresholdEnter() blooms from the tracked state.
+                if (!retracting) startArmedReveal()
             }
         }
         armRunnable = runnable
@@ -279,10 +289,12 @@ class VaultPullGestureHandler(
     private fun startArmedReveal() {
         if (!ValueAnimator.areAnimatorsEnabled()) return
 
+        val currentAura = indicatorView.auraProgress
         val armedAnimators = listOf(
-            // Backlit radial aura + disc deepening + quiet-border -> glow rim transition (360ms)
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = AURA_BLOOM_DURATION_MS
+            // Backlit radial aura + disc deepening + quiet-border -> glow rim transition (360ms).
+            // Starts from the tracked value so a resumed retract never pops the aura.
+            ValueAnimator.ofFloat(currentAura, 1f).apply {
+                duration = (AURA_BLOOM_DURATION_MS * (1f - currentAura)).toLong().coerceAtLeast(1L)
                 interpolator = easeOutCubicInterpolator
                 addUpdateListener { indicatorView.auraProgress = it.animatedValue as Float }
             },
@@ -299,23 +311,13 @@ class VaultPullGestureHandler(
 
         choreographyAnimators.addAll(armedAnimators)
         armedAnimators.forEach { it.start() }
-
-        // Calm ambient breathing pulse starting right after the settle swell finishes.
-        breatheAnimator?.cancel()
-        breatheAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = SWELL_DURATION_MS
-            duration = BREATHE_HALF_CYCLE_MS
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            interpolator = easeInOutSineInterpolator
-            addUpdateListener { indicatorView.breathePhase = it.animatedValue as Float }
-            start()
-        }
+        startBreathing()
     }
 
     private fun hideIndicator() {
         cancelChoreography()
         indicatorView.animate().cancel()
+        retracting = false
         indicatorView.resetVisualState()
         indicatorView.beGone()
     }
@@ -323,7 +325,10 @@ class VaultPullGestureHandler(
     private fun resetThresholdState() {
         thresholdMet = false
         armed = false
+        retracting = false
+        finalExitRunning = false
         cancelChoreography()
+        cancelViewPropertyAnimators()
         indicatorView.resetVisualState()
     }
 
@@ -351,11 +356,20 @@ class VaultPullGestureHandler(
 
         thresholdMet = false
         armed = false
+        retracting = false
     }
 
-    private fun cancelChoreography() {
-        armRunnable?.let { indicatorView.removeCallbacks(it) }
-        armRunnable = null
+    internal fun cancelViewPropertyAnimators() {
+        containerView.animate().cancel()
+        indicatorView.animate().cancel()
+    }
+
+    internal fun cancelChoreography(cancelArmTimer: Boolean = true) {
+        if (cancelArmTimer) {
+            armRunnable?.let { indicatorView.removeCallbacks(it) }
+            armRunnable = null
+        }
+        finalExitRunning = false
         choreographyAnimators.forEach { it.cancel() }
         choreographyAnimators.clear()
         breatheAnimator?.cancel()
@@ -393,17 +407,23 @@ class VaultPullGestureHandler(
         private const val PRE_SLIT_TONE_BOOST = 0.50f
         private const val SLIT_PEAK_ENERGY = 0.86f
 
-        private const val DROP_DURATION_MS = 460L
-        private const val DISC_WARMUP_DURATION_MS = 280L
+        internal const val DROP_DURATION_MS = 460L
+        internal const val DISC_WARMUP_DURATION_MS = 280L
         private const val DROP_SETTLE_SPLIT = 0.62f
         private const val DROP_SETTLE_OVERSHOOT = 0.04f
         private const val SLIT_CLOSE_DELAY_MS = 100L
-        private const val SLIT_CLOSE_DURATION_MS = 320L
+        internal const val SLIT_CLOSE_DURATION_MS = 320L
         const val ARM_DELAY_MS = 580L
-        private const val AURA_BLOOM_DURATION_MS = 360L
-        private const val SWELL_DURATION_MS = 380L
+        internal const val AURA_FADE_FLOOR_DP = 55f
+        internal const val RETRACT_SLIT_ENERGY = 0.45f
+        internal const val RETRACT_EXIT_DURATION_MS = 200L
+        internal const val SMOOTHSTEP_COEFFICIENT = 3f
+        internal const val SLIT_CLOSE_TONE_BASE = 0.75f
+        internal const val SLIT_CLOSE_TONE_GAIN = 0.25f
+        internal const val AURA_BLOOM_DURATION_MS = 360L
+        internal const val SWELL_DURATION_MS = 380L
         private const val SWELL_SCALE_AMPLITUDE = 0.045f
-        private const val BREATHE_HALF_CYCLE_MS = 2000L
+        internal const val BREATHE_HALF_CYCLE_MS = 2000L
         private const val RESET_ANIM_MS = 270L
     }
 }

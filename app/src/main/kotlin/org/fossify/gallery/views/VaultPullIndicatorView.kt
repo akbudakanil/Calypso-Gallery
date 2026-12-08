@@ -27,6 +27,9 @@ import kotlin.math.min
  *     slit while the slit closes completely.
  *  3. Phase 3 (armed): the disc rim transitions from quiet border to luminous theme glow and the
  *     ringless radial aura blooms, while the closed lock icon remains completely unchanged.
+ *  4. Hybrid retract: while [glowGuardActive] the aura radius stays capped at [AURA_RADIUS_DP]
+ *     and is clamped to the free gap above the albums, fading with the clamped fraction, so the
+ *     glow never overlaps album thumbnails while the lock retraces its descent.
  */
 class VaultPullIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -90,6 +93,15 @@ class VaultPullIndicatorView @JvmOverloads constructor(
             val clamped = value.coerceIn(0f, 1f)
             if (field != clamped) {
                 field = clamped
+                invalidate()
+            }
+        }
+
+    /** True while finger-linked retract is active: cap the aura to the gap above the albums. */
+    var glowGuardActive: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
                 invalidate()
             }
         }
@@ -164,6 +176,7 @@ class VaultPullIndicatorView @JvmOverloads constructor(
 
     fun resetVisualState() {
         pullTranslationPx = 0f
+        glowGuardActive = false
         thresholdActive = false
         dropProgress = 0f
         discWarmupProgress = 0f
@@ -295,8 +308,16 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         pal: VaultPullTonePalette,
     ) {
         val ea = auraProgress
-        val outerRadius = ((AURA_RADIUS_DP * (AURA_MIN_SCALE + AURA_SCALE_SPAN * ea)) +
-            breathePhase * AURA_BREATHE_DP) * density
+        // Radius cap: the aura never exceeds AURA_RADIUS_DP; breathing modulates alpha only.
+        val nominalOuterDp = AURA_RADIUS_DP * (AURA_MIN_SCALE + AURA_SCALE_SPAN * ea)
+        var guardFactor = 1f
+        var outerDp = nominalOuterDp
+        if (glowGuardActive) {
+            val gapDp = (pullTranslationPx - cy) / density
+            outerDp = min(nominalOuterDp, gapDp).coerceAtLeast(0f)
+            guardFactor = if (nominalOuterDp > 0f) (outerDp / nominalOuterDp).coerceIn(0f, 1f) else 0f
+        }
+        val outerRadius = outerDp * density
         if (outerRadius <= 1f) return
 
         val auraColor = VaultPullTonePalette.blendRgb(
@@ -308,11 +329,11 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         val peakAlpha = min(
             AURA_PEAK_CAP,
             (pal.auraPeakAlpha * AURA_GLOW_BOOST + breatheBoost * breathePhase) * ea,
-        )
+        ) * guardFactor
         val midAlpha = min(
             AURA_MID_CAP,
             (pal.auraMidAlpha * AURA_GLOW_BOOST + breatheBoost * AURA_MID_BREATHE_FACTOR * breathePhase) * ea,
-        )
+        ) * guardFactor
 
         // Backlit radial aura radiating cleanly from behind the elevated surface disc
         val innerStop = ((discRadius * AURA_INNER_DISC_FACTOR) / outerRadius)
@@ -418,7 +439,6 @@ class VaultPullIndicatorView @JvmOverloads constructor(
         private const val AURA_RADIUS_DP = 46f
         private const val AURA_MIN_SCALE = 0.78f
         private const val AURA_SCALE_SPAN = 0.22f
-        private const val AURA_BREATHE_DP = 4.2f
         private const val AURA_GLOW_BOOST = 1.06f
         private const val AURA_COLOR_BASE = 0.55f
         private const val AURA_COLOR_GAIN = 0.45f
