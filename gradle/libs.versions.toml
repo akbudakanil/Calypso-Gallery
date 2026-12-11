@@ -19,7 +19,7 @@ commons = "7.1.3"
 gradlePlugins-agp = "9.5.3"
 #Other
 androidImageCropper = "4.7.0"
-glideCompiler = "5.0.7"
+glideCompiler = "5.0.10"
 gestureviews = "e706487a14"
 androidsvgAar = "1.4"
 media3Exoplayer = "1.10.1"
