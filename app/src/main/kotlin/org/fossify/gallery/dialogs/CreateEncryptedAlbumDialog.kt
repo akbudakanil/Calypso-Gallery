@@ -13,7 +13,10 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MyEditText
 import org.fossify.gallery.R
+import org.fossify.gallery.extensions.VaultLockDialogRegistration
 import org.fossify.gallery.extensions.applyPaletteCursors
+import org.fossify.gallery.extensions.registerVaultLockAutoDismiss
+import org.fossify.gallery.extensions.secureVaultWindow
 import org.fossify.gallery.helpers.CryptoManager
 import java.io.File
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
@@ -27,6 +30,7 @@ class CreateEncryptedAlbumDialog(
     val callback: (targetFolder: File, albumName: String) -> Unit
 ) {
     private var handled = false
+    private var vaultLockReg: VaultLockDialogRegistration? = null
 
     init {
         val padding = (20 * activity.resources.displayMetrics.density).toInt()
@@ -60,8 +64,25 @@ class CreateEncryptedAlbumDialog(
             }
             .apply {
                 activity.setupDialogStuff(container, this, titleId = R.string.create_new_hidden_album) { alertDialog ->
+                    alertDialog.secureVaultWindow()
+                    vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
+                        onBeforeDismiss = { editText.text?.clear() }
+                    )
+                    alertDialog.setOnDismissListener {
+                        vaultLockReg?.unregister()
+                        vaultLockReg = null
+                        editText.text?.clear()
+                        if (!handled) {
+                            handled = true
+                            onCancel?.invoke()
+                        }
+                    }
                     alertDialog.showKeyboard(editText)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        if (!CryptoManager.isVaultUnlocked) {
+                            alertDialog.dismiss()
+                            return@setOnClickListener
+                        }
                         val name = editText.text.toString().trim()
                         if (name.isEmpty()) {
                             activity.toast(R.string.hidden_album_name_empty)
@@ -75,6 +96,8 @@ class CreateEncryptedAlbumDialog(
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 } else {
                                     handled = true
+                                    vaultLockReg?.unregister()
+                                    vaultLockReg = null
                                     alertDialog.dismiss()
                                     callback(newFolder, name)
                                 }

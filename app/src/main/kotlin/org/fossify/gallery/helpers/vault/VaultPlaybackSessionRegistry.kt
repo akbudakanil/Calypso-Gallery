@@ -33,6 +33,14 @@ internal interface VaultSessionExpiryListener {
 }
 
 /**
+ * Transient vault UI (such as album pickers or folder-name prompts) that must be dismissed
+ * immediately when the vault locks or viewing caches are wiped on background/screen-off.
+ */
+internal interface VaultLockDismissListener {
+    fun onVaultLockedDismiss()
+}
+
+/**
  * Coordinates lock-time invalidation across active encrypted video players and
  * [org.fossify.gallery.helpers.EncryptedMediaDataSource] instances without retaining strong
  * references to Activities or Fragments.
@@ -99,12 +107,13 @@ internal object VaultPlaybackSessionRegistry {
             runCatching { stream.closeAndZeroizeOnLock() }
         }
         if (playersSnapshot.isNotEmpty()) {
-            dispatchOnMainThread {
+            dispatchOnVaultMainThread {
                 for (player in playersSnapshot) {
                     runCatching { player.onVaultLockedTeardown() }
                 }
             }
         }
+        VaultDialogDismissRegistry.onVaultLocked()
     }
 
     fun onVaultSessionExpired() {
@@ -113,21 +122,54 @@ internal object VaultPlaybackSessionRegistry {
             listenersSnapshot = expiryListeners.toList()
         }
         if (listenersSnapshot.isNotEmpty()) {
-            dispatchOnMainThread {
+            dispatchOnVaultMainThread {
                 for (listener in listenersSnapshot) {
                     runCatching { listener.onVaultSessionExpired() }
                 }
             }
         }
     }
+}
 
-    private fun dispatchOnMainThread(action: () -> Unit) {
-        val mainLooper = runCatching { Looper.getMainLooper() }.getOrNull()
-        val isMainOrNoLooper = mainLooper == null || Looper.myLooper() == mainLooper
-        if (isMainOrNoLooper) {
-            action()
-        } else {
-            runCatching { Handler(mainLooper).post(action) }
+internal object VaultDialogDismissRegistry {
+    private val lock = Any()
+    private val listeners: MutableSet<VaultLockDismissListener> =
+        Collections.newSetFromMap(WeakHashMap())
+
+    fun register(listener: VaultLockDismissListener) {
+        synchronized(lock) {
+            listeners.add(listener)
         }
+    }
+
+    fun unregister(listener: VaultLockDismissListener) {
+        synchronized(lock) {
+            listeners.remove(listener)
+        }
+    }
+
+    fun onVaultLocked() {
+        val snapshot: List<VaultLockDismissListener>
+        synchronized(lock) {
+            snapshot = listeners.toList()
+            listeners.clear()
+        }
+        if (snapshot.isNotEmpty()) {
+            dispatchOnVaultMainThread {
+                for (listener in snapshot) {
+                    runCatching { listener.onVaultLockedDismiss() }
+                }
+            }
+        }
+    }
+}
+
+private fun dispatchOnVaultMainThread(action: () -> Unit) {
+    val mainLooper = runCatching { Looper.getMainLooper() }.getOrNull()
+    val isMainOrNoLooper = mainLooper == null || Looper.myLooper() == mainLooper
+    if (isMainOrNoLooper) {
+        action()
+    } else {
+        runCatching { Handler(mainLooper).post(action) }
     }
 }

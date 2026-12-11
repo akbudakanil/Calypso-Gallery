@@ -29,6 +29,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.adapters.DirectoryAdapter
 import org.fossify.gallery.databinding.DialogDirectoryPickerBinding
 import org.fossify.gallery.extensions.*
+import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.models.Directory
 
 private fun Activity.buildAlbumNameField(initialText: String): Pair<FrameLayout, MyEditText> {
@@ -58,6 +59,8 @@ class CreateVirtualAlbumDialog(
     val parentPhysicalPath: String = "",
     val callback: (albumId: Long) -> Unit
 ) {
+    private var vaultLockReg: VaultLockDialogRegistration? = null
+
     init {
         val (container, editText) = activity.buildAlbumNameField("")
         val titleId = if (isHidden) {
@@ -70,6 +73,17 @@ class CreateVirtualAlbumDialog(
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
                 activity.setupDialogStuff(container, this, titleId = titleId) { alertDialog ->
+                    if (isHidden) {
+                        alertDialog.secureVaultWindow()
+                        vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
+                            onBeforeDismiss = { editText.text?.clear() }
+                        )
+                    }
+                    alertDialog.setOnDismissListener {
+                        vaultLockReg?.unregister()
+                        vaultLockReg = null
+                        editText.text?.clear()
+                    }
                     alertDialog.showKeyboard(editText)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val name = editText.text.toString().trim()
@@ -114,6 +128,8 @@ class RenameVirtualAlbumDialog(
     val currentName: String,
     val callback: () -> Unit
 ) {
+    private var vaultLockReg: VaultLockDialogRegistration? = null
+
     init {
         val (container, editText) = activity.buildAlbumNameField(currentName)
         activity.getAlertDialogBuilder()
@@ -121,6 +137,17 @@ class RenameVirtualAlbumDialog(
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
                 activity.setupDialogStuff(container, this, R.string.rename_virtual_album) { alertDialog ->
+                    if (activity.config.temporarilyShowHidden) {
+                        alertDialog.secureVaultWindow()
+                        vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
+                            onBeforeDismiss = { editText.text?.clear() }
+                        )
+                    }
+                    alertDialog.setOnDismissListener {
+                        vaultLockReg?.unregister()
+                        vaultLockReg = null
+                        editText.text?.clear()
+                    }
                     alertDialog.showKeyboard(editText)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val name = editText.text.toString().trim()
@@ -166,6 +193,7 @@ class PickVirtualAlbumDialog(
     val callback: (albumId: Long, albumName: String) -> Unit
 ) {
     private var dialog: AlertDialog? = null
+    private var vaultLockReg: VaultLockDialogRegistration? = null
     private var allAlbums = ArrayList<Directory>()
     private var hasLoadedAlbums = false
     private val binding = DialogDirectoryPickerBinding.inflate(activity.layoutInflater)
@@ -189,6 +217,19 @@ class PickVirtualAlbumDialog(
             .apply {
                 activity.setupDialogStuff(binding.root, this, R.string.add_to_virtual_album) { alertDialog ->
                     dialog = alertDialog
+                    if (isHiddenSource) {
+                        alertDialog.secureVaultWindow()
+                        vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
+                            onBeforeDismiss = { binding.directoriesGrid.clearVaultThumbnails(activity) }
+                        )
+                    }
+                    alertDialog.setOnDismissListener {
+                        vaultLockReg?.unregister()
+                        vaultLockReg = null
+                        if (isHiddenSource) {
+                            binding.directoriesGrid.clearVaultThumbnails(activity)
+                        }
+                    }
                     binding.directoriesShowHidden.beGone()
 
                     alertDialog.onBackPressedDispatcher.addCallback(alertDialog) {
@@ -268,6 +309,10 @@ class PickVirtualAlbumDialog(
                 if (activity.isFinishing || activity.isDestroyed) {
                     return@runOnUiThread
                 }
+                if (isHiddenSource && !CryptoManager.isVaultUnlocked) {
+                    dialog?.dismiss()
+                    return@runOnUiThread
+                }
 
                 hasLoadedAlbums = true
                 allAlbums = sorted
@@ -342,6 +387,10 @@ class PickVirtualAlbumDialog(
             val effectiveSource = activity.resolveEffectiveSourcePhysicalPath(sourcePath)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) {
+                    return@runOnUiThread
+                }
+                if (isHiddenSource && !CryptoManager.isVaultUnlocked) {
+                    dialog?.dismiss()
                     return@runOnUiThread
                 }
                 CreateVirtualAlbumDialog(
