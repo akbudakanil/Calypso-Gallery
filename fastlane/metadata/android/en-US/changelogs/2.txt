@@ -6,5 +6,5 @@ Changed:
 
 • **Pull-to-open vault indicator** — removed the post-settle lock/disc scale pop and added a calm ambient breathing…
 
-Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.1
-Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.0.1.tar.gz
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.1
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.0.1.tar.gz

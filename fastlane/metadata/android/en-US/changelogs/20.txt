@@ -7,5 +7,5 @@ Changed:
 
 • Updated translations
 
-Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.5
-Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.5.tar.gz
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.2.5
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.2.5.tar.gz

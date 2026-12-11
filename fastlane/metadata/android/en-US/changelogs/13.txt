@@ -6,5 +6,5 @@ Fixed:
 
 • **GIF display and covers** — reset zoom on GIF load and skip cropped fullscreen covers.
 
-Complete GitHub release notes: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.2.4
-Corresponding source archive: https://github.com/akbudakanl/Calypso-Gallery/archive/refs/tags/1.2.4.tar.gz
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.2.4
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.2.4.tar.gz

@@ -3,6 +3,16 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+### Changed
+
+- **Repository URL update** — updated GitHub repository, release, and issue tracker links in About, fastlane metadata, GitHub templates, and changelog tooling from `akbudakanl/Calypso-Gallery` to `akbudakanil/Calypso-Gallery`.
+- **Build toolchain and dependency updates** — raised `compileSdk` to 37 (keeping `targetSdk` at 36), upgraded the Kotlin Gradle Plugin to 2.5.0, KSP to 2.3.15, Glide KSP to 5.0.10, and Gradle Wrapper to 9.9.3, bumped native Rust crates (`image-webp` 0.2.5 in `calypso-media` and `sha2` 0.11.3 in `calypso-argon2`), updated the desktop CLI `cryptography` requirement to `>= 51.0.1`, and refreshed release/CI GitHub Actions (`step-security/harden-runner` 2.24.0, `ruby/setup-ruby` 1.348.0, `softprops/action-gh-release` 3.0.5).
+- **Updated translations** — added missing `sort_numeric_parts` translations for Azerbaijani, US Spanish, and Norwegian Nynorsk.
+
+### Fixed
+
+- **Screen sleep and premature vault lock during pre-flight scans** — copy/move conflict checks, crypto transfer pre-flight scans, and external vault sync manifest scans now run under `ForegroundOperationRegistry`, keeping the screen awake and vault keys active before the transfer phase starts.
+- **Pull-to-vault lock retraction on reverse scroll** — scrolling back upward after pulling down now smoothly retracts the lock indicator in sync with the finger, clamps and fades the radial aura to the free gap above the album grid so it never overlaps thumbnails, and animates the final exit continuously instead of snapping away.
 
 ## [1.2.5] - 2026-12-07
 ### Added
@@ -251,18 +261,18 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.5...HEAD
-[1.0.0]: https://github.com/akbudakanl/Calypso-Gallery/releases/tag/1.0.0
-[1.0.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.0...1.0.1
-[1.0.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.1...1.0.2
-[1.0.3]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.2...1.0.3
-[1.0.4]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.3...1.0.4
-[1.1.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.0.4...1.1.0
-[1.1.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.0...1.1.1
-[1.1.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.1...1.1.2
-[1.2.0]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.1.2...1.2.0
-[1.2.1]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.0...1.2.1
-[1.2.2]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.1...1.2.2
-[1.2.3]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.2...1.2.3
-[1.2.4]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.3...1.2.4
-[1.2.5]: https://github.com/akbudakanl/Calypso-Gallery/compare/1.2.4...1.2.5
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.5...HEAD
+[1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
+[1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
+[1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
+[1.0.3]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.2...1.0.3
+[1.0.4]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.3...1.0.4
+[1.1.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.4...1.1.0
+[1.1.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.1.0...1.1.1
+[1.1.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.1.1...1.1.2
+[1.2.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.1.2...1.2.0
+[1.2.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.0...1.2.1
+[1.2.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.1...1.2.2
+[1.2.3]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.2...1.2.3
+[1.2.4]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.3...1.2.4
+[1.2.5]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.4...1.2.5
