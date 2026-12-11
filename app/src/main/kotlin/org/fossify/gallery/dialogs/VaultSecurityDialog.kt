@@ -233,7 +233,7 @@ class VaultSecurityDialog(
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: android.text.Editable?) {
-                    val chars = CharArray(s?.length ?: 0).also { s?.getChars(0, it.size, it, 0) }
+                    val chars = if (s != null) CharArray(s.length) { s[it] } else CharArray(0)
                     try {
                         refreshStrength(chars, false)
                     } finally {

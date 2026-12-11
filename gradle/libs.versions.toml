@@ -1,6 +1,6 @@
 [versions]
 #KSP
-ksp = "2.3.14"
+ksp = "2.3.15"
 #Detekt
 detekt = "1.23.8"
 detektCompose = "0.4.28"
@@ -27,7 +27,7 @@ bouncycastle = "1.87"
 tink = "1.24.0"
 subsamplingScaleImageView = "d705c3c4ad"
 #build
-app-build-compileSDKVersion = "36"
+app-build-compileSDKVersion = "37"
 app-build-targetSDK = "36"
 app-build-minimumSDK = "26"
 app-build-javaVersion = "VERSION_17"

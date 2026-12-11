@@ -355,8 +355,7 @@ class VaultAuthInputHelper(
             activity.toast(R.string.password_must_be_at_least_4_characters)
             return
         }
-        val chars = CharArray(len)
-        editable.getChars(0, len, chars, 0)
+        val chars = CharArray(len) { editable[it] }
         try {
             onPasswordSubmit(chars)
         } finally {
