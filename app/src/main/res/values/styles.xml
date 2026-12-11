@@ -1,8 +1,24 @@
 <resources>
 
+    <style name="CalypsoThemeOverrides">
+        <!-- BaseSimpleActivity.setTheme(getThemeId()) resolves non-Material Calypso palettes to
+             Commons' AppTheme.Green_900_core (#106D1F) and strips AppTheme attributes. Re-apply
+             neutral controls, cursor, and selection handles so library dialogs never leak green. -->
+        <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorPrimaryDark">@color/color_primary_dark</item>
+        <item name="colorAccent">@color/color_primary</item>
+        <item name="colorControlActivated">@color/color_primary</item>
+        <item name="android:textCursorDrawable">@drawable/vault_text_cursor</item>
+        <item name="android:textSelectHandle">@drawable/calypso_text_select_handle_middle</item>
+        <item name="android:textSelectHandleLeft">@drawable/calypso_text_select_handle_left</item>
+        <item name="android:textSelectHandleRight">@drawable/calypso_text_select_handle_right</item>
+    </style>
+
     <style name="AppTheme" parent="AppTheme.Base">
         <!-- Commons' theme tints text-selection handles green. Use the same theme-aware
              colour as the caret so handles match light and dark palettes everywhere. -->
+        <item name="colorControlActivated">@color/color_primary</item>
+        <item name="android:textCursorDrawable">@drawable/vault_text_cursor</item>
         <item name="android:textSelectHandle">@drawable/calypso_text_select_handle_middle</item>
         <item name="android:textSelectHandleLeft">@drawable/calypso_text_select_handle_left</item>
         <item name="android:textSelectHandleRight">@drawable/calypso_text_select_handle_right</item>

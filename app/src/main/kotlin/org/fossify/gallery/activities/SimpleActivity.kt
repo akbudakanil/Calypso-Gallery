@@ -65,6 +65,11 @@ open class SimpleActivity : BaseSimpleActivity() {
         }
     }
 
+    override fun setTheme(resid: Int) {
+        super.setTheme(resid)
+        theme.applyStyle(R.style.CalypsoThemeOverrides, true)
+    }
+
     override fun onStart() {
         super.onStart()
         refreshScreenshotFolderWatchers()

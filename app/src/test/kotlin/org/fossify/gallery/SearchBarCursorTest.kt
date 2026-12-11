@@ -130,4 +130,41 @@ class SearchBarCursorTest {
             colors.contains("<color name=\"color_primary_dark\" tools:override=\"true\">"),
         )
     }
+
+    @Test
+    fun simpleActivityReappliesNeutralThemeOverridesOverCommonsGreenFallback() {
+        val simpleActivity = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt",
+        ).readText()
+        assertTrue(
+            "SimpleActivity.setTheme must re-apply CalypsoThemeOverrides after Commons' getThemeId() fallback",
+            simpleActivity.contains("override fun setTheme(resid: Int)") &&
+                simpleActivity.contains("theme.applyStyle(R.style.CalypsoThemeOverrides, true)"),
+        )
+
+        val styles = locateAppFile("src/main/res/values/styles.xml").readText()
+        val overridesBlock = styles.substringAfter("name=\"CalypsoThemeOverrides\"")
+            .substringBefore("</style>")
+        assertTrue(
+            "CalypsoThemeOverrides must override green colorAccent/colorControlActivated and selection handles",
+            overridesBlock.contains("name=\"colorAccent\"") &&
+                overridesBlock.contains("name=\"colorControlActivated\"") &&
+                overridesBlock.contains("name=\"android:textSelectHandle\"") &&
+                overridesBlock.contains("name=\"android:textSelectHandleLeft\"") &&
+                overridesBlock.contains("name=\"android:textSelectHandleRight\""),
+        )
+
+        val handles = listOf(
+            "src/main/res/drawable/calypso_text_select_handle_middle.xml",
+            "src/main/res/drawable/calypso_text_select_handle_left.xml",
+            "src/main/res/drawable/calypso_text_select_handle_right.xml",
+        )
+        for (handlePath in handles) {
+            val xml = locateAppFile(handlePath).readText()
+            assertTrue(
+                "$handlePath must use neutral #FF71717A fallback visible in both light and dark modes",
+                xml.contains("#FF71717A") && !xml.contains("?android:attr/textColorPrimary"),
+            )
+        }
+    }
 }
