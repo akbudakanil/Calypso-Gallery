@@ -1,0 +1,10 @@
+Added:
+
+• **Optional album thumbnails when encrypting** — added a default-OFF **Show album thumbnails when encrypting** setting…
+
+Changed:
+
+• **Repository URL update** — updated GitHub repository, release, and issue tracker links in About, fastlane metadata,…
+
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.2.6
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.2.6.tar.gz

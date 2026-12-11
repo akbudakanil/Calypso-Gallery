@@ -3,6 +3,8 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+## [1.2.6] - 2026-12-11
 ### Added
 
 - **Optional album thumbnails when encrypting** — added a default-OFF **Show album thumbnails when encrypting** setting under Settings › Encrypted vault (protected by vault password verification) that switches the encryption destination picker from the text-only list to the searchable thumbnail grid with **+ New album** support, accompanied by a theme-adaptive monochrome animated comparison notice before enabling.
@@ -267,7 +269,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.5...HEAD
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.6...HEAD
 [1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -282,3 +284,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.3]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.2...1.2.3
 [1.2.4]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.3...1.2.4
 [1.2.5]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.4...1.2.5
+[1.2.6]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.5...1.2.6
