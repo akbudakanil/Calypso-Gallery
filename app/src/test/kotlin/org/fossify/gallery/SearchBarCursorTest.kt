@@ -132,27 +132,32 @@ class SearchBarCursorTest {
     }
 
     @Test
-    fun simpleActivityReappliesNeutralThemeOverridesOverCommonsGreenFallback() {
+    fun simpleActivityReappliesPaletteThemeOverridesOverCommonsGreenFallback() {
         val simpleActivity = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt",
         ).readText()
         assertTrue(
-            "SimpleActivity.setTheme must re-apply CalypsoThemeOverrides after Commons' getThemeId() fallback",
+            "SimpleActivity.setTheme must re-apply palette-matched CalypsoThemeOverrides after Commons' fallback",
             simpleActivity.contains("override fun setTheme(resid: Int)") &&
-                simpleActivity.contains("theme.applyStyle(R.style.CalypsoThemeOverrides, true)"),
+                simpleActivity.contains("theme.applyStyle(resolveCalypsoThemeOverlayRes(), true)"),
         )
 
         val styles = locateAppFile("src/main/res/values/styles.xml").readText()
         val overridesBlock = styles.substringAfter("name=\"CalypsoThemeOverrides\"")
             .substringBefore("</style>")
         assertTrue(
-            "CalypsoThemeOverrides must override green colorAccent/colorControlActivated and selection handles",
+            "CalypsoThemeOverrides must override colorAccent/colorControlActivated " +
+                "without replacing native handle shapes",
             overridesBlock.contains("name=\"colorAccent\"") &&
                 overridesBlock.contains("name=\"colorControlActivated\"") &&
-                overridesBlock.contains("name=\"android:textSelectHandle\"") &&
-                overridesBlock.contains("name=\"android:textSelectHandleLeft\"") &&
-                overridesBlock.contains("name=\"android:textSelectHandleRight\""),
+                !overridesBlock.contains("android:textSelectHandle"),
         )
+        for (variant in listOf("Light", "Dark", "Navy", "Paper", "Forest", "Violet", "Coral")) {
+            assertTrue(
+                "styles.xml must define CalypsoThemeOverrides.$variant for library dialogs",
+                styles.contains("name=\"CalypsoThemeOverrides.$variant\""),
+            )
+        }
 
         val handles = listOf(
             "src/main/res/drawable/calypso_text_select_handle_middle.xml",

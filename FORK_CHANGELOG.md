@@ -7,6 +7,10 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 - **Refined encryption thumbnails notice preview** — simplified the **Show album thumbnails when encrypting** notice preview to a calm static comparison without pulsing animations or per-tile highlight borders, removed the redundant top-right ON/OFF toggle chips, improved album item-count alignment inside list rows and thumbnail tiles, and restored uniform 80×56 vector icon proportions.
 
+### Fixed
+
+- **Theme-matched cursors and native handles in rename dialogs** — restored Android's native text-selection handle shape and applied per-palette theme accent overrides in `SimpleActivity` so file and album rename dialogs (`RenameItemDialog`, `RenameItemsDialog`, `RenameDialog`) match the active appearance palette instead of falling back to Fossify green or static grey.
+
 ## [1.2.6] - 2026-12-11
 ### Added
 

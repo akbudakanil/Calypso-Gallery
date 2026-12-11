@@ -30,6 +30,8 @@ import org.fossify.gallery.extensions.applyVaultScreenProtection
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.isIncludedFolderDisallowed
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
+import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.ScreenshotFolderObserver
 import org.fossify.gallery.helpers.VaultSessionManager
@@ -67,7 +69,23 @@ open class SimpleActivity : BaseSimpleActivity() {
 
     override fun setTheme(resid: Int) {
         super.setTheme(resid)
-        theme.applyStyle(R.style.CalypsoThemeOverrides, true)
+        theme.applyStyle(resolveCalypsoThemeOverlayRes(), true)
+    }
+
+    private fun resolveCalypsoThemeOverlayRes(): Int {
+        if (baseContext == null) return R.style.CalypsoThemeOverrides
+        val palette = runCatching { AppearanceManager.resolve(this, config) }.getOrNull()
+            ?: return R.style.CalypsoThemeOverrides
+        return when (palette) {
+            AppearancePalette.LIGHT -> R.style.CalypsoThemeOverrides_Light
+            AppearancePalette.DARK -> R.style.CalypsoThemeOverrides_Dark
+            AppearancePalette.NAVY -> R.style.CalypsoThemeOverrides_Navy
+            AppearancePalette.PAPER -> R.style.CalypsoThemeOverrides_Paper
+            AppearancePalette.FOREST -> R.style.CalypsoThemeOverrides_Forest
+            AppearancePalette.VIOLET -> R.style.CalypsoThemeOverrides_Violet
+            AppearancePalette.CORAL -> R.style.CalypsoThemeOverrides_Coral
+            else -> R.style.CalypsoThemeOverrides
+        }
     }
 
     override fun onStart() {

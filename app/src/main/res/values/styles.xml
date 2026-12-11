@@ -2,26 +2,61 @@
 
     <style name="CalypsoThemeOverrides">
         <!-- BaseSimpleActivity.setTheme(getThemeId()) resolves non-Material Calypso palettes to
-             Commons' AppTheme.Green_900_core (#106D1F) and strips AppTheme attributes. Re-apply
-             neutral controls, cursor, and selection handles so library dialogs never leak green. -->
+             Commons' AppTheme.Green_900_core (#106D1F). Re-apply Calypso's accent/control tokens
+             without replacing the platform's native cursor or selection-handle shapes. -->
         <item name="colorPrimary">@color/color_primary</item>
         <item name="colorPrimaryDark">@color/color_primary_dark</item>
         <item name="colorAccent">@color/color_primary</item>
         <item name="colorControlActivated">@color/color_primary</item>
-        <item name="android:textCursorDrawable">@drawable/vault_text_cursor</item>
-        <item name="android:textSelectHandle">@drawable/calypso_text_select_handle_middle</item>
-        <item name="android:textSelectHandleLeft">@drawable/calypso_text_select_handle_left</item>
-        <item name="android:textSelectHandleRight">@drawable/calypso_text_select_handle_right</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Light">
+        <item name="colorPrimary">#FF27272A</item>
+        <item name="colorAccent">#FF27272A</item>
+        <item name="colorControlActivated">#FF27272A</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Dark">
+        <item name="colorPrimary">#FFE4E4E7</item>
+        <item name="colorAccent">#FFE4E4E7</item>
+        <item name="colorControlActivated">#FFE4E4E7</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Navy">
+        <item name="colorPrimary">#FF7EACD8</item>
+        <item name="colorAccent">#FF7EACD8</item>
+        <item name="colorControlActivated">#FF7EACD8</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Paper">
+        <item name="colorPrimary">#FF7C5438</item>
+        <item name="colorAccent">#FF7C5438</item>
+        <item name="colorControlActivated">#FF7C5438</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Forest">
+        <item name="colorPrimary">#FF79C4A7</item>
+        <item name="colorAccent">#FF79C4A7</item>
+        <item name="colorControlActivated">#FF79C4A7</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Violet">
+        <item name="colorPrimary">#FFB19BD9</item>
+        <item name="colorAccent">#FFB19BD9</item>
+        <item name="colorControlActivated">#FFB19BD9</item>
+    </style>
+
+    <style name="CalypsoThemeOverrides.Coral">
+        <item name="colorPrimary">#FFC44047</item>
+        <item name="colorAccent">#FFC44047</item>
+        <item name="colorControlActivated">#FFC44047</item>
     </style>
 
     <style name="AppTheme" parent="AppTheme.Base">
-        <!-- Commons' theme tints text-selection handles green. Use the same theme-aware
-             colour as the caret so handles match light and dark palettes everywhere. -->
+        <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorPrimaryDark">@color/color_primary_dark</item>
+        <item name="colorAccent">@color/color_primary</item>
         <item name="colorControlActivated">@color/color_primary</item>
-        <item name="android:textCursorDrawable">@drawable/vault_text_cursor</item>
-        <item name="android:textSelectHandle">@drawable/calypso_text_select_handle_middle</item>
-        <item name="android:textSelectHandleLeft">@drawable/calypso_text_select_handle_left</item>
-        <item name="android:textSelectHandleRight">@drawable/calypso_text_select_handle_right</item>
     </style>
 
     <!-- Applied to password fields so the caret uses the theme text colour instead of the library's green accent. -->

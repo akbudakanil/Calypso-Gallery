@@ -3,6 +3,7 @@ package org.fossify.gallery.extensions
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.View
@@ -76,21 +77,28 @@ fun TextView.applyThemedCursor(color: Int) {
 }
 
 /**
- * The platform's text-selection handles are tinted with colorControlActivated, which is the
- * library's green accent in this fork. Replace them explicitly with theme-coloured copies.
+ * Recolours the platform's native text-selection handles with [color] so they stay sleek while
+ * matching the active palette instead of falling back to the library's green accent.
  */
 fun TextView.applyThemedSelectionHandles(color: Int) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
     val tint = ColorStateList.valueOf(color)
-    listOf(textSelectHandle, textSelectHandleLeft, textSelectHandleRight).forEach { existing ->
-        existing?.mutate()?.setTintList(tint)
+    fun recolorOrFallback(
+        existing: Drawable?,
+        fallbackRes: Int,
+        setter: (Drawable) -> Unit,
+    ) {
+        val drawable = existing?.mutate()
+            ?: AppCompatResources.getDrawable(context, fallbackRes)?.mutate()
+            ?: return
+        drawable.setTintList(tint)
+        setter(drawable)
     }
-    fun handle(resId: Int) = AppCompatResources.getDrawable(context, resId)?.mutate()?.apply {
-        setTintList(tint)
+    recolorOrFallback(textSelectHandle, R.drawable.calypso_text_select_handle_middle) { setTextSelectHandle(it) }
+    recolorOrFallback(textSelectHandleLeft, R.drawable.calypso_text_select_handle_left) { setTextSelectHandleLeft(it) }
+    recolorOrFallback(textSelectHandleRight, R.drawable.calypso_text_select_handle_right) {
+        setTextSelectHandleRight(it)
     }
-    handle(R.drawable.calypso_text_select_handle_middle)?.let { setTextSelectHandle(it) }
-    handle(R.drawable.calypso_text_select_handle_left)?.let { setTextSelectHandleLeft(it) }
-    handle(R.drawable.calypso_text_select_handle_right)?.let { setTextSelectHandleRight(it) }
 }
 
 /** Resolves the theme's text colour, matching [applyThemedCursor] in light and dark modes. */
