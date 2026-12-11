@@ -26,7 +26,6 @@ import org.fossify.commons.extensions.isInDownloadDir
 import org.fossify.commons.extensions.isMediaFile
 import org.fossify.commons.extensions.isRestrictedWithSAFSdk30
 import org.fossify.commons.helpers.FAVORITES
-import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
@@ -40,22 +39,20 @@ import org.fossify.gallery.extensions.*
 import org.fossify.gallery.helpers.CopyMovePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.LOCATION_INTERNAL
-import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.MediaUpdatePolicy
 import org.fossify.gallery.helpers.PickDirectoryMode
 import org.fossify.gallery.helpers.RECYCLE_BIN
-import org.fossify.gallery.helpers.ShareMetadataSanitizer
 import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.helpers.TYPE_VIDEOS
-import org.fossify.gallery.models.Directory
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicInteger
+import org.fossify.gallery.helpers.appendVaultDestinationDirectories
 import org.fossify.gallery.helpers.getHiddenPhysicalAlbums
-import org.fossify.gallery.helpers.getVaultDestinationAlbums
 import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultRecycleBin
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
+import org.fossify.gallery.helpers.scanLiveUnencryptedDirectories
+import org.fossify.gallery.models.Directory
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class PickDirectoryDialog(
     val activity: BaseSimpleActivity,
@@ -67,6 +64,8 @@ class PickDirectoryDialog(
     val isCopyOperation: Boolean = false,
     val isHiddenCopySource: Boolean = false,
     val mode: PickDirectoryMode = PickDirectoryMode.DEFAULT,
+    val titleRes: Int = org.fossify.commons.R.string.select_destination,
+    val onCancel: (() -> Unit)? = null,
     val callback: (path: String) -> Unit
 ) {
     private val effectiveMode = if (mode != PickDirectoryMode.DEFAULT) {
@@ -78,6 +77,8 @@ class PickDirectoryDialog(
     }
 
     private var dialog: AlertDialog? = null
+    private var handled = false
+    private var vaultLockReg: VaultLockDialogRegistration? = null
     private var shownDirectories = ArrayList<Directory>()
     private var allDirectories = ArrayList<Directory>()
     private val allowedDirectoryCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -107,8 +108,11 @@ class PickDirectoryDialog(
         configureSearchView()
 
         val builder = activity.getAlertDialogBuilder()
-            .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+
+        if (effectiveMode != PickDirectoryMode.ENCRYPT_TO_VAULT) {
+            builder.setPositiveButton(org.fossify.commons.R.string.ok, null)
+        }
 
         if (showOtherFolderButton) {
             // The neutral button has to stay short enough, otherwise the dialog stacks its
@@ -118,13 +122,26 @@ class PickDirectoryDialog(
             } else {
                 R.string.other_folder
             }
-            builder.setNeutralButton(neutralTextRes) { dialogInterface, i -> showOtherFolder() }
+            builder.setNeutralButton(neutralTextRes) { _, _ -> showOtherFolder() }
         }
 
         builder.apply {
-            activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.select_destination) { alertDialog -> alertDialog.secureVaultWindow()
+            activity.setupDialogStuff(binding.root, this, titleRes) { alertDialog ->
+                alertDialog.secureVaultWindow()
                 dialog = alertDialog
-                alertDialog.setOnDismissListener { isDismissed = true }
+                if (CopyMovePolicy.isEncryptedTargetMode(effectiveMode)) {
+                    vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
+                        onBeforeDismiss = { binding.directoriesGrid.clearVaultThumbnails(activity) }
+                    )
+                }
+                alertDialog.setOnDismissListener {
+                    isDismissed = true
+                    cleanupVaultPickerState()
+                    if (!handled) {
+                        handled = true
+                        onCancel?.invoke()
+                    }
+                }
                 binding.directoriesShowHidden.beGone()
 
                 alertDialog.onBackPressedDispatcher.addCallback(alertDialog) {
@@ -302,33 +319,11 @@ class PickDirectoryDialog(
             val allDirs = ArrayList(cachedDirs)
             val noMediaFolders = if (isEncryptedMode) ArrayList() else activity.getNoMediaFoldersSync()
             if (isEncryptedMode) {
-                if (CryptoManager.isVaultUnlocked) {
-                    val encryptedAlbums = CryptoManager.getVaultDestinationAlbums(activity)
-                    encryptedAlbums.forEach { album ->
-                        if (!CryptoManager.isVaultRecycleBin(album.folder) &&
-                            !allDirs.any { d -> d.path.equals(album.fullPath, true) }
-                        ) {
-                            val firstTmb = album.folder.listFiles()?.firstOrNull { f ->
-                                f.isFile && CryptoManager.isEncryptedFile(f.name)
-                            }?.absolutePath ?: ""
-                            allDirs.add(
-                                Directory(
-                                    id = null,
-                                    path = album.fullPath,
-                                    tmb = firstTmb,
-                                    name = album.name,
-                                    mediaCnt = album.itemCount,
-                                    modified = album.folder.lastModified(),
-                                    taken = album.folder.lastModified(),
-                                    size = 0L,
-                                    location = LOCATION_INTERNAL,
-                                    types = TYPE_IMAGES or TYPE_VIDEOS,
-                                    sortValue = ""
-                                )
-                            )
-                        }
-                    }
+                if (!CryptoManager.isVaultUnlocked) {
+                    activity.runOnUiThread { dialog?.dismiss() }
+                    return@getCachedDirectories
                 }
+                activity.appendVaultDestinationDirectories(allDirs)
             } else {
                 val canShowHidden = activity.config.shouldShowHidden &&
                     (!activity.config.isHiddenPasswordProtectionOn || CryptoManager.isVaultUnlocked)
@@ -452,192 +447,14 @@ class PickDirectoryDialog(
                 return@getCachedDirectories
             }
 
-            val snapshot = MediaFetcher(activity, isSecretVaultView = false).loadMediaStoreSnapshot(
-                isPickImage = false,
-                isPickVideo = false,
-                favoritePaths = ArrayList(),
-                getProperDateTaken = false,
-                filterMediaOverride = if (ignoreMediaFilter) CopyMovePolicy.allMediaTypesFilter() else null
-            )
-
-            if (isDismissed || activity.isDestroyed || activity.isFinishing) {
-                return@getCachedDirectories
-            }
-
-            val showExcludedInScope = activity.config.temporarilyShowExcluded || forceShowHiddenAndExcluded
-            val showHiddenFoldersInScope = activity.config.temporarilyShowHiddenFolders || forceShowHiddenAndExcluded
-            val excludedPaths = if (showExcludedInScope) HashSet() else activity.config.excludedFolders
-            val includedPaths = activity.config.includedFolders
-            val folderNoMediaStatuses = HashMap<String, Boolean>(noMediaFolders.size)
-            noMediaFolders.forEach { folder ->
-                folderNoMediaStatuses["$folder/$NOMEDIA"] = true
-            }
-            val albumCovers = activity.config.parseAlbumCovers()
-            val hiddenString = activity.getString(R.string.hidden)
-            val defaultLocale = Locale.getDefault()
-
-            val liveDirs = ArrayList<Directory>()
-            val liveDistinctKeys = HashSet<String>()
-            for (folderPath in snapshot.mediaFolders) {
-                if (CryptoManager.isEncryptedFolderPath(activity, folderPath) ||
-                    activity.isEncryptedVaultAlbum(folderPath) ||
-                    activity.isCipherSystemPath(folderPath) ||
-                    CryptoManager.isVaultRecycleBinPath(activity, folderPath)
-                ) {
-                    continue
-                }
-                val isVisible = folderPath.shouldFolderBeVisible(
-                    excludedPaths = excludedPaths,
-                    includedPaths = includedPaths,
-                    showHidden = showHiddenFoldersInScope,
-                    folderNoMediaStatuses = folderNoMediaStatuses
-                ) { p, hasNoMedia ->
-                    folderNoMediaStatuses[p] = hasNoMedia
-                }
-                if (!isVisible) {
-                    continue
-                }
-                val folderMedia = snapshot.folderMedia[folderPath.lowercase(defaultLocale)]
-                if (folderMedia.isNullOrEmpty()) {
-                    continue
-                }
-                val dir = activity.createDirectoryFromMedia(
-                    path = folderPath,
-                    curMedia = folderMedia,
-                    albumCovers = albumCovers,
-                    hiddenString = hiddenString,
-                    includedFolders = includedPaths,
-                    getProperFileSize = false,
-                    noMediaFolders = noMediaFolders
-                )
-                if (liveDistinctKeys.add(dir.path.getDistinctPath())) {
-                    liveDirs.add(dir)
-                }
-            }
-
-            for (includedPath in includedPaths) {
-                if (includedPath.isEmpty() ||
-                    CryptoManager.isEncryptedFolderPath(activity, includedPath) ||
-                    activity.isEncryptedVaultAlbum(includedPath) ||
-                    activity.isCipherSystemPath(includedPath) ||
-                    CryptoManager.isVaultRecycleBinPath(activity, includedPath)
-                ) {
-                    continue
-                }
-                val distinctKey = includedPath.getDistinctPath()
-                if (distinctKey in liveDistinctKeys) {
-                    continue
-                }
-                val folder = File(includedPath)
-                if (folder.exists() && folder.isDirectory) {
-                    val mediaFiles = folder.listFiles()?.filter { f -> f.isFile && f.path.isMediaFile() }.orEmpty()
-                    if (mediaFiles.isEmpty()) {
-                        continue
-                    }
-                    val firstTmb = mediaFiles.firstOrNull()?.absolutePath ?: ""
-                    liveDistinctKeys.add(distinctKey)
-                    liveDirs.add(
-                        Directory(
-                            id = null,
-                            path = includedPath,
-                            tmb = firstTmb,
-                            name = activity.getFolderNameFromPath(includedPath),
-                            mediaCnt = mediaFiles.size,
-                            modified = folder.lastModified(),
-                            taken = folder.lastModified(),
-                            size = 0L,
-                            location = activity.getPathLocation(includedPath),
-                            types = CopyMovePolicy.allMediaTypesFilter(),
-                            sortValue = ""
-                        )
-                    )
-                }
-            }
-
-            val candidateDiskFolders = LinkedHashSet<String>().apply {
-                addAll(activity.config.everShownFolders)
-                add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).toString())
-                add("${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera")
-                add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).toString())
-                if (showExcludedInScope) {
-                    addAll(activity.config.excludedFolders)
-                }
-            }
-            for (folderPath in candidateDiskFolders) {
-                if (folderPath.isEmpty() ||
-                    folderPath == FAVORITES ||
-                    folderPath == RECYCLE_BIN ||
-                    folderPath.isVirtualAlbumPath()
-                ) {
-                    continue
-                }
-                if (CryptoManager.isEncryptedFolderPath(activity, folderPath) ||
-                    activity.isEncryptedVaultAlbum(folderPath) ||
-                    activity.isCipherSystemPath(folderPath) ||
-                    CryptoManager.isVaultRecycleBinPath(activity, folderPath) ||
-                    ShareMetadataSanitizer.isShareTempPath(folderPath)
-                ) {
-                    continue
-                }
-                val distinctKey = folderPath.getDistinctPath()
-                if (distinctKey in liveDistinctKeys) {
-                    continue
-                }
-                val isVisible = folderPath.shouldFolderBeVisible(
-                    excludedPaths = excludedPaths,
-                    includedPaths = includedPaths,
-                    showHidden = showHiddenFoldersInScope,
-                    folderNoMediaStatuses = folderNoMediaStatuses
-                ) { p, hasNoMedia ->
-                    folderNoMediaStatuses[p] = hasNoMedia
-                }
-                if (!isVisible) {
-                    continue
-                }
-                val folder = File(folderPath)
-                if (folder.exists() && folder.isDirectory) {
-                    val showHiddenMedia = CopyMovePolicy.shouldShowHiddenMediaInPicker(
-                        mode = effectiveMode,
-                        showHiddenMedia = activity.config.showHiddenMedia,
-                        shouldShowHidden = activity.config.shouldShowHidden
-                    )
-                    val mediaFiles = folder.listFiles()?.filter { f ->
-                        f.isFile && f.path.isMediaFile() && (showHiddenMedia || !f.name.startsWith('.'))
-                    }.orEmpty()
-                    if (mediaFiles.isNotEmpty()) {
-                        liveDistinctKeys.add(distinctKey)
-                        liveDirs.add(
-                            Directory(
-                                id = null,
-                                path = folderPath,
-                                tmb = mediaFiles.first().absolutePath,
-                                name = activity.getFolderNameFromPath(folderPath),
-                                mediaCnt = mediaFiles.size,
-                                modified = folder.lastModified(),
-                                taken = folder.lastModified(),
-                                size = 0L,
-                                location = activity.getPathLocation(folderPath),
-                                types = CopyMovePolicy.allMediaTypesFilter(),
-                                sortValue = ""
-                            )
-                        )
-                    }
-                }
-            }
-
-            val newFoldersToCache = liveDirs.filterTo(ArrayList()) { dir ->
-                !dir.isVirtualAlbum() &&
-                    !CryptoManager.isEncryptedFolderPath(activity, dir.path) &&
-                    dir.path != activity.config.tempFolderPath &&
-                    dir.path.getDistinctPath() !in cachedDbKeys
-            }
-            if (newFoldersToCache.isNotEmpty()) {
-                activity.storeDirectoryItems(newFoldersToCache)
-            }
-
-            if (isDismissed || activity.isDestroyed || activity.isFinishing) {
-                return@getCachedDirectories
-            }
+            val liveDirs = activity.scanLiveUnencryptedDirectories(
+                effectiveMode = effectiveMode,
+                forceShowHiddenAndExcluded = forceShowHiddenAndExcluded,
+                ignoreMediaFilter = ignoreMediaFilter,
+                noMediaFolders = noMediaFolders,
+                cachedDbKeys = cachedDbKeys,
+                isAborted = { isDismissed || activity.isDestroyed || activity.isFinishing }
+            ) ?: return@getCachedDirectories
 
             val mergedDirs = CopyMovePolicy.mergeDestinationDirectories(
                 cachedDirs = allDirs,
@@ -654,12 +471,24 @@ class PickDirectoryDialog(
         }
     }
 
+    private fun cleanupVaultPickerState() {
+        vaultLockReg?.unregister()
+        vaultLockReg = null
+        if (CopyMovePolicy.isEncryptedTargetMode(effectiveMode)) {
+            binding.directoriesGrid.clearVaultThumbnails(activity)
+        }
+    }
+
     private fun showOtherFolder() {
         activity.hideKeyboard(searchEditText)
         when (effectiveMode) {
-            PickDirectoryMode.ENCRYPTED_COPY, PickDirectoryMode.ENCRYPTED_MOVE -> {
+            PickDirectoryMode.ENCRYPTED_COPY,
+            PickDirectoryMode.ENCRYPTED_MOVE,
+            PickDirectoryMode.ENCRYPT_TO_VAULT -> {
+                handled = true
+                cleanupVaultPickerState()
                 dialog?.dismiss()
-                CreateEncryptedAlbumDialog(activity) { targetFolder, _ ->
+                CreateEncryptedAlbumDialog(activity, onCancel = onCancel) { targetFolder, _ ->
                     callback(targetFolder.absolutePath)
                 }
             }
@@ -761,6 +590,10 @@ class PickDirectoryDialog(
                 if (dispatchSeq != directoryDispatchSeq.get() || isDismissed || activity.isDestroyed || activity.isFinishing) {
                     return@runOnUiThread
                 }
+                if (CopyMovePolicy.isEncryptedTargetMode(effectiveMode) && !CryptoManager.isVaultUnlocked) {
+                    dialog?.dismiss()
+                    return@runOnUiThread
+                }
                 checkPlaceholderVisibility(dirs)
                 val adapter = DirectoryAdapter(
                     activity,
@@ -789,12 +622,16 @@ class PickDirectoryDialog(
                             activity.toast(org.fossify.commons.R.string.system_folder_copy_restriction, Toast.LENGTH_LONG)
                             return@DirectoryAdapter
                         } else {
+                            handled = true
+                            cleanupVaultPickerState()
+                            dialog?.dismiss()
                             activity.handleLockedFolderOpening(path) { success ->
                                 if (success) {
                                     callback(path)
+                                } else {
+                                    onCancel?.invoke()
                                 }
                             }
-                            dialog?.dismiss()
                         }
                     } else {
                         currentPathPrefix = path

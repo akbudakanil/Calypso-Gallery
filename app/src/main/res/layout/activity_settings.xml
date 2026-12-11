@@ -579,6 +579,8 @@
                             android:text="@string/show_pin_dots" />
                     </RelativeLayout>
 
+                    <include layout="@layout/item_vault_encrypt_thumbnails" />
+
                     <RelativeLayout
                         android:id="@+id/settings_argon2_profile_holder"
                         style="@style/CalypsoCardRowStyle"

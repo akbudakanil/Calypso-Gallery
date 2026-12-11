@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import android.view.View
 import android.view.ViewTreeObserver
 import androidx.biometric.BiometricManager
 import org.fossify.commons.dialogs.RadioGroupDialog
@@ -16,6 +17,7 @@ import org.fossify.commons.helpers.SHOW_ALL_TABS
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.commons.models.RadioItem
+import org.fossify.commons.views.MyMaterialSwitch
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogExportVaultBinding
 import org.fossify.gallery.dialogs.BruteForceDialog
@@ -169,6 +171,11 @@ internal fun SettingsActivity.setupVaultSettings() {
     }
     binding.settingsShowVaultPinDotsHolder.beVisibleIf(hasStoragePermission && pinDotsApplicable)
 
+    // 4d) Şifreleme sırasında albüm küçük resimleri (varsayılan kapalı)
+    binding.settingsVaultCard
+        .findViewById<View>(R.id.settings_show_vault_encrypt_thumbnails_holder)
+        ?.beVisibleIf(hasStoragePermission && vaultExists)
+
     // 5) Şifreli kasayı boşalt
     binding.settingsEmptyVaultHolder.beVisibleIf(hasStoragePermission && vaultExists)
 
@@ -193,6 +200,7 @@ internal fun SettingsActivity.setupVaultSettings() {
     setupBlockVaultScreenshots()
     setupHideVaultKeyPresses()
     setupShowVaultPinDots()
+    setupShowVaultEncryptThumbnails()
     setupEmptyVault()
     // Teklif penceresinden biyometrik kurulduysa anahtar hemen yansısın.
     updateVaultBiometricSwitch()
@@ -243,6 +251,43 @@ private fun SettingsActivity.setupHideVaultKeyPresses() {
     }
 }
 
+private fun SettingsActivity.setupShowVaultEncryptThumbnails() {
+    val holder = binding.settingsVaultCard
+        .findViewById<View>(R.id.settings_show_vault_encrypt_thumbnails_holder) ?: return
+    val toggle = binding.settingsVaultCard
+        .findViewById<MyMaterialSwitch>(R.id.settings_show_vault_encrypt_thumbnails) ?: return
+    toggle.isChecked = config.showVaultAlbumThumbnailsWhenEncrypting
+    holder.setOnClickListener {
+        val enabling = !config.showVaultAlbumThumbnailsWhenEncrypting
+        val proceedWithAuth = {
+            requireVaultPassword(verifyOnly = true) {
+                toggle.toggle()
+                config.showVaultAlbumThumbnailsWhenEncrypting = toggle.isChecked
+            }
+        }
+
+        // Unified notice standard: show on every OFF -> ON toggle; turning OFF proceeds straight to verification.
+        if (enabling) {
+            VaultNoticeDialog(
+                activity = this,
+                title = getString(R.string.encrypt_thumbnails_notice_title),
+                message = "",
+                noteText = getString(R.string.encrypt_thumbnails_notice_note),
+                positiveText = getString(R.string.onboarding_continue),
+                negativeText = getString(org.fossify.commons.R.string.cancel),
+                cancelable = true,
+                canceledOnTouchOutside = true,
+                showEncryptThumbnailsPreview = true,
+                showNoteShieldIcon = true,
+                filledPositiveButton = true,
+                onPositive = { proceedWithAuth() },
+            )
+        } else {
+            proceedWithAuth()
+        }
+    }
+}
+
 private fun SettingsActivity.setupShowVaultPinDots() {
     binding.settingsShowVaultPinDots.isChecked = config.showVaultPinDots
     binding.settingsShowVaultPinDotsHolder.setOnClickListener {
@@ -274,11 +319,9 @@ private fun SettingsActivity.setupShowVaultPinDots() {
             }
         }
 
-        // The side-by-side preview is a one-time introduction: show it only on the first
-        // enable. Every later attempt - including turning the setting back on after it was
-        // disabled - must go straight to password verification, otherwise the toggle would be
-        // stuck once the notice flag has been persisted.
-        if (enabling && !config.pinDotsNoticeShown) {
+        // Unified notice standard: show the side-by-side preview on every OFF -> ON toggle;
+        // turning the setting back OFF skips the notice and goes straight to verification.
+        if (enabling) {
             VaultNoticeDialog(
                 activity = this,
                 title = getString(R.string.pin_dots_notice_title),
@@ -291,10 +334,7 @@ private fun SettingsActivity.setupShowVaultPinDots() {
                 showPinDotsPreview = true,
                 showNoteShieldIcon = true,
                 filledPositiveButton = true,
-                onPositive = {
-                    config.pinDotsNoticeShown = true
-                    proceedWithAuth()
-                },
+                onPositive = { proceedWithAuth() },
             )
         } else {
             proceedWithAuth()

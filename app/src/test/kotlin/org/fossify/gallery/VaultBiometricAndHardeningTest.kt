@@ -382,20 +382,45 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
     }
 
     @Test
-    fun pinDotsNoticeIsOneTimeAndVerificationPromptsStayUsable() {
+    fun securityToggleNoticesFollowUnifiedStandardAndVerificationPromptsStayUsable() {
         val settingsText = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
         ).readText()
         val pinDotsBody = settingsText.substringAfter("private fun SettingsActivity.setupShowVaultPinDots()")
             .substringBefore("internal fun SettingsActivity.setupShareMetadata")
         assertTrue(
-            "The comparison preview must be gated on the persisted one-time flag",
-            pinDotsBody.contains("if (enabling && !config.pinDotsNoticeShown)")
+            "PIN dots notice must show on every OFF -> ON toggle without a one-time flag",
+            pinDotsBody.contains("if (enabling)") &&
+                !pinDotsBody.contains("pinDotsNoticeShown") &&
+                pinDotsBody.contains("showPinDotsPreview = true") &&
+                pinDotsBody.contains("showNoteShieldIcon = true") &&
+                pinDotsBody.contains("filledPositiveButton = true")
         )
         assertTrue(
-            "Re-enabling later must still open the verification prompt",
+            "Disabling PIN dots must still open the verification prompt directly",
             pinDotsBody.contains("} else {\n            proceedWithAuth()") ||
                 pinDotsBody.contains("} else {\r\n            proceedWithAuth()")
+        )
+
+        val encryptThumbsBody = settingsText
+            .substringAfter("private fun SettingsActivity.setupShowVaultEncryptThumbnails()")
+            .substringBefore("private fun SettingsActivity.setupShowVaultPinDots()")
+        assertTrue(
+            "Encrypt thumbnails notice must follow the same OFF -> ON shield + preview standard",
+            encryptThumbsBody.contains("if (enabling)") &&
+                encryptThumbsBody.contains("showEncryptThumbnailsPreview = true") &&
+                encryptThumbsBody.contains("showNoteShieldIcon = true") &&
+                encryptThumbsBody.contains("filledPositiveButton = true") &&
+                encryptThumbsBody.contains("proceedWithAuth()")
+        )
+
+        val mediaSecurityText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityMediaSecurity.kt"
+        ).readText()
+        assertTrue(
+            "SVG confirmation dialog must follow the unified shield note + filled positive button standard",
+            mediaSecurityText.contains("showNoteShieldIcon = true") &&
+                mediaSecurityText.contains("filledPositiveButton = true")
         )
 
         val dialogText = locateAppFile(

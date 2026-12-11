@@ -838,6 +838,9 @@
     <string name="use_biometrics">Use biometrics</string>
     <string name="hide_vault_key_presses">Hide key presses when entering vault password</string>
     <string name="show_pin_dots">Show a dot for each PIN digit</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">Show album thumbnails when encrypting</string>
+    <string name="encrypt_thumbnails_notice_title">Album thumbnails view</string>
+    <string name="encrypt_thumbnails_notice_note">When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums.</string>
     <string name="pin_dots_notice_title">Alternative PIN appearance</string>
     <string name="pin_dots_notice_note">Anyone seeing your screen can count the empty rings to tell your PIN length. This reduces the number of passwords to try by about 10%. If you find having your PIN length known acceptable from a security standpoint, you can use this view.</string>
     <string name="pin_dots_max_length_notice">This view is only available for PINs up to 12 digits.</string>

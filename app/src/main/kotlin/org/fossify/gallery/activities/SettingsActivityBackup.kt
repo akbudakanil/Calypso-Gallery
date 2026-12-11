@@ -289,6 +289,10 @@ internal fun SettingsActivity.setupExportSettings() {
             put(SHOW_HIDDEN_MEDIA, config.showHiddenMedia)
             put(BLOCK_VAULT_SCREENSHOTS, config.blockVaultScreenshots)
             put(HIDE_VAULT_KEY_PRESSES, config.hideVaultKeyPresses)
+            put(
+                SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING,
+                config.showVaultAlbumThumbnailsWhenEncrypting
+            )
             put(AUTO_BIOMETRIC_PROMPT_ON_VAULT_RETURN, config.autoBiometricPromptOnVaultReturn)
             put(UNLOCK_TARGET_MS, config.unlockTargetMs)
             put(ARGON2_CALIBRATION_CLAMPED, config.argon2CalibrationClamped)
@@ -463,6 +467,8 @@ internal fun SettingsActivity.parseFile(inputStream: InputStream?) {
             SHOW_HIDDEN_MEDIA -> config.showHiddenMedia = value.toBoolean()
             BLOCK_VAULT_SCREENSHOTS -> config.blockVaultScreenshots = value.toBoolean()
             HIDE_VAULT_KEY_PRESSES -> config.hideVaultKeyPresses = value.toBoolean()
+            SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING ->
+                config.showVaultAlbumThumbnailsWhenEncrypting = value.toBoolean()
             AUTO_BIOMETRIC_PROMPT_ON_VAULT_RETURN -> config.autoBiometricPromptOnVaultReturn = value.toBoolean()
             UNLOCK_TARGET_MS -> config.unlockTargetMs = value.toInt()
             ARGON2_CALIBRATION_CLAMPED -> config.argon2CalibrationClamped = value.toBoolean()

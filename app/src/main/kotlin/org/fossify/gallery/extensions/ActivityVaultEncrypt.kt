@@ -13,8 +13,8 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.CryptoProgressDialog
 import org.fossify.gallery.dialogs.EncryptConfirmationDialog
-import org.fossify.gallery.dialogs.PickVaultAlbumDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
+import org.fossify.gallery.dialogs.pickEncryptionDestinationAlbum
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
 import org.fossify.gallery.helpers.CryptoByteProgressScope
 import org.fossify.gallery.helpers.CryptoDualProgressTracker
@@ -321,8 +321,7 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
         return
     }
 
-    PickVaultAlbumDialog(
-        activity = this,
+    pickEncryptionDestinationAlbum(
         onCancel = {
             VaultSessionManager.lockVaultIfOutsideSession(this)
             callback?.invoke(oldPath)
@@ -533,8 +532,7 @@ fun BaseSimpleActivity.encryptMediaFilesToAlbum(
     selectedMedia: List<Medium>,
     onFinished: () -> Unit
 ) {
-    PickVaultAlbumDialog(
-        activity = this,
+    pickEncryptionDestinationAlbum(
         onCancel = { VaultSessionManager.lockVaultIfOutsideSession(this) }
     ) { targetDir, albumName ->
         val initialProgressDialog = CryptoProgressDialog(

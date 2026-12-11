@@ -44,7 +44,6 @@ class Config(context: Context) : BaseConfig(context) {
         private const val AUTO_BACKUP_SAVED_THEMES = "auto_backup_saved_themes"
         private const val VAULT_PIN_LENGTH = "vault_pin_length"
         private const val SHOW_VAULT_PIN_DOTS = "show_vault_pin_dots"
-        private const val PIN_DOTS_NOTICE_SHOWN = "pin_dots_notice_shown"
         private const val SHARE_METADATA_MODE = "share_metadata_mode"
         private const val APP_LOCK_MODE = "app_lock_mode"
 
@@ -97,11 +96,6 @@ class Config(context: Context) : BaseConfig(context) {
             }
             editor.apply()
         }
-
-    /** True once the user has acknowledged the "Alternative PIN appearance" notice dialog (ADR 0008). */
-    var pinDotsNoticeShown: Boolean
-        get() = prefs.getBoolean(PIN_DOTS_NOTICE_SHOWN, false)
-        set(value) = prefs.edit().putBoolean(PIN_DOTS_NOTICE_SHOWN, value).apply()
 
     /** Controls when whole-app password protection locks: cold start only or every background/screen-off. */
     var appLockMode: Int
@@ -274,6 +268,10 @@ class Config(context: Context) : BaseConfig(context) {
     var hideVaultKeyPresses: Boolean
         get() = prefs.getBoolean(HIDE_VAULT_KEY_PRESSES, false)
         set(hideVaultKeyPresses) = prefs.edit().putBoolean(HIDE_VAULT_KEY_PRESSES, hideVaultKeyPresses).apply()
+
+    var showVaultAlbumThumbnailsWhenEncrypting: Boolean
+        get() = prefs.getBoolean(SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING, false)
+        set(value) = prefs.edit().putBoolean(SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING, value).apply()
 
     /** Son kalibrasyonun urettigi gercek parametreler (arayuzde gosterim icin). */
     var lastCalibratedMemoryKb: Int

@@ -16,6 +16,7 @@ enum class PickDirectoryMode {
     UNENCRYPTED_MOVE,
     ENCRYPTED_COPY,
     ENCRYPTED_MOVE,
+    ENCRYPT_TO_VAULT,
     DECRYPT_MOVE
 }
 
@@ -104,7 +105,9 @@ object CopyMovePolicy {
     }
 
     fun isEncryptedTargetMode(mode: PickDirectoryMode): Boolean {
-        return mode == PickDirectoryMode.ENCRYPTED_COPY || mode == PickDirectoryMode.ENCRYPTED_MOVE
+        return mode == PickDirectoryMode.ENCRYPTED_COPY ||
+            mode == PickDirectoryMode.ENCRYPTED_MOVE ||
+            mode == PickDirectoryMode.ENCRYPT_TO_VAULT
     }
 
     /**
@@ -154,11 +157,12 @@ object CopyMovePolicy {
 
         return when (mode) {
             PickDirectoryMode.DEFAULT -> true
-            PickDirectoryMode.UNENCRYPTED_COPY -> !isEncryptedAlbum && !isVirtualAlbum
-            PickDirectoryMode.UNENCRYPTED_MOVE -> !isEncryptedAlbum && !isVirtualAlbum
-            PickDirectoryMode.ENCRYPTED_COPY -> isEncryptedAlbum && !isVirtualAlbum
-            PickDirectoryMode.ENCRYPTED_MOVE -> isEncryptedAlbum && !isVirtualAlbum
+            PickDirectoryMode.UNENCRYPTED_COPY,
+            PickDirectoryMode.UNENCRYPTED_MOVE,
             PickDirectoryMode.DECRYPT_MOVE -> !isEncryptedAlbum && !isVirtualAlbum
+            PickDirectoryMode.ENCRYPTED_COPY,
+            PickDirectoryMode.ENCRYPTED_MOVE,
+            PickDirectoryMode.ENCRYPT_TO_VAULT -> isEncryptedAlbum && !isVirtualAlbum
         }
     }
 

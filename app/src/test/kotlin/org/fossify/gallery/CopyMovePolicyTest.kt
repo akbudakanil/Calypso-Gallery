@@ -115,6 +115,23 @@ class CopyMovePolicyTest {
     }
 
     @Test
+    fun encryptToVaultTargetsOnlyEncryptedRealAlbums() {
+        assertTrue(CopyMovePolicy.isEncryptedTargetMode(PickDirectoryMode.ENCRYPT_TO_VAULT))
+        assertFalse(CopyMovePolicy.isCopyMode(PickDirectoryMode.ENCRYPT_TO_VAULT))
+
+        assertTrue(allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = false, isEncrypted = true))
+        assertFalse(allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = true, isEncrypted = true))
+        assertFalse(allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = false, isEncrypted = false))
+        assertFalse(allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = true, isEncrypted = false))
+        assertFalse(
+            allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = false, isEncrypted = true, isRecycleBin = true)
+        )
+        assertFalse(
+            allowed(PickDirectoryMode.ENCRYPT_TO_VAULT, isVirtual = false, isEncrypted = true, isFavorites = true)
+        )
+    }
+
+    @Test
     fun decryptMoveAllowsOnlyUnencryptedRealAlbums() {
         assertTrue(allowed(PickDirectoryMode.DECRYPT_MOVE, isVirtual = false, isEncrypted = false))
 

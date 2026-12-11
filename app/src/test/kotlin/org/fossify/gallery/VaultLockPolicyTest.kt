@@ -9,7 +9,9 @@ import com.bumptech.glide.request.RequestOptions
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.gallery.activities.MediaActivity
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.vault.VaultDialogDismissRegistry
 import org.fossify.gallery.helpers.vault.VaultLockAwareStream
+import org.fossify.gallery.helpers.vault.VaultLockDismissListener
 import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.models.Medium
@@ -673,6 +675,84 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
         assertTrue(serviceText.contains("COUNT_SUMMARY_REGEX"))
         assertTrue(serviceText.contains("WAKE_LOCK_REFRESH_INTERVAL_MS"))
         assertTrue(serviceText.contains("fun refreshWakeLockIfNeeded()"))
+    }
+
+    @Test
+    fun transientVaultDialogDismissListenerFiresOnBackgroundAndScreenOffOutsideVaultSession() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.temporarilyShowHidden = false
+        CryptoManager.cachedVaultRoot = vaultDir
+
+        var dismissCount = 0
+        val listener = object : VaultLockDismissListener {
+            override fun onVaultLockedDismiss() {
+                dismissCount++
+            }
+        }
+        VaultDialogDismissRegistry.register(listener)
+        try {
+            CryptoManager.installSessionForTesting(ByteArray(32) { 21 })
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertEquals(1, dismissCount)
+            assertFalse(CryptoManager.isVaultUnlocked)
+            assertFalse(VaultSessionManager.isReauthPending())
+
+            VaultDialogDismissRegistry.register(listener)
+            CryptoManager.installSessionForTesting(ByteArray(32) { 23 })
+            VaultSessionManager.onScreenOff(testContext)
+            assertEquals(2, dismissCount)
+            assertFalse(CryptoManager.isVaultUnlocked)
+
+            VaultDialogDismissRegistry.register(listener)
+            VaultDialogDismissRegistry.unregister(listener)
+            CryptoManager.installSessionForTesting(ByteArray(32) { 25 })
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertEquals(2, dismissCount)
+        } finally {
+            VaultDialogDismissRegistry.unregister(listener)
+        }
+    }
+
+    @Test
+    fun vaultDialogsEnforceFlagSecureAutoDismissAndThumbnailCleanup() {
+        val dialogFiles = listOf(
+            "src/main/kotlin/org/fossify/gallery/dialogs/CreateEncryptedAlbumDialog.kt",
+            "src/main/kotlin/org/fossify/gallery/dialogs/PickVaultAlbumDialog.kt",
+            "src/main/kotlin/org/fossify/gallery/dialogs/PickDirectoryDialog.kt",
+            "src/main/kotlin/org/fossify/gallery/dialogs/VirtualAlbumDialogs.kt",
+        )
+        for (path in dialogFiles) {
+            val text = locateAppFile(path).readText()
+            assertTrue("$path must call secureVaultWindow()", text.contains("secureVaultWindow()"))
+            assertTrue("$path must call registerVaultLockAutoDismiss(", text.contains("registerVaultLockAutoDismiss("))
+        }
+
+        val thumbPickers = listOf(
+            "src/main/kotlin/org/fossify/gallery/dialogs/PickDirectoryDialog.kt",
+            "src/main/kotlin/org/fossify/gallery/dialogs/VirtualAlbumDialogs.kt",
+        )
+        for (path in thumbPickers) {
+            val text = locateAppFile(path).readText()
+            assertTrue("$path must call clearVaultThumbnails(", text.contains("clearVaultThumbnails("))
+        }
+
+        val configText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/Config.kt").readText()
+        assertTrue(
+            configText.contains("prefs.getBoolean(SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING, false)")
+        )
+
+        val settingsText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
+        ).readText()
+        val setupEncryptThumbs = settingsText.substringAfter("setupShowVaultEncryptThumbnails()")
+        assertTrue(setupEncryptThumbs.contains("requireVaultPassword(verifyOnly = true)"))
+
+        val encryptText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityVaultEncrypt.kt"
+        ).readText()
+        assertTrue(encryptText.contains("pickEncryptionDestinationAlbum("))
     }
 
 }
