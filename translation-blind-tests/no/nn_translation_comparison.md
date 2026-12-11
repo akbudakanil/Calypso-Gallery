@@ -795,6 +795,9 @@ Following the previous audit, 22 additional keys were localized in `values-nn/st
 | 552 | `argon2_profile_hint` | If you don\'t know what you\'re doing, it is recommended to keep the default setting. This only affects newly created vaults and password changes. | Viss du ikkje veit kva du gjer, tilrår vi å behalda standardinnstillinga. Dette påverkar berre nye kvelv og passordendringar. |
 | 553 | `argon2_profile_current` | Current: %s | Gjeldande: %s |
 | 554 | `show_pin_dots` | Show a dot for each PIN digit | Vis ein prikk for kvart siffer når PIN-koden blir skriven inn |
+| 555 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Vis minibilete for album ved kryptering |
+| 556 | `encrypt_thumbnails_notice_title` | Album thumbnails view | Vising med albumminibilete |
+| 557 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Når du krypterer filer frå det vanlege galleriet, blir framside-minibileta for dei krypterte albuma dine viste på skjermen. Alle som ser skjermen din kan sjå førehandsvisingar av dei private albuma dine. |
 
 ## Settings Headers, Font Options & File Encryption Info
 
@@ -1421,3 +1424,13 @@ Added 1 missing `fossify-commons` inherited UI override (`keep_both`) in `values
 | Key (`name`) | English (`fossify-commons`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
 |---|---|---|---|
 | `keep_both` | Keep both | Behald begge | Local override in `values-nn/strings.xml` (Smart and standard file conflict dialogs "Keep both" radio option); key missing in `fossify-commons` `values-nn` |
+
+## Encryption album picker thumbnails toggle (this revision)
+
+Added 3 new fork-only Encryption album picker thumbnails toggle and notice strings in `values-nn/strings.xml` (Norwegian Nynorsk). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Vis minibilete for album ved kryptering | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | Vising med albumminibilete | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Når du krypterer filer frå det vanlege galleriet, blir framside-minibileta for dei krypterte albuma dine viste på skjermen. Alle som ser skjermen din kan sjå førehandsvisingar av dei private albuma dine. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |

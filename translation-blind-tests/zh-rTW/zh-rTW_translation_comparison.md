@@ -794,6 +794,9 @@ Following the previous audit, 22 additional keys were localized in `values-zh-rT
 | 549 | `argon2_profile_hint` | If you don\'t know what you\'re doing, it is recommended to keep the default setting. This only affects newly created vaults and password changes. | 若您不清楚自己在做什麼，建議維持預設設定。這只會影響新建立的保險箱與密碼變更。 |
 | 550 | `argon2_profile_current` | Current: %s | 目前：%s |
 | 551 | `show_pin_dots` | Show a dot for each PIN digit | 輸入 PIN 時，每位數字顯示一個圓點 |
+| 552 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 加密時顯示相簿縮圖 |
+| 553 | `encrypt_thumbnails_notice_title` | Album thumbnails view | 相簿縮圖檢視 |
+| 554 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 從一般相簿加密檔案時，加密相簿的封面縮圖會顯示在畫面上。任何看到您螢幕的人都可能看到私人相簿的預覽畫面。 |
 
 ## Settings Headers, Font Options & File Encryption Info
 
@@ -1412,3 +1415,13 @@ Documented 1 `fossify-commons` inherited UI string (`keep_both`), which is alrea
 | Key (`name`) | English (`fossify-commons`) | Traditional Chinese (Taiwan) (`fossify-commons`) | Notes |
 |---|---|---|---|
 | `keep_both` | Keep both | 雙方皆保留 | Inherited from `fossify-commons` (Smart and standard file conflict dialogs "Keep both" radio option) |
+
+## Encryption album picker thumbnails toggle (this revision)
+
+Added 3 new fork-only Encryption album picker thumbnails toggle and notice strings in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (Taiwan) (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 加密時顯示相簿縮圖 | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | 相簿縮圖檢視 | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 從一般相簿加密檔案時，加密相簿的封面縮圖會顯示在畫面上。任何看到您螢幕的人都可能看到私人相簿的預覽畫面。 | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |

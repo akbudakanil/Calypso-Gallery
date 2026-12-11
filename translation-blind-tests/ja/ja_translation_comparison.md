@@ -786,6 +786,9 @@ Following the previous audit, 22 additional keys were localized in `values-ja/st
 | 549 | `argon2_profile_hint` | If you don\'t know what you\'re doing, it is recommended to keep the default setting. This only affects newly created vaults and password changes. | 設定内容がわからない場合は、既定の設定を保持することをお勧めします。これは新しく作成する保管庫とパスワードの変更にのみ影響します。 |
 | 550 | `argon2_profile_current` | Current: %s | 現在: %s |
 | 551 | `show_pin_dots` | Show a dot for each PIN digit | PIN入力時に各桁をドットで表示する |
+| 552 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 暗号化時にアルバムのサムネイルを表示する |
+| 553 | `encrypt_thumbnails_notice_title` | Album thumbnails view | アルバムサムネイル表示 |
+| 554 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 通常のギャラリーからファイルを暗号化する際、暗号化アルバムのカバーサムネイルが画面に表示されます。画面を見た人にプライベートアルバムのプレビューを見られる可能性があります。 |
 
 ## Settings Headers, Font Options & File Encryption Info
 
@@ -1405,3 +1408,13 @@ Documented 1 `fossify-commons` inherited UI string (`keep_both`), which is alrea
 | Key (`name`) | English (`fossify-commons`) | Japanese (`fossify-commons`) | Notes |
 |---|---|---|---|
 | `keep_both` | Keep both | 両方保持する | Inherited from `fossify-commons` (Smart and standard file conflict dialogs "Keep both" radio option) |
+
+## Encryption album picker thumbnails toggle (this revision)
+
+Added 3 new fork-only Encryption album picker thumbnails toggle and notice strings in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 暗号化時にアルバムのサムネイルを表示する | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | アルバムサムネイル表示 | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 通常のギャラリーからファイルを暗号化する際、暗号化アルバムのカバーサムネイルが画面に表示されます。画面を見た人にプライベートアルバムのプレビューを見られる可能性があります。 | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |

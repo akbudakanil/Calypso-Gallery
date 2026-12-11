@@ -779,6 +779,9 @@ Following the previous audit, 22 additional keys were localized in `values-az/st
 | 551 | `argon2_profile_hint` | If you don\'t know what you\'re doing, it is recommended to keep the default setting. This only affects newly created vaults and password changes. | Nə etdiyinizi bilmirsinizsə, susmaya görə parametri saxlamaq tövsiyə olunur. Bu, yalnız yeni yaradılan seyflərə və parol dəyişikliklərinə təsir edir. |
 | 552 | `argon2_profile_current` | Current: %s | Cari: %s |
 | 553 | `show_pin_dots` | Show a dot for each PIN digit | PIN daxil edərkən hər rəqəm üçün bir nöqtə göstər |
+| 554 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Şifrələmə zamanı albom miniatürlərini göstər |
+| 555 | `encrypt_thumbnails_notice_title` | Album thumbnails view | Albom miniatürləri görünüşü |
+| 556 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Adi qalereyadan fayl şifrələyərkən şifrəli albomlarınızın üz qabığı miniatürləri ekranda görünür. Ekranınızı görən hər kəs gizli albomlarınızın önizləmələrini görə bilər. |
 
 ## Settings Headers, Font Options & File Encryption Info
 
@@ -1402,3 +1405,13 @@ Added 1 missing `fossify-commons` inherited UI override (`keep_both`) in `values
 | Key (`name`) | English (`fossify-commons`) | Azerbaijani (`values-az/strings.xml`) | Notes |
 |---|---|---|---|
 | `keep_both` | Keep both | Hər ikisini saxla | Local override in `values-az/strings.xml` (Smart and standard file conflict dialogs "Keep both" radio option); key missing in `fossify-commons` `values-az` |
+
+## Encryption album picker thumbnails toggle (this revision)
+
+Added 3 new fork-only Encryption album picker thumbnails toggle and notice strings in `values-az/strings.xml` (Azerbaijani). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Şifrələmə zamanı albom miniatürlərini göstər | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | Albom miniatürləri görünüşü | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Adi qalereyadan fayl şifrələyərkən şifrəli albomlarınızın üz qabığı miniatürləri ekranda görünür. Ekranınızı görən hər kəs gizli albomlarınızın önizləmələrini görə bilər. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |

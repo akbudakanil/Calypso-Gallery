@@ -688,6 +688,9 @@
     <string name="use_biometrics">Bruk biometri</string>
     <string name="hide_vault_key_presses">Skjul tastetrykk ved inntasting av hvelvpassord</string>
     <string name="show_pin_dots">Vis én prikk for hvert siffer når PIN-koden tastes inn</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">Vis minibilder for album ved kryptering</string>
+    <string name="encrypt_thumbnails_notice_title">Visning med albumminibilder</string>
+    <string name="encrypt_thumbnails_notice_note">Når du krypterer filer fra det vanlige galleriet, vises forside-minibildene for de krypterte albumene dine på skjermen. Alle som ser skjermen din kan se forhåndsvisninger av de private albumene dine.</string>
     <string name="pin_dots_notice_title">Alternativ PIN-visning</string>
     <string name="pin_dots_notice_note">Alle som ser skjermen din kan telle de tomme sirklene for å finne PIN-lengden din. Dette reduserer antall passord som må prøves med omtrent 10 %. Hvis du anser det som akseptabelt fra et sikkerhetsperspektiv at PIN-lengden din er kjent, kan du bruke denne visningen.</string>
     <string name="pin_dots_max_length_notice">Denne visningen er bare tilgjengelig for PIN-koder på opptil 12 siffer.</string>

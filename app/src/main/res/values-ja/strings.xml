@@ -671,6 +671,9 @@
     <string name="use_biometrics">生体認証を使用</string>
     <string name="hide_vault_key_presses">保管庫のパスワード入力時にキー押下を非表示にする</string>
     <string name="show_pin_dots">PIN入力時に各桁をドットで表示する</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">暗号化時にアルバムのサムネイルを表示する</string>
+    <string name="encrypt_thumbnails_notice_title">アルバムサムネイル表示</string>
+    <string name="encrypt_thumbnails_notice_note">通常のギャラリーからファイルを暗号化する際、暗号化アルバムのカバーサムネイルが画面に表示されます。画面を見た人にプライベートアルバムのプレビューを見られる可能性があります。</string>
     <string name="pin_dots_notice_title">代替 PIN 表示</string>
     <string name="pin_dots_notice_note">画面を見た人は、空の丸の数を数えることで PIN の長さを把握できます。これにより、試す必要のあるパスワードの数が約 10% 減少します。セキュリティ上、PIN の長さが知られることを許容できる場合は、この表示を使用できます。</string>
     <string name="pin_dots_max_length_notice">この表示は 12 桁以下の PIN でのみ利用できます。</string>

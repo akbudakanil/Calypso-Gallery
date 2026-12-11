@@ -668,6 +668,9 @@
     <string name="use_biometrics">使用生物辨識</string>
     <string name="hide_vault_key_presses">輸入保險庫密碼時隱藏按鍵回饋</string>
     <string name="show_pin_dots">輸入 PIN 時，每位數字顯示一個圓點</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">加密時顯示相簿縮圖</string>
+    <string name="encrypt_thumbnails_notice_title">相簿縮圖檢視</string>
+    <string name="encrypt_thumbnails_notice_note">從一般相簿加密檔案時，加密相簿的封面縮圖會顯示在畫面上。任何看到您螢幕的人都可能看到私人相簿的預覽畫面。</string>
     <string name="pin_dots_notice_title">替代 PIN 外觀</string>
     <string name="pin_dots_notice_note">任何看到您螢幕的人都能藉由計算空心圓圈的數量得知您的 PIN 長度。這會讓需要嘗試的密碼數量減少約 10%。如果您認為從安全角度來看，讓他人知道 PIN 長度是可以接受的，便可以使用此檢視模式。</string>
     <string name="pin_dots_max_length_notice">此檢視模式僅適用於最多 12 位數的 PIN。</string>

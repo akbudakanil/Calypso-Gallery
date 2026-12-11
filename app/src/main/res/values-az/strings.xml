@@ -744,6 +744,9 @@
     <string name="use_biometrics">Biometriyadan istifadə et</string>
     <string name="hide_vault_key_presses">Kassa parolunu daxil edərkən düymə basışlarını gizlət</string>
     <string name="show_pin_dots">PIN daxil edərkən hər rəqəm üçün bir nöqtə göstər</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">Şifrələmə zamanı albom miniatürlərini göstər</string>
+    <string name="encrypt_thumbnails_notice_title">Albom miniatürləri görünüşü</string>
+    <string name="encrypt_thumbnails_notice_note">Adi qalereyadan fayl şifrələyərkən şifrəli albomlarınızın üz qabığı miniatürləri ekranda görünür. Ekranınızı görən hər kəs gizli albomlarınızın önizləmələrini görə bilər.</string>
     <string name="pin_dots_notice_title">Alternativ PIN görünüşü</string>
     <string name="pin_dots_notice_note">Ekranınızı görən hər kəs boş halqaları sayaraq PIN uzunluğunuzu müəyyən edə bilər. Bu, sınanmalı parolaların sayını təxminən 10% azaldır. PIN uzunluğunuzun bilinməsini təhlükəsizlik baxımından məqbul hesab edirsinizsə, bu görünüşdən istifadə edə bilərsiniz.</string>
     <string name="pin_dots_max_length_notice">Bu görünüş yalnız ən çoxu 12 rəqəmli PIN-lər üçün əlçatandır.</string>

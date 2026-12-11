@@ -747,6 +747,9 @@
     <string name="use_biometrics">Bruk biometri</string>
     <string name="hide_vault_key_presses">Skjul tastetrykk ved inntasting av kvelvpassord</string>
     <string name="show_pin_dots">Vis ein prikk for kvart siffer når PIN-koden blir skriven inn</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">Vis minibilete for album ved kryptering</string>
+    <string name="encrypt_thumbnails_notice_title">Vising med albumminibilete</string>
+    <string name="encrypt_thumbnails_notice_note">Når du krypterer filer frå det vanlege galleriet, blir framside-minibileta for dei krypterte albuma dine viste på skjermen. Alle som ser skjermen din kan sjå førehandsvisingar av dei private albuma dine.</string>
     <string name="pin_dots_notice_title">Alternativ PIN-vising</string>
     <string name="pin_dots_notice_note">Alle som ser skjermen din kan telje dei tomme sirklane for å finne PIN-lengda di. Dette reduserer talet på passord som må prøvast med omtrent 10 %. Om du reknar det som akseptabelt frå eit tryggleiksperspektiv at PIN-lengda di er kjend, kan du bruke denne visa.</string>
     <string name="pin_dots_max_length_notice">Denne visinga er berre tilgjengeleg for PIN-kodar på opptil 12 siffer.</string>

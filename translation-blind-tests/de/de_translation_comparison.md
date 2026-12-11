@@ -745,6 +745,9 @@ Following the previous audit, 22 additional keys were localized in `values-de/st
 | 536 | `argon2_profile_hint` | If you don\'t know what you\'re doing, it is recommended to keep the default setting. This only affects newly created vaults and password changes. | Wenn du nicht weißt, was du tust, wird empfohlen, die Standardeinstellung beizubehalten. Dies wirkt sich nur auf neu erstellte Tresore und Passwortänderungen aus. |
 | 537 | `argon2_profile_current` | Current: %s | Aktuell: %s |
 | 538 | `show_pin_dots` | Show a dot for each PIN digit | Bei der PIN-Eingabe für jede Ziffer einen Punkt anzeigen |
+| 539 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Album-Vorschaubilder beim Verschlüsseln anzeigen |
+| 540 | `encrypt_thumbnails_notice_title` | Album thumbnails view | Album-Vorschaubild-Ansicht |
+| 541 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Beim Verschlüsseln von Dateien aus der normalen Galerie werden die Titel-Vorschaubilder deiner verschlüsselten Alben auf dem Bildschirm angezeigt. Wer deinen Bildschirm sieht, kann Vorschauen deiner privaten Alben erkennen. |
 
 ## Settings Headers, Font Options & File Encryption Info
 
@@ -1364,3 +1367,13 @@ Documented 1 `fossify-commons` inherited UI string (`keep_both`), which is alrea
 | Key (`name`) | English (`fossify-commons`) | German (`fossify-commons`) | Notes |
 |---|---|---|---|
 | `keep_both` | Keep both | Beide behalten | Inherited from `fossify-commons` (Smart and standard file conflict dialogs "Keep both" radio option) |
+
+## Encryption album picker thumbnails toggle (this revision)
+
+Added 3 new fork-only Encryption album picker thumbnails toggle and notice strings in `values-de/strings.xml` (German). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | German (`values-de/strings.xml`) | Notes |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Album-Vorschaubilder beim Verschlüsseln anzeigen | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | Album-Vorschaubild-Ansicht | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Beim Verschlüsseln von Dateien aus der normalen Galerie werden die Titel-Vorschaubilder deiner verschlüsselten Alben auf dem Bildschirm angezeigt. Wer deinen Bildschirm sieht, kann Vorschauen deiner privaten Alben erkennen. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |

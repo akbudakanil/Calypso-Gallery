@@ -45,7 +45,7 @@ translation-blind-tests/
 ## Purpose & Methodology
 
 1. **Dual-Source Completeness Audit (App + `fossify-commons`):** Every target `values-<lang>/strings.xml` file must be checked against **both** string sources:
-   - **App-owned resources:** `app/src/main/res/values/strings.xml` (`841 <string>` (`800` translatable) and `6 <plurals>` entries = `847` resource entries, `806` translatable). Earlier fork keys — `show_bottom_action_names`, `show_albums`, the four `vault_biometric_offer_*` strings, the six `password_strength_*` strings, `vault_unlock_time_unit`, `search_in_storage`, `password_must_be_at_least_4_characters`, `biometric_disable_confirmation` and the `identical_files_skipped` plural — are documented in the "New fork strings" table at the top of each comparison report, while the most recent additions (including the minimalist Settings hub, Appearance preset themes, contrast indicator, saved theme storage backup, KDF calibration, open-source library license titles, the vault setup tutorial, the PIN-dot preview and max-length notices (`pin_dots_max_length_notice`), the dynamic filename toggle, album search hint, extra fullscreen viewer actions, the Secure sharing metadata-sanitization strings, and the ADR 0013 Properties metadata removal strings) are recorded in the `(this revision)` sections at the end of each report.
+   - **App-owned resources:** `app/src/main/res/values/strings.xml` (`844 <string>` (`803` translatable) and `6 <plurals>` entries = `850` resource entries, `809` translatable). Earlier fork keys — `show_bottom_action_names`, `show_albums`, the four `vault_biometric_offer_*` strings, the six `password_strength_*` strings, `vault_unlock_time_unit`, `search_in_storage`, `password_must_be_at_least_4_characters`, `biometric_disable_confirmation` and the `identical_files_skipped` plural — are documented in the "New fork strings" table at the top of each comparison report, while the most recent additions (including the minimalist Settings hub, Appearance preset themes, contrast indicator, saved theme storage backup, KDF calibration, open-source library license titles, the vault setup tutorial, the PIN-dot preview and max-length notices (`pin_dots_max_length_notice`), the dynamic filename toggle, album search hint, extra fullscreen viewer actions, the Secure sharing metadata-sanitization strings, the ADR 0013 Properties metadata removal strings, and the encryption album-picker thumbnails toggle & notice (`show_vault_album_thumbnails_when_encrypting`, `encrypt_thumbnails_notice_title`, `encrypt_thumbnails_notice_note`)) are recorded in the `(this revision)` sections at the end of each report.
    - **Inherited library resources (`org.fossify:commons`):** Strings used in Settings, Options menus, About (`AboutActivity`), contextual action bars (CAB), and shared dialogs (such as `change_date_and_time_format`, `password_protect_file_deletion`, `keep_last_modified`, `clear_cache`, `export_settings`, `import_settings`, `temporarily_show_excluded`, `change_view_type`, `contributors`, `known_issues`, `donate_to_fossify`, `privacy_policy`, `create_shortcut`, `print`, and `search`) live in the `org.fossify:commons` AAR dependency (`res/values/values.xml` and `res/values-<lang>/values-<lang>.xml`) rather than `app/src/main/res/values/strings.xml`. Because several locales in `org.fossify:commons` are incomplete, any missing `fossify-commons` keys should be overridden locally in `app/src/main/res/values-<lang>/strings.xml`.
 2. **Blind Translation & Consistency Review:** Missing or inaccurate strings are translated independently from the English source while matching existing Fossify Gallery terminology, UI tone, placeholders (`%s`, `%d`), HTML/escape sequences (`&gt;`, `\'`, `\"`, `\n`), and plural rules (CLDR categories per language).
 3. **1-to-1 Comparison Report:** Each `<lang>_translation_comparison.md` file documents:
@@ -218,3 +218,29 @@ The `keep_both` radio option (`Keep both`, used in both `SmartFileConflictDialog
 | 繁體中文 (`values-zh-rTW/`) | `org.fossify:commons:7.1.3` | 雙方皆保留 |
 
 Each `<lang>_translation_comparison.md` ends with a `## File conflict resolution option string (this revision)` table pairing the English source and localized counterpart.
+
+### Encryption album picker thumbnails toggle (this revision)
+
+Three fork-only keys (`show_vault_album_thumbnails_when_encrypting`, `encrypt_thumbnails_notice_title`, `encrypt_thumbnails_notice_note`) were added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) for the default-OFF settings toggle and its `VaultNoticeDialog` preview shown on every `OFF → ON` switch:
+
+| Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
+|---|---|---|---|
+| `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Şifreleme sırasında albüm küçük resimlerini göster | Encrypted vault settings switch (default OFF) |
+| `encrypt_thumbnails_notice_title` | Album thumbnails view | Albüm küçük resimleri görünümü | `VaultNoticeDialog` title shown before enabling |
+| `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Normal galeriden dosya şifrelerken gizli albümlerinizin kapak küçük resimleri ekranda görünür. Ekranınızı gören biri gizli albümlerinizin önizlemelerini görebilir. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |
+
+| Locale | File | `show_vault_album_thumbnails_when_encrypting` | `encrypt_thumbnails_notice_title` |
+|---|---|---|---|
+| English (`values/`) | `values/strings.xml` | Show album thumbnails when encrypting | Album thumbnails view |
+| Türkçe (`values-tr/`) | `values-tr/strings.xml` | Şifreleme sırasında albüm küçük resimlerini göster | Albüm küçük resimleri görünümü |
+| Azerbaijani (`values-az/`) | `values-az/strings.xml` | Şifrələmə zamanı albom miniatürlərini göstər | Albom miniatürləri görünüşü |
+| Deutsch (`values-de/`) | `values-de/strings.xml` | Album-Vorschaubilder beim Verschlüsseln anzeigen | Album-Vorschaubild-Ansicht |
+| Español — Standard (`values-es/`) | `values-es/strings.xml` | Mostrar miniaturas de álbumes al cifrar | Vista de miniaturas de álbumes |
+| Español — Latin America (`values-b+es+419/`) | `values-b+es+419/strings.xml` | Mostrar miniaturas de álbumes al cifrar | Vista de miniaturas de álbumes |
+| Español — US (`values-es-rUS/`) | `values-es-rUS/strings.xml` | Mostrar miniaturas de álbumes al cifrar | Vista de miniaturas de álbumes |
+| 日本語 (`values-ja/`) | `values-ja/strings.xml` | 暗号化時にアルバムのサムネイルを表示する | アルバムサムネイル表示 |
+| Norsk bokmål (`values-nb-rNO/`) | `values-nb-rNO/strings.xml` | Vis minibilder for album ved kryptering | Visning med albumminibilder |
+| Norsk nynorsk (`values-nn/`) | `values-nn/strings.xml` | Vis minibilete for album ved kryptering | Vising med albumminibilete |
+| 繁體中文 (`values-zh-rTW/`) | `values-zh-rTW/strings.xml` | 加密時顯示相簿縮圖 | 相簿縮圖檢視 |
+
+Each `<lang>_translation_comparison.md` also records all three keys in Section 2 and ends with an `## Encryption album picker thumbnails toggle (this revision)` table.

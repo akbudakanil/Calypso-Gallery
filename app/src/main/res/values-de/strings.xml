@@ -671,6 +671,9 @@
     <string name="use_biometrics">Biometrie verwenden</string>
     <string name="hide_vault_key_presses">Tastendrücke bei der Tresor-Passworteingabe ausblenden</string>
     <string name="show_pin_dots">Bei der PIN-Eingabe für jede Ziffer einen Punkt anzeigen</string>
+    <string name="show_vault_album_thumbnails_when_encrypting">Album-Vorschaubilder beim Verschlüsseln anzeigen</string>
+    <string name="encrypt_thumbnails_notice_title">Album-Vorschaubild-Ansicht</string>
+    <string name="encrypt_thumbnails_notice_note">Beim Verschlüsseln von Dateien aus der normalen Galerie werden die Titel-Vorschaubilder deiner verschlüsselten Alben auf dem Bildschirm angezeigt. Wer deinen Bildschirm sieht, kann Vorschauen deiner privaten Alben erkennen.</string>
     <string name="pin_dots_notice_title">Alternative PIN-Darstellung</string>
     <string name="pin_dots_notice_note">Wer deinen Bildschirm sieht, kann anhand der leeren Kreise deine PIN-Länge abschätzen. Dadurch verringert sich die Zahl der auszuprobierenden Passwörter um etwa 10 %. Wenn du es aus Sicherheitsgründen für akzeptabel hältst, dass deine PIN-Länge bekannt ist, kannst du diese Ansicht verwenden.</string>
     <string name="pin_dots_max_length_notice">Diese Ansicht ist nur für PINs mit bis zu 12 Ziffern verfügbar.</string>
