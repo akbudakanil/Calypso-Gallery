@@ -198,3 +198,23 @@ Each `<lang>_translation_comparison.md` ends with a `## Properties metadata remo
 The `sort_numeric_parts` checkbox (`Sort numeric parts by actual value`, shown in the Sort dialog when sorting by Name or Path) is inherited from `org.fossify:commons:7.1.3`. It is already localized in `values-de`, `values-es`, `values-b+es+419`, `values-ja`, `values-nb-rNO`, and `values-zh-rTW`, and was missing in `values-az`, `values-es-rUS`, and `values-nn`, where local overrides were added in `app/src/main/res/values-<lang>/strings.xml`.
 
 Each `<lang>_translation_comparison.md` ends with a `## Sorting option string (this revision)` table pairing the English source and localized counterpart.
+
+### File conflict resolution option string (this revision)
+
+The `keep_both` radio option (`Keep both`, used in both `SmartFileConflictDialog` and the inherited `FileConflictDialog`) is inherited from `org.fossify:commons:7.1.3`. It is already localized in `values-tr`, `values-de`, `values-es`, `values-b+es+419`, `values-ja`, `values-nb-rNO`, and `values-zh-rTW`, and was missing in `values-az`, `values-es-rUS`, and `values-nn`, where local overrides were added in `app/src/main/res/values-<lang>/strings.xml`:
+
+| Locale | Source | `keep_both` |
+|---|---|---|
+| English (`values/`) | `org.fossify:commons:7.1.3` | Keep both |
+| Türkçe (`values-tr/`) | `org.fossify:commons:7.1.3` | İkisini de sakla |
+| Azerbaijani (`values-az/`) | Local override (`values-az/strings.xml`) | Hər ikisini saxla |
+| Deutsch (`values-de/`) | `org.fossify:commons:7.1.3` | Beide behalten |
+| Español — Standard (`values-es/`) | `org.fossify:commons:7.1.3` | Mantener ambos |
+| Español — Latin America (`values-b+es+419/`) | `org.fossify:commons:7.1.3` | Mantener ambos |
+| Español — US (`values-es-rUS/`) | Local override (`values-es-rUS/strings.xml`) | Mantener ambos |
+| 日本語 (`values-ja/`) | `org.fossify:commons:7.1.3` | 両方保持する |
+| Norsk bokmål (`values-nb-rNO/`) | `org.fossify:commons:7.1.3` | Behold begge |
+| Norsk nynorsk (`values-nn/`) | Local override (`values-nn/strings.xml`) | Behald begge |
+| 繁體中文 (`values-zh-rTW/`) | `org.fossify:commons:7.1.3` | 雙方皆保留 |
+
+Each `<lang>_translation_comparison.md` ends with a `## File conflict resolution option string (this revision)` table pairing the English source and localized counterpart.

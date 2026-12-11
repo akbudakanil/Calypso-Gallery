@@ -1422,3 +1422,11 @@ Documented 1 `fossify-commons` inherited UI string (`sort_numeric_parts`), which
 | Key (`name`) | English (`fossify-commons`) | Norwegian Bokmål (`fossify-commons`) | Notes |
 |---|---|---|---|
 | `sort_numeric_parts` | Sort numeric parts by actual value | Sorter numeriske deler etter faktisk verdi | Inherited from `fossify-commons` (Sort dialog checkbox shown when sorting by Name or Path) |
+
+## File conflict resolution option string (this revision)
+
+Documented 1 `fossify-commons` inherited UI string (`keep_both`), which is already localized in `org.fossify:commons:7.1.3` (`res/values-nb-rNO/values-nb-rNO.xml`); no local override in `values-nb-rNO/strings.xml` was required.
+
+| Key (`name`) | English (`fossify-commons`) | Norwegian Bokmål (`fossify-commons`) | Notes |
+|---|---|---|---|
+| `keep_both` | Keep both | Behold begge | Inherited from `fossify-commons` (Smart and standard file conflict dialogs "Keep both" radio option) |

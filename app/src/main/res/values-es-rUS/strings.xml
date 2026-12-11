@@ -370,6 +370,7 @@
     <string name="resize">Cambiar tamaño</string>
     <string name="version_placeholder">Versión %s</string>
     <string name="sort_numeric_parts">Ordenar partes numéricas por su valor real</string>
+    <string name="keep_both">Mantener ambos</string>
     <string name="skip_delete_confirmation">Omitir siempre el diálogo de confirmación de eliminación</string>
     <string name="access_hidden_items_with_biometrics">Acceder a elementos ocultos con biometría</string>
     <string name="enable_hidden_protection_first_prompt">Por favor, activa primero la protección con contraseña para elementos ocultos</string>

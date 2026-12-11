@@ -1404,3 +1404,11 @@ Documented 1 `fossify-commons` inherited UI string (`sort_numeric_parts`), which
 | Key (`name`) | English (`fossify-commons`) | Traditional Chinese (Taiwan) (`fossify-commons`) | Notes |
 |---|---|---|---|
 | `sort_numeric_parts` | Sort numeric parts by actual value | 以實際值來排序數字部分 | Inherited from `fossify-commons` (Sort dialog checkbox shown when sorting by Name or Path) |
+
+## File conflict resolution option string (this revision)
+
+Documented 1 `fossify-commons` inherited UI string (`keep_both`), which is already localized in `org.fossify:commons:7.1.3` (`res/values-zh-rTW/values-zh-rTW.xml`); no local override in `values-zh-rTW/strings.xml` was required.
+
+| Key (`name`) | English (`fossify-commons`) | Traditional Chinese (Taiwan) (`fossify-commons`) | Notes |
+|---|---|---|---|
+| `keep_both` | Keep both | 雙方皆保留 | Inherited from `fossify-commons` (Smart and standard file conflict dialogs "Keep both" radio option) |

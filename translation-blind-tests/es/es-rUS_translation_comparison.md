@@ -1401,3 +1401,11 @@ Added 1 missing `fossify-commons` inherited UI override (`sort_numeric_parts`) i
 | Key (`name`) | English (`fossify-commons`) | Spanish (United States) (`values-es-rUS/strings.xml`) | Notes |
 |---|---|---|---|
 | `sort_numeric_parts` | Sort numeric parts by actual value | Ordenar partes numéricas por su valor real | Local override in `values-es-rUS/strings.xml` (Sort dialog checkbox shown when sorting by Name or Path); key missing in `fossify-commons` `values-es-rUS` |
+
+## File conflict resolution option string (this revision)
+
+Added 1 missing `fossify-commons` inherited UI override (`keep_both`) in `values-es-rUS/strings.xml` (Spanish — United States). English source: `org.fossify:commons:7.1.3` (`res/values/values.xml`).
+
+| Key (`name`) | English (`fossify-commons`) | Spanish (United States) (`values-es-rUS/strings.xml`) | Notes |
+|---|---|---|---|
+| `keep_both` | Keep both | Mantener ambos | Local override in `values-es-rUS/strings.xml` (Smart and standard file conflict dialogs "Keep both" radio option); key missing in `fossify-commons` `values-es-rUS` |

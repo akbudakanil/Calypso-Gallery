@@ -402,6 +402,7 @@
     <string name="resize">Ölçüsünü dəyiş</string>
     <string name="version_placeholder">Versiya %s</string>
     <string name="sort_numeric_parts">Rəqəmsal hissələri həqiqi dəyərinə görə sırala</string>
+    <string name="keep_both">Hər ikisini saxla</string>
     <string name="access_hidden_items_with_biometrics">Gizli elementlərə biometrika ilə daxil ol</string>
     <string name="enable_hidden_protection_first_prompt">Zəhmət olmasa, əvvəlcə gizli elementlərin parolla qorunmasını aktivləşdirin</string>
     <string name="biometric_unlock_vault">Şifrəli seyfin kilidini aç</string>

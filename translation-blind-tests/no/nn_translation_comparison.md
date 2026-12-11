@@ -1413,3 +1413,11 @@ Added 1 missing `fossify-commons` inherited UI override (`sort_numeric_parts`) i
 | Key (`name`) | English (`fossify-commons`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
 |---|---|---|---|
 | `sort_numeric_parts` | Sort numeric parts by actual value | Sorter numeriske delar etter faktisk verdi | Local override in `values-nn/strings.xml` (Sort dialog checkbox shown when sorting by Name or Path); key missing in `fossify-commons` `values-nn` |
+
+## File conflict resolution option string (this revision)
+
+Added 1 missing `fossify-commons` inherited UI override (`keep_both`) in `values-nn/strings.xml` (Norwegian Nynorsk). English source: `org.fossify:commons:7.1.3` (`res/values/values.xml`).
+
+| Key (`name`) | English (`fossify-commons`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
+|---|---|---|---|
+| `keep_both` | Keep both | Behald begge | Local override in `values-nn/strings.xml` (Smart and standard file conflict dialogs "Keep both" radio option); key missing in `fossify-commons` `values-nn` |

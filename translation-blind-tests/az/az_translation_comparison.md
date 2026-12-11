@@ -1394,3 +1394,11 @@ Added 1 missing `fossify-commons` inherited UI override (`sort_numeric_parts`) i
 | Key (`name`) | English (`fossify-commons`) | Azerbaijani (`values-az/strings.xml`) | Notes |
 |---|---|---|---|
 | `sort_numeric_parts` | Sort numeric parts by actual value | Rəqəmsal hissələri həqiqi dəyərinə görə sırala | Local override in `values-az/strings.xml` (Sort dialog checkbox shown when sorting by Name or Path); key missing in `fossify-commons` `values-az` |
+
+## File conflict resolution option string (this revision)
+
+Added 1 missing `fossify-commons` inherited UI override (`keep_both`) in `values-az/strings.xml` (Azerbaijani). English source: `org.fossify:commons:7.1.3` (`res/values/values.xml`).
+
+| Key (`name`) | English (`fossify-commons`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `keep_both` | Keep both | Hər ikisini saxla | Local override in `values-az/strings.xml` (Smart and standard file conflict dialogs "Keep both" radio option); key missing in `fossify-commons` `values-az` |
