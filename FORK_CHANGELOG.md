@@ -3,11 +3,14 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+### Changed
+
+- **Refined encryption thumbnails notice preview** — simplified the **Show album thumbnails when encrypting** notice preview to a calm static comparison without pulsing animations or per-tile highlight borders, removed the redundant top-right ON/OFF toggle chips, improved album item-count alignment inside list rows and thumbnail tiles, and restored uniform 80×56 vector icon proportions.
 
 ## [1.2.6] - 2026-12-11
 ### Added
 
-- **Optional album thumbnails when encrypting** — added a default-OFF **Show album thumbnails when encrypting** setting under Settings › Encrypted vault (protected by vault password verification) that switches the encryption destination picker from the text-only list to the searchable thumbnail grid with **+ New album** support, accompanied by a theme-adaptive monochrome side-by-side comparison notice before enabling.
+- **Optional album thumbnails when encrypting** — added a default-OFF **Show album thumbnails when encrypting** setting under Settings › Encrypted vault (protected by vault password verification) that switches the encryption destination picker from the text-only list to the searchable thumbnail grid with **+ New album** support, accompanied by a theme-adaptive monochrome animated comparison notice before enabling.
 
 ### Changed
 
