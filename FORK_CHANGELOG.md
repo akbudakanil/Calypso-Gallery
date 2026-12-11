@@ -3,16 +3,22 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+### Added
+
+- **Optional album thumbnails when encrypting** — added a default-OFF **Show album thumbnails when encrypting** setting under Settings › Encrypted vault (protected by vault password verification) that switches the encryption destination picker from the text-only list to the searchable thumbnail grid with **+ New album** support, accompanied by a theme-adaptive monochrome animated comparison notice before enabling.
+
 ### Changed
 
 - **Repository URL update** — updated GitHub repository, release, and issue tracker links in About, fastlane metadata, GitHub templates, and changelog tooling from `akbudakanl/Calypso-Gallery` to `akbudakanil/Calypso-Gallery`.
 - **Build toolchain and dependency updates** — raised `compileSdk` to 37 (keeping `targetSdk` at 36), upgraded the Kotlin Gradle Plugin to 2.5.0, KSP to 2.3.15, Glide KSP to 5.0.10, and Gradle Wrapper to 9.9.3, bumped native Rust crates (`image-webp` 0.2.5 in `calypso-media` and `sha2` 0.11.3 in `calypso-argon2`), updated the desktop CLI `cryptography` requirement to `>= 51.0.1`, and refreshed release/CI GitHub Actions (`step-security/harden-runner` 2.24.0, `ruby/setup-ruby` 1.348.0, `softprops/action-gh-release` 3.0.5).
-- **Updated translations** — added missing `sort_numeric_parts` translations for Azerbaijani, US Spanish, and Norwegian Nynorsk.
+- **Unified security toggle notices** — standardized the opt-in security relaxation dialogs (**Show album thumbnails when encrypting**, **Show a dot for each PIN digit**, and **Show SVG files**) to present the shield-highlighted warning box and filled confirmation button on every OFF → ON switch without a one-time dismissal flag.
+- **Updated translations** — added missing `sort_numeric_parts` translations for Azerbaijani, US Spanish, and Norwegian Nynorsk, and added translations for the new encryption album-picker thumbnails setting and notice strings across English, Turkish, and the 9 audited locales (`az`, `de`, `es`, `b+es+419`, `es-rUS`, `ja`, `nb-rNO`, `nn`, `zh-rTW`).
 
 ### Fixed
 
 - **Screen sleep and premature vault lock during pre-flight scans** — copy/move conflict checks, crypto transfer pre-flight scans, and external vault sync manifest scans now run under `ForegroundOperationRegistry`, keeping the screen awake and vault keys active before the transfer phase starts.
 - **Pull-to-vault lock retraction on reverse scroll** — scrolling back upward after pulling down now smoothly retracts the lock indicator in sync with the finger, clamps and fades the radial aura to the free gap above the album grid so it never overlaps thumbnails, and animates the final exit continuously instead of snapping away.
+- **Transient vault dialog security on background and lock** — encrypted album pickers, virtual album dialogs, and encrypted album creation prompts now enforce `FLAG_SECURE`, auto-dismiss and clear decoded cover thumbnails or text buffers when the app is backgrounded, the screen turns off, or vault keys are wiped (including outside active vault sessions), and release vault keys on cancel.
 
 ## [1.2.5] - 2026-12-07
 ### Added
