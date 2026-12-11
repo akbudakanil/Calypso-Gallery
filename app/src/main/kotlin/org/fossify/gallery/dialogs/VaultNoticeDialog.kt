@@ -113,9 +113,6 @@ class VaultNoticeDialog(
         if (showEncryptThumbnailsPreview) {
             binding.noticeEncryptThumbnailsPreview.beVisible()
             binding.noticeEncryptThumbnailsPreview.applyPalette(palette)
-            binding.noticeEncryptThumbnailsPreview.post {
-                binding.noticeEncryptThumbnailsPreview.start()
-            }
         }
 
         if (noteText != null) {
