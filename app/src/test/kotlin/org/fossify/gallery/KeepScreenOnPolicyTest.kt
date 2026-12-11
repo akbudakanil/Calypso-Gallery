@@ -1,6 +1,8 @@
 package org.fossify.gallery
 
 import org.fossify.gallery.helpers.KeepScreenOnPolicy
+import org.fossify.gallery.helpers.OperationNotificationCategory
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -170,6 +172,29 @@ class KeepScreenOnPolicyTest {
             "App.syncKeepScreenOn must delegate BaseViewerActivity instances to activity.syncKeepScreenOn()",
             appText.contains("if (activity is BaseViewerActivity)") &&
                 appText.contains("activity.syncKeepScreenOn()")
+        )
+    }
+
+    @Test
+    fun preflightScansRegisterForegroundOperationAndMapCategorySafely() {
+        assertEquals(
+            OperationNotificationCategory.CRYPTO,
+            OperationNotificationCategory.fromOwner("crypto-preflight")
+        )
+
+        val conflictsText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityTransferConflicts.kt"
+        ).readText()
+        assertTrue(
+            "resolveCryptoTransferConflicts must run background scan under ForegroundOperationRegistry.withOperation",
+            conflictsText.contains("ForegroundOperationRegistry.withOperation(this, operationOwner)")
+        )
+
+        val copyMoveText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/CopyMoveHelper.kt").readText()
+        assertTrue(
+            "CopyMoveHelper pre-flight scans must run under ForegroundOperationRegistry.withOperation",
+            copyMoveText.contains("ForegroundOperationRegistry.withOperation(this, \"copy-move\")") &&
+                copyMoveText.contains("runCopyMovePreflight(")
         )
     }
 }

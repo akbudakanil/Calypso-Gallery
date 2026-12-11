@@ -362,7 +362,18 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
         assertTrue(activeDuringExport)
         assertFalse(ForegroundOperationRegistry.isActive)
 
-        // 3. syncVaultFromExternalDirectory registers foreground operation.
+        // 3. syncVaultFromExternalDirectory registers foreground operation (including pre-sync manifest scan).
+        val emptySyncSource = File(tempRoot, "sync_empty").apply { mkdirs() }
+        val transitionsBeforeEmptySync = stateTransitions.size
+        val emptySyncResult = CryptoManager.syncVaultFromExternalDirectory(
+            context = testContext,
+            sourceDir = emptySyncSource,
+            requirePendingManifest = true
+        )
+        assertNotNull(emptySyncResult)
+        assertEquals(listOf(true, false), stateTransitions.drop(transitionsBeforeEmptySync))
+        assertFalse(ForegroundOperationRegistry.isActive)
+
         val syncSource = File(tempRoot, "sync_src").apply { mkdirs() }
         File(syncSource, "dummy.bin").writeBytes(ByteArray(4))
         File(syncSource, CryptoManager.PENDING_SYNC_FILE_NAME).writeText("dummy.bin\n")

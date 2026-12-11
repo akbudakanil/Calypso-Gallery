@@ -4,6 +4,7 @@ import android.app.Activity
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.FileConflictDialog
 import org.fossify.commons.extensions.internalStoragePath
+import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FileDirItem
@@ -18,6 +19,7 @@ import org.fossify.gallery.helpers.getCipherRootDirectory
 import org.fossify.gallery.helpers.inspectStandardFilenameConflict
 import org.fossify.gallery.helpers.inspectTransferConflict
 import org.fossify.gallery.helpers.isEncryptedFolder
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import java.io.File
 
 data class StandardConflictItem(
@@ -128,9 +130,188 @@ fun BaseSimpleActivity.resolveStandardFilenameConflicts(
     }
 }
 
+private sealed class CryptoConflictScanOutcome {
+    data class Empty(val result: TransferConflictScanResult) : CryptoConflictScanOutcome()
+    data class StandardConflicts(
+        val conflicts: ArrayList<StandardConflictItem>,
+        val plainIndexes: HashMap<String, CryptoManager.TargetPlainIndex>,
+        val encIndexes: HashMap<String, CryptoManager.TargetEncryptedIndex>
+    ) : CryptoConflictScanOutcome()
+    data class SmartConflicts(
+        val conflicts: ArrayList<SmartConflictItem>,
+        val scan: TransferConflictScanResult
+    ) : CryptoConflictScanOutcome()
+    data object Cancelled : CryptoConflictScanOutcome()
+}
+
+private class CryptoTargetIndexCache {
+    val plainIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
+    val encIndexes = HashMap<String, CryptoManager.TargetEncryptedIndex>()
+
+    fun plainFor(pair: TransferPairSpec): CryptoManager.TargetPlainIndex? {
+        if (pair.isTargetEncrypted) return null
+        return plainIndexes.getOrPut(pair.targetDir.absolutePath) {
+            CryptoManager.TargetPlainIndex(pair.targetDir)
+        }
+    }
+
+    fun encryptedFor(pair: TransferPairSpec): CryptoManager.TargetEncryptedIndex? {
+        if (!pair.isTargetEncrypted) return null
+        return encIndexes.getOrPut(pair.targetDir.absolutePath) {
+            CryptoManager.TargetEncryptedIndex(pair.targetDir)
+        }
+    }
+}
+
+private fun scanStandardCryptoConflicts(
+    pairs: List<TransferPairSpec>,
+    indexes: CryptoTargetIndexCache
+): CryptoConflictScanOutcome {
+    val standardConflicts = ArrayList<StandardConflictItem>()
+    for (pair in pairs) {
+        if (ForegroundOperationRegistry.isCancelled) {
+            return CryptoConflictScanOutcome.Cancelled
+        }
+        ForegroundOperationRegistry.touchHeartbeat()
+        val conflictName = CryptoManager.inspectStandardFilenameConflict(
+            sourceFile = pair.sourceFile,
+            targetDir = pair.targetDir,
+            isTargetEncrypted = pair.isTargetEncrypted,
+            plainIndex = indexes.plainFor(pair),
+            encryptedIndex = indexes.encryptedFor(pair),
+            desiredPlainName = pair.desiredPlainName
+        ) ?: continue
+        standardConflicts.add(
+            StandardConflictItem(
+                resolutionKey = pair.sourceFile.absolutePath,
+                fileDirItem = FileDirItem(
+                    path = pair.sourceFile.absolutePath,
+                    name = conflictName,
+                    isDirectory = false,
+                    modified = pair.sourceFile.lastModified(),
+                    size = pair.sourceFile.length()
+                )
+            )
+        )
+    }
+    return if (standardConflicts.isNotEmpty()) {
+        CryptoConflictScanOutcome.StandardConflicts(standardConflicts, indexes.plainIndexes, indexes.encIndexes)
+    } else {
+        CryptoConflictScanOutcome.Empty(
+            TransferConflictScanResult(LinkedHashMap(), HashSet(), HashSet(), indexes.plainIndexes, indexes.encIndexes)
+        )
+    }
+}
+
+private fun BaseSimpleActivity.scanSmartCryptoConflicts(
+    pairs: List<TransferPairSpec>,
+    indexes: CryptoTargetIndexCache,
+    allowFastLargeCheck: Boolean
+): CryptoConflictScanOutcome {
+    val smartConflicts = ArrayList<SmartConflictItem>()
+    val identicalPaths = HashSet<String>()
+    val nonIdenticalPaths = HashSet<String>()
+    val identicalTargets = HashMap<String, File>()
+    val fastLargeEnabled = allowFastLargeCheck && config.fastLargeDuplicateCheck
+
+    for (pair in pairs) {
+        if (ForegroundOperationRegistry.isCancelled) {
+            return CryptoConflictScanOutcome.Cancelled
+        }
+        ForegroundOperationRegistry.touchHeartbeat()
+        val useFastSampling = fastLargeEnabled &&
+            (CryptoManager.isEncryptedFile(pair.sourceFile.name) == pair.isTargetEncrypted)
+        val check = CryptoManager.inspectTransferConflict(
+            sourceFile = pair.sourceFile,
+            targetDir = pair.targetDir,
+            isTargetEncrypted = pair.isTargetEncrypted,
+            plainIndex = indexes.plainFor(pair),
+            encryptedIndex = indexes.encryptedFor(pair),
+            desiredPlainName = pair.desiredPlainName,
+            fastSampling = useFastSampling,
+            context = this
+        )
+        when (check.status) {
+            CryptoManager.TransferConflictStatus.IDENTICAL_SKIP -> {
+                identicalPaths.add(pair.sourceFile.absolutePath)
+                check.existingFile?.let { identicalTargets[pair.sourceFile.absolutePath] = it }
+            }
+            CryptoManager.TransferConflictStatus.NAME_CONFLICT -> {
+                nonIdenticalPaths.add(pair.sourceFile.absolutePath)
+                val displayName = check.displayName ?: pair.sourceFile.name
+                val existingPath = check.existingFile?.absolutePath
+                    ?: File(pair.targetDir, displayName).absolutePath
+                smartConflicts.add(
+                    SmartConflictItem(
+                        resolutionKey = pair.sourceFile.absolutePath,
+                        displayName = displayName,
+                        sourcePath = pair.sourceFile.absolutePath,
+                        existingPath = existingPath,
+                        useFastLargeDuplicateCheck = useFastSampling
+                    )
+                )
+            }
+            CryptoManager.TransferConflictStatus.NO_CONFLICT -> Unit
+        }
+    }
+
+    val scanResult = TransferConflictScanResult(
+        LinkedHashMap(),
+        identicalPaths,
+        nonIdenticalPaths,
+        indexes.plainIndexes,
+        indexes.encIndexes,
+        identicalTargets
+    )
+    return if (smartConflicts.isNotEmpty()) {
+        CryptoConflictScanOutcome.SmartConflicts(smartConflicts, scanResult)
+    } else {
+        CryptoConflictScanOutcome.Empty(scanResult)
+    }
+}
+
+private fun BaseSimpleActivity.deliverCryptoConflictOutcome(
+    outcome: CryptoConflictScanOutcome?,
+    progressDialog: CryptoProgressDialog?,
+    onResolved: (TransferConflictScanResult, CryptoProgressDialog?) -> Unit
+) {
+    when (outcome) {
+        null -> {
+            progressDialog?.dismiss()
+            if (!isFinishing && !isDestroyed) {
+                toast(org.fossify.commons.R.string.unknown_error_occurred)
+            }
+        }
+        CryptoConflictScanOutcome.Cancelled -> progressDialog?.dismiss()
+        is CryptoConflictScanOutcome.Empty -> onResolved(outcome.result, progressDialog)
+        is CryptoConflictScanOutcome.StandardConflicts -> {
+            progressDialog?.dismiss()
+            resolveStandardFilenameConflicts(outcome.conflicts) { resolutions ->
+                onResolved(
+                    TransferConflictScanResult(
+                        resolutions,
+                        HashSet(),
+                        HashSet(),
+                        outcome.plainIndexes,
+                        outcome.encIndexes
+                    ),
+                    null
+                )
+            }
+        }
+        is CryptoConflictScanOutcome.SmartConflicts -> {
+            progressDialog?.dismiss()
+            resolveSmartContentConflicts(outcome.conflicts) { resolutions ->
+                onResolved(outcome.scan.copy(resolutions = resolutions), null)
+            }
+        }
+    }
+}
+
 fun BaseSimpleActivity.resolveCryptoTransferConflicts(
     allowFastLargeCheck: Boolean = false,
     progressDialog: CryptoProgressDialog? = null,
+    operationOwner: String = "crypto-preflight",
     buildPairs: () -> List<TransferPairSpec>,
     onResolved: (TransferConflictScanResult, CryptoProgressDialog?) -> Unit
 ) {
@@ -141,120 +322,25 @@ fun BaseSimpleActivity.resolveCryptoTransferConflicts(
     }
 
     ensureBackgroundThread {
-        val pairs = buildPairs()
-        if (pairs.isEmpty()) {
-            runOnUiThread {
-                onResolved(TransferConflictScanResult(LinkedHashMap(), HashSet(), HashSet(), HashMap(), HashMap()), progressDialog)
-            }
-            return@ensureBackgroundThread
-        }
-
-        val plainIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
-        val encIndexes = HashMap<String, CryptoManager.TargetEncryptedIndex>()
-
-        fun getPlainIndex(dir: File): CryptoManager.TargetPlainIndex {
-            return plainIndexes.getOrPut(dir.absolutePath) { CryptoManager.TargetPlainIndex(dir) }
-        }
-
-        fun getEncIndex(dir: File): CryptoManager.TargetEncryptedIndex {
-            return encIndexes.getOrPut(dir.absolutePath) { CryptoManager.TargetEncryptedIndex(dir) }
-        }
-
-        if (mode == CONFLICT_HANDLING_STANDARD_DIALOG) {
-            val standardConflicts = ArrayList<StandardConflictItem>()
-            for (pair in pairs) {
-                val pIdx = if (!pair.isTargetEncrypted) getPlainIndex(pair.targetDir) else null
-                val eIdx = if (pair.isTargetEncrypted) getEncIndex(pair.targetDir) else null
-                val conflictName = CryptoManager.inspectStandardFilenameConflict(
-                    sourceFile = pair.sourceFile,
-                    targetDir = pair.targetDir,
-                    isTargetEncrypted = pair.isTargetEncrypted,
-                    plainIndex = pIdx,
-                    encryptedIndex = eIdx,
-                    desiredPlainName = pair.desiredPlainName
+        // Hold the foreground-operation token only during the background scan so screen-off /
+        // timeout cannot wipe vault keys mid-check, then release before any user prompt opens.
+        val outcome = ForegroundOperationRegistry.withOperation(this, operationOwner) {
+            val pairs = buildPairs()
+            if (pairs.isEmpty()) {
+                return@withOperation CryptoConflictScanOutcome.Empty(
+                    TransferConflictScanResult(LinkedHashMap(), HashSet(), HashSet(), HashMap(), HashMap())
                 )
-                if (conflictName != null) {
-                    standardConflicts.add(
-                        StandardConflictItem(
-                            resolutionKey = pair.sourceFile.absolutePath,
-                            fileDirItem = FileDirItem(
-                                path = pair.sourceFile.absolutePath,
-                                name = conflictName,
-                                isDirectory = false,
-                                modified = pair.sourceFile.lastModified(),
-                                size = pair.sourceFile.length()
-                            )
-                        )
-                    )
-                }
             }
-            if (standardConflicts.isNotEmpty()) {
-                runOnUiThread {
-                    progressDialog?.dismiss()
-                    resolveStandardFilenameConflicts(standardConflicts) { resolutions ->
-                        onResolved(TransferConflictScanResult(resolutions, HashSet(), HashSet(), plainIndexes, encIndexes), null)
-                    }
-                }
+            val indexes = CryptoTargetIndexCache()
+            if (mode == CONFLICT_HANDLING_STANDARD_DIALOG) {
+                scanStandardCryptoConflicts(pairs, indexes)
             } else {
-                runOnUiThread {
-                    onResolved(TransferConflictScanResult(LinkedHashMap(), HashSet(), HashSet(), plainIndexes, encIndexes), progressDialog)
-                }
+                scanSmartCryptoConflicts(pairs, indexes, allowFastLargeCheck)
             }
-        } else {
-            val smartConflicts = ArrayList<SmartConflictItem>()
-            val identicalPaths = HashSet<String>()
-            val nonIdenticalPaths = HashSet<String>()
-            val identicalTargets = HashMap<String, File>()
-            for (pair in pairs) {
-                val pIdx = if (!pair.isTargetEncrypted) getPlainIndex(pair.targetDir) else null
-                val eIdx = if (pair.isTargetEncrypted) getEncIndex(pair.targetDir) else null
-                val useFastSampling = allowFastLargeCheck &&
-                    (CryptoManager.isEncryptedFile(pair.sourceFile.name) == pair.isTargetEncrypted) &&
-                    config.fastLargeDuplicateCheck
-                val check = CryptoManager.inspectTransferConflict(
-                    sourceFile = pair.sourceFile,
-                    targetDir = pair.targetDir,
-                    isTargetEncrypted = pair.isTargetEncrypted,
-                    plainIndex = pIdx,
-                    encryptedIndex = eIdx,
-                    desiredPlainName = pair.desiredPlainName,
-                    fastSampling = useFastSampling,
-                    context = this
-                )
-                when (check.status) {
-                    CryptoManager.TransferConflictStatus.IDENTICAL_SKIP -> {
-                        identicalPaths.add(pair.sourceFile.absolutePath)
-                        check.existingFile?.let { identicalTargets[pair.sourceFile.absolutePath] = it }
-                    }
-                    CryptoManager.TransferConflictStatus.NAME_CONFLICT -> {
-                        nonIdenticalPaths.add(pair.sourceFile.absolutePath)
-                        val displayName = check.displayName ?: pair.sourceFile.name
-                        val existingPath = check.existingFile?.absolutePath ?: File(pair.targetDir, displayName).absolutePath
-                        smartConflicts.add(
-                            SmartConflictItem(
-                                resolutionKey = pair.sourceFile.absolutePath,
-                                displayName = displayName,
-                                sourcePath = pair.sourceFile.absolutePath,
-                                existingPath = existingPath,
-                                useFastLargeDuplicateCheck = useFastSampling
-                            )
-                        )
-                    }
-                    CryptoManager.TransferConflictStatus.NO_CONFLICT -> Unit
-                }
-            }
-            if (smartConflicts.isNotEmpty()) {
-                runOnUiThread {
-                    progressDialog?.dismiss()
-                    resolveSmartContentConflicts(smartConflicts) { resolutions ->
-                        onResolved(TransferConflictScanResult(resolutions, identicalPaths, nonIdenticalPaths, plainIndexes, encIndexes, identicalTargets), null)
-                    }
-                }
-            } else {
-                runOnUiThread {
-                    onResolved(TransferConflictScanResult(LinkedHashMap(), identicalPaths, nonIdenticalPaths, plainIndexes, encIndexes, identicalTargets), progressDialog)
-                }
-            }
+        }
+
+        runOnUiThread {
+            deliverCryptoConflictOutcome(outcome, progressDialog, onResolved)
         }
     }
 }

@@ -209,134 +209,101 @@ private fun BaseSimpleActivity.prepareAndRunCopyMove(
 
         when (config.conflictHandlingMode) {
             CONFLICT_HANDLING_STANDARD_DIALOG -> {
-                ensureBackgroundThread {
-                    val standardConflicts = ArrayList<StandardConflictItem>()
-                    val targetIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
-                    val destDir = File(destination)
+                runCopyMovePreflight(
+                    progressDialog = initialProgressDialog,
+                    scanBlock = {
+                        val standardConflicts = ArrayList<StandardConflictItem>()
+                        val targetIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
+                        val destDir = File(destination)
 
-                    fun getIndex(dir: File): CryptoManager.TargetPlainIndex {
-                        return targetIndexes.getOrPut(dir.absolutePath) {
-                            CryptoManager.TargetPlainIndex(dir)
+                        fun getIndex(dir: File): CryptoManager.TargetPlainIndex {
+                            return targetIndexes.getOrPut(dir.absolutePath) {
+                                CryptoManager.TargetPlainIndex(dir)
+                            }
                         }
-                    }
 
-                    fun collectStandardFileConflict(srcFile: File, targetDir: File, displayName: String) {
-                        val resolutionKey = File(targetDir, displayName).absolutePath
-                        val exists = getIndex(targetDir).findExact(displayName) != null || getDoesFilePathExist(resolutionKey)
-                        if (exists) {
-                            standardConflicts.add(
-                                StandardConflictItem(
-                                    resolutionKey = resolutionKey,
-                                    fileDirItem = FileDirItem(
-                                        path = srcFile.absolutePath,
-                                        name = displayName,
-                                        isDirectory = false,
-                                        modified = srcFile.lastModified(),
-                                        size = srcFile.length()
+                        fun collectStandardFileConflict(srcFile: File, targetDir: File, displayName: String) {
+                            if (ForegroundOperationRegistry.isCancelled) return
+                            ForegroundOperationRegistry.touchHeartbeat()
+                            val resolutionKey = File(targetDir, displayName).absolutePath
+                            val exists = getIndex(targetDir).findExact(displayName) != null || getDoesFilePathExist(resolutionKey)
+                            if (exists) {
+                                standardConflicts.add(
+                                    StandardConflictItem(
+                                        resolutionKey = resolutionKey,
+                                        fileDirItem = FileDirItem(
+                                            path = srcFile.absolutePath,
+                                            name = displayName,
+                                            isDirectory = false,
+                                            modified = srcFile.lastModified(),
+                                            size = srcFile.length()
+                                        )
                                     )
                                 )
-                            )
-                        }
-                    }
-
-                    fun collectStandardDirConflicts(sourceDir: File, targetDir: File) {
-                        if (!targetDir.exists() || !targetDir.isDirectory) return
-                        sourceDir.listFiles()?.forEach { child ->
-                            if (child.isDirectory) {
-                                collectStandardDirConflicts(child, File(targetDir, child.name))
-                            } else if (!copyMediaOnly || child.absolutePath.isMediaFile()) {
-                                collectStandardFileConflict(child, targetDir, child.name)
                             }
                         }
-                    }
 
-                    for (item in fileDirItems) {
-                        val srcFile = File(item.path)
-                        if (item.isDirectory) {
-                            collectStandardDirConflicts(srcFile, File(destDir, item.name))
-                        } else {
-                            collectStandardFileConflict(srcFile, destDir, item.name)
-                        }
-                    }
-
-                    if (standardConflicts.isNotEmpty()) {
-                        runOnUiThread {
-                            initialProgressDialog.dismiss()
-                            resolveStandardFilenameConflicts(standardConflicts) { resolutions ->
-                                proceedAfterConflicts(resolutions, emptySet(), emptySet(), null)
-                            }
-                        }
-                    } else {
-                        runOnUiThread {
-                            initialProgressDialog.dismiss()
-                            proceedAfterConflicts(LinkedHashMap(), emptySet(), emptySet(), null)
-                        }
-                    }
-                }
-            }
-            CONFLICT_HANDLING_SMART_DIALOG -> {
-                ensureBackgroundThread {
-                    val conflicts = ArrayList<SmartConflictItem>()
-                    val precheckedIdenticalPaths = HashSet<String>()
-                    val precheckedNonIdenticalPaths = HashSet<String>()
-                    val targetIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
-                    val destDir = File(destination)
-
-                    fun getIndex(dir: File): CryptoManager.TargetPlainIndex {
-                        return targetIndexes.getOrPut(dir.absolutePath) {
-                            CryptoManager.TargetPlainIndex(dir)
-                        }
-                    }
-
-                    val useFastSampling = config.fastLargeDuplicateCheck
-
-                    fun collectLocalConflicts(sourceDir: File, targetDir: File) {
-                        if (!targetDir.exists() || !targetDir.isDirectory) return
-                        val index = getIndex(targetDir)
-                        sourceDir.listFiles()?.forEach { child ->
-                            if (child.isDirectory) {
-                                collectLocalConflicts(child, File(targetDir, child.name))
-                            } else if (!copyMediaOnly || child.absolutePath.isMediaFile()) {
-                                val check = CryptoManager.inspectTransferConflict(
-                                    sourceFile = child,
-                                    targetDir = targetDir,
-                                    isTargetEncrypted = false,
-                                    plainIndex = index,
-                                    fastSampling = useFastSampling,
-                                    context = applicationContext
-                                )
-                                when (check.status) {
-                                    CryptoManager.TransferConflictStatus.IDENTICAL_SKIP -> {
-                                        precheckedIdenticalPaths.add(child.absolutePath)
-                                    }
-                                    CryptoManager.TransferConflictStatus.NAME_CONFLICT -> {
-                                        precheckedNonIdenticalPaths.add(child.absolutePath)
-                                        val resolutionKey = File(targetDir, child.name).absolutePath
-                                        conflicts.add(
-                                            SmartConflictItem(
-                                                resolutionKey = resolutionKey,
-                                                displayName = check.displayName ?: child.name,
-                                                sourcePath = child.absolutePath,
-                                                existingPath = check.existingFile?.absolutePath ?: resolutionKey,
-                                                useFastLargeDuplicateCheck = useFastSampling
-                                            )
-                                        )
-                                    }
-                                    CryptoManager.TransferConflictStatus.NO_CONFLICT -> Unit
+                        fun collectStandardDirConflicts(sourceDir: File, targetDir: File) {
+                            if (!targetDir.exists() || !targetDir.isDirectory) return
+                            val children = sourceDir.listFiles() ?: return
+                            for (child in children) {
+                                if (ForegroundOperationRegistry.isCancelled) return
+                                if (child.isDirectory) {
+                                    collectStandardDirConflicts(child, File(targetDir, child.name))
+                                } else if (!copyMediaOnly || child.absolutePath.isMediaFile()) {
+                                    collectStandardFileConflict(child, targetDir, child.name)
                                 }
                             }
                         }
-                    }
 
-                    for (item in fileDirItems) {
-                        val srcFile = File(item.path)
-                        if (item.isDirectory) {
-                            collectLocalConflicts(srcFile, File(destDir, item.name))
+                        for (item in fileDirItems) {
+                            if (ForegroundOperationRegistry.isCancelled) return@runCopyMovePreflight null
+                            val srcFile = File(item.path)
+                            if (item.isDirectory) {
+                                collectStandardDirConflicts(srcFile, File(destDir, item.name))
+                            } else {
+                                collectStandardFileConflict(srcFile, destDir, item.name)
+                            }
+                        }
+                        standardConflicts
+                    },
+                    onReady = { standardConflicts ->
+                        initialProgressDialog.dismiss()
+                        if (standardConflicts.isNotEmpty()) {
+                            resolveStandardFilenameConflicts(standardConflicts) { resolutions ->
+                                proceedAfterConflicts(resolutions, emptySet(), emptySet(), null)
+                            }
                         } else {
-                            val index = getIndex(destDir)
+                            proceedAfterConflicts(LinkedHashMap(), emptySet(), emptySet(), null)
+                        }
+                    }
+                )
+            }
+            CONFLICT_HANDLING_SMART_DIALOG -> {
+                runCopyMovePreflight(
+                    progressDialog = initialProgressDialog,
+                    scanBlock = {
+                        val conflicts = ArrayList<SmartConflictItem>()
+                        val precheckedIdenticalPaths = HashSet<String>()
+                        val precheckedNonIdenticalPaths = HashSet<String>()
+                        val targetIndexes = HashMap<String, CryptoManager.TargetPlainIndex>()
+                        val destDir = File(destination)
+
+                        fun getIndex(dir: File): CryptoManager.TargetPlainIndex {
+                            return targetIndexes.getOrPut(dir.absolutePath) {
+                                CryptoManager.TargetPlainIndex(dir)
+                            }
+                        }
+
+                        val useFastSampling = config.fastLargeDuplicateCheck
+
+                        fun inspectAndRecord(srcFile: File, targetDir: File, displayName: String) {
+                            if (ForegroundOperationRegistry.isCancelled) return
+                            ForegroundOperationRegistry.touchHeartbeat()
+                            val index = getIndex(targetDir)
                             val check = CryptoManager.inspectTransferConflict(
                                 sourceFile = srcFile,
-                                targetDir = destDir,
+                                targetDir = targetDir,
                                 isTargetEncrypted = false,
                                 plainIndex = index,
                                 fastSampling = useFastSampling,
@@ -348,11 +315,11 @@ private fun BaseSimpleActivity.prepareAndRunCopyMove(
                                 }
                                 CryptoManager.TransferConflictStatus.NAME_CONFLICT -> {
                                     precheckedNonIdenticalPaths.add(srcFile.absolutePath)
-                                    val resolutionKey = File(destDir, item.name).absolutePath
+                                    val resolutionKey = File(targetDir, displayName).absolutePath
                                     conflicts.add(
                                         SmartConflictItem(
                                             resolutionKey = resolutionKey,
-                                            displayName = check.displayName ?: item.name,
+                                            displayName = check.displayName ?: displayName,
                                             sourcePath = srcFile.absolutePath,
                                             existingPath = check.existingFile?.absolutePath ?: resolutionKey,
                                             useFastLargeDuplicateCheck = useFastSampling
@@ -362,22 +329,42 @@ private fun BaseSimpleActivity.prepareAndRunCopyMove(
                                 CryptoManager.TransferConflictStatus.NO_CONFLICT -> Unit
                             }
                         }
-                    }
 
-                    if (conflicts.isNotEmpty()) {
-                        runOnUiThread {
-                            initialProgressDialog.dismiss()
+                        fun collectLocalConflicts(sourceDir: File, targetDir: File) {
+                            if (!targetDir.exists() || !targetDir.isDirectory) return
+                            val children = sourceDir.listFiles() ?: return
+                            for (child in children) {
+                                if (ForegroundOperationRegistry.isCancelled) return
+                                if (child.isDirectory) {
+                                    collectLocalConflicts(child, File(targetDir, child.name))
+                                } else if (!copyMediaOnly || child.absolutePath.isMediaFile()) {
+                                    inspectAndRecord(child, targetDir, child.name)
+                                }
+                            }
+                        }
+
+                        for (item in fileDirItems) {
+                            if (ForegroundOperationRegistry.isCancelled) return@runCopyMovePreflight null
+                            val srcFile = File(item.path)
+                            if (item.isDirectory) {
+                                collectLocalConflicts(srcFile, File(destDir, item.name))
+                            } else {
+                                inspectAndRecord(srcFile, destDir, item.name)
+                            }
+                        }
+                        Triple(conflicts, precheckedIdenticalPaths, precheckedNonIdenticalPaths)
+                    },
+                    onReady = { (conflicts, precheckedIdenticalPaths, precheckedNonIdenticalPaths) ->
+                        initialProgressDialog.dismiss()
+                        if (conflicts.isNotEmpty()) {
                             resolveSmartContentConflicts(conflicts) { resolutions ->
                                 proceedAfterConflicts(resolutions, precheckedIdenticalPaths, precheckedNonIdenticalPaths, null)
                             }
-                        }
-                    } else {
-                        runOnUiThread {
-                            initialProgressDialog.dismiss()
+                        } else {
                             proceedAfterConflicts(LinkedHashMap(), precheckedIdenticalPaths, precheckedNonIdenticalPaths, null)
                         }
                     }
-                }
+                )
             }
             else -> {
                 initialProgressDialog.dismiss()
@@ -391,19 +378,21 @@ private fun BaseSimpleActivity.prepareAndRunCopyMove(
         return
     }
 
-    ensureBackgroundThread {
-        fileDirItems.forEach { item ->
-            if (item.size == 0L) {
-                item.size = item.getProperSize(applicationContext, copyHidden)
+    runCopyMovePreflight(
+        progressDialog = initialProgressDialog,
+        scanBlock = {
+            for (item in fileDirItems) {
+                if (ForegroundOperationRegistry.isCancelled) return@runCopyMovePreflight null
+                if (item.size == 0L) {
+                    item.size = item.getProperSize(applicationContext, copyHidden)
+                }
+                ForegroundOperationRegistry.touchHeartbeat()
             }
-        }
-        val probe = SpaceEstimator.probe(destination)
-        val estimate = SpaceEstimator.forPlain(fileDirItems.map { it.size })
-        runOnUiThread {
-            if (isFinishing || isDestroyed) {
-                initialProgressDialog.dismiss()
-                return@runOnUiThread
-            }
+            val probe = SpaceEstimator.probe(destination)
+            val estimate = SpaceEstimator.forPlain(fileDirItems.map { it.size })
+            probe to estimate
+        },
+        onReady = { (probe, estimate) ->
             when {
                 probe.verifiable && !SpaceEstimator.hasEnough(probe.availableBytes, estimate.peakBytes) -> {
                     initialProgressDialog.dismiss()
@@ -429,6 +418,44 @@ private fun BaseSimpleActivity.prepareAndRunCopyMove(
                     startAfterSpaceCheck()
                 }
             }
+        }
+    )
+}
+
+private fun <T : Any> BaseSimpleActivity.runCopyMovePreflight(
+    progressDialog: CryptoProgressDialog,
+    scanBlock: () -> T?,
+    onReady: (T) -> Unit
+) {
+    ensureBackgroundThread {
+        var cancelled = false
+        val result = ForegroundOperationRegistry.withOperation(this, "copy-move") {
+            if (ForegroundOperationRegistry.isCancelled) {
+                cancelled = true
+                null
+            } else {
+                val scanned = scanBlock()
+                if (ForegroundOperationRegistry.isCancelled) {
+                    cancelled = true
+                    null
+                } else {
+                    scanned
+                }
+            }
+        }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                progressDialog.dismiss()
+                return@runOnUiThread
+            }
+            if (result == null) {
+                progressDialog.dismiss()
+                if (!cancelled) {
+                    toast(org.fossify.commons.R.string.copy_move_failed)
+                }
+                return@runOnUiThread
+            }
+            onReady(result)
         }
     }
 }

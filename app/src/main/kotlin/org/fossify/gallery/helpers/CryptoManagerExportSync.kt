@@ -134,100 +134,110 @@ fun CryptoManager.syncVaultFromExternalDirectory(
     val vaultCanonical = runCatching { vaultRoot.canonicalPath }.getOrDefault(vaultRoot.absolutePath)
     if (sourceCanonical == vaultCanonical) return null
 
-    val pendingItems = ArrayList<SyncPendingItem>()
-    val pendingFile = File(effectiveSource, PENDING_SYNC_FILE_NAME)
-    val manifestEntryByBinPath = HashMap<String, String>()
+    return ForegroundOperationRegistry.withOperation(context, "vault-sync") {
+        val pendingItems = ArrayList<SyncPendingItem>()
+        val pendingFile = File(effectiveSource, PENDING_SYNC_FILE_NAME)
+        val manifestEntryByBinPath = HashMap<String, String>()
 
-    if (requirePendingManifest) {
-        if (!pendingFile.isFile) {
-            return VaultSyncResult(0, 0, 0, 0, 0)
-        }
-        val effectiveCanonicalDir = runCatching { effectiveSource.canonicalFile }.getOrNull() ?: effectiveSource
-        val lines = runCatching { pendingFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
-        for (rawLine in lines) {
-            val rel = rawLine.trim().replace('\\', '/')
-            if (rel.isEmpty() || rel.startsWith("/") || rel.contains("..")) continue
-            val bin = File(effectiveSource, rel)
-            val binCanonical = runCatching { bin.canonicalFile }.getOrNull() ?: continue
-            if (!binCanonical.path.startsWith(effectiveCanonicalDir.path + File.separator) &&
-                binCanonical.path != effectiveCanonicalDir.path
-            ) {
-                continue
+        if (requirePendingManifest) {
+            if (!pendingFile.isFile) {
+                return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
             }
-            if (!bin.exists() || !bin.isFile || !isEncryptedBinFile(bin)) continue
+            val effectiveCanonicalDir = runCatching { effectiveSource.canonicalFile }.getOrNull() ?: effectiveSource
+            val lines = runCatching { pendingFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+            for (rawLine in lines) {
+                if (ForegroundOperationRegistry.isCancelled) {
+                    return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
+                }
+                ForegroundOperationRegistry.touchHeartbeat()
+                val rel = rawLine.trim().replace('\\', '/')
+                if (rel.isEmpty() || rel.startsWith("/") || rel.contains("..")) continue
+                val bin = File(effectiveSource, rel)
+                val binCanonical = runCatching { bin.canonicalFile }.getOrNull() ?: continue
+                if (!binCanonical.path.startsWith(effectiveCanonicalDir.path + File.separator) &&
+                    binCanonical.path != effectiveCanonicalDir.path
+                ) {
+                    continue
+                }
+                if (!bin.exists() || !bin.isFile || !isEncryptedBinFile(bin)) continue
 
-            val parentDir = bin.parentFile ?: continue
-            val parentCanonical = runCatching { parentDir.canonicalPath }.getOrDefault(parentDir.absolutePath)
-            val isRootLevel = parentCanonical == sourceCanonical
-            if (isRootLevel) {
+                val parentDir = bin.parentFile ?: continue
+                val parentCanonical = runCatching { parentDir.canonicalPath }.getOrDefault(parentDir.absolutePath)
+                val isRootLevel = parentCanonical == sourceCanonical
+                if (isRootLevel) {
+                    pendingItems.add(SyncPendingItem(bin, null, isDefaultTarget = true))
+                } else {
+                    if (parentDir.name == VAULT_RECYCLE_BIN_NAME || isVaultRecycleBin(parentDir)) continue
+                    val raw = getDecryptedRawFolderName(parentDir)?.takeIf { it.isNotBlank() } ?: parentDir.name
+                    if (raw == VAULT_RECYCLE_BIN_NAME) continue
+                    val isDefaultTarget = isDefaultAlbumRawName(raw)
+                    val albumName = if (isDefaultTarget) null else raw.trim()
+                    pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
+                }
+                manifestEntryByBinPath[bin.absolutePath] = rel
+            }
+            if (pendingItems.isEmpty()) {
+                runCatching { pendingFile.delete() }
+                return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
+            }
+        } else if (hasFolderMetaFile(effectiveSource)) {
+            ForegroundOperationRegistry.touchHeartbeat()
+            val raw = getDecryptedRawFolderName(effectiveSource)
+            if (raw != VAULT_RECYCLE_BIN_NAME) {
+                val bins = collectSubdirBinFiles(effectiveSource)
+                val isDefaultTarget = isDefaultAlbumRawName(raw)
+                val albumName = if (isDefaultTarget) {
+                    null
+                } else {
+                    (raw?.takeIf { it.isNotBlank() } ?: effectiveSource.name).trim()
+                }
+                bins.forEach { bin ->
+                    pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
+                }
+            }
+        } else {
+            val children = effectiveSource.listFiles() ?: emptyArray()
+            children.filter { isEncryptedBinFile(it) }.forEach { bin ->
                 pendingItems.add(SyncPendingItem(bin, null, isDefaultTarget = true))
-            } else {
-                if (parentDir.name == VAULT_RECYCLE_BIN_NAME || isVaultRecycleBin(parentDir)) continue
-                val raw = getDecryptedRawFolderName(parentDir)?.takeIf { it.isNotBlank() } ?: parentDir.name
+            }
+
+            for (sub in children) {
+                if (ForegroundOperationRegistry.isCancelled) {
+                    return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
+                }
+                if (!sub.isDirectory) continue
+                ForegroundOperationRegistry.touchHeartbeat()
+                if (sub.name.equals("JSON", ignoreCase = true)) continue
+                if (sub.name == VAULT_RECYCLE_BIN_NAME || isVaultRecycleBin(sub)) continue
+                if (sub.name.startsWith(".") && !hasFolderMetaFile(sub)) continue
+
+                val bins = collectSubdirBinFiles(sub)
+                if (bins.isEmpty()) continue
+
+                val raw = getDecryptedRawFolderName(sub)?.takeIf { it.isNotBlank() } ?: sub.name
                 if (raw == VAULT_RECYCLE_BIN_NAME) continue
+
                 val isDefaultTarget = isDefaultAlbumRawName(raw)
                 val albumName = if (isDefaultTarget) null else raw.trim()
-                pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
-            }
-            manifestEntryByBinPath[bin.absolutePath] = rel
-        }
-        if (pendingItems.isEmpty()) {
-            runCatching { pendingFile.delete() }
-            return VaultSyncResult(0, 0, 0, 0, 0)
-        }
-    } else if (hasFolderMetaFile(effectiveSource)) {
-        val raw = getDecryptedRawFolderName(effectiveSource)
-        if (raw != VAULT_RECYCLE_BIN_NAME) {
-            val bins = collectSubdirBinFiles(effectiveSource)
-            val isDefaultTarget = isDefaultAlbumRawName(raw)
-            val albumName = if (isDefaultTarget) {
-                null
-            } else {
-                (raw?.takeIf { it.isNotBlank() } ?: effectiveSource.name).trim()
-            }
-            bins.forEach { bin ->
-                pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
+                bins.forEach { bin ->
+                    pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
+                }
             }
         }
-    } else {
-        val children = effectiveSource.listFiles() ?: emptyArray()
-        children.filter { isEncryptedBinFile(it) }.forEach { bin ->
-            pendingItems.add(SyncPendingItem(bin, null, isDefaultTarget = true))
+
+        val total = pendingItems.size
+        var copiedCount = 0
+        var renamedCount = 0
+        var skippedDuplicateCount = 0
+        var failedCount = 0
+        val failedManifestEntries = LinkedHashSet<String>()
+        val touchedTargetAlbums = HashSet<String>()
+
+        fun recordFailure(sourceBin: File) {
+            failedCount++
+            manifestEntryByBinPath[sourceBin.absolutePath]?.let { failedManifestEntries.add(it) }
         }
 
-        children.filter { it.isDirectory }.forEach { sub ->
-            if (sub.name.equals("JSON", ignoreCase = true)) return@forEach
-            if (sub.name == VAULT_RECYCLE_BIN_NAME || isVaultRecycleBin(sub)) return@forEach
-            if (sub.name.startsWith(".") && !hasFolderMetaFile(sub)) return@forEach
-
-            val bins = collectSubdirBinFiles(sub)
-            if (bins.isEmpty()) return@forEach
-
-            val raw = getDecryptedRawFolderName(sub)?.takeIf { it.isNotBlank() } ?: sub.name
-            if (raw == VAULT_RECYCLE_BIN_NAME) return@forEach
-
-            val isDefaultTarget = isDefaultAlbumRawName(raw)
-            val albumName = if (isDefaultTarget) null else raw.trim()
-            bins.forEach { bin ->
-                pendingItems.add(SyncPendingItem(bin, albumName, isDefaultTarget))
-            }
-        }
-    }
-
-    val total = pendingItems.size
-    var copiedCount = 0
-    var renamedCount = 0
-    var skippedDuplicateCount = 0
-    var failedCount = 0
-    val failedManifestEntries = LinkedHashSet<String>()
-    val touchedTargetAlbums = HashSet<String>()
-
-    fun recordFailure(sourceBin: File) {
-        failedCount++
-        manifestEntryByBinPath[sourceBin.absolutePath]?.let { failedManifestEntries.add(it) }
-    }
-
-    return ForegroundOperationRegistry.withOperation(context, "vault-sync") {
         runCryptoOperation {
             val resolvedAlbumMap = HashMap<String, File>()
             val existingAlbumLookedUp = HashSet<String>()
