@@ -24,11 +24,14 @@ private fun SettingsActivity.showEnableSvgConfirmationDialog() {
     VaultNoticeDialog(
         activity = this,
         title = getString(R.string.show_svg_files),
-        message = getString(R.string.show_svg_files_warning),
+        message = "",
+        noteText = getString(R.string.show_svg_files_warning),
         positiveText = getString(R.string.enable_svg_files),
         negativeText = getString(org.fossify.commons.R.string.cancel),
         cancelable = true,
         canceledOnTouchOutside = true,
+        showNoteShieldIcon = true,
+        filledPositiveButton = true,
         onPositive = {
             config.showSvgFiles = true
             config.filterMedia = config.filterMedia or TYPE_SVGS

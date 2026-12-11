@@ -53,6 +53,13 @@
         android:layout_marginTop="14dp"
         android:visibility="gone" />
 
+    <org.fossify.gallery.views.VaultEncryptThumbnailsPreviewView
+        android:id="@+id/notice_encrypt_thumbnails_preview"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/compact_dialog_pin_dots_preview_height"
+        android:layout_marginTop="14dp"
+        android:visibility="gone" />
+
     <ScrollView
         android:id="@+id/notice_scroll"
         android:layout_width="match_parent"

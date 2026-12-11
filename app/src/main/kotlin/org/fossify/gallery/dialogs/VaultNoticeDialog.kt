@@ -42,6 +42,7 @@ class VaultNoticeDialog(
     showBiometricGlyph: Boolean = false,
     showPullTutorial: Boolean = false,
     showPinDotsPreview: Boolean = false,
+    showEncryptThumbnailsPreview: Boolean = false,
     showNoteShieldIcon: Boolean = false,
     filledPositiveButton: Boolean = false,
     showPositiveCheckIcon: Boolean = false,
@@ -106,6 +107,14 @@ class VaultNoticeDialog(
             binding.noticePinDotsPreview.applyPalette(palette)
             binding.noticePinDotsPreview.post {
                 binding.noticePinDotsPreview.start()
+            }
+        }
+
+        if (showEncryptThumbnailsPreview) {
+            binding.noticeEncryptThumbnailsPreview.beVisible()
+            binding.noticeEncryptThumbnailsPreview.applyPalette(palette)
+            binding.noticeEncryptThumbnailsPreview.post {
+                binding.noticeEncryptThumbnailsPreview.start()
             }
         }
 
