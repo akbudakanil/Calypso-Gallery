@@ -1482,9 +1482,10 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 
 ## Vault keyfile hide-on-unlock toggle (this revision)
 
-Added 2 new fork-only ADR 0012 Phase 3 keys in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
+Added 3 new fork-only ADR 0012 Phase 3 keys in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
 
 | Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (Taiwan) (`values-zh-rTW/strings.xml`) | Notes |
 |---|---|---|---|
 | `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | 在密碼輸入畫面隱藏金鑰檔案欄位 | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
 | `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | 保持此選項關閉，可讓試圖開啟加密保險庫的人無法得知是否使用了金鑰檔案，進而產生嚇阻作用。若您開啟此選項，金鑰檔案欄位將不會出現在密碼輸入畫面。若您接受此舉會揭露您未使用金鑰檔案，您即可啟用此選項以獲得更簡潔的外觀。 | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
+| `vault_keyfile_apply` | Apply | 套用 | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |

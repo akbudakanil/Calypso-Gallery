@@ -1434,9 +1434,10 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 
 ## Vault keyfile hide-on-unlock toggle (this revision)
 
-Added 2 new fork-only ADR 0012 Phase 3 keys in `values-de/strings.xml` (German). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
+Added 3 new fork-only ADR 0012 Phase 3 keys in `values-de/strings.xml` (German). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
 
 | Key (`name`) | English (`values/strings.xml`) | German (`values-de/strings.xml`) | Notes |
 |---|---|---|---|
 | `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | Schlüsseldatei-Feld auf dem Passwortbildschirm ausblenden | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
 | `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | Wenn diese Option deaktiviert ist, schreckt das jemanden ab, der den Tresor zu öffnen versucht, weil er nicht erkennen kann, ob eine Schlüsseldatei verwendet wird. Wenn Sie diese Option aktivieren, erscheint das Schlüsseldatei-Feld nicht auf dem Passwortbildschirm. Wenn Sie akzeptieren, dass dadurch erkennbar wird, dass Sie keine Schlüsseldatei verwenden, können Sie diese Option für ein übersichtlicheres Erscheinungsbild aktivieren. | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
+| `vault_keyfile_apply` | Apply | Anwenden | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |

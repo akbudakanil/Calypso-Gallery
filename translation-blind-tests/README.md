@@ -258,11 +258,12 @@ Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile & post-reb
 
 ### Vault keyfile hide-on-unlock toggle (this revision)
 
-Two fork-only ADR 0012 Phase 3 keys (`vault_keyfile_hide_on_unlock`, `vault_keyfile_hide_note`) were added later on 2026-12-12, after the 47 keys above, across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). The toggle is shown in the keyfile creation/add modal only while no keyfile is present; its note text was revised in the same day's follow-up commits, and the values below are the final 2026-12-12 wording:
+Three fork-only ADR 0012 Phase 3 keys (`vault_keyfile_hide_on_unlock`, `vault_keyfile_hide_note`, `vault_keyfile_apply`) were added later on 2026-12-12, after the 47 keys above, across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). The toggle is shown in the keyfile creation/add modal only while no keyfile is present; its note text was revised in the same day's follow-up commits, and the values below are the final 2026-12-12 wording:
 
 | Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
 |---|---|---|---|
 | `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | Parola girme ekranında anahtar dosyası alanını gizle | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
 | `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | Bu seçeneğin kapalı olması, şifreli kasayı açmaya çalışan birisinin anahtar dosyası kullanılıp kullanılmadığını anlamasını engelleyerek caydırıcılık sağlar. Bu seçeneği açarsanız Parola girme alanında anahtar dosyası kutucuğu görünmez. Anahtar dosyası kullanmadığınızın ortaya çıkmasını kabul ediyorsanız daha sade bir görünüm için bu seçeneği aktifleştirebilirsiniz. | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
+| `vault_keyfile_apply` | Apply | Uygula | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |
 
-Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile hide-on-unlock toggle (this revision)` 2-row comparison table pairing every English source entry with its localized counterpart.
+Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile hide-on-unlock toggle (this revision)` 3-row comparison table pairing every English source entry with its localized counterpart.
