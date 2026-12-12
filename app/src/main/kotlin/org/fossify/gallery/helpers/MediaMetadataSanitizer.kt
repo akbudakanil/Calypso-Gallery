@@ -5,6 +5,7 @@ import androidx.exifinterface.media.ExifInterface
 import org.fossify.gallery.extensions.AllNonDimensionExifAttributes
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 
 /** Canonical metadata removal scope shared by outgoing sharing and in-place Properties sanitization. */
@@ -62,14 +63,19 @@ object MediaMetadataSanitizer {
         return true
     }
 
+    /**
+     * Copies the source through the container stripper. The input provider lets callers read
+     * sources that cannot be opened through a direct filesystem path (see
+     * `ImageContainerMetadataStripper.copyStrippedFile`), and may be invoked more than once.
+     */
     fun copyImageContainer(
-        source: File,
+        openInput: () -> InputStream,
         output: OutputStream,
         extension: String,
         scope: MetadataRemovalScope
     ) {
         ImageContainerMetadataStripper.copyStrippedFile(
-            source = source,
+            openInput = openInput,
             output = output,
             extension = extension,
             mode = containerStripModeFor(scope)
@@ -92,10 +98,12 @@ object MediaMetadataSanitizer {
         val extension = mediaExtensionOf(source.name)
         when {
             extension in SUPPORTED_IMAGE_EXTENSIONS -> {
+                // Trust the container bytes over a possibly mislabeled filename extension.
+                val effectiveExtension = sniffImageExtensionOf { source.inputStream() } ?: extension
                 destination.outputStream().use { output ->
-                    copyImageContainer(source, output, extension, scope)
+                    copyImageContainer({ source.inputStream() }, output, effectiveExtension, scope)
                 }
-                if (needsExifPass(extension, scope)) {
+                if (needsExifPass(effectiveExtension, scope)) {
                     stripExif(destination, scope)
                 }
             }
@@ -120,6 +128,62 @@ object MediaMetadataSanitizer {
 internal fun mediaExtensionOf(path: String): String {
     val clean = path.substringAfterLast('/').substringAfterLast('\\')
     return if (clean.contains('.')) clean.substringAfterLast('.').lowercase() else ""
+}
+
+private const val IMAGE_SNIFF_HEADER_BYTES = 12
+private const val RIFF_TAG_SIZE = 4
+private const val WEBP_TAG_OFFSET = 8
+
+private const val PNG_SIG_1 = 0x50.toByte()
+private const val PNG_SIG_2 = 0x4E.toByte()
+private const val PNG_SIG_3 = 0x47.toByte()
+private const val PNG_SIG_4 = 0x0D.toByte()
+private const val PNG_SIG_5 = 0x0A.toByte()
+private const val PNG_SIG_6 = 0x1A.toByte()
+private const val PNG_SIG_7 = 0x0A.toByte()
+
+private val JPEG_MAGIC = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+private val PNG_MAGIC = byteArrayOf(
+    0x89.toByte(),
+    PNG_SIG_1,
+    PNG_SIG_2,
+    PNG_SIG_3,
+    PNG_SIG_4,
+    PNG_SIG_5,
+    PNG_SIG_6,
+    PNG_SIG_7
+)
+
+/**
+ * Detects the actual image format from the leading magic bytes of [openInput], independent of
+ * the filename extension. Some senders (notably WhatsApp) store JPEG/PNG photos with a `.webp`
+ * filename (or the reverse); trusting the extension then makes the container stripper reject a
+ * perfectly valid image as an "Invalid WebP header". Returns null for unreadable, truncated, or
+ * unrecognized input - callers keep their extension-based (fail-closed) behavior in that case.
+ */
+internal fun sniffImageExtensionOf(openInput: () -> InputStream): String? {
+    val header = ByteArray(IMAGE_SNIFF_HEADER_BYTES)
+    val readCount = runCatching {
+        openInput().use { input ->
+            var total = 0
+            while (total < header.size) {
+                val read = input.read(header, total, header.size - total)
+                if (read == -1) break
+                total += read
+            }
+            total
+        }
+    }.getOrNull() ?: return null
+    return imageExtensionForHeader(header, readCount)
+}
+
+private fun imageExtensionForHeader(header: ByteArray, count: Int): String? = when {
+    count >= JPEG_MAGIC.size && header.copyOfRange(0, JPEG_MAGIC.size).contentEquals(JPEG_MAGIC) -> "jpg"
+    count >= PNG_MAGIC.size && header.copyOfRange(0, PNG_MAGIC.size).contentEquals(PNG_MAGIC) -> "png"
+    count >= IMAGE_SNIFF_HEADER_BYTES &&
+        String(header, 0, RIFF_TAG_SIZE, Charsets.US_ASCII) == "RIFF" &&
+        String(header, WEBP_TAG_OFFSET, RIFF_TAG_SIZE, Charsets.US_ASCII) == "WEBP" -> "webp"
+    else -> null
 }
 
 private fun applyExifStrip(exif: ExifInterface, attributes: List<String>) {

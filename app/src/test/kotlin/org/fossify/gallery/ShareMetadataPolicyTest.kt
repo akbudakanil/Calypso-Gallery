@@ -98,17 +98,13 @@ class ShareMetadataPolicyTest {
             "Share sanitizer must copy via MediaMetadataSanitizer and streaming stripper",
             sanitizer.contains("MediaMetadataSanitizer.copyImageContainer") &&
                 core.contains("ImageContainerMetadataStripper.copyStrippedFile") &&
-                stripper.contains("source.inputStream().use")
+                core.contains("fun copyImageContainer(\n        openInput: () -> InputStream") &&
+                stripper.contains("copyStrippedFile({ source.inputStream() }") &&
+                stripper.contains("openInput().use")
         )
         assertTrue(
             "No intermediate cache copy may be created",
             !sanitizer.contains("workingDirs") && !sanitizer.contains("source.copyTo(target")
-        )
-        assertTrue(
-            "EXIF must be stripped in place on the published copy",
-            sanitizer.contains("openFileDescriptor(uri, \"rw\")") &&
-                sanitizer.contains("MediaMetadataSanitizer.stripExif(pfd, scope)") &&
-                core.contains("ExifInterface(pfd.fileDescriptor)")
         )
         assertTrue(
             "Cleaned copies must be published to MediaStore",
@@ -145,6 +141,39 @@ class ShareMetadataPolicyTest {
         assertTrue(
             "The cleanup record must be persisted synchronously",
             sanitizer.contains("PENDING_MEDIA_URIS, updated).commit()")
+        )
+    }
+
+    @Test
+    fun shareSourceFallsBackToMediaStoreAndFailuresKeepRealCause() {
+        val sanitizer = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/ShareMetadataSanitizer.kt"
+        ).readText()
+        val core = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/MediaMetadataSanitizer.kt"
+        ).readText()
+        assertTrue(
+            "EXIF must be stripped in place on the published copy",
+            sanitizer.contains("openFileDescriptor(uri, \"rw\")") &&
+                sanitizer.contains("MediaMetadataSanitizer.stripExif(pfd, scope)") &&
+                core.contains("ExifInterface(pfd.fileDescriptor)")
+        )
+        assertTrue(
+            "Share source must fall back to MediaStore/SAF streams when direct path access is denied",
+            sanitizer.contains("shareSourceInput(context, source, isVideo = false)") &&
+                sanitizer.contains("context.getFileInputStreamSync(source.absolutePath)") &&
+                sanitizer.contains("context.contentResolver.openInputStream(uri)") &&
+                sanitizer.contains("shareSourcePfd(context, source)") &&
+                sanitizer.contains("MediaStore.MediaColumns.DATA")
+        )
+        assertTrue(
+            "Sanitization failures must preserve and log the real cause instead of blaming storage",
+            sanitizer.contains("Log.e(TAG") &&
+                sanitizer.contains("throw ShareMetadataSanitizationException(e)")
+        )
+        assertTrue(
+            "Actual container bytes, not the filename extension, must decide the stripper for images",
+            sanitizer.contains("sniffImageExtensionOf(shareSourceInput(context, source, isVideo = false))")
         )
     }
 

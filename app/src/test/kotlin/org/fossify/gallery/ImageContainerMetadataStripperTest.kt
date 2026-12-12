@@ -5,9 +5,11 @@ import org.fossify.gallery.helpers.ImageContainerMetadataStripper
 import org.fossify.gallery.helpers.SHARE_METADATA_MODE_ALL
 import org.fossify.gallery.helpers.SHARE_METADATA_MODE_LOCATION
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
+import org.fossify.gallery.helpers.sniffImageExtensionOf
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -15,6 +17,21 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
 
 class ImageContainerMetadataStripperTest {
+
+    @Test
+    fun sniffDetectsActualFormatRegardlessOfFilenameExtension() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0, 0, 0, 0, 0, 0, 0)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0)
+        val webp = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBP".toByteArray()
+        val gif = "GIF89a".toByteArray() + byteArrayOf(0, 0, 0, 0, 0, 0)
+
+        assertEquals("jpg", sniffImageExtensionOf { ByteArrayInputStream(jpeg) })
+        assertEquals("png", sniffImageExtensionOf { ByteArrayInputStream(png) })
+        assertEquals("webp", sniffImageExtensionOf { ByteArrayInputStream(webp) })
+        assertNull(sniffImageExtensionOf { ByteArrayInputStream(gif) })
+        assertNull(sniffImageExtensionOf { ByteArrayInputStream(byteArrayOf(0xFF.toByte(), 0xD8.toByte())) })
+        assertNull(sniffImageExtensionOf { throw java.io.IOException("unreadable") })
+    }
 
     @Test
     fun jpegStripsIptcAndCommentWhilePreservingIccAndScanData() {

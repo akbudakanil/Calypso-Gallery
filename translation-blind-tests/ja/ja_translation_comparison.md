@@ -1182,7 +1182,7 @@ Added the six strings for the new **Settings → Security → Secure sharing** t
 | 3 | `share_metadata_off` | Off | オフ | No sanitization |
 | 4 | `share_metadata_location_only` | Location only | 位置情報のみ | Default mode: strips GPS tags |
 | 5 | `share_metadata_all` | All metadata | すべてのメタデータ | Strips Make/Model/Software/DateTime/XMP too |
-| 6 | `share_metadata_failed` | Could not create a metadata-free copy (storage may be full). Sharing was cancelled to protect your privacy. | メタデータのないコピーを作成できませんでした（ストレージが満杯の可能性があります）。プライバシーを保護するため共有をキャンセルしました。 | Shown when a clean copy cannot be made; sharing is aborted |
+| 6 | Sharing cancelled: could not create a clean copy. | メタデータのないコピーを作成できませんでした（ストレージが満杯の可能性があります）。プライバシーを保護するため共有をキャンセルしました。 | メタデータのないコピーを作成できませんでした（ストレージが満杯の可能性があります）。プライバシーを保護するため共有をキャンセルしました。 | Shown when a clean copy cannot be made; sharing is aborted |
 
 ## File operation notifications (this revision)
 

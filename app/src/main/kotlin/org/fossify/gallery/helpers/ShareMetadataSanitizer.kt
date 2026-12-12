@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -9,13 +10,17 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import android.util.Log
+import org.fossify.commons.extensions.getFileInputStreamSync
 import org.fossify.gallery.extensions.config
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.SecureRandom
 
 /** A metadata-free copy could not be produced; sharing must not continue silently. */
-class ShareMetadataSanitizationException : IOException("Unable to create a metadata-free share copy")
+class ShareMetadataSanitizationException(cause: Throwable? = null) :
+    IOException("Unable to create a metadata-free share copy", cause)
 
 /**
  * Creates sanitized *copies* of outgoing images and videos. The original is never modified, so
@@ -28,6 +33,8 @@ class ShareMetadataSanitizationException : IOException("Unable to create a metad
  * Orientation is deliberately preserved so shared media still displays upright.
  */
 object ShareMetadataSanitizer {
+
+    private const val TAG = "CalypsoShareSanitize"
 
     internal const val SHARE_TEMP_DIR = "share_sanitized"
 
@@ -109,6 +116,7 @@ object ShareMetadataSanitizer {
         return "${baseName}_$hex.$extension"
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun sanitizeOne(
         context: Context,
         path: String,
@@ -121,16 +129,27 @@ object ShareMetadataSanitizer {
         if (!isImage && !isVideo) return path
 
         val source = File(path)
-        if (!source.isFile) return path
+        // Direct stat can fail for media under another app's Android/media/<pkg> directory (e.g.
+        // WhatsApp images/videos), even though the file is readable through MediaStore. Only give
+        // up when neither the filesystem nor MediaStore can see the source.
+        if (!source.isFile && mediaStoreUriFor(context, source, isVideo) == null) return path
         val extension = mediaExtensionOf(path)
+        // A filename extension can lie (e.g. WhatsApp stores some JPEG/PNG photos as ".webp"):
+        // dispatch on the actual container bytes for images, and publish the copy under the
+        // detected extension/MIME type so receivers can open it.
+        val effectiveExtension = if (isImage) {
+            sniffImageExtensionOf(shareSourceInput(context, source, isVideo = false)) ?: extension
+        } else {
+            extension
+        }
 
         return try {
-            val displayName = buildShareDisplayName(source.name, extension, mode)
+            val displayName = buildShareDisplayName(source.name, effectiveExtension, mode)
             val published = if (isVideo) {
-                publishVideoToMediaStore(context, source, extension, displayName)
+                publishVideoToMediaStore(context, source, effectiveExtension, displayName)
             } else {
-                publishToMediaStore(context, source, extension, scope, displayName)?.also { pair ->
-                    if (MediaMetadataSanitizer.needsExifPass(extension, scope)) {
+                publishToMediaStore(context, source, effectiveExtension, scope, displayName)?.also { pair ->
+                    if (MediaMetadataSanitizer.needsExifPass(effectiveExtension, scope)) {
                         stripImageExifOrDelete(context, pair, scope)
                     }
                 }
@@ -147,23 +166,27 @@ object ShareMetadataSanitizer {
             // from the URI and a query string makes them show the numeric _ID instead.
             published.second.toString()
         } catch (e: ShareMetadataSanitizationException) {
+            Log.e(TAG, "Failed to create metadata-free copy for .$effectiveExtension share", e)
             throw e
-        } catch (_: Throwable) {
-            throw ShareMetadataSanitizationException()
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to create metadata-free copy for .$effectiveExtension share", e)
+            throw ShareMetadataSanitizationException(e)
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun finalizeOrDelete(context: Context, uri: Uri) {
         try {
             // CRITICAL: a pending MediaStore entry is invisible to other apps. Without this,
             // receivers only see the numeric _ID as the filename and cannot open the media.
             finalizeMediaStoreEntry(context, uri)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             runCatching { context.contentResolver.delete(uri, null, null) }
-            throw ShareMetadataSanitizationException()
+            throw ShareMetadataSanitizationException(e)
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun stripImageExifOrDelete(
         context: Context,
         published: Pair<String, Uri>,
@@ -171,10 +194,10 @@ object ShareMetadataSanitizer {
     ) {
         try {
             stripExif(context, published.first, published.second, scope)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // Never hand out a copy whose metadata was not actually removed.
             runCatching { context.contentResolver.delete(published.second, null, null) }
-            throw ShareMetadataSanitizationException()
+            throw ShareMetadataSanitizationException(e)
         }
     }
 
@@ -198,6 +221,7 @@ object ShareMetadataSanitizer {
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun publishImageModern(
         context: Context,
         source: File,
@@ -217,7 +241,8 @@ object ShareMetadataSanitizer {
             ?: return null
         return try {
             resolver.openOutputStream(uri)?.use { output ->
-                MediaMetadataSanitizer.copyImageContainer(source, output, extension, scope)
+                val openInput = shareSourceInput(context, source, isVideo = false)
+                MediaMetadataSanitizer.copyImageContainer(openInput, output, extension, scope)
             } ?: error("MediaStore returned no output stream")
             if (!File(getPublicShareDirectory(), ".nomedia").exists()) {
                 ensureNoMediaMarker(context)
@@ -228,7 +253,8 @@ object ShareMetadataSanitizer {
                 "$MEDIA_RELATIVE_PATH/$displayName"
             ).absolutePath
             publicPath to uri
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to publish sanitized image copy (.${mediaExtensionOf(source.name)})", e)
             runCatching { resolver.delete(uri, null, null) }
             null
         }
@@ -249,12 +275,14 @@ object ShareMetadataSanitizer {
         )
         if ((!publicDir.exists() && !publicDir.mkdirs()) || !publicDir.canWrite()) return null
         val publicFile = File(publicDir, displayName)
-        val copied = runCatching {
+        val copyResult = runCatching {
             publicFile.outputStream().use { output ->
-                MediaMetadataSanitizer.copyImageContainer(source, output, extension, scope)
+                val openInput = shareSourceInput(context, source, isVideo = false)
+                MediaMetadataSanitizer.copyImageContainer(openInput, output, extension, scope)
             }
-        }.isSuccess
-        if (!copied) {
+        }
+        if (copyResult.isFailure) {
+            Log.e(TAG, "Failed to publish sanitized image copy (.$extension)", copyResult.exceptionOrNull())
             publicFile.delete()
             return null
         }
@@ -288,6 +316,7 @@ object ShareMetadataSanitizer {
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun publishVideoModern(
         context: Context,
         source: File,
@@ -306,7 +335,7 @@ object ShareMetadataSanitizer {
             ?: return null
         return try {
             resolver.openFileDescriptor(uri, "rw")?.use { pfd ->
-                VideoMetadataSanitizer.remuxWithoutMetadata(source, pfd)
+                VideoMetadataSanitizer.remuxWithoutMetadata({ shareSourcePfd(context, source) }, pfd)
             } ?: error("MediaStore returned no file descriptor")
             if (!File(videoDir, ".nomedia").exists()) {
                 ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
@@ -317,7 +346,8 @@ object ShareMetadataSanitizer {
                 "$VIDEO_MEDIA_RELATIVE_PATH/$displayName"
             ).absolutePath
             publicPath to uri
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to publish sanitized video copy (.${mediaExtensionOf(source.name)})", e)
             runCatching { resolver.delete(uri, null, null) }
             null
         }
@@ -333,17 +363,19 @@ object ShareMetadataSanitizer {
     ): Pair<String, Uri>? {
         if ((!videoDir.exists() && !videoDir.mkdirs()) || !videoDir.canWrite()) return null
         val publicFile = File(videoDir, displayName)
-        val remuxed = runCatching {
+        val remuxResult = runCatching {
             ParcelFileDescriptor.open(
                 publicFile,
                 ParcelFileDescriptor.MODE_CREATE or
                     ParcelFileDescriptor.MODE_TRUNCATE or
                     ParcelFileDescriptor.MODE_READ_WRITE
             ).use { pfd ->
-                VideoMetadataSanitizer.remuxWithoutMetadata(source, pfd)
+                VideoMetadataSanitizer.remuxWithoutMetadata({ shareSourcePfd(context, source) }, pfd)
             }
-        }.isSuccess
-        if (!remuxed) {
+        }
+        if (remuxResult.isFailure) {
+            val message = "Failed to publish sanitized video copy (.${mediaExtensionOf(source.name)})"
+            Log.e(TAG, message, remuxResult.exceptionOrNull())
             publicFile.delete()
             return null
         }
@@ -359,6 +391,54 @@ object ShareMetadataSanitizer {
             return null
         }
         return publicFile.absolutePath to uri
+    }
+
+    /**
+     * Opens the share source for reading. Direct filesystem access fails on scoped storage for
+     * media owned by another app under `Android/media/<pkg>/...` (e.g. WhatsApp images/videos)
+     * unless the app holds All Files Access, even though the same file is listed in MediaStore
+     * and readable through its content URI - which is how the gallery itself displays it. Fall
+     * back to MediaStore, then to the SAF-aware commons helper used by copy/move, before giving
+     * up. The returned provider may be invoked more than once (two-pass WebP stripper).
+     */
+    private fun shareSourceInput(context: Context, source: File, isVideo: Boolean): () -> InputStream = {
+        openShareSourceInput(context, source, isVideo)
+    }
+
+    private fun openShareSourceInput(context: Context, source: File, isVideo: Boolean): InputStream {
+        val direct = runCatching { source.inputStream() }
+        direct.getOrNull()?.let { return it }
+        val fromMediaStore = mediaStoreUriFor(context, source, isVideo)
+            ?.let { uri -> runCatching { context.contentResolver.openInputStream(uri) }.getOrNull() }
+        if (fromMediaStore != null) return fromMediaStore
+        val fromSaf = runCatching { context.getFileInputStreamSync(source.absolutePath) }.getOrNull()
+        if (fromSaf != null) return fromSaf
+        throw IOException("Unable to open share source media", direct.exceptionOrNull())
+    }
+
+    private fun shareSourcePfd(context: Context, source: File): ParcelFileDescriptor {
+        val direct = runCatching { ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) }
+        direct.getOrNull()?.let { return it }
+        val fromMediaStore = mediaStoreUriFor(context, source, isVideo = true)
+            ?.let { uri -> runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull() }
+        if (fromMediaStore != null) return fromMediaStore
+        throw IOException("Unable to open share source media", direct.exceptionOrNull())
+    }
+
+    private fun mediaStoreUriFor(context: Context, source: File, isVideo: Boolean): Uri? {
+        val collection = if (isVideo) {
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        } else {
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = "${MediaStore.MediaColumns.DATA} = ?"
+        return runCatching {
+            val args = arrayOf(source.absolutePath)
+            context.contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+            }
+        }.getOrNull()
     }
 
     /** Strips EXIF from the published copy itself, without creating another full copy. */

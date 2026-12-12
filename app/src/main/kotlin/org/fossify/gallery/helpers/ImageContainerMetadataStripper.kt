@@ -70,10 +70,26 @@ object ImageContainerMetadataStripper {
         extension: String,
         mode: ContainerStripMode = ContainerStripMode.ALL_METADATA
     ) {
+        copyStrippedFile({ source.inputStream() }, output, extension, mode)
+    }
+
+    /**
+     * Same as the file-backed overload, but the source bytes come from [openInput], which may be
+     * invoked more than once (the two-pass WebP stripper reopens the source). Callers use this to
+     * read media that is not reachable through a direct filesystem path on scoped storage - e.g.
+     * WhatsApp media under `Android/media/com.whatsapp/...`, which only opens through a MediaStore
+     * or SAF stream when the app has no All Files Access.
+     */
+    fun copyStrippedFile(
+        openInput: () -> InputStream,
+        output: OutputStream,
+        extension: String,
+        mode: ContainerStripMode = ContainerStripMode.ALL_METADATA
+    ) {
         if (extension.equals("webp", ignoreCase = true)) {
-            stripWebpFile(source, output, mode)
+            stripWebpFile(openInput, output, mode)
         } else {
-            source.inputStream().use { input ->
+            openInput().use { input ->
                 copyStripped(input, output, extension, mode)
             }
         }

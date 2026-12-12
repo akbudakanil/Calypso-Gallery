@@ -10,6 +10,7 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ### Fixed
 
 - **Theme-matched cursors and native handles in rename dialogs** — restored Android's native text-selection handle shape and applied per-palette theme accent overrides in `SimpleActivity` so file and album rename dialogs (`RenameItemDialog`, `RenameItemsDialog`, `RenameDialog`) match the active appearance palette instead of falling back to Fossify green or static grey.
+- **WhatsApp media can be shared with metadata removal again** — secure-share sanitization now opens the source through MediaStore/SAF when direct filesystem access is denied (e.g. WhatsApp images and videos under `Android/media/com.whatsapp/...` without All Files Access), and detects the actual image format from the container bytes instead of trusting the filename extension (WhatsApp stores some JPEG/PNG photos as `.webp`, which previously aborted sharing with an "Invalid WebP header" error), instead of aborting with a misleading "storage may be full" toast; the failure toast no longer blames storage, and the real sanitization error is now logged under the `CalypsoShareSanitize` tag (extension only, no filename) so remaining failures are diagnosable.
 
 ## [1.2.6] - 2026-12-11
 ### Added

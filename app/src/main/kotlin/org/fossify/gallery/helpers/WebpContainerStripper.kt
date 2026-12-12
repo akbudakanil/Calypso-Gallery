@@ -1,7 +1,6 @@
 package org.fossify.gallery.helpers
 
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -48,12 +47,12 @@ internal fun stripWebpStream(input: InputStream, output: OutputStream, mode: Con
  * Pass 1 scans chunk headers (bounded XMP inspection only) to compute final RIFF size and `VP8X`
  * flags; Pass 2 streams kept chunks directly to [output] with an 8 KiB buffer.
  */
-internal fun stripWebpFile(source: File, output: OutputStream, mode: ContainerStripMode) {
-    val scan = scanWebpFile(source, mode)
+internal fun stripWebpFile(openInput: () -> InputStream, output: OutputStream, mode: ContainerStripMode) {
+    val scan = scanWebpFile(openInput, mode)
     if (RIFF_SIZE_OFFSET + scan.bodySize > Int.MAX_VALUE) {
         throw IOException("WebP output exceeds RIFF size limit")
     }
-    streamWebpFile(source, output, mode, scan)
+    streamWebpFile(openInput, output, mode, scan)
 }
 
 /** Returns true if an `XMP ` chunk was dropped. */
@@ -88,8 +87,8 @@ private fun writeWebpChunk(
     return false
 }
 
-private fun scanWebpFile(source: File, mode: ContainerStripMode): WebpScanResult {
-    return source.inputStream().use { input ->
+private fun scanWebpFile(openInput: () -> InputStream, mode: ContainerStripMode): WebpScanResult {
+    return openInput().use { input ->
         readAndValidateWebpHeader(input)
         val chunkHeader = ByteArray(RIFF_CHUNK_HEADER_SIZE)
         val keepDecisions = ArrayList<Boolean>()
@@ -135,7 +134,7 @@ private fun decideWebpChunkKeep(
 }
 
 private fun streamWebpFile(
-    source: File,
+    openInput: () -> InputStream,
     output: OutputStream,
     mode: ContainerStripMode,
     scan: WebpScanResult
@@ -144,7 +143,7 @@ private fun streamWebpFile(
         ContainerStripMode.ALL_METADATA -> VP8X_EXIF_FLAG or VP8X_XMP_FLAG
         ContainerStripMode.LOCATION_ONLY_XMP -> if (scan.droppedXmp) VP8X_XMP_FLAG else 0
     }
-    source.inputStream().use { input ->
+    openInput().use { input ->
         val riffHeader = readAndValidateWebpHeader(input)
         writeInt32LE(riffHeader, RIFF_SIZE_OFFSET, (RIFF_SIZE_OFFSET + scan.bodySize).toInt())
         output.write(riffHeader)

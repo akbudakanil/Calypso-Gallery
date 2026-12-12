@@ -21,21 +21,52 @@ object VideoMetadataSanitizer {
     private const val KEY_FRAME_FLAG = 1
 
     fun remuxWithoutMetadata(source: File, destinationPfd: ParcelFileDescriptor) {
+        remuxWithoutMetadata(
+            openSource = { ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) },
+            destinationPfd = destinationPfd,
+            sourceName = source.name
+        )
+    }
+
+    /**
+     * Descriptor-backed variant for sources that cannot be opened through a direct filesystem
+     * path on scoped storage (e.g. WhatsApp videos under `Android/media/com.whatsapp/...`).
+     * [openSource] is invoked once and the returned descriptor is closed by this function.
+     */
+    fun remuxWithoutMetadata(
+        openSource: () -> ParcelFileDescriptor,
+        destinationPfd: ParcelFileDescriptor,
+        sourceName: String = "video"
+    ) {
+        val sourcePfd = openSource()
+        try {
+            remux(sourcePfd, destinationPfd, sourceName)
+        } finally {
+            runCatching { sourcePfd.close() }
+        }
+    }
+
+    private fun remux(
+        sourcePfd: ParcelFileDescriptor,
+        destinationPfd: ParcelFileDescriptor,
+        sourceName: String
+    ) {
         val extractor = MediaExtractor()
+        val extractorPfd = sourcePfd.dup()
         var muxer: MediaMuxer? = null
         var muxerStarted = false
 
         try {
-            extractor.setDataSource(source.absolutePath)
+            extractor.setDataSource(extractorPfd.fileDescriptor)
             muxer = MediaMuxer(
                 destinationPfd.fileDescriptor,
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
             )
-            readOrientationHint(source)?.let { muxer.setOrientationHint(it) }
+            readOrientationHint(sourcePfd)?.let { muxer.setOrientationHint(it) }
 
             val (trackMap, maxBufferSize) = configureTracks(extractor, muxer)
             if (trackMap.isEmpty()) {
-                throw IOException("No audio or video tracks found in ${source.name}")
+                throw IOException("No audio or video tracks found in $sourceName")
             }
 
             muxer.start()
@@ -47,6 +78,7 @@ object VideoMetadataSanitizer {
             }
             runCatching { muxer?.release() }
             runCatching { extractor.release() }
+            runCatching { extractorPfd.close() }
         }
     }
 
@@ -98,16 +130,18 @@ object VideoMetadataSanitizer {
         }
     }
 
-    private fun readOrientationHint(source: File): Int? {
+    private fun readOrientationHint(sourcePfd: ParcelFileDescriptor): Int? {
         val retriever = MediaMetadataRetriever()
+        val retrieverPfd = runCatching { sourcePfd.dup() }.getOrNull() ?: return null
         return try {
-            retriever.setDataSource(source.absolutePath)
+            retriever.setDataSource(retrieverPfd.fileDescriptor)
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
                 ?.toIntOrNull()
         } catch (_: Throwable) {
             null
         } finally {
             runCatching { retriever.release() }
+            runCatching { retrieverPfd.close() }
         }
     }
 
