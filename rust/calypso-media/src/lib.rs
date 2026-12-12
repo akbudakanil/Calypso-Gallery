@@ -1,4 +1,5 @@
 mod animated_session;
+mod avif_decoders;
 mod gif_session;
 mod jni_bridge;
 mod pixel_ops;
@@ -10,6 +11,7 @@ pub(crate) const FORMAT_WEBP: i32 = 3;
 pub(crate) const FORMAT_GIF: i32 = 4;
 pub(crate) const FORMAT_JXL: i32 = 5;
 pub(crate) const FORMAT_SVG: i32 = 6;
+pub(crate) const FORMAT_AVIF: i32 = 7;
 
 pub(crate) const MAX_SOURCE_DIMENSION: u32 = 65_536;
 pub(crate) const MAX_SOURCE_PIXELS: u64 = 300_000_000;
@@ -17,6 +19,7 @@ pub(crate) const MAX_JXL_SOURCE_PIXELS: u64 = 33_554_432;
 pub(crate) const MAX_RUST_PNG_PIXELS: u64 = 33_554_432;
 pub(crate) const MAX_RUST_LOSSY_WEBP_PIXELS: u64 = 4_000_000;
 pub(crate) const MAX_SVG_DIMENSION: u32 = 2048;
+pub(crate) const MAX_AVIF_SOURCE_PIXELS: u64 = 33_554_432;
 pub(crate) const MAX_OUTPUT_DIMENSION: u32 = 4096;
 pub(crate) const MAX_OUTPUT_PIXELS: u64 = 16_777_216;
 pub(crate) const MAX_GIF_DIMENSION: u32 = 2048;
@@ -402,6 +405,72 @@ mod tests {
             static_decoders::decode_static_ex(
                 FORMAT_SVG,
                 b"not an svg document",
+                0,
+                0,
+                pixel_ops::EXIF_NORMAL,
+                pixel_ops::SCALE_MODE_FIT_INSIDE,
+            ),
+            Err(MediaError::DecodeFailed)
+        ));
+    }
+
+    #[test]
+    fn avif_probe_and_decode_work() {
+        // Locally generated 800x600 gradients (ffmpeg/libaom): GBR identity
+        // and YUV420 variants. First pixels are known from the source
+        // gradient; means were cross-checked against ffmpeg decoding.
+        const SAMPLE_AVIF_GBR: &[u8] = include_bytes!("../tests/fixtures/sample-gbr.avif");
+        const SAMPLE_AVIF_YUV: &[u8] = include_bytes!("../tests/fixtures/sample-yuv420.avif");
+        assert_eq!(
+            static_decoders::probe_bounds(FORMAT_AVIF, SAMPLE_AVIF_GBR).unwrap(),
+            (800, 600)
+        );
+        let decoded = static_decoders::decode_static_ex(
+            FORMAT_AVIF,
+            SAMPLE_AVIF_GBR,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!((decoded.width, decoded.height), (800, 600));
+        assert_eq!(&decoded.rgba[..4], &[32, 64, 96, 255]);
+
+        let decoded_yuv = static_decoders::decode_static_ex(
+            FORMAT_AVIF,
+            SAMPLE_AVIF_YUV,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!(&decoded_yuv.rgba[..4], &[33, 64, 97, 255]);
+
+        // Reference sample from link-u/avif-sample-images (CC-BY-SA):
+        // 128x128 YUV422 BT2020 with a separate alpha item.
+        const SAMPLE_AVIF_PLUM: &[u8] = include_bytes!("../tests/fixtures/plum-blossom-small.avif");
+        assert_eq!(
+            static_decoders::probe_bounds(FORMAT_AVIF, SAMPLE_AVIF_PLUM).unwrap(),
+            (128, 128)
+        );
+        let plum = static_decoders::decode_static_ex(
+            FORMAT_AVIF,
+            SAMPLE_AVIF_PLUM,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!((plum.width, plum.height), (128, 128));
+
+        let truncated = &SAMPLE_AVIF_YUV[..40];
+        assert!(matches!(
+            static_decoders::decode_static_ex(
+                FORMAT_AVIF,
+                truncated,
                 0,
                 0,
                 pixel_ops::EXIF_NORMAL,

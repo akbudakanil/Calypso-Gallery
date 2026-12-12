@@ -22,6 +22,8 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import java.nio.file.Files as NioFiles
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.Attribute
@@ -355,6 +357,27 @@ abstract class BuildRustArgon2AndroidTask : DefaultTask() {
             Triple("x86_64", "x86_64-linux-android", "x86_64-linux-android26-clang")
         )
 
+        // Windows host builds of bindgen's dependencies (libloading/windows-sys)
+        // invoke a literal `dlltool.exe`; stage the NDK llvm-dlltool under that
+        // name and prepend it to PATH below.
+        val dlltoolDir: String? = if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+            val src = File(ndkBin, "llvm-dlltool.exe")
+            if (src.isFile) {
+                val rootDir = rustDir.parentFile.parentFile
+                val dstDir = File(rootDir, "build/tmp/dlltool-bin").apply { mkdirs() }
+                val dst = File(dstDir, "dlltool.exe")
+                NioFiles.copy(
+                    src.toPath(), dst.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+                dstDir.absolutePath
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+
         for ((abi, triple, clangName) in abiTargets) {
             val clangFile = File(ndkBin, "$clangName$suffix")
             check(clangFile.exists()) {
@@ -365,12 +388,41 @@ abstract class BuildRustArgon2AndroidTask : DefaultTask() {
                 workingDir = rustDir
                 commandLine(cargo, "build", "--release", "--locked", "--target", triple)
                 environment.remove("CARGO_BUILD_TARGET")
-                if (!cargoBinDir.isNullOrBlank()) {
+                val pathEntries = listOfNotNull(
+                    cargoBinDir?.takeIf { it.isNotBlank() },
+                    dlltoolDir
+                )
+                if (pathEntries.isNotEmpty()) {
                     val curPath = System.getenv("PATH").orEmpty()
-                    environment("PATH", "$cargoBinDir${File.pathSeparator}$curPath")
+                    val pathValue = pathEntries.joinToString(File.pathSeparator) +
+                        File.pathSeparator + curPath
+                    environment("PATH", pathValue)
+                    environment("Path", pathValue)
                 }
                 environment("CARGO_TARGET_${envKey}_LINKER", clangFile.absolutePath)
                 environment("CARGO_TARGET_${envKey}_RUSTFLAGS", "-C link-arg=-Wl,-z,max-page-size=16384")
+                // dav1d-sys bindgen (CrabbyAvif) needs the NDK sysroot + clang
+                // resource headers to parse dav1d.h for this target; harmless
+                // for crates that do not use bindgen.
+                val bindgenTarget = clangName.removeSuffix("-clang")
+                val sysroot = File(ndkBin.parentFile, "sysroot")
+                val resourceDir = File(ndkBin.parentFile, "lib/clang")
+                    .listFiles()?.firstOrNull { it.isDirectory }
+                val bindgenArgs = buildString {
+                    append("--target=$bindgenTarget")
+                    append(" --sysroot=${sysroot.absolutePath.replace('\\', '/')}")
+                    if (resourceDir != null) {
+                        append(" -resource-dir=${resourceDir.absolutePath.replace('\\', '/')}")
+                    }
+                }
+                environment("BINDGEN_EXTRA_CLANG_ARGS", bindgenArgs)
+                if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+                    val appData = System.getenv("APPDATA").orEmpty()
+                    listOf("Python312", "Python311", "Python310", "Python313")
+                        .map { File("$appData\\Python\\$it\\site-packages\\clang\\native") }
+                        .firstOrNull { File(it, "libclang.dll").isFile }
+                        ?.let { environment("LIBCLANG_PATH", it.absolutePath) }
+                }
             }
             val builtSo = File(rustDir, "target/$triple/release/$expectedLib")
             check(builtSo.exists()) {
@@ -399,6 +451,9 @@ abstract class BuildRustArgon2HostTask : DefaultTask() {
     @get:Input
     abstract val windowsHost: Property<Boolean>
 
+    @get:Input
+    abstract val ndkPrebuiltBinDir: Property<String>
+
     @get:OutputFile
     abstract val outputLib: RegularFileProperty
 
@@ -407,13 +462,44 @@ abstract class BuildRustArgon2HostTask : DefaultTask() {
         val cargo = cargoExecutable.get()
         val cargoBinDir = File(cargo).parentFile?.absolutePath
         val rustDir = File(rustProjectPath.get())
+        val dlltoolDir: String? = if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+            val src = File(File(ndkPrebuiltBinDir.get()), "llvm-dlltool.exe")
+            if (src.isFile) {
+                val rootDir = rustDir.parentFile.parentFile
+                val dstDir = File(rootDir, "build/tmp/dlltool-bin").apply { mkdirs() }
+                val dst = File(dstDir, "dlltool.exe")
+                NioFiles.copy(
+                    src.toPath(), dst.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+                dstDir.absolutePath
+            } else {
+                null
+            }
+        } else {
+            null
+        }
         execOperations.exec {
             workingDir = rustDir
             commandLine(cargo, "build", "--release", "--locked")
             environment.remove("CARGO_BUILD_TARGET")
-            if (!cargoBinDir.isNullOrBlank()) {
+            val pathEntries = listOfNotNull(
+                cargoBinDir?.takeIf { it.isNotBlank() },
+                dlltoolDir
+            )
+            if (pathEntries.isNotEmpty()) {
                 val curPath = System.getenv("PATH").orEmpty()
-                environment("PATH", "$cargoBinDir${File.pathSeparator}$curPath")
+                val pathValue = pathEntries.joinToString(File.pathSeparator) +
+                    File.pathSeparator + curPath
+                environment("PATH", pathValue)
+                environment("Path", pathValue)
+            }
+            if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+                val appData = System.getenv("APPDATA").orEmpty()
+                listOf("Python312", "Python311", "Python310", "Python313")
+                    .map { File("$appData\\Python\\$it\\site-packages\\clang\\native") }
+                    .firstOrNull { File(it, "libclang.dll").isFile }
+                    ?.let { environment("LIBCLANG_PATH", it.absolutePath) }
             }
             if (windowsHost.get()) {
                 environment("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS", "-C link-arg=-static-libgcc")
@@ -421,6 +507,244 @@ abstract class BuildRustArgon2HostTask : DefaultTask() {
         }
         check(outputLib.get().asFile.exists()) {
             "Expected host Rust library not produced at ${outputLib.get().asFile.absolutePath}"
+        }
+    }
+}
+
+// --- dav1d (C AV1 decoder for CrabbyAvif) meson builds ---------------------
+// dav1d-sys (inside the CrabbyAvif submodule) expects a locally built dav1d
+// tree at sys/dav1d-sys/dav1d/build[.android/<arch>]/src/libdav1d.a plus the
+// public headers under dav1d/include. These tasks build the pinned
+// third_party/dav1d submodule into exactly that layout on every host OS.
+
+fun resolveToolExecutable(name: String): String {
+    val exeName = if (Os.isFamily(Os.FAMILY_WINDOWS)) "$name.exe" else name
+    val candidates = mutableListOf<String>()
+    System.getenv("PATH").orEmpty().split(File.pathSeparator).forEach { candidates += it }
+    if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+        val appData = System.getenv("APPDATA").orEmpty()
+        candidates += listOf(
+            "$appData\\Python\\Python312\\Scripts",
+            "$appData\\Python\\Python311\\Scripts",
+            "$appData\\Python\\Python310\\Scripts",
+            "$appData\\Python\\Python313\\Scripts"
+        )
+    }
+    for (entry in candidates) {
+        if (entry.isBlank()) continue
+        val candidate = File(entry, exeName)
+        if (candidate.isFile) return candidate.absolutePath
+    }
+    error(
+        "$name executable not found in PATH (Windows: pip install --user meson ninja). " +
+            "It is required to build the bundled dav1d decoder."
+    )
+}
+
+fun resolveLibclangDir(): String? {
+    if (!Os.isFamily(Os.FAMILY_WINDOWS)) return null
+    val appData = System.getenv("APPDATA").orEmpty()
+    val candidates = listOf(
+        "$appData\\Python\\Python312\\site-packages\\clang\\native",
+        "$appData\\Python\\Python311\\site-packages\\clang\\native",
+        "$appData\\Python\\Python310\\site-packages\\clang\\native",
+        "$appData\\Python\\Python313\\site-packages\\clang\\native"
+    )
+    return candidates.firstOrNull { File(it, "libclang.dll").isFile }
+}
+
+fun stageDav1dHeaders(sourceDir: File, stagingDir: File) {
+    val includeSrc = File(sourceDir, "include")
+    val includeDst = File(stagingDir, "include")
+    includeSrc.copyRecursively(includeDst, overwrite = true)
+}
+
+abstract class BuildDav1dAndroidTask : DefaultTask() {
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dav1dSources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val dav1dSourceDir: Property<String>
+
+    @get:Input
+    abstract val projectRootDir: Property<String>
+
+    @get:Input
+    abstract val stagingDav1dDir: Property<String>
+
+    @get:Input
+    abstract val ndkPrebuiltBinDir: Property<String>
+
+    @get:Input
+    abstract val mesonExecutable: Property<String>
+
+    @get:Input
+    abstract val ninjaExecutable: Property<String>
+
+    @get:OutputDirectory
+    abstract val stagingOutput: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val meson = mesonExecutable.get()
+        val ndkBin = File(ndkPrebuiltBinDir.get())
+        val sourceDir = File(dav1dSourceDir.get())
+        val stagingDir = File(stagingDav1dDir.get())
+        val sysroot = File(ndkBin.parentFile, "sysroot")
+        check(File(ndkBin, "clang.exe").isFile || File(ndkBin, "clang").isFile) {
+            "NDK clang not found under $ndkBin"
+        }
+        File(sourceDir, "include").copyRecursively(File(stagingDir, "include"), overwrite = true)
+        // Upstream dav1d-sys maps the cargo TARGET to its build directory by
+        // substring, but i686-linux-android contains none of x86/x86_64/aarch64/
+        // arm, so the x86 ABI build fails with "Unknown target_arch". Patch the
+        // check in the vendored copy at build time (not committed upstream).
+        val dav1dSysBuildRs = File(stagingDir.parentFile, "build.rs")
+        if (dav1dSysBuildRs.isFile) {
+            val original = dav1dSysBuildRs.readText()
+            val patched = original.replace(
+                "build_target.contains(\"x86\")",
+                "(build_target.contains(\"x86\") || build_target.contains(\"i686\"))"
+            )
+            if (patched != original) {
+                dav1dSysBuildRs.writeText(patched)
+            }
+        }
+
+        val crossDir = File(projectRootDir.get(), "build/dav1d-cross").apply { mkdirs() }
+        val abiTargets = listOf(
+            // dav1d-sys arch dir, clang target triple, meson cpu_family, meson cpu
+            listOf("aarch64", "aarch64-linux-android26", "aarch64", "aarch64"),
+            listOf("arm", "armv7a-linux-androideabi26", "arm", "armv7-a"),
+            listOf("x86", "i686-linux-android26", "x86", "i686"),
+            listOf("x86_64", "x86_64-linux-android26", "x86_64", "x86_64")
+        )
+        val clangExe = File(ndkBin, if (Os.isFamily(Os.FAMILY_WINDOWS)) "clang.exe" else "clang")
+        for ((archDir, clangTarget, cpuFamily, cpu) in abiTargets) {
+            val crossFile = File(crossDir, "$archDir.txt")
+            val clangPath = clangExe.absolutePath.replace('\\', '/')
+            val clangPlusPath = File(ndkBin, if (Os.isFamily(Os.FAMILY_WINDOWS)) "clang++.exe" else "clang++")
+                .absolutePath.replace('\\', '/')
+            val arPath = File(ndkBin, if (Os.isFamily(Os.FAMILY_WINDOWS)) "llvm-ar.exe" else "llvm-ar")
+                .absolutePath.replace('\\', '/')
+            val stripPath = File(ndkBin, if (Os.isFamily(Os.FAMILY_WINDOWS)) "llvm-strip.exe" else "llvm-strip")
+                .absolutePath.replace('\\', '/')
+            crossFile.writeText(
+                """
+                [binaries]
+                c = ['$clangPath', '--target=$clangTarget']
+                cpp = ['$clangPlusPath', '--target=$clangTarget']
+                ar = '$arPath'
+                strip = '$stripPath'
+
+                [properties]
+                sys_root = '${sysroot.absolutePath.replace('\\', '/')}'
+
+                [host_machine]
+                system = 'android'
+                cpu_family = '$cpuFamily'
+                cpu = '$cpu'
+                endian = 'little'
+                """.trimIndent()
+            )
+            val buildDir = File(stagingDir, "build.android/$archDir")
+            // x86 asm needs nasm (not present on all dev/CI images); ARM asm
+            // goes through the NDK clang integrated assembler instead.
+            val asmOption = if (archDir == "x86" || archDir == "x86_64") "-Denable_asm=false" else "-Denable_asm=true"
+            execOperations.exec {
+                workingDir = File(projectRootDir.get())
+                commandLine(
+                    meson, "setup", buildDir.absolutePath, sourceDir.absolutePath,
+                    "--cross-file", crossFile.absolutePath, "--prefix", "/usr",
+                    "-Ddefault_library=static", "-Denable_tools=false",
+                    "-Denable_examples=false", "-Denable_docs=false",
+                    "-Denable_tests=false", "-Dbitdepths=8,16", asmOption
+                )
+                File(meson).parentFile?.absolutePath?.let { mesonDir ->
+                    val pathValue = mesonDir + File.pathSeparator + System.getenv("PATH").orEmpty()
+                    environment("PATH", pathValue)
+                    environment("Path", pathValue)
+                }
+            }
+            execOperations.exec {
+                workingDir = File(projectRootDir.get())
+                commandLine(ninjaExecutable.get(), "-C", buildDir.absolutePath)
+                File(meson).parentFile?.absolutePath?.let { mesonDir ->
+                    val pathValue = mesonDir + File.pathSeparator + System.getenv("PATH").orEmpty()
+                    environment("PATH", pathValue)
+                    environment("Path", pathValue)
+                }
+            }
+            check(File(buildDir, "src/libdav1d.a").isFile) {
+                "libdav1d.a not produced for $archDir under $buildDir"
+            }
+        }
+    }
+}
+
+abstract class BuildDav1dHostTask : DefaultTask() {
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dav1dSources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val dav1dSourceDir: Property<String>
+
+    @get:Input
+    abstract val projectRootDir: Property<String>
+
+    @get:Input
+    abstract val stagingDav1dDir: Property<String>
+
+    @get:Input
+    abstract val mesonExecutable: Property<String>
+
+    @get:Input
+    abstract val ninjaExecutable: Property<String>
+
+    @get:OutputDirectory
+    abstract val stagingOutput: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val meson = mesonExecutable.get()
+        val sourceDir = File(dav1dSourceDir.get())
+        val stagingDir = File(stagingDav1dDir.get())
+        File(sourceDir, "include").copyRecursively(File(stagingDir, "include"), overwrite = true)
+        val buildDir = File(stagingDir, "build")
+        execOperations.exec {
+            workingDir = File(projectRootDir.get())
+            commandLine(
+                meson, "setup", buildDir.absolutePath, sourceDir.absolutePath,
+                "--prefix", "/usr",
+                "-Ddefault_library=static", "-Denable_tools=false",
+                "-Denable_examples=false", "-Denable_docs=false",
+                "-Denable_tests=false", "-Dbitdepths=8,16", "-Denable_asm=false"
+            )
+            File(meson).parentFile?.absolutePath?.let { mesonDir ->
+                val pathValue = mesonDir + File.pathSeparator + System.getenv("PATH").orEmpty()
+                environment("PATH", pathValue)
+                environment("Path", pathValue)
+            }
+        }
+        execOperations.exec {
+            workingDir = File(projectRootDir.get())
+            commandLine(ninjaExecutable.get(), "-C", buildDir.absolutePath)
+            File(meson).parentFile?.absolutePath?.let { mesonDir ->
+                val pathValue = mesonDir + File.pathSeparator + System.getenv("PATH").orEmpty()
+                environment("PATH", pathValue)
+                environment("Path", pathValue)
+            }
+        }
+        check(File(buildDir, "src/libdav1d.a").isFile) {
+            "libdav1d.a not produced for host under $buildDir"
         }
     }
 }
@@ -452,6 +776,7 @@ val buildRustArgon2Host = tasks.register<BuildRustArgon2HostTask>("buildRustArgo
     rustSources.from(rustArgon2Sources)
     rustProjectPath.set(rustArgon2Dir.absolutePath)
     cargoExecutable.set(providers.provider { resolveCargoExecutable() })
+    ndkPrebuiltBinDir.set(providers.provider { resolveNdkPrebuiltBinDir(rootProject.rootDir) })
     windowsHost.set(Os.isFamily(Os.FAMILY_WINDOWS))
     outputLib.set(File(rustArgon2Dir, "target/release/$hostRustLibName"))
 }
@@ -484,7 +809,48 @@ val buildRustMediaHost = tasks.register<BuildRustArgon2HostTask>("buildRustMedia
     rustProjectPath.set(rustMediaDir.absolutePath)
     cargoExecutable.set(providers.provider { resolveCargoExecutable() })
     windowsHost.set(Os.isFamily(Os.FAMILY_WINDOWS))
+    ndkPrebuiltBinDir.set(providers.provider { resolveNdkPrebuiltBinDir(rootProject.rootDir) })
     outputLib.set(File(rustMediaDir, "target/release/$hostRustMediaLibName"))
+}
+
+// dav1d (C AV1 decoder used by CrabbyAvif) is built from the pinned
+// third_party/dav1d submodule into the layout dav1d-sys expects inside the
+// CrabbyAvif submodule. Media Rust builds depend on these tasks.
+val dav1dRootDir = rootProject.file("third_party/dav1d")
+val crabbyDav1dStagingRoot = rootProject.file("third_party/CrabbyAvif/sys/dav1d-sys/dav1d")
+val dav1dInputFiles = files(
+    fileTree(dav1dRootDir) {
+        exclude("build.android/**", "build/**")
+    }
+)
+
+val buildDav1dAndroid = tasks.register<BuildDav1dAndroidTask>("buildDav1dAndroid") {
+    dav1dSources.from(dav1dInputFiles)
+    dav1dSourceDir.set(dav1dRootDir.absolutePath)
+    projectRootDir.set(rootProject.rootDir.absolutePath)
+    stagingDav1dDir.set(crabbyDav1dStagingRoot.absolutePath)
+    ndkPrebuiltBinDir.set(providers.provider { resolveNdkPrebuiltBinDir(rootProject.rootDir) })
+    mesonExecutable.set(providers.provider { resolveToolExecutable("meson") })
+    ninjaExecutable.set(providers.provider { resolveToolExecutable("ninja") })
+    stagingOutput.set(crabbyDav1dStagingRoot)
+}
+
+val buildDav1dHost = tasks.register<BuildDav1dHostTask>("buildDav1dHost") {
+    dav1dSources.from(dav1dInputFiles)
+    dav1dSourceDir.set(dav1dRootDir.absolutePath)
+    projectRootDir.set(rootProject.rootDir.absolutePath)
+    stagingDav1dDir.set(crabbyDav1dStagingRoot.absolutePath)
+    mesonExecutable.set(providers.provider { resolveToolExecutable("meson") })
+    ninjaExecutable.set(providers.provider { resolveToolExecutable("ninja") })
+    stagingOutput.set(crabbyDav1dStagingRoot)
+}
+
+buildRustMediaAndroid.configure {
+    dependsOn(buildDav1dAndroid)
+}
+
+buildRustMediaHost.configure {
+    dependsOn(buildDav1dHost)
 }
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {

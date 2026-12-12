@@ -5,10 +5,10 @@ use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{ImageHrefResolver, Options as SvgOptions, Resolvers, Tree as SvgTree};
 
 use crate::{
-    gif_session, pixel_ops, png_webp_decoders, premultiply_rgba_in_place, try_alloc_zeroed,
-    validate_jxl_source_dimensions, validate_source_dimensions, DecodedRgba, MediaError,
-    FORMAT_GIF, FORMAT_JXL, FORMAT_PNG, FORMAT_SVG, FORMAT_WEBP, MAX_OUTPUT_DIMENSION,
-    MAX_OUTPUT_PIXELS, MAX_SOURCE_DIMENSION, MAX_SVG_DIMENSION,
+    avif_decoders, gif_session, pixel_ops, png_webp_decoders, premultiply_rgba_in_place,
+    try_alloc_zeroed, validate_jxl_source_dimensions, validate_source_dimensions, DecodedRgba,
+    MediaError, FORMAT_AVIF, FORMAT_GIF, FORMAT_JXL, FORMAT_PNG, FORMAT_SVG, FORMAT_WEBP,
+    MAX_OUTPUT_DIMENSION, MAX_OUTPUT_PIXELS, MAX_SOURCE_DIMENSION, MAX_SVG_DIMENSION,
 };
 
 pub(crate) struct DecodedStaticMeta {
@@ -29,6 +29,7 @@ pub(crate) fn probe_bounds(format: i32, data: &[u8]) -> Result<(u32, u32), Media
         FORMAT_GIF => gif_session::probe_gif_bounds(data),
         FORMAT_JXL => probe_jxl_bounds(data),
         FORMAT_SVG => probe_svg_bounds(data),
+        FORMAT_AVIF => avif_decoders::probe_avif_bounds(data),
         _ => Err(MediaError::UnsupportedFormat),
     }
 }
@@ -89,6 +90,9 @@ pub(crate) fn decode_static_ex(
         ),
         FORMAT_JXL => decode_jxl_static(data, req_w, req_h, exif_orientation, scale_mode),
         FORMAT_SVG => decode_svg_static(data, req_w, req_h, exif_orientation, scale_mode),
+        FORMAT_AVIF => {
+            avif_decoders::decode_avif_static(data, req_w, req_h, exif_orientation, scale_mode)
+        }
         _ => Err(MediaError::UnsupportedFormat),
     }
 }
