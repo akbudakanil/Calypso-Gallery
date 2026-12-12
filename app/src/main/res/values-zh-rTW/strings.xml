@@ -483,7 +483,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">建立新相簿為 (1)、(2)、…</string>
     <string name="album_crypto_conflict_merge_option">合併至現有的「%s」</string>
     <string name="album_crypto_conflict_merge_option_multiple">合併至現有相簿</string>
-    <string name="album_crypto_delete_identical_source">刪除相同的來源檔案（已 100% 逐位元驗證）</string>
+    <string name="album_crypto_delete_identical_source">刪除相同的來源檔案（已 100%% 逐位元驗證）</string>
     <string name="album_crypto_dont_ask_again">記住相簿衝突選擇（合併或重新命名）</string>
     <string name="album_crypto_merge_identical_title">合併期間的相同檔案</string>
     <string name="album_crypto_merge_identical_message">合併至「%1$s」時，若目的地已有 100%% 位元完全相同的檔案，要刪除或保留其來源複本？</string>
@@ -673,7 +673,7 @@
     <string name="encrypt_thumbnails_notice_title">相簿縮圖檢視</string>
     <string name="encrypt_thumbnails_notice_note">從一般相簿加密檔案時，加密相簿的封面縮圖會顯示在畫面上。任何看到您螢幕的人都可能看到私人相簿的預覽畫面。</string>
     <string name="pin_dots_notice_title">替代 PIN 外觀</string>
-    <string name="pin_dots_notice_note">任何看到您螢幕的人都能藉由計算空心圓圈的數量得知您的 PIN 長度。這會讓需要嘗試的密碼數量減少約 10%。如果您認為從安全角度來看，讓他人知道 PIN 長度是可以接受的，便可以使用此檢視模式。</string>
+    <string name="pin_dots_notice_note">任何看到您螢幕的人都能藉由計算空心圓圈的數量得知您的 PIN 長度。這會讓需要嘗試的密碼數量減少約 10%%。如果您認為從安全角度來看，讓他人知道 PIN 長度是可以接受的，便可以使用此檢視模式。</string>
     <string name="pin_dots_max_length_notice">此檢視模式僅適用於最多 12 位數的 PIN。</string>
     <string name="archive_vault">封存加密保險箱</string>
     <string name="archive_vault_summary">將舊保險箱移至封存區並建立新保險箱</string>

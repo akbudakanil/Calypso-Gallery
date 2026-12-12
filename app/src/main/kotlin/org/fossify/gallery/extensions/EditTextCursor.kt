@@ -1,5 +1,6 @@
 package org.fossify.gallery.extensions
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -29,6 +30,9 @@ fun TextView.applyThemedCursor() = applyThemedCursor(
  * Drawable TextView handed out is therefore the only reliable way to change an already-focused
  * field; replacing it only works before the first draw.
  */
+// BlockedPrivateApi: the reflective fallback below runs only on API 26-28,
+// where TextView has no public cursor drawable setter.
+@SuppressLint("BlockedPrivateApi")
 fun TextView.applyThemedCursor(color: Int) {
     val density = resources.displayMetrics.density
     fun newCursor() = GradientDrawable().apply {
@@ -121,7 +125,7 @@ fun View.applyPaletteCursors(context: Context) {
             view.applyThemedCursor(color)
             var ancestor = view.parent
             while (ancestor is View) {
-                if (ancestor is TextInputLayout) {
+                if (ancestor is TextInputLayout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ancestor.setCursorColor(ColorStateList.valueOf(color))
                 }
                 ancestor = ancestor.parent

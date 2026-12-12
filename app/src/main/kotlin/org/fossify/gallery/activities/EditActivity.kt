@@ -458,15 +458,14 @@ class EditActivity : BaseCropActivity() {
     }
 
     private fun shareImage() {
-        ensureBackgroundThread {
-            when {
-                binding.defaultImageView.isVisible() -> {
-                    val currentFilter = getFiltersAdapter()?.getCurrentFilter()
-                    if (currentFilter == null) {
-                        toast(org.fossify.commons.R.string.unknown_error_occurred)
-                        return@ensureBackgroundThread
-                    }
-
+        when {
+            binding.defaultImageView.isVisible() -> {
+                val currentFilter = getFiltersAdapter()?.getCurrentFilter()
+                if (currentFilter == null) {
+                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                    return
+                }
+                ensureBackgroundThread {
                     val originalBitmap = getOriginalBitmap()
                     val filteredBitmap = currentFilter.filter.apply(originalBitmap)
                     if (filteredBitmap !== originalBitmap && !originalBitmap.isRecycled) {
@@ -474,15 +473,18 @@ class EditActivity : BaseCropActivity() {
                     }
                     shareBitmap(filteredBitmap)
                 }
+            }
 
-                binding.cropImageView.isVisible() -> {
-                    isSharingBitmap = true
-                    runOnUiThread {
-                        cropImage()
-                    }
+            binding.cropImageView.isVisible() -> {
+                isSharingBitmap = true
+                cropImage()
+            }
+
+            binding.editorDrawCanvas.isVisible() -> {
+                val drawBitmap = binding.editorDrawCanvas.getBitmap()
+                ensureBackgroundThread {
+                    shareBitmap(drawBitmap)
                 }
-
-                binding.editorDrawCanvas.isVisible() -> shareBitmap(binding.editorDrawCanvas.getBitmap())
             }
         }
     }

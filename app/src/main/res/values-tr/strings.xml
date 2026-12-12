@@ -760,7 +760,7 @@
     <string name="encrypt_thumbnails_notice_title">Albüm küçük resimleri görünümü</string>
     <string name="encrypt_thumbnails_notice_note">Normal galeriden dosya şifrelerken gizli albümlerinizin kapak küçük resimleri ekranda görünür. Ekranınızı gören biri gizli albümlerinizin önizlemelerini görebilir.</string>
     <string name="pin_dots_notice_title">Alternatif PIN görünümü</string>
-    <string name="pin_dots_notice_note">Ekranı gören biri boş halkaları sayarak PIN uzunluğunuzu anlayabilir. Bu, denenmesi gereken parola sayısını yaklaşık %10 azaltır. PIN uzunluğunuzun bilinmesini güvenlik açısından kabul edilebilir buluyorsanız bu görünümü kullanabilirsiniz.</string>
+    <string name="pin_dots_notice_note">Ekranı gören biri boş halkaları sayarak PIN uzunluğunuzu anlayabilir. Bu, denenmesi gereken parola sayısını yaklaşık %%10 azaltır. PIN uzunluğunuzun bilinmesini güvenlik açısından kabul edilebilir buluyorsanız bu görünümü kullanabilirsiniz.</string>
     <string name="pin_dots_max_length_notice">Bu görünüm en fazla 12 haneli PIN\'ler için kullanılabilir.</string>
 
     <!-- Minimalist Ayarlar & Görünüm Yenilemesi -->

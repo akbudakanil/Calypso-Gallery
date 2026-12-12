@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers.vault
 
+import android.annotation.SuppressLint
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -21,6 +22,7 @@ import org.fossify.gallery.helpers.EXOPLAYER_VAULT_TARGET_BUFFER_BYTES
 import java.util.Collections
 import java.util.IdentityHashMap
 
+@UnstableApi
 private fun zeroAllocationSlice(allocation: Allocation, segmentSize: Int) {
     val start = allocation.offset.coerceIn(0, allocation.data.size)
     val len = segmentSize.coerceAtLeast(0)
@@ -36,6 +38,10 @@ private fun zeroAllocationSlice(allocation: Allocation, segmentSize: Int) {
  * [zeroizeAllTracked] can scrub buffered plaintext bytes when playback stops or the vault locks.
  */
 @UnstableApi
+// RestrictedApi: PlayerIdAwareAllocator is Media3 library-group restricted, but
+// implementing it is the only public-free way to key per-player allocators;
+// the pinned Media3 version keeps the interface stable for this wrapper.
+@SuppressLint("RestrictedApi")
 internal class ZeroizingExoAllocator(
     private val delegate: Allocator,
 ) : PlayerIdAwareAllocator {

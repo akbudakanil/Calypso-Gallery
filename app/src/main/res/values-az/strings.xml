@@ -554,7 +554,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">Yeni albomları (1), (2), … kimi yarat</string>
     <string name="album_crypto_conflict_merge_option">Mövcud \"%s\" albomuna birləşdir</string>
     <string name="album_crypto_conflict_merge_option_multiple">Mövcud albomlara birləşdir</string>
-    <string name="album_crypto_delete_identical_source">Eyni mənbə fayllarını sil (100% bit-bə-bit təsdiqlənmiş)</string>
+    <string name="album_crypto_delete_identical_source">Eyni mənbə fayllarını sil (100%% bit-bə-bit təsdiqlənmiş)</string>
     <string name="album_crypto_dont_ask_again">Albom ziddiyyəti seçimini yadda saxla (birləşdir və ya yenidən adlandır)</string>
     <string name="album_crypto_merge_identical_title">Birləşdirmə Zamanı Eyni Fayllar</string>
     <string name="album_crypto_merge_identical_message">\"%1$s\" albomuna birləşdirərkən, təyinat yerində artıq 100%% bit-bə-bit eyni olan fayllar varsa, onların mənbə nüsxələri silinsin, yoxsa saxlanılsın?</string>
@@ -749,7 +749,7 @@
     <string name="encrypt_thumbnails_notice_title">Albom miniatürləri görünüşü</string>
     <string name="encrypt_thumbnails_notice_note">Adi qalereyadan fayl şifrələyərkən şifrəli albomlarınızın üz qabığı miniatürləri ekranda görünür. Ekranınızı görən hər kəs gizli albomlarınızın önizləmələrini görə bilər.</string>
     <string name="pin_dots_notice_title">Alternativ PIN görünüşü</string>
-    <string name="pin_dots_notice_note">Ekranınızı görən hər kəs boş halqaları sayaraq PIN uzunluğunuzu müəyyən edə bilər. Bu, sınanmalı parolaların sayını təxminən 10% azaldır. PIN uzunluğunuzun bilinməsini təhlükəsizlik baxımından məqbul hesab edirsinizsə, bu görünüşdən istifadə edə bilərsiniz.</string>
+    <string name="pin_dots_notice_note">Ekranınızı görən hər kəs boş halqaları sayaraq PIN uzunluğunuzu müəyyən edə bilər. Bu, sınanmalı parolaların sayını təxminən 10%% azaldır. PIN uzunluğunuzun bilinməsini təhlükəsizlik baxımından məqbul hesab edirsinizsə, bu görünüşdən istifadə edə bilərsiniz.</string>
     <string name="pin_dots_max_length_notice">Bu görünüş yalnız ən çoxu 12 rəqəmli PIN-lər üçün əlçatandır.</string>
 <string name="archive_vault">Şifrəli seyfi arşivlə</string>
     <string name="archive_vault_summary">Eski kasayı arşive taşır, varsayılan konumda yeni kasa oluşturur</string>

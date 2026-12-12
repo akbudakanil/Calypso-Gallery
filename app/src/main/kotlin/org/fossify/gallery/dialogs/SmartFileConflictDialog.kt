@@ -345,7 +345,7 @@ class SmartFileConflictDialog(
         val effectiveName = if (isEncrypted) conflict.displayName else path
         val signature = ObjectKey("${path}_${file.lastModified()}_${System.nanoTime()}")
 
-        val options = RequestOptions()
+        var options = RequestOptions()
             .signature(signature)
             .skipMemoryCache(true)
             .diskCacheStrategy(DiskCacheStrategy.NONE)
@@ -354,7 +354,7 @@ class SmartFileConflictDialog(
             .fitCenter()
 
         if (isEncrypted) {
-            options.set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true)
+            options = options.set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true)
         }
 
         Glide.with(activity.applicationContext)

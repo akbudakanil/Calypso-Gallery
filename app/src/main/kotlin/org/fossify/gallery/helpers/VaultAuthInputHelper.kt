@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.text.GetChars
 import android.text.method.PasswordTransformationMethod
 import android.text.method.TransformationMethod
@@ -253,7 +254,9 @@ class VaultAuthInputHelper(
         binding.vaultPasswordInput.setHintTextColor(palette.secondary)
         // Material's TextInputLayout repaints the caret with colorControlActivated on focus, which
         // was overriding our runtime cursor drawable with the library's green accent.
-        binding.vaultPasswordInputLayout.setCursorColor(ColorStateList.valueOf(palette.primary))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            binding.vaultPasswordInputLayout.setCursorColor(ColorStateList.valueOf(palette.primary))
+        }
         binding.vaultPasswordInput.applyThemedCursor(palette.primary)
 
         // On tablets (sw600dp+), frame the centered vault form in a translucent frosted card so

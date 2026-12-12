@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers.media
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -38,6 +39,9 @@ internal enum class IsolatedDecoderChannel {
     VAULT,
 }
 
+// StaticFieldLeak: the singleton channels only ever retain
+// applicationContext (see ChannelConnection.scheduleUnbind), never an Activity.
+@SuppressLint("StaticFieldLeak")
 internal object IsolatedServiceBridge {
     const val PRIORITY_IMMEDIATE = 0
     const val PRIORITY_NORMAL = 1

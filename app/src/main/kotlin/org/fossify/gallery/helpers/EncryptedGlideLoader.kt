@@ -14,9 +14,9 @@ object EncryptedGlideOptions {
 /** ADR 0002 §4: never retain decrypted vault bitmaps in Glide's disk or memory caches. */
 fun <T : com.bumptech.glide.request.BaseRequestOptions<T>> T.applyEncryptedCachePolicy(
     isEncrypted: Boolean
-): T = apply {
-    if (isEncrypted) {
-        diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
-        skipMemoryCache(true)
-    }
+): T = if (isEncrypted) {
+    diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+        .skipMemoryCache(true)
+} else {
+    this
 }

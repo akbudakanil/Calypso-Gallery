@@ -555,7 +555,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">Opprett nye album som (1), (2), …</string>
     <string name="album_crypto_conflict_merge_option">Slå saman inn i eksisterande \"%s\"</string>
     <string name="album_crypto_conflict_merge_option_multiple">Slå saman inn i eksisterande album</string>
-    <string name="album_crypto_delete_identical_source">Slett identiske kjeldefiler (100% bit-for-bit stadfesta)</string>
+    <string name="album_crypto_delete_identical_source">Slett identiske kjeldefiler (100%% bit-for-bit stadfesta)</string>
     <string name="album_crypto_dont_ask_again">Hugs val for albumkonflikt (slå saman eller gje nytt namn)</string>
     <string name="album_crypto_merge_identical_title">Identiske filer ved samanslåing</string>
     <string name="album_crypto_merge_identical_message">Når du slår saman inn i \"%1$s\", viss nokre filer alt er 100%% bit-identiske på målet, skal kjeldekopiane slettast eller behaldast?</string>
@@ -752,7 +752,7 @@
     <string name="encrypt_thumbnails_notice_title">Vising med albumminibilete</string>
     <string name="encrypt_thumbnails_notice_note">Når du krypterer filer frå det vanlege galleriet, blir framside-minibileta for dei krypterte albuma dine viste på skjermen. Alle som ser skjermen din kan sjå førehandsvisingar av dei private albuma dine.</string>
     <string name="pin_dots_notice_title">Alternativ PIN-vising</string>
-    <string name="pin_dots_notice_note">Alle som ser skjermen din kan telje dei tomme sirklane for å finne PIN-lengda di. Dette reduserer talet på passord som må prøvast med omtrent 10 %. Om du reknar det som akseptabelt frå eit tryggleiksperspektiv at PIN-lengda di er kjend, kan du bruke denne visa.</string>
+    <string name="pin_dots_notice_note">Alle som ser skjermen din kan telje dei tomme sirklane for å finne PIN-lengda di. Dette reduserer talet på passord som må prøvast med omtrent 10 %%. Om du reknar det som akseptabelt frå eit tryggleiksperspektiv at PIN-lengda di er kjend, kan du bruke denne visa.</string>
     <string name="pin_dots_max_length_notice">Denne visinga er berre tilgjengeleg for PIN-kodar på opptil 12 siffer.</string>
 <string name="archive_vault">Arkiver kryptert kvelv</string>
     <string name="archive_vault_summary">Flyttar det gamle kvelvet til arkivet og lagar eit nytt</string>

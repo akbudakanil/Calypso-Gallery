@@ -340,12 +340,10 @@ private data class ThumbnailCacheSignature(val source: Key) : Key {
     }
 }
 
-internal fun RequestOptions.useThumbnailWebpCache(sourceSignature: Key): RequestOptions {
+internal fun RequestOptions.useThumbnailWebpCache(sourceSignature: Key): RequestOptions =
     signature(ThumbnailCacheSignature(sourceSignature))
-    set(BitmapEncoder.COMPRESSION_FORMAT, CompressFormat.WEBP)
-    set(BitmapEncoder.COMPRESSION_QUALITY, THUMBNAIL_CACHE_QUALITY)
-    return this
-}
+        .set(BitmapEncoder.COMPRESSION_FORMAT, CompressFormat.WEBP)
+        .set(BitmapEncoder.COMPRESSION_QUALITY, THUMBNAIL_CACHE_QUALITY)
 
 @SuppressLint("CheckResult")
 fun Context.loadImageBase(

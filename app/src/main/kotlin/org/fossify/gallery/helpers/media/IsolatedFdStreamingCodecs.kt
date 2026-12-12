@@ -358,7 +358,7 @@ private object PfdStreamHelpers {
         targetH: Int,
         fillMinSide: Boolean = false,
     ): Bitmap? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return runCatching {
             val source = ImageDecoder.createSource(
                 Callable {

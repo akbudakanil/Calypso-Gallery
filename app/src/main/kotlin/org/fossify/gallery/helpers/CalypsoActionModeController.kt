@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers
 
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -268,6 +269,9 @@ class CalypsoActionModeController(
         counter.setPadding(hPad, 0, hPad, 0)
     }
 
+    // RestrictedApi: ActionBarContextView.setContentHeight has no public
+    // equivalent for sizing the contextual bar to the search bar height.
+    @SuppressLint("RestrictedApi")
     private fun configureActionBarContextView(palette: AppearancePalette, density: Float) {
         val actionModeBar = activity.findViewById<ActionBarContextView>(
             androidx.appcompat.R.id.action_mode_bar

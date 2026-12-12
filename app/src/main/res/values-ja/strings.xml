@@ -486,7 +486,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">新しいアルバムを (1), (2), … として作成</string>
     <string name="album_crypto_conflict_merge_option">既存の「%s」に統合</string>
     <string name="album_crypto_conflict_merge_option_multiple">既存のアルバムに統合</string>
-    <string name="album_crypto_delete_identical_source">同一の元ファイルを削除（ビット単位で100%検証済み）</string>
+    <string name="album_crypto_delete_identical_source">同一の元ファイルを削除（ビット単位で100%%検証済み）</string>
     <string name="album_crypto_dont_ask_again">アルバムの競合の選択を記憶する（統合または名前変更）</string>
     <string name="album_crypto_merge_identical_title">統合時の同一ファイル</string>
     <string name="album_crypto_merge_identical_message">「%1$s」に統合する際、保存先にビット単位で100%%同一のファイルが既にある場合、元のコピーを削除しますか、それとも保持しますか？</string>
@@ -676,7 +676,7 @@
     <string name="encrypt_thumbnails_notice_title">アルバムサムネイル表示</string>
     <string name="encrypt_thumbnails_notice_note">通常のギャラリーからファイルを暗号化する際、暗号化アルバムのカバーサムネイルが画面に表示されます。画面を見た人にプライベートアルバムのプレビューを見られる可能性があります。</string>
     <string name="pin_dots_notice_title">代替 PIN 表示</string>
-    <string name="pin_dots_notice_note">画面を見た人は、空の丸の数を数えることで PIN の長さを把握できます。これにより、試す必要のあるパスワードの数が約 10% 減少します。セキュリティ上、PIN の長さが知られることを許容できる場合は、この表示を使用できます。</string>
+    <string name="pin_dots_notice_note">画面を見た人は、空の丸の数を数えることで PIN の長さを把握できます。これにより、試す必要のあるパスワードの数が約 10%% 減少します。セキュリティ上、PIN の長さが知られることを許容できる場合は、この表示を使用できます。</string>
     <string name="pin_dots_max_length_notice">この表示は 12 桁以下の PIN でのみ利用できます。</string>
 <string name="archive_vault">暗号化保管庫をアーカイブ</string>
     <string name="archive_vault_summary">古い保管庫をアーカイブし、新しい保管庫を作成します</string>

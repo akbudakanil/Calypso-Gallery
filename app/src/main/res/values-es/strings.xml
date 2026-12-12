@@ -487,7 +487,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">Crear álbumes nuevos como (1), (2), …</string>
     <string name="album_crypto_conflict_merge_option">Fusionar en el \"%s\" existente</string>
     <string name="album_crypto_conflict_merge_option_multiple">Fusionar en los álbumes existentes</string>
-    <string name="album_crypto_delete_identical_source">Eliminar archivos de origen idénticos (100% verificados bit a bit)</string>
+    <string name="album_crypto_delete_identical_source">Eliminar archivos de origen idénticos (100%% verificados bit a bit)</string>
     <string name="album_crypto_dont_ask_again">Recordar elección de conflicto de álbum (fusionar o renombrar)</string>
     <string name="album_crypto_merge_identical_title">Archivos idénticos durante la fusión</string>
     <string name="album_crypto_merge_identical_message">Al fusionar en \"%1$s\", si algún archivo ya es 100%% idéntico bit a bit en el destino, ¿deben eliminarse o conservarse sus copias de origen?</string>
@@ -679,7 +679,7 @@
     <string name="encrypt_thumbnails_notice_title">Vista de miniaturas de álbumes</string>
     <string name="encrypt_thumbnails_notice_note">Al cifrar archivos desde la galería normal, se mostrarán en pantalla las miniaturas de portada de tus álbumes cifrados. Cualquier persona que vea tu pantalla podrá ver vistas previas de tus álbumes privados.</string>
     <string name="pin_dots_notice_title">Apariencia alternativa del PIN</string>
-    <string name="pin_dots_notice_note">Cualquier persona que vea su pantalla puede contar los círculos vacíos para conocer la longitud de su PIN. Esto reduce aproximadamente en un 10 % el número de contraseñas que hay que probar. Si considera aceptable desde el punto de vista de la seguridad que se conozca la longitud de su PIN, puede usar esta vista.</string>
+    <string name="pin_dots_notice_note">Cualquier persona que vea su pantalla puede contar los círculos vacíos para conocer la longitud de su PIN. Esto reduce aproximadamente en un 10 %% el número de contraseñas que hay que probar. Si considera aceptable desde el punto de vista de la seguridad que se conozca la longitud de su PIN, puede usar esta vista.</string>
     <string name="pin_dots_max_length_notice">Esta vista solo está disponible para códigos PIN de hasta 12 dígitos.</string>
 <string name="archive_vault">Archivar bóveda cifrada</string>
     <string name="archive_vault_summary">Mueve la bóveda antigua al archivo y crea una nueva</string>

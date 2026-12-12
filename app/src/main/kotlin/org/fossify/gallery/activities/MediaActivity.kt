@@ -116,6 +116,7 @@ import org.fossify.gallery.extensions.tryDeleteFileDirItem
 import org.fossify.gallery.extensions.updateWidgets
 import org.fossify.gallery.helpers.CalypsoToolbarMenuController
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.applyEncryptedCachePolicy
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.ExcludedMenuPolicy
 import org.fossify.gallery.helpers.VAULT_RESUME_STATE
@@ -1694,12 +1695,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             val options = RequestOptions()
                 .override((wantedWidth * ratio).toInt(), wantedHeight)
                 .fitCenter()
-                .apply {
-                    if (CryptoManager.isEncryptedFile(path)) {
-                        diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
-                        skipMemoryCache(true)
-                    }
-                }
+                .applyEncryptedCachePolicy(CryptoManager.isEncryptedFile(path))
 
             Glide.with(this)
                 .asBitmap()

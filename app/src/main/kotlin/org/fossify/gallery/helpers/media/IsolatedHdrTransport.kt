@@ -61,7 +61,7 @@ object IsolatedHdrTransport {
         if (cs == targetCs) return bitmap
         val dest = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888, true, targetCs)
         Canvas(dest).drawBitmap(bitmap, 0f, 0f, null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && bitmap.hasGainmap()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && bitmap.hasGainmap()) {
             bitmap.gainmap?.let { srcGm ->
                 dest.gainmap = Gainmap(srcGm, srcGm.gainmapContents)
             }
@@ -124,7 +124,7 @@ object IsolatedHdrTransport {
         targetW: Int,
         targetH: Int,
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         if (!source.hasGainmap()) return
         val srcGainmap = source.gainmap ?: return
         val srcContents = srcGainmap.gainmapContents

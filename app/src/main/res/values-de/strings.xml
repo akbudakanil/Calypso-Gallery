@@ -485,7 +485,7 @@
     <string name="album_crypto_conflict_rename_option_multiple">Neue Alben als (1), (2), … erstellen</string>
     <string name="album_crypto_conflict_merge_option">In vorhandenes \"%s\" zusammenführen</string>
     <string name="album_crypto_conflict_merge_option_multiple">In vorhandene Alben zusammenführen</string>
-    <string name="album_crypto_delete_identical_source">Identische Quelldateien löschen (100% bit-für-bit geprüft)</string>
+    <string name="album_crypto_delete_identical_source">Identische Quelldateien löschen (100%% bit-für-bit geprüft)</string>
     <string name="album_crypto_dont_ask_again">Auswahl bei Albumkonflikt merken (zusammenführen oder umbenennen)</string>
     <string name="album_crypto_merge_identical_title">Identische Dateien beim Zusammenführen</string>
     <string name="album_crypto_merge_identical_message">Sollen beim Zusammenführen in \"%1$s\" Quellkopien von Dateien gelöscht oder behalten werden, die am Ziel bereits zu 100%% bit-identisch vorliegen?</string>
@@ -676,7 +676,7 @@
     <string name="encrypt_thumbnails_notice_title">Album-Vorschaubild-Ansicht</string>
     <string name="encrypt_thumbnails_notice_note">Beim Verschlüsseln von Dateien aus der normalen Galerie werden die Titel-Vorschaubilder deiner verschlüsselten Alben auf dem Bildschirm angezeigt. Wer deinen Bildschirm sieht, kann Vorschauen deiner privaten Alben erkennen.</string>
     <string name="pin_dots_notice_title">Alternative PIN-Darstellung</string>
-    <string name="pin_dots_notice_note">Wer deinen Bildschirm sieht, kann anhand der leeren Kreise deine PIN-Länge abschätzen. Dadurch verringert sich die Zahl der auszuprobierenden Passwörter um etwa 10 %. Wenn du es aus Sicherheitsgründen für akzeptabel hältst, dass deine PIN-Länge bekannt ist, kannst du diese Ansicht verwenden.</string>
+    <string name="pin_dots_notice_note">Wer deinen Bildschirm sieht, kann anhand der leeren Kreise deine PIN-Länge abschätzen. Dadurch verringert sich die Zahl der auszuprobierenden Passwörter um etwa 10 %%. Wenn du es aus Sicherheitsgründen für akzeptabel hältst, dass deine PIN-Länge bekannt ist, kannst du diese Ansicht verwenden.</string>
     <string name="pin_dots_max_length_notice">Diese Ansicht ist nur für PINs mit bis zu 12 Ziffern verfügbar.</string>
 <string name="archive_vault">Verschlüsselten Tresor archivieren</string>
     <string name="archive_vault_summary">Verschiebt den alten Tresor ins Archiv und erstellt einen neuen</string>
