@@ -123,13 +123,11 @@ internal fun CryptoManager.applyCredentialSetupConfig(
     context.config.hiddenProtectionType = protectionType
     VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess =
         protectionType == PROTECTION_PIN && secretLength > VAULT_PIN_DOTS_MAX_LENGTH
-    if (protectionType != PROTECTION_PIN || secretLength > VAULT_PIN_DOTS_MAX_LENGTH) {
-        context.config.showVaultPinDots = false
-    } else if (context.config.showVaultPinDots) {
-        context.config.vaultPinLength = secretLength
-    } else {
-        context.config.vaultPinLength = 0
-    }
+    // Credential (re)setup is a hard reset for the optional PIN-dot display: the previous
+    // secret's opt-in and persisted length belonged to the old credential and must not carry
+    // over. The user re-enables it explicitly (which re-authenticates the new PIN length).
+    context.config.showVaultPinDots = false
+    context.config.vaultPinLength = 0
     context.config.isHiddenPasswordProtectionOn = true
 
     if (isNewVault) {

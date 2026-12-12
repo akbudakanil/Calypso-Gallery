@@ -319,6 +319,11 @@ private fun SettingsActivity.setupShowVaultPinDots() {
                             VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = true
                             binding.settingsShowVaultPinDotsHolder.beGone()
                             showPinDotsTooLongNotice()
+                        } else if (enteredLen == 0) {
+                            // Keyfile-only vault (empty secret): PIN dots have nothing to count.
+                            // Keep the row visible — hiding it would disclose the 0 length —
+                            // and explain instead of silently leaving the switch off.
+                            showPinDotsEmptyPinNotice()
                         }
                     }
                 } else {
@@ -349,6 +354,19 @@ private fun SettingsActivity.setupShowVaultPinDots() {
             proceedWithAuth()
         }
     }
+}
+
+private fun SettingsActivity.showPinDotsEmptyPinNotice() {
+    VaultNoticeDialog(
+        activity = this,
+        title = getString(R.string.pin_dots_notice_title),
+        message = getString(R.string.pin_dots_empty_pin_notice),
+        positiveText = getString(org.fossify.commons.R.string.ok),
+        cancelable = true,
+        canceledOnTouchOutside = true,
+        alignSingleActionEnd = true,
+        onPositive = {},
+    )
 }
 
 private fun SettingsActivity.showPinDotsTooLongNotice() {

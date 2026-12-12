@@ -1602,3 +1602,12 @@ Four translatable keys (`app_lock_mode_label`, `app_lock_mode_cold_start`, `app_
 | `license_rust_zlib_rs_title` | zlib-rs | *(translatable="false"; not localized)* | Third-party license list entry; English-only by design |
 | `license_rust_zlib_rs_url` | https://github.com/trifectatechfoundation/zlib-rs | *(translatable="false"; not localized)* | Third-party license list entry; English-only by design |
 
+
+## PIN dots empty-PIN notice (this revision)
+
+One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). It is shown when enabling the per-digit PIN dots after authenticating with an empty secret on a keyfile-only vault: the switch stays off, but now with an explanation instead of silently doing nothing. The toggle row deliberately stays visible for an empty secret (unlike the over-12-digits case) so its disappearance cannot disclose that the length is 0; only the RAM-held authenticated length is consulted, nothing about the length is written to disk for this check.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `pin_dots_empty_pin_notice` | PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show. | PIN nöqtələri ən azı 1 rəqəmli PIN tələb edir. Seyfiniz hazırda yalnız açar faylla açılır; göstəriləcək PIN uzunluğu yoxdur. | Shown instead of silently leaving PIN dots off when enabling it after authenticating with an empty secret (keyfile-only vault); the toggle row stays visible so the 0 length is not disclosed by its disappearance |
+

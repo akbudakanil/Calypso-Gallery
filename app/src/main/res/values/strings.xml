@@ -852,6 +852,7 @@
     <string name="pin_dots_notice_title">Alternative PIN appearance</string>
     <string name="pin_dots_notice_note">Anyone seeing your screen can count the empty rings to tell your PIN length. This reduces the number of passwords to try by about 10%%. If you find having your PIN length known acceptable from a security standpoint, you can use this view.</string>
     <string name="pin_dots_max_length_notice">This view is only available for PINs up to 12 digits.</string>
+    <string name="pin_dots_empty_pin_notice">PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show.</string>
 
     <!-- Minimalist Settings & Appearance Redesign -->
     <string name="appearance_automatic">Automatic</string>

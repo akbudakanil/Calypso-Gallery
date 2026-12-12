@@ -367,3 +367,14 @@ Six translatable keys are recorded here: the three app-lock-timing keys and `cle
 
 Each `<lang>_translation_comparison.md` ends with a `## App-lock timing, source cleanup, Date Taken FAQ, and English-only entries (this revision)` table pairing every English source entry with its localized counterpart. The `translatable="false"` entries added there (`avif` and the newer `license_*` title/text/url keys) intentionally remain English-only in all locales and are listed as not localized.
 
+
+### PIN dots empty-PIN notice (this revision)
+
+One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). Enabling "show a dot for each PIN digit" on a keyfile-only vault whose secret is empty previously left the switch off without any feedback; it now shows this notice. The toggle row stays visible for an empty secret so its disappearance cannot disclose the 0 length, and credential setup/change now also resets the PIN-dot preference to its default off state instead of carrying the previous secret's opt-in over.
+
+| Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
+|---|---|---|---|
+| `pin_dots_empty_pin_notice` | PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show. | PIN noktaları en az 1 haneli bir PIN gerektirir. Kasanız şu anda yalnızca anahtar dosyasıyla açılıyor; gösterilecek bir PIN uzunluğu yok. | Shown instead of silently leaving PIN dots off when enabling it after authenticating with an empty secret (keyfile-only vault); the toggle row stays visible so the 0 length is not disclosed by its disappearance |
+
+Each `<lang>_translation_comparison.md` ends with a `## PIN dots empty-PIN notice (this revision)` 1-row comparison table pairing the English source entry with its localized counterpart.
+

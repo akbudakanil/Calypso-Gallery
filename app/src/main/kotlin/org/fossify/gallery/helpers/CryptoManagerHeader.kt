@@ -131,7 +131,9 @@ private fun applyUnlockConfigFromHeader(
         secretLength in 1..VAULT_PIN_DOTS_MAX_LENGTH
     ) {
         context.config.vaultPinLength = secretLength
-    } else if (!context.config.showVaultPinDots || secretLength > VAULT_PIN_DOTS_MAX_LENGTH) {
+    } else if (parsed.storedProtectionType != PROTECTION_PIN || secretLength !in 1..VAULT_PIN_DOTS_MAX_LENGTH) {
+        // Empty (keyfile-only), over-long, or non-PIN secrets cannot show per-digit dots;
+        // never leave a stale ON preference with no persisted length behind.
         context.config.showVaultPinDots = false
     }
 }

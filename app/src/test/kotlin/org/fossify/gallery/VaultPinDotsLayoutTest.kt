@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class VaultPinDotsLayoutTest {
 
@@ -65,6 +66,58 @@ class VaultPinDotsLayoutTest {
         // Exceeding 12 digits (either typed or stale fixed length) -> fall back to bullets, never blank
         assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, SIX_SLOTS, OVER_LIMIT_SLOTS))
         assertFalse(VaultAuthInputHelper.shouldUsePinCapsule(true, OVER_LIMIT_SLOTS, MIN_PIN_SLOTS))
+    }
+
+    private fun locateAppFile(relativePath: String): File {
+        val candidates = listOf(
+            File(relativePath),
+            File("app/$relativePath"),
+            File("../app/$relativePath")
+        )
+        return candidates.first { it.exists() }
+    }
+
+    @Test
+    fun pinDotsEmptySecretShowsNoticeAndCredentialSetupResetsOptIn() {
+        val settingsText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
+        ).readText()
+        assertTrue(
+            "Enabling PIN dots with an empty (keyfile-only) secret must explain instead of silently staying off",
+            settingsText.contains("enteredLen == 0") &&
+                settingsText.contains("showPinDotsEmptyPinNotice()") &&
+                settingsText.contains("R.string.pin_dots_empty_pin_notice")
+        )
+        val emptyBranch = settingsText
+            .substringAfter("} else if (enteredLen == 0) {")
+            .substringBefore("private fun SettingsActivity.showPinDotsTooLongNotice()")
+        assertTrue(
+            "Empty-secret branch must keep the row visible so hiding it cannot disclose the 0 length",
+            emptyBranch.contains("showPinDotsEmptyPinNotice()") && !emptyBranch.contains("beGone()")
+        )
+
+        val setupBody = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerKeyfile.kt"
+        ).readText()
+            .substringAfter("internal fun CryptoManager.applyCredentialSetupConfig(")
+            .substringBefore("context.config.isHiddenPasswordProtectionOn = true")
+        assertTrue(
+            "Credential setup/change must reset the PIN-dot opt-in to the default off instead of carrying it over",
+            setupBody.contains("context.config.showVaultPinDots = false") &&
+                setupBody.contains("context.config.vaultPinLength = 0") &&
+                !setupBody.contains("else if (context.config.showVaultPinDots)")
+        )
+
+        val headerBody = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerHeader.kt"
+        ).readText()
+            .substringAfter("private fun applyUnlockConfigFromHeader(")
+            .substringBefore("internal fun CryptoManager.unlockFromHeaderFile(")
+        assertTrue(
+            "Unlocking with an out-of-range length (0 or over 12) must not leave a stale PIN-dot opt-in",
+            headerBody.contains("secretLength !in 1..VAULT_PIN_DOTS_MAX_LENGTH") &&
+                headerBody.contains("context.config.showVaultPinDots = false")
+        )
     }
 
     private companion object {
