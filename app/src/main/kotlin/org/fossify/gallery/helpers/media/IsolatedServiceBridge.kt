@@ -307,8 +307,22 @@ internal object IsolatedServiceBridge {
             val alive = service?.takeIf { it.asBinder().isBinderAlive }
             if (alive != null) return alive
             val latch = bindIfNeeded(context.applicationContext) ?: return null
-            runCatching { latch.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
-            return service?.takeIf { it.asBinder().isBinderAlive }
+            val connected = runCatching { latch.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+                .getOrDefault(false)
+            val bound = service?.takeIf { it.asBinder().isBinderAlive }
+            if (bound != null) return bound
+            if (!connected) {
+                // A timed-out bind leaves isBound=true with a spent latch:
+                // every later call would await the same dead latch forever
+                // and the whole isolated channel stays wedged (all thumbnails
+                // black) until process restart. Reset and bind once more.
+                Log.e(TAG, "Isolated bind timed out; resetting connection for fresh bind")
+                resetConnection(context.applicationContext)
+                val retryLatch = bindIfNeeded(context.applicationContext) ?: return null
+                runCatching { retryLatch.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+                return service?.takeIf { it.asBinder().isBinderAlive }
+            }
+            return null
         }
 
         private fun bindIfNeeded(appCtx: Context): CountDownLatch? {
