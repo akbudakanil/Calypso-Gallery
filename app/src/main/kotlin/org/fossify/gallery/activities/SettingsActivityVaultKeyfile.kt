@@ -145,6 +145,10 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                 }
                 onDone()
             }
+            // A replacement is a brand-new keyfile: remember-location always resets to
+            // off for it (created .keyx or picked file alike), whatever the checkbox
+            // state for the current file was. The checkbox only applies when the user
+            // keeps the current file via CommitRemember above.
             is VaultKeyfileModalDialog.SettingsManageAction.ReplaceCreate -> {
                 VaultKeyfileModalDialog.showDataLossWarningConfirm(
                     activity = this,
@@ -155,8 +159,8 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                                 applyKeyfileHeaderRewrap(
                                     verifiedSecret = verifiedSecret,
                                     newSelection = picked,
-                                    remember = action.rememberLocation,
-                                    forgetExistingUri = !action.rememberLocation,
+                                    remember = false,
+                                    forgetExistingUri = true,
                                     onFinished = onDone
                                 )
                             },
@@ -176,8 +180,8 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                                 applyKeyfileHeaderRewrap(
                                     verifiedSecret = verifiedSecret,
                                     newSelection = picked,
-                                    remember = action.rememberLocation,
-                                    forgetExistingUri = !action.rememberLocation,
+                                    remember = false,
+                                    forgetExistingUri = true,
                                     onFinished = onDone
                                 )
                             },
@@ -209,6 +213,7 @@ private fun SettingsActivity.confirmRemoveKeyfile(
             message = getString(R.string.vault_keyfile_remove_requires_password_body),
             positiveText = getString(org.fossify.commons.R.string.ok),
             cancelable = true,
+            alignSingleActionEnd = true,
             onPositive = onDone,
             onCancel = onDone
         )

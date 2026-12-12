@@ -197,16 +197,11 @@ class VaultSecurityDialog(
         binding.vaultPasswordInputLayout.hint = activity.getString(R.string.enter_password)
 
         // ADR 0012 D1 revised: while a keyfile is included in this attempt the 4-character
-        // floor is lifted (empty = keyfile-only). In change mode, a removal intent keeps
-        // the floor and must explain why with the removal-specific message instead.
+        // floor is lifted (empty = keyfile-only). After an in-dialog removal the active
+        // selection is gone, so the floor applies again and the generic "at least 4"
+        // toast explains it — the removal was already decided, so the Settings-side
+        // "to remove the keyfile you need..." wording would be wrong here.
         inputHelper.shortSecretAllowed = { keyfileHelper.activeKeyfileMaterial() != null }
-        inputHelper.shortSecretBlockedMessageRes = {
-            if (keyfileHelper.wasRemovedInChangeMode()) {
-                R.string.vault_keyfile_remove_requires_password_body
-            } else {
-                null
-            }
-        }
 
         inputHelper.setupPinInput(::handleSecretSubmission)
         inputHelper.setupPasswordInput(::handleSecretSubmission)

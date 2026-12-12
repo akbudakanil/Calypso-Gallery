@@ -155,10 +155,12 @@ class VaultKeyfileOnlyPolicyTest {
         assertTrue(dialogSrc.contains("val isKeyfileOnlyWarning = secret.isEmpty() && hasKeyfile"))
         assertTrue(dialogSrc.contains("commitSetupCredentials(pending)"))
         assertTrue(dialogSrc.contains("VaultCredentialPolicy.shouldShowWeakSecretWarning"))
-        // The per-attempt predicate and the change-mode removal message are wired in.
+        // The per-attempt predicate is wired in. After an in-dialog removal the generic
+        // at-least-4 toast applies, so the Settings removal-guard wording must not be
+        // reused as this dialog's blocked-secret toast.
         assertTrue(dialogSrc.contains("inputHelper.shortSecretAllowed"))
-        assertTrue(dialogSrc.contains("keyfileHelper.wasRemovedInChangeMode()"))
-        assertTrue(dialogSrc.contains("R.string.vault_keyfile_remove_requires_password_body"))
+        assertFalse(dialogSrc.contains("shortSecretBlockedMessageRes"))
+        assertFalse(dialogSrc.contains("R.string.vault_keyfile_remove_requires_password_body"))
     }
 
     @Test
@@ -204,6 +206,23 @@ class VaultKeyfileOnlyPolicyTest {
         assertTrue("Removal guard must run before the remove confirmation", guardIndex in 0 until confirmIndex)
         assertTrue(settingsSrc.contains("R.string.vault_keyfile_remove_requires_password_title"))
         assertTrue(settingsSrc.contains("R.string.vault_keyfile_remove_requires_password_body"))
+        assertTrue(settingsSrc.contains("alignSingleActionEnd = true"))
+    }
+
+    @Test
+    fun replacementKeyfileResetsRememberLocationAndRemovalReopensCreationFlow() {
+        val settingsSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        assertFalse(settingsSrc.contains("remember = action.rememberLocation"))
+        assertTrue(settingsSrc.contains("forgetExistingUri = true"))
+
+        val authSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
+        ).readText()
+        assertFalse(authSrc.contains("action.rememberLocation, replaced"))
+        assertTrue(authSrc.contains("!removedInChangeMode"))
+        assertTrue(authSrc.contains("val replaced = helper.isChangePasswordMode && helper.initialSelection != null"))
     }
 
     @Test

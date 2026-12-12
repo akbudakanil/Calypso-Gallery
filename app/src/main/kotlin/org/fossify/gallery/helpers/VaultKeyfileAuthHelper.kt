@@ -65,7 +65,11 @@ class VaultKeyfileAuthHelper(
             styleSetupKeyfileCard(activity, binding)
             refreshKeyfileCardLabel(activity, binding, activeSelection)
             binding.vaultKeyfileCard.setOnClickListener {
-                if (isChangePasswordMode && (initialSelection != null || activeSelection != null)) {
+                // After an in-dialog removal there is no current keyfile to keep or
+                // replace: reopen the creation flow (danger warning on top) instead of
+                // the change modal with its "keep current file" option.
+                val hasCurrentKeyfile = initialSelection != null || activeSelection != null
+                if (isChangePasswordMode && !removedInChangeMode && hasCurrentKeyfile) {
                     VaultKeyfileAuthModals.openChangePasswordModal(activity, binding, this)
                 } else {
                     VaultKeyfileAuthModals.openCreationModal(activity, this)
@@ -277,13 +281,17 @@ private object VaultKeyfileAuthModals {
                     is VaultKeyfileModalDialog.CreationSelectAction.CreateKeyx -> {
                         VaultKeyfilePickerHelper.launchCreateKeyxFlow(activity, { picked ->
                             // No remember toggle before a keyfile exists; it is offered
-                            // afterwards in the creation-manage modal.
-                            applyNewSetupSelection(helper, picked, remember = false, replaced = false)
+                            // afterwards in the creation-manage modal. In change mode
+                            // after a removal this selection replaces the initial file,
+                            // so the success commit must forget its remembered URI.
+                            val replaced = helper.isChangePasswordMode && helper.initialSelection != null
+                            applyNewSetupSelection(helper, picked, remember = false, replaced = replaced)
                         })
                     }
                     is VaultKeyfileModalDialog.CreationSelectAction.PickExisting -> {
                         VaultKeyfilePickerHelper.launchPickExistingFlow(activity, { picked ->
-                            applyNewSetupSelection(helper, picked, remember = false, replaced = false)
+                            val replaced = helper.isChangePasswordMode && helper.initialSelection != null
+                            applyNewSetupSelection(helper, picked, remember = false, replaced = replaced)
                         })
                     }
                     VaultKeyfileModalDialog.CreationSelectAction.Dismiss -> Unit
@@ -299,17 +307,20 @@ private object VaultKeyfileAuthModals {
                     is VaultKeyfileModalDialog.CreationManageAction.RememberChanged -> {
                         helper.pendingRememberOnSuccess = action.rememberLocation
                     }
+                    // A replacement is a brand-new keyfile: remember-location resets to
+                    // off for it whatever the checkbox state for the current file was.
+                    // The checkbox value only applies to the file it was shown for.
                     is VaultKeyfileModalDialog.CreationManageAction.ReplaceCreate -> {
                         VaultKeyfilePickerHelper.launchCreateKeyxFlow(activity, { picked ->
                             applyNewSetupSelection(
-                                helper, picked, action.rememberLocation, replaced = helper.isChangePasswordMode
+                                helper, picked, remember = false, replaced = helper.isChangePasswordMode
                             )
                         })
                     }
                     is VaultKeyfileModalDialog.CreationManageAction.ReplacePick -> {
                         VaultKeyfilePickerHelper.launchPickExistingFlow(activity, { picked ->
                             applyNewSetupSelection(
-                                helper, picked, action.rememberLocation, replaced = helper.isChangePasswordMode
+                                helper, picked, remember = false, replaced = helper.isChangePasswordMode
                             )
                         })
                     }
