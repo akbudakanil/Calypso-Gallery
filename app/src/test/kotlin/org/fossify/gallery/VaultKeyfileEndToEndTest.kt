@@ -15,10 +15,12 @@ import org.fossify.gallery.helpers.rewrapVaultHeaderWithCurrentKdf
 import org.fossify.gallery.helpers.unlockWithSecret
 import org.fossify.gallery.helpers.vault.VaultKeyfileGenerator
 import org.fossify.gallery.helpers.vault.VaultKeyfileParser
+import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -38,6 +40,22 @@ class VaultKeyfileEndToEndTest : VaultTestBase() {
             File("../$relativePath")
         )
         return candidates.first { it.exists() }
+    }
+
+    @Test
+    fun usableDocPathRejectsBareMediaIdsButKeepsRealPaths() {
+        // Media/Downloads providers whose document id is a bare numeric id
+        // ("image:12345" -> "12345") must not shadow the real DISPLAY_NAME,
+        // otherwise a picked photo shows as a random number instead of its name.
+        assertNull(VaultKeyfileStorage.usableDocPath("12345"))
+        assertNull(VaultKeyfileStorage.usableDocPath("98765"))
+        assertNull(VaultKeyfileStorage.usableDocPath(""))
+        assertNull(VaultKeyfileStorage.usableDocPath(null))
+        // Real storage paths and plain file names stay usable as labels.
+        assertEquals("Download/calypso-vault.keyx", VaultKeyfileStorage.usableDocPath("Download/calypso-vault.keyx"))
+        assertEquals("DCIM/Camera/IMG_0001.jpg", VaultKeyfileStorage.usableDocPath("DCIM/Camera/IMG_0001.jpg"))
+        assertEquals("calypso-vault.keyx", VaultKeyfileStorage.usableDocPath("calypso-vault.keyx"))
+        assertEquals("12345.jpg", VaultKeyfileStorage.usableDocPath("12345.jpg"))
     }
 
     @Test

@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import org.fossify.commons.extensions.getSharedPrefs
+import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.Config
 
@@ -89,9 +90,7 @@ object VaultKeyfileStorage {
                 null
             }
         }.getOrNull()
-        if (!docPath.isNullOrBlank()) {
-            return docPath
-        }
+        usableDocPath(docPath)?.let { return it }
 
         val queriedName = runCatching {
             context.contentResolver.query(
@@ -113,7 +112,24 @@ object VaultKeyfileStorage {
             return queriedName
         }
 
-        return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-            ?: uri.toString()
+        // A purely numeric tail (e.g. a MediaStore id) is not a file name; showing
+        // it reads as a random number, so fall back to the generic keyfile label.
+        val lastSegment = uri.lastPathSegment?.substringAfterLast('/')
+        if (!lastSegment.isNullOrBlank() && lastSegment.any { !it.isDigit() }) {
+            return lastSegment
+        }
+        return context.getString(R.string.vault_keyfile_title)
+    }
+
+    /**
+     * A document-id path is only a usable label when it looks like a real relative
+     * path or file name. Media/Downloads providers use bare ids such as
+     * `image:12345`, `msf:98765` or `359`; after stripping the prefix those are
+     * all-digit strings that must not shadow the real `DISPLAY_NAME`.
+     */
+    fun usableDocPath(docPath: String?): String? {
+        if (docPath.isNullOrBlank()) return null
+        if (!docPath.contains('/') && docPath.all { it.isDigit() }) return null
+        return docPath
     }
 }
