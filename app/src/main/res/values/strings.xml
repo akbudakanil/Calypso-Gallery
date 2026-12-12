@@ -638,7 +638,7 @@
     <string name="change_encrypted_vault_password">Change encrypted vault password</string>
     <string name="biometric_access_to_encrypted_vault">Biometric access to encrypted vault</string>
     <string name="auto_biometric_prompt_on_vault_return">Automatically show biometric prompt when returning to app</string>
-    <string name="require_password_after_reboot">Require password (and keyfile) after reboot</string>
+    <string name="require_password_after_reboot">Require password (and keyfile if present) after reboot</string>
     <string name="block_vault_screenshots">Block screenshots in encrypted vault</string>
     <string name="empty_encrypted_vault">Reset encrypted vault</string>
     <string name="enter_new_pin">Enter new PIN</string>
@@ -965,9 +965,9 @@
     <string name="vault_keyfile_loss_warning_title">Permanent Data Loss Warning</string>
     <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file.</string>
     <string name="vault_keyfile_create_title">Create a new .keyx keyfile (Recommended)</string>
-    <string name="vault_keyfile_create_sub">KeePass 2.x compatible 256-bit random key — you choose where to save it (Save As)</string>
-    <string name="vault_keyfile_pick_title">Choose an existing file (.keyx or any file)</string>
-    <string name="vault_keyfile_pick_sub">Pick from internal storage, microSD, or USB OTG (0-byte files are rejected)</string>
+    <string name="vault_keyfile_create_sub">256-bit random key. You choose where to save it.</string>
+    <string name="vault_keyfile_pick_title">Choose an existing .keyx or any file</string>
+    <string name="vault_keyfile_pick_sub">Pick from internal storage, microSD, USB OTG, or an external drive</string>
     <string name="vault_keyfile_remember_all">Remember keyfile location</string>
     <string name="vault_keyfile_remember_short">Remember location</string>
     <string name="vault_keyfile_remember_security_note">If the location is saved, others may notice you use a keyfile. Keep it off to hide it.</string>
@@ -990,7 +990,7 @@
     <string name="vault_keyfile_manage_title">Keyfile management</string>
     <string name="vault_keyfile_verified_with_current">Verified with current keyfile</string>
     <string name="vault_keyfile_remove_confirm_title">Remove keyfile?</string>
-    <string name="vault_keyfile_remove_confirm_body">The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick).</string>
+    <string name="vault_keyfile_remove_confirm_body">The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association.</string>
     <string name="vault_keyfile_remove_confirm_action">Remove</string>
     <string name="vault_keyfile_updated_success">Vault keyfile setting updated</string>
     <string name="vault_keyfile_forget_location_done">Saved keyfile location forgotten</string>

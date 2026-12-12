@@ -459,7 +459,7 @@
     <string name="change_encrypted_vault_password">Endre passord for kryptert kvelv</string>
     <string name="biometric_access_to_encrypted_vault">Biometrisk tilgang til kryptert kvelv</string>
     <string name="auto_biometric_prompt_on_vault_return">Vis biometrisk stadfesting automatisk når du går tilbake til appen</string>
-    <string name="require_password_after_reboot">Krev passord (og nøkkelfil) etter omstart</string>
+    <string name="require_password_after_reboot">Krev passord (og nøkkelfil hvis den finnes) etter omstart</string>
     <string name="block_vault_screenshots">Blokker skjermbilete i det krypterte kvelvet</string>
     <string name="empty_encrypted_vault">Nullstill kryptert kvelv</string>
     <string name="enter_new_pin">Skriv inn ny PIN</string>
@@ -951,9 +951,9 @@
     <string name="vault_keyfile_loss_warning_title">Åtvaring om permanent datatap</string>
     <string name="vault_keyfile_loss_warning_body">Dersom nøkkelfila blir sletta, mista eller endra, vil du aldri kunne få tilgang til filene dine att, sjølv om du kan passordet til kvelvet. Sørg for å ta tryggingskopi av fila.</string>
     <string name="vault_keyfile_create_title">Opprett ei ny .keyx-nøkkelfil (Tilrådd)</string>
-    <string name="vault_keyfile_create_sub">KeePass 2.x-kompatibel 256-bits tilfeldig nøkkel — du vel kvar ho skal lagrast (Lagra som)</string>
-    <string name="vault_keyfile_pick_title">Vel ei eksisterande fil (.keyx eller kva fil som helst)</string>
-    <string name="vault_keyfile_pick_sub">Vel frå intern lagring, microSD eller USB OTG (0-byte-filer blir avviste)</string>
+    <string name="vault_keyfile_create_sub">Tilfeldig 256-bits nøkkel. Du vel kvar ho skal lagrast.</string>
+    <string name="vault_keyfile_pick_title">Vel ei eksisterande .keyx-fil eller kva fil som helst</string>
+    <string name="vault_keyfile_pick_sub">Vel frå intern lagring, microSD, USB OTG eller ekstern disk</string>
     <string name="vault_keyfile_remember_all">Hugs plasseringa til nøkkelfila</string>
     <string name="vault_keyfile_remember_short">Hugs plassering</string>
     <string name="vault_keyfile_remember_security_note">Dersom plasseringa blir lagra, kan andre leggje merke til at du bruker ei nøkkelfil. Hald ho av for å skjule det.</string>
@@ -976,7 +976,7 @@
     <string name="vault_keyfile_manage_title">Handsaming av nøkkelfil</string>
     <string name="vault_keyfile_verified_with_current">Stadfest med gjeldande nøkkelfil</string>
     <string name="vault_keyfile_remove_confirm_title">Fjerne nøkkelfil?</string>
-    <string name="vault_keyfile_remove_confirm_body">Kvelvet blir no berre opna med passord/PIN. Etter denne endringa er ikkje nøkkelfila lenger nødvendig. Nøkkelfila sjølv blir ikkje sletta; appen fjernar berre tilknytinga (han har berre lesetilgang til filer du vel).</string>
+    <string name="vault_keyfile_remove_confirm_body">Kvelvet blir no berre opna med passord/PIN. Etter denne endringa er ikkje nøkkelfila lenger nødvendig. Nøkkelfila sjølv blir ikkje sletta; appen fjernar berre tilknytinga.</string>
     <string name="vault_keyfile_remove_confirm_action">Fjern</string>
     <string name="vault_keyfile_updated_success">Nøkkelfilinnstilling for kvelv oppdatert</string>
     <string name="vault_keyfile_forget_location_done">Gløymde lagra nøkkelfilplassering</string>

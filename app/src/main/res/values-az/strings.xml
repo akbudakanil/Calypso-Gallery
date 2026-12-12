@@ -458,7 +458,7 @@
     <string name="change_encrypted_vault_password">Şifrəli seyfin parolunu dəyiş</string>
     <string name="biometric_access_to_encrypted_vault">Şifrəli seyfə biometrik ilə giriş</string>
     <string name="auto_biometric_prompt_on_vault_return">Tətbiqə qayıdarkən biometrik doğrulamanı avtomatik aç</string>
-    <string name="require_password_after_reboot">Yenidən başlatdıqdan sonra parol (və açar faylı) tələb et</string>
+    <string name="require_password_after_reboot">Yenidən başlatdıqdan sonra parol (və varsa açar faylı) tələb et</string>
     <string name="block_vault_screenshots">Şifrəli seyfdə ekran görüntüsü çəkməyi qadağan et</string>
     <string name="empty_encrypted_vault">Şifrəli seyfi sıfırla</string>
     <string name="enter_new_pin">Yeni PIN daxil edin</string>
@@ -949,9 +949,9 @@
     <string name="vault_keyfile_loss_warning_title">Daimi Məlumat İtkisi Xəbərdarlığı</string>
     <string name="vault_keyfile_loss_warning_body">Açar faylı silinərsə, itərsə və ya dəyişdirilərsə, seyf parolunuzu bilsəniz belə fayllarınıza bir daha daxil ola bilməyəcəksiniz. Faylın ehtiyat nüsxəsini mütləq saxlayın.</string>
     <string name="vault_keyfile_create_title">Yeni .keyx açar faylı yarat (Tövsiyə olunur)</string>
-    <string name="vault_keyfile_create_sub">KeePass 2.x uyğun 256-bit təsadüfi açar — harada saxlayacağınızı siz seçirsiniz (Fərqli saxla)</string>
-    <string name="vault_keyfile_pick_title">Mövcud fayl seç (.keyx və ya istənilən fayl)</string>
-    <string name="vault_keyfile_pick_sub">Daxili yaddaş, microSD və ya USB OTG-dən seçin (0 baytlıq fayllar qəbul edilmir)</string>
+    <string name="vault_keyfile_create_sub">256-bit təsadüfi açar. Harada saxlayacağınızı siz seçirsiniz.</string>
+    <string name="vault_keyfile_pick_title">Mövcud .keyx və ya istənilən faylı seç</string>
+    <string name="vault_keyfile_pick_sub">Daxili yaddaş, microSD, USB OTG və ya xarici diskdən seçin</string>
     <string name="vault_keyfile_remember_all">Açar faylının yerini yadda saxla</string>
     <string name="vault_keyfile_remember_short">Yeri yadda saxla</string>
     <string name="vault_keyfile_remember_security_note">Yer yadda saxlanılarsa, başqaları açar faylından istifadə etdiyinizi görə bilər. Gizlətmək üçün bağlı saxlayın.</string>
@@ -974,7 +974,7 @@
     <string name="vault_keyfile_manage_title">Açar faylının idarə edilməsi</string>
     <string name="vault_keyfile_verified_with_current">Cari açar faylı ilə doğrulandı</string>
     <string name="vault_keyfile_remove_confirm_title">Açar faylı silinsin?</string>
-    <string name="vault_keyfile_remove_confirm_body">Seyf artıq yalnız parol/PIN ilə açılacaq. Bu dəyişiklikdən sonra açar faylı tələb olunmur. Açar faylının özü silinmir; proqram yalnız əlaqəni aradan qaldırır (seçdiyiniz fayllara yalnız oxumaq icazəsi var).</string>
+    <string name="vault_keyfile_remove_confirm_body">Seyf artıq yalnız parol/PIN ilə açılacaq. Bu dəyişiklikdən sonra açar faylı tələb olunmur. Açar faylının özü silinmir; proqram yalnız əlaqəni aradan qaldırır.</string>
     <string name="vault_keyfile_remove_confirm_action">Sil</string>
     <string name="vault_keyfile_updated_success">Seyfin açar faylı ayarı yeniləndi</string>
     <string name="vault_keyfile_forget_location_done">Yadda saxlanılmış açar faylı yeri unuduldu</string>

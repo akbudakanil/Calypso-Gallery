@@ -390,7 +390,7 @@
     <string name="change_encrypted_vault_password">Passwort des verschlüsselten Tresors ändern</string>
     <string name="biometric_access_to_encrypted_vault">Biometrischer Zugriff auf den verschlüsselten Tresor</string>
     <string name="auto_biometric_prompt_on_vault_return">Biometrische Abfrage bei Rückkehr zur App automatisch anzeigen</string>
-    <string name="require_password_after_reboot">Passwort (und Schlüsseldatei) nach Neustart anfordern</string>
+    <string name="require_password_after_reboot">Passwort (und Schlüsseldatei, falls vorhanden) nach Neustart anfordern</string>
     <string name="block_vault_screenshots">Screenshots im verschlüsselten Tresor blockieren</string>
     <string name="empty_encrypted_vault">Verschlüsselten Tresor zurücksetzen</string>
     <string name="enter_new_pin">Neue PIN eingeben</string>
@@ -876,9 +876,9 @@
     <string name="vault_keyfile_loss_warning_title">Warnung vor dauerhaftem Datenverlust</string>
     <string name="vault_keyfile_loss_warning_body">Wenn die Schlüsseldatei gelöscht, verloren oder verändert wird, kannst du nie wieder auf deine Dateien zugreifen, selbst wenn du dein Tresor-Passwort kennst. Sichere die Datei unbedingt.</string>
     <string name="vault_keyfile_create_title">Neue .keyx-Schlüsseldatei erstellen (Empfohlen)</string>
-    <string name="vault_keyfile_create_sub">KeePass-2.x-kompatibler zufälliger 256-Bit-Schlüssel — du wählst den Speicherort (Speichern unter)</string>
-    <string name="vault_keyfile_pick_title">Vorhandene Datei wählen (.keyx oder beliebige Datei)</string>
-    <string name="vault_keyfile_pick_sub">Aus internem Speicher, microSD oder USB-OTG wählen (0-Byte-Dateien werden abgelehnt)</string>
+    <string name="vault_keyfile_create_sub">Zufälliger 256-Bit-Schlüssel. Du wählst den Speicherort.</string>
+    <string name="vault_keyfile_pick_title">Vorhandene .keyx- oder beliebige Datei wählen</string>
+    <string name="vault_keyfile_pick_sub">Aus internem Speicher, microSD, USB-OTG oder externer Festplatte wählen</string>
     <string name="vault_keyfile_remember_all">Speicherort der Schlüsseldatei merken</string>
     <string name="vault_keyfile_remember_short">Speicherort merken</string>
     <string name="vault_keyfile_remember_security_note">Wenn der Speicherort gespeichert wird, können andere bemerken, dass du eine Schlüsseldatei verwendest. Lass diese Option aus, um sie zu verbergen.</string>
@@ -901,7 +901,7 @@
     <string name="vault_keyfile_manage_title">Schlüsseldatei-Verwaltung</string>
     <string name="vault_keyfile_verified_with_current">Mit aktueller Schlüsseldatei verifiziert</string>
     <string name="vault_keyfile_remove_confirm_title">Schlüsseldatei entfernen?</string>
-    <string name="vault_keyfile_remove_confirm_body">Der Tresor öffnet sich nun nur noch mit Passwort/PIN. Nach dieser Änderung ist die Schlüsseldatei nicht mehr erforderlich. Die Schlüsseldatei selbst wird nicht gelöscht; die App entfernt nur die Verknüpfung (sie hat nur Lesezugriff auf die von Ihnen gewählten Dateien).</string>
+    <string name="vault_keyfile_remove_confirm_body">Der Tresor öffnet sich nun nur noch mit Passwort/PIN. Nach dieser Änderung ist die Schlüsseldatei nicht mehr erforderlich. Die Schlüsseldatei selbst wird nicht gelöscht; die App entfernt nur die Verknüpfung.</string>
     <string name="vault_keyfile_remove_confirm_action">Entfernen</string>
     <string name="vault_keyfile_updated_success">Schlüsseldatei-Einstellung des Tresors aktualisiert</string>
     <string name="vault_keyfile_forget_location_done">Gespeicherter Speicherort der Schlüsseldatei vergessen</string>

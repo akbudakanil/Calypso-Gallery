@@ -582,7 +582,7 @@
     <string name="change_encrypted_vault_password">Şifreli kasa parolasını değiştir</string>
     <string name="biometric_access_to_encrypted_vault">Şifreli kasaya biyometrik ile giriş</string>
     <string name="auto_biometric_prompt_on_vault_return">Uygulamaya dönerken biyometrik doğrulamayı otomatik aç</string>
-    <string name="require_password_after_reboot">Yeniden başlatma sonrası parola (ve keyfile) iste</string>
+    <string name="require_password_after_reboot">Yeniden başlatma sonrası parola (ve varsa anahtar dosya) iste</string>
     <string name="block_vault_screenshots">Şifreli kasada ekran görüntüsü almayı yasakla</string>
     <string name="empty_encrypted_vault">Şifreli kasayı sıfırla</string>
     <string name="enter_new_pin">Yeni PIN\'i girin</string>
@@ -881,9 +881,9 @@
     <string name="vault_keyfile_loss_warning_title">Kalıcı Veri Kaybı Uyarısı</string>
     <string name="vault_keyfile_loss_warning_body">Anahtar dosya silinir, kaybolur veya değiştirilirse kasa parolanızı bilseniz dahi dosyalarınıza bir daha erişemezsiniz. Dosyayı mutlaka yedekleyin.</string>
     <string name="vault_keyfile_create_title">Yeni .keyx anahtar dosyası oluştur (Önerilen)</string>
-    <string name="vault_keyfile_create_sub">KeePass 2.x uyumlu 256-bit rastgele anahtar — konumu siz seçersiniz (Farklı Kaydet)</string>
-    <string name="vault_keyfile_pick_title">Mevcut bir dosya seç (.keyx veya rastgele dosya)</string>
-    <string name="vault_keyfile_pick_sub">Dahili depolama, microSD veya USB OTG üzerinden seçin (0 byte dosyalar reddedilir)</string>
+    <string name="vault_keyfile_create_sub">256-bit rastgele anahtar. Konumu siz seçersiniz.</string>
+    <string name="vault_keyfile_pick_title">Mevcut bir .keyx veya rastgele dosya seç</string>
+    <string name="vault_keyfile_pick_sub">Dahili depolama, microSD, USB OTG veya harici diskten seçin</string>
     <string name="vault_keyfile_remember_all">Anahtar dosyası konumunu hatırla</string>
     <string name="vault_keyfile_remember_short">Konumu hatırla</string>
     <string name="vault_keyfile_remember_security_note">Konum kaydedilirse anahtar dosyası kullandığınız başkaları tarafından görülebilir. Gizlemek isterseniz kapalı tutun.</string>
@@ -906,7 +906,7 @@
     <string name="vault_keyfile_manage_title">Anahtar dosyası yönetimi</string>
     <string name="vault_keyfile_verified_with_current">Mevcut anahtar dosya ile doğrulandı</string>
     <string name="vault_keyfile_remove_confirm_title">Anahtar dosyası kaldırılsın mı?</string>
-    <string name="vault_keyfile_remove_confirm_body">Kasa artık yalnızca parola/PIN ile açılacak. Bu değişiklikten sonra anahtar dosyası gerekmez. Anahtar dosyasının kendisi silinmez; uygulama yalnızca ilişkiyi kaldırır (seçtiğiniz dosyalara salt okunur erişimi vardır).</string>
+    <string name="vault_keyfile_remove_confirm_body">Kasa artık yalnızca parola/PIN ile açılacak. Bu değişiklikten sonra anahtar dosyası gerekmez. Anahtar dosyasının kendisi silinmez; uygulama yalnızca ilişkiyi kaldırır.</string>
     <string name="vault_keyfile_remove_confirm_action">Kaldır</string>
     <string name="vault_keyfile_updated_success">Kasa anahtar dosyası ayarı güncellendi</string>
     <string name="vault_keyfile_forget_location_done">Kaydedilen anahtar dosyası konumu unutuldu</string>

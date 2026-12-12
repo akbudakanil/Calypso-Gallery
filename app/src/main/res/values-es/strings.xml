@@ -392,7 +392,7 @@
     <string name="change_encrypted_vault_password">Cambiar contraseña de la bóveda cifrada</string>
     <string name="biometric_access_to_encrypted_vault">Acceso biométrico a la bóveda cifrada</string>
     <string name="auto_biometric_prompt_on_vault_return">Mostrar automáticamente la solicitud biométrica al volver a la aplicación</string>
-    <string name="require_password_after_reboot">Pedir contraseña (y archivo de clave) tras reiniciar</string>
+    <string name="require_password_after_reboot">Pedir contraseña (y archivo de clave si está presente) tras reiniciar</string>
     <string name="block_vault_screenshots">Bloquear capturas de pantalla en la bóveda cifrada</string>
     <string name="empty_encrypted_vault">Restablecer bóveda cifrada</string>
     <string name="enter_new_pin">Ingrese el nuevo PIN</string>
@@ -879,9 +879,9 @@
     <string name="vault_keyfile_loss_warning_title">Aviso de pérdida permanente de datos</string>
     <string name="vault_keyfile_loss_warning_body">Si el archivo de clave se elimina, se pierde o se modifica, no podrás volver a acceder a tus archivos aunque conozcas la contraseña de la bóveda. Asegúrate de hacer una copia de seguridad del archivo.</string>
     <string name="vault_keyfile_create_title">Crear un nuevo archivo de clave .keyx (Recomendado)</string>
-    <string name="vault_keyfile_create_sub">Clave aleatoria de 256 bits compatible con KeePass 2.x — tú eliges dónde guardarlo (Guardar como)</string>
-    <string name="vault_keyfile_pick_title">Elegir un archivo existente (.keyx o cualquier archivo)</string>
-    <string name="vault_keyfile_pick_sub">Elige desde almacenamiento interno, microSD o USB OTG (se rechazan archivos de 0 bytes)</string>
+    <string name="vault_keyfile_create_sub">Clave aleatoria de 256 bits. Tú eliges dónde guardarla.</string>
+    <string name="vault_keyfile_pick_title">Elegir un .keyx o cualquier archivo existente</string>
+    <string name="vault_keyfile_pick_sub">Elige desde almacenamiento interno, microSD, USB OTG o un disco externo</string>
     <string name="vault_keyfile_remember_all">Recordar ubicación del archivo de clave</string>
     <string name="vault_keyfile_remember_short">Recordar ubicación</string>
     <string name="vault_keyfile_remember_security_note">Si se guarda la ubicación, otras personas podrían notar que usas un archivo de clave. Déjalo desactivado para ocultarlo.</string>
@@ -904,7 +904,7 @@
     <string name="vault_keyfile_manage_title">Gestión del archivo de clave</string>
     <string name="vault_keyfile_verified_with_current">Verificado con el archivo de clave actual</string>
     <string name="vault_keyfile_remove_confirm_title">¿Quitar el archivo de clave?</string>
-    <string name="vault_keyfile_remove_confirm_body">Ahora la bóveda se abrirá solo con contraseña/PIN. Después de este cambio, ya no hará falta el archivo de clave. El archivo de clave en sí no se elimina; la app solo elimina la asociación (solo tiene acceso de lectura a los archivos que eliges).</string>
+    <string name="vault_keyfile_remove_confirm_body">Ahora la bóveda se abrirá solo con contraseña/PIN. Después de este cambio, ya no hará falta el archivo de clave. El archivo de clave en sí no se elimina; la app solo elimina la asociación.</string>
     <string name="vault_keyfile_remove_confirm_action">Quitar</string>
     <string name="vault_keyfile_updated_success">Ajuste del archivo de clave de la bóveda actualizado</string>
     <string name="vault_keyfile_forget_location_done">Ubicación guardada del archivo de clave olvidada</string>

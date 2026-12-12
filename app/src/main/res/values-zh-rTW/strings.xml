@@ -388,7 +388,7 @@
     <string name="change_encrypted_vault_password">變更加密保險箱密碼</string>
     <string name="biometric_access_to_encrypted_vault">透過生物辨識存取加密保險箱</string>
     <string name="auto_biometric_prompt_on_vault_return">返回應用程式時自動顯示生物辨識提示</string>
-    <string name="require_password_after_reboot">重新啟動後需要密碼（與金鑰檔案）</string>
+    <string name="require_password_after_reboot">重新啟動後需要密碼（若有金鑰檔案也需要）</string>
     <string name="block_vault_screenshots">禁止在加密保險箱中擷取螢幕截圖</string>
     <string name="empty_encrypted_vault">重設加密保險箱</string>
     <string name="enter_new_pin">輸入新 PIN</string>
@@ -870,9 +870,9 @@
     <string name="vault_keyfile_loss_warning_title">永久資料遺失警告</string>
     <string name="vault_keyfile_loss_warning_body">如果金鑰檔案被刪除、遺失或修改，即使您知道保險箱密碼，也將永遠無法再次存取您的檔案。請務必備份該檔案。</string>
     <string name="vault_keyfile_create_title">建立新的 .keyx 金鑰檔案（建議）</string>
-    <string name="vault_keyfile_create_sub">相容 KeePass 2.x 的 256 位元隨機金鑰 — 由您選擇儲存位置（另存新檔）</string>
-    <string name="vault_keyfile_pick_title">選擇現有檔案（.keyx 或任意檔案）</string>
-    <string name="vault_keyfile_pick_sub">從內部儲存空間、microSD 或 USB OTG 選取（將拒絕 0 位元組的檔案）</string>
+    <string name="vault_keyfile_create_sub">256 位元隨機金鑰，由您選擇儲存位置。</string>
+    <string name="vault_keyfile_pick_title">選擇現有的 .keyx 或任意檔案</string>
+    <string name="vault_keyfile_pick_sub">從內部儲存空間、microSD、USB OTG 或外接硬碟選取</string>
     <string name="vault_keyfile_remember_all">記住金鑰檔案位置</string>
     <string name="vault_keyfile_remember_short">記住位置</string>
     <string name="vault_keyfile_remember_security_note">若儲存檔案位置，其他人可能會發現您使用金鑰檔案。請保持關閉以將其隱藏。</string>
@@ -895,7 +895,7 @@
     <string name="vault_keyfile_manage_title">金鑰檔案管理</string>
     <string name="vault_keyfile_verified_with_current">已使用目前的金鑰檔案驗證</string>
     <string name="vault_keyfile_remove_confirm_title">移除金鑰檔案？</string>
-    <string name="vault_keyfile_remove_confirm_body">保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 金鑰檔案本身不會被刪除；此應用程式僅移除關聯（對您選擇的檔案僅有唯讀權限）。</string>
+    <string name="vault_keyfile_remove_confirm_body">保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 金鑰檔案本身不會被刪除；此應用程式僅移除關聯。</string>
     <string name="vault_keyfile_remove_confirm_action">移除</string>
     <string name="vault_keyfile_updated_success">已更新保險箱金鑰檔案設定</string>
     <string name="vault_keyfile_forget_location_done">已清除儲存的金鑰檔案位置</string>
