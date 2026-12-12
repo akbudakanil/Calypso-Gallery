@@ -39,10 +39,6 @@ private const val SEARCH_BAR_OFFSET_DP = 17f
 private const val LIST_ITEMS = 4
 private const val FOOTER_H_DP = 16f
 
-// Right card reserves a taller bottom strip so its "+" footer row sits centered in
-// that strip, slightly below the left card's row, instead of being pinned to the
-// left row's height right under the thumbnail tiles.
-private const val RIGHT_FOOTER_H_DP = 28f
 private const val ROW_LABEL_H_DP = 5.5f
 private const val ROW_COUNT_TEXT_SP = 8.5f
 private const val ROW_TEXT_OFFSET_DP = 4f
@@ -282,7 +278,8 @@ class VaultEncryptThumbnailsPreviewView @JvmOverloads constructor(
         canvas.drawRoundRect(workRect, searchBarH * HALF, searchBarH * HALF, fillPaint)
 
         val gridTop = searchTop + searchH + dp(SEARCH_GAP_DP)
-        val footerH = dp(RIGHT_FOOTER_H_DP)
+        // Same footer height as the left card so both "+" rows share the same centerY.
+        val footerH = dp(FOOTER_H_DP)
         val gridGap = dp(GRID_GAP_DP)
         val tileW = (cRight - cLeft - gridGap) * HALF
         val tileH = (cardH - padV - footerH - gridTop - gridGap) * HALF
