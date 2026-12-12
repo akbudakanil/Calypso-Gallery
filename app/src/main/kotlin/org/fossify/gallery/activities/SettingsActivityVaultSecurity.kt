@@ -34,6 +34,7 @@ import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.helpers.VaultArchiveManager
+import org.fossify.gallery.helpers.VaultBootGate
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.biometricUnavailableReason
 import org.fossify.gallery.helpers.clearAppImageCaches
@@ -41,6 +42,7 @@ import org.fossify.gallery.helpers.clearBiometricKey
 import org.fossify.gallery.helpers.completeBiometricSetup
 import org.fossify.gallery.helpers.getBiometricEncryptCipher
 import org.fossify.gallery.helpers.getVaultProtectionType
+import org.fossify.gallery.helpers.requireVaultPasswordAfterReboot
 
 internal fun SettingsActivity.setupVaultBiometric() {
     VaultBiometricOfferDialog.onBiometricChanged = {
@@ -77,9 +79,21 @@ internal fun SettingsActivity.setupVaultBiometric() {
 
             val wasVaultUnlocked = CryptoManager.isVaultUnlocked
             val tabToShow = CryptoManager.getVaultProtectionType(this) ?: if (config.hiddenProtectionType == PROTECTION_PASSWORD) PROTECTION_PASSWORD else PROTECTION_PIN
-            VaultSecurityDialog(this, config.hiddenPasswordHash, tabToShow, minimalist = false) { _, _, success ->
+            var unlockedWithKeyfile = false
+            VaultSecurityDialog(
+                activity = this,
+                requiredHash = config.hiddenPasswordHash,
+                showTabIndex = tabToShow,
+                minimalist = false,
+                onAuthCompleted = { _, _, _, hasResultKeyfile ->
+                    unlockedWithKeyfile = hasResultKeyfile
+                }
+            ) { _, _, success ->
                 if (success) {
-                    showBiometricEnrollmentPrompt(lockVaultAfter = !wasVaultUnlocked && !config.temporarilyShowHidden)
+                    showBiometricEnrollmentPrompt(
+                        lockVaultAfter = !wasVaultUnlocked && !config.temporarilyShowHidden,
+                        hasKeyfile = unlockedWithKeyfile
+                    )
                 }
             }
         }
@@ -225,6 +239,23 @@ internal fun SettingsActivity.setupUnarchiveVault() {
     }
 }
 
+internal fun SettingsActivity.setupVaultBiometricRequirePasswordAfterReboot() {
+    val holder = binding.settingsVaultCard.findViewById<android.view.View>(
+        R.id.settings_vault_biometric_require_password_after_reboot_holder
+    ) ?: return
+    val switchView = binding.settingsVaultCard.findViewById<org.fossify.commons.views.MyMaterialSwitch>(
+        R.id.settings_vault_biometric_require_password_after_reboot
+    ) ?: return
+    switchView.isChecked = config.requireVaultPasswordAfterReboot
+    holder.setOnClickListener {
+        if (!doesVaultExist() || !config.isVaultBiometricEnabled) return@setOnClickListener
+        requireVaultPassword(verifyOnly = true) {
+            switchView.toggle()
+            VaultBootGate.onRequirePasswordAfterRebootToggled(this, switchView.isChecked)
+        }
+    }
+}
+
 /** Reason dialog opened from the info icon (or from a tap on the passive row). */
 private fun SettingsActivity.showBiometricUnavailableDialog() {
     // A toast would cut off the explanation; show it in a theme-aware dialog.
@@ -253,6 +284,12 @@ internal fun SettingsActivity.updateVaultBiometricSwitch() {
         hasStoragePermission && biometricEnabled && biometricUsable
     )
     binding.settingsVaultBiometricAutoReturn.isChecked = config.autoBiometricPromptOnVaultReturn
+    binding.settingsVaultCard.findViewById<android.view.View>(
+        R.id.settings_vault_biometric_require_password_after_reboot_holder
+    )?.beVisibleIf(hasStoragePermission && biometricEnabled && biometricUsable)
+    binding.settingsVaultCard.findViewById<org.fossify.commons.views.MyMaterialSwitch>(
+        R.id.settings_vault_biometric_require_password_after_reboot
+    )?.isChecked = config.requireVaultPasswordAfterReboot
 
     // Info icon replaces the always-visible explanation text. No popup is shown on state
     // change; the user opens it deliberately.
@@ -277,7 +314,10 @@ private fun SettingsActivity.confirmDisableBiometric(onConfirmed: () -> Unit) {
     ).authenticate(promptInfo)
 }
 
-private fun SettingsActivity.showBiometricEnrollmentPrompt(lockVaultAfter: Boolean) {
+private fun SettingsActivity.showBiometricEnrollmentPrompt(
+    lockVaultAfter: Boolean,
+    hasKeyfile: Boolean = false
+) {
     fun launchSystemPrompt() {
         val cipher = CryptoManager.getBiometricEncryptCipher(this@showBiometricEnrollmentPrompt)
         if (cipher == null) {
@@ -330,10 +370,16 @@ private fun SettingsActivity.showBiometricEnrollmentPrompt(lockVaultAfter: Boole
     }
 
     // Full explanation is shown in the themed card first (HTML screen 3b).
+    val baseNote = getString(R.string.vault_biometric_setup_password_note)
+    val fullNote = if (hasKeyfile) {
+        "$baseNote\n\n${getString(R.string.vault_keyfile_biometric_bypass_note)}"
+    } else {
+        baseNote
+    }
     showBiometricPasswordNoteDialog(
         title = getString(R.string.vault_biometric_offer_title),
         message = getString(R.string.vault_biometric_offer_message),
-        note = getString(R.string.vault_biometric_setup_password_note),
+        note = fullNote,
         onContinue = { launchSystemPrompt() },
         onCancel = {
             // The key was promoted for enrollment; do not leave it in session RAM on cancel.

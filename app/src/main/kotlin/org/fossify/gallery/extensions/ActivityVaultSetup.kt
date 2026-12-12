@@ -683,13 +683,17 @@ private fun BaseSimpleActivity.handleCreateTargetSelected(
         } else {
             targetDir
         }
+        var createdWithKeyfile = false
         VaultSecurityDialog(
             activity = this,
             requiredHash = "",
             showTabIndex = SHOW_ALL_TABS,
             minimalist = false,
             customTargetDir = customDir,
-            onCancelCallback = onBack
+            onCancelCallback = onBack,
+            onAuthCompleted = { _, _, _, hasResultKeyfile ->
+                createdWithKeyfile = hasResultKeyfile
+            }
         ) { hash, type, success ->
             if (success) {
                 config.isHiddenPasswordProtectionOn = true
@@ -704,7 +708,10 @@ private fun BaseSimpleActivity.handleCreateTargetSelected(
                         // The post-creation dialogs below can be backed out of or abandoned, so the
                         // final tutorial's callback is not a reliable place to sync the UI state.
                         onVaultCreated()
-                        showVaultPasswordSavedDialog(isInitialCreation = true) { onVaultReady() }
+                        showVaultPasswordSavedDialog(
+                            isInitialCreation = true,
+                            hasKeyfile = createdWithKeyfile
+                        ) { onVaultReady() }
                     }
                 }
             }

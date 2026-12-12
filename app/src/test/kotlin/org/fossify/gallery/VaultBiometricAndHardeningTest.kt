@@ -367,7 +367,11 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
 
         assertTrue(
             "Password change must keep running full Argon2 verification via CryptoManager.isCurrentVaultSecret",
-            changeBranch.contains("CryptoManager.isCurrentVaultSecret(activity, candidate)")
+            changeBranch.contains("CryptoManager.isCurrentVaultSecret(activity, candidate, keyfileCandidate)")
+        )
+        assertTrue(
+            "keyfileCandidate must be zeroized in the background check finally block",
+            changeBranch.contains("keyfileCandidate?.fill(0)")
         )
         val uiThreadBlock = changeBranch.substringAfter("activity.runOnUiThread {")
         assertTrue(
@@ -432,7 +436,8 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
         assertTrue(
             "verifyOnly must copy the caller's buffer before the async KDF, which otherwise reads an already-zeroed array",
             verifyOnlyBranch.contains("val secretCopy = secret.copyOf()") &&
-                verifyOnlyBranch.contains("CryptoManager.isCurrentVaultSecret(activity, secretCopy)")
+                verifyOnlyBranch.contains("CryptoManager.isCurrentVaultSecret(activity, secretCopy, keyfileCopy)") &&
+                verifyOnlyBranch.contains("keyfileCopy?.fill(0)")
         )
         assertTrue(
             "The entered PIN length must come from the copy taken before the buffer is cleared",
@@ -549,6 +554,37 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "VaultAuthInputHelper must share applyBiometricButtonStyle with vaultBiometricBtn",
             authHelper.contains("fun applyBiometricButtonStyle(") &&
                 authHelper.contains("button = binding.vaultBiometricBtn")
+        )
+    }
+
+    @Test
+    fun postRebootBiometricPolicyWiringAndDirectBootReceiverContractsHold() {
+        val manifestText = locateAppFile("src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "AndroidManifest.xml must declare directBootAware VaultBootReceiver for " +
+                "LOCKED_BOOT_COMPLETED and BOOT_COMPLETED",
+            manifestText.contains("android:name=\".receivers.VaultBootReceiver\"") &&
+                manifestText.contains("android:directBootAware=\"true\"") &&
+                manifestText.contains("android.intent.action.LOCKED_BOOT_COMPLETED") &&
+                manifestText.contains("android.intent.action.BOOT_COMPLETED")
+        )
+
+        val appText = locateAppFile("src/main/kotlin/org/fossify/gallery/App.kt").readText()
+        assertTrue(
+            "App.kt must enforce post-reboot boot policy on startup",
+            appText.contains("VaultBootGate.enforceBootPolicyIfNeeded(this)")
+        )
+
+        val securitySettings = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt"
+        ).readText()
+        val toggleBody = securitySettings
+            .substringAfter("internal fun SettingsActivity.setupVaultBiometricRequirePasswordAfterReboot()")
+            .substringBefore("private fun SettingsActivity.showBiometricUnavailableDialog()")
+        assertTrue(
+            "Post-reboot biometric toggle must require vault verification before changing",
+            toggleBody.contains("requireVaultPassword(verifyOnly = true)") &&
+                toggleBody.contains("VaultBootGate.onRequirePasswordAfterRebootToggled(")
         )
     }
 

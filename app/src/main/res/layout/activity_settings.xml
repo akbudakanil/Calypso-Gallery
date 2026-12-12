@@ -551,6 +551,8 @@
                             android:text="@string/auto_biometric_prompt_on_vault_return" />
                     </RelativeLayout>
 
+                    <include layout="@layout/item_vault_biometric_require_password_after_reboot" />
+
                     <RelativeLayout
                         android:id="@+id/settings_hide_vault_key_presses_holder"
                         style="@style/CalypsoCardRowStyle"
@@ -707,6 +709,8 @@
                             app:layout_constraintStart_toStartOf="parent"
                             app:layout_constraintTop_toTopOf="parent" />
                     </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <include layout="@layout/item_vault_keyfile" />
 
                     <RelativeLayout
                         android:id="@+id/settings_unarchive_vault_holder"

@@ -48,6 +48,16 @@ open class SimpleActivity : BaseSimpleActivity() {
         pendingSdk30DeleteCallback = null
         callback?.invoke(result.resultCode == Activity.RESULT_OK)
     }
+    private var pendingKeyfileSafCallback: ((Uri?) -> Unit)? = null
+    private val keyfileSafLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        VaultSessionManager.endExternalSafPicker()
+        val callback = pendingKeyfileSafCallback
+        pendingKeyfileSafCallback = null
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        callback?.invoke(uri)
+    }
     private val mediaObserverHandler = Handler(Looper.getMainLooper())
     private val pendingObserverFolders = LinkedHashSet<String>()
     private var hasPendingWildcardObserverChange = false
@@ -137,12 +147,35 @@ open class SimpleActivity : BaseSimpleActivity() {
         val pendingCallback = pendingSdk30DeleteCallback
         pendingSdk30DeleteCallback = null
         pendingCallback?.invoke(false)
+        val pendingKeyfileCallback = pendingKeyfileSafCallback
+        pendingKeyfileSafCallback = null
+        if (pendingKeyfileCallback != null) {
+            VaultSessionManager.endExternalSafPicker()
+            pendingKeyfileCallback.invoke(null)
+        }
         dialog?.dismiss()
         dialog = null
         mediaObserverHandler.removeCallbacks(dispatchObserverChangeRunnable)
         screenshotFolderObserver?.stop()
         screenshotFolderObserver = null
         super.onDestroy()
+    }
+
+    fun launchKeyfileSafIntent(intent: Intent, onResult: (Uri?) -> Unit) {
+        if (isFinishing || isDestroyed) {
+            onResult(null)
+            return
+        }
+        try {
+            hideKeyboard()
+            VaultSessionManager.beginExternalSafPicker()
+            pendingKeyfileSafCallback = onResult
+            keyfileSafLauncher.launch(intent)
+        } catch (_: Throwable) {
+            VaultSessionManager.endExternalSafPicker()
+            pendingKeyfileSafCallback = null
+            onResult(null)
+        }
     }
 
     fun launchSdk30DeleteRequest(uris: List<Uri>, callback: (Boolean) -> Unit) {

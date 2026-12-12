@@ -24,7 +24,11 @@ object VaultBiometricOfferDialog {
     /** Set by Settings so the toggle reflects enrolment immediately. */
     var onBiometricChanged: (() -> Unit)? = null
 
-    fun showIfNeeded(activity: Activity, onFinished: () -> Unit = {}) {
+    fun showIfNeeded(
+        activity: Activity,
+        hasKeyfile: Boolean = false,
+        onFinished: () -> Unit = {}
+    ) {
         val config = activity.config
         if (config.vaultBiometricOfferShown || CryptoManager.readVaultKdfParams(activity) == null) {
             onFinished()
@@ -47,10 +51,14 @@ object VaultBiometricOfferDialog {
 
         // Go straight to the themed 3b card — the old platform "offer" dialog duplicated the
         // same explanation and is no longer shown.
-        startEnrollment(activity, onFinished)
+        startEnrollment(activity, hasKeyfile, onFinished)
     }
 
-    private fun startEnrollment(activity: Activity, onFinished: () -> Unit) {
+    private fun startEnrollment(
+        activity: Activity,
+        hasKeyfile: Boolean,
+        onFinished: () -> Unit
+    ) {
         val host = activity as? FragmentActivity
         if (host == null) {
             onFinished()
@@ -100,10 +108,16 @@ object VaultBiometricOfferDialog {
         // Full explanation lives in the theme-aware card (HTML screen 3b); the system prompt
         // stays short because Android draws it with its own, non-themable style.
         if (activity is BaseSimpleActivity) {
+            val baseNote = activity.getString(R.string.vault_biometric_setup_password_note)
+            val fullNote = if (hasKeyfile) {
+                "$baseNote\n\n${activity.getString(R.string.vault_keyfile_biometric_bypass_note)}"
+            } else {
+                baseNote
+            }
             activity.showBiometricPasswordNoteDialog(
                 title = activity.getString(R.string.vault_biometric_offer_title),
                 message = activity.getString(R.string.vault_biometric_offer_message),
-                note = activity.getString(R.string.vault_biometric_setup_password_note),
+                note = fullNote,
                 onContinue = { launchSystemPrompt() },
                 onCancel = { notifyFinishedOnce() },
             )

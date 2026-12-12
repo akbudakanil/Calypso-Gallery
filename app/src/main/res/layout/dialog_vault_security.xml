@@ -374,7 +374,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
-        android:layout_marginBottom="@dimen/normal_margin"
+        android:layout_marginBottom="9dp"
         android:background="?attr/selectableItemBackground"
         android:foreground="?attr/selectableItemBackground"
         android:clickable="true"
@@ -382,6 +382,20 @@
         android:gravity="center"
         android:padding="12dp"
         android:text="@string/brute_force_time_title"
+        android:visibility="gone" />
+
+    <org.fossify.commons.views.MyTextView
+        android:id="@+id/vault_keyfile_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/normal_margin"
+        android:background="?attr/selectableItemBackground"
+        android:foreground="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:padding="12dp"
+        android:text="@string/vault_keyfile_title"
         android:visibility="gone" />
 
     <org.fossify.commons.views.MyTextView
@@ -395,12 +409,77 @@
         android:textSize="@dimen/smaller_text_size"
         android:visibility="gone" />
 
+    <LinearLayout
+        android:id="@+id/vault_keyfile_factor_pill"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/vault_keyfile_factor_icon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_vault_key_vector" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/vault_keyfile_factor_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/vault_keyfile_title"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/vault_keyfile_factor_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <org.fossify.commons.views.MyMaterialSwitch
+            android:id="@+id/vault_keyfile_factor_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <org.fossify.commons.views.MyTextView
+        android:id="@+id/vault_keyfile_unreachable_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/vault_keyfile_remembered_unreachable"
+        android:textSize="11.5sp"
+        android:visibility="gone" />
+
     <org.fossify.commons.views.MyTextView
         android:id="@+id/vault_biometric_btn"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="18dp"
+        android:layout_marginTop="10dp"
         android:drawablePadding="10dp"
         android:fontFamily="sans-serif-medium"
         android:gravity="center"

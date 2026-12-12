@@ -4,13 +4,9 @@ import android.animation.Animator
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
@@ -18,12 +14,10 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
-import androidx.core.graphics.ColorUtils
 import com.google.android.material.tabs.TabLayout
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
-import org.fossify.commons.extensions.beInvisible
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.toast
@@ -40,7 +34,10 @@ import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
 import org.fossify.gallery.helpers.VaultAuthInputHelper
+import org.fossify.gallery.helpers.VaultKeyfileAuthHelper
+import org.fossify.gallery.helpers.VaultKeyfilePickerHelper.KeyfileSelection
 import org.fossify.gallery.helpers.VaultLockEmblemHelper
+import org.fossify.gallery.helpers.VaultSetupUiHelper
 import org.fossify.gallery.helpers.VaultShutterAnimator
 import org.fossify.gallery.helpers.markVaultPasswordEntered
 import java.io.File
@@ -70,6 +67,13 @@ class VaultSecurityDialog(
     private val showForgotPasswordLink: Boolean = false,
     private val onForgotPassword: (() -> Unit)? = null,
     private val onCancelCallback: (() -> Unit)? = null,
+    initialKeyfile: KeyfileSelection? = null,
+    private val onAuthCompleted: ((
+        secret: CharArray?,
+        keyfile: KeyfileSelection?,
+        keyfileRemoved: Boolean,
+        hasResultKeyfile: Boolean
+    ) -> Unit)? = null,
     private val callback: (hash: String, type: Int, success: Boolean) -> Unit
 ) {
     private var dialog: Dialog? = null
@@ -90,6 +94,13 @@ class VaultSecurityDialog(
         activity,
         binding,
         expectedPinLength = if (isSetupMode) 0 else null
+    )
+    private val keyfileHelper = VaultKeyfileAuthHelper(
+        activity = activity,
+        binding = binding,
+        isSetupMode = isSetupMode,
+        isChangePasswordMode = isChangePasswordMode,
+        initialKeyfile = initialKeyfile
     )
     private val biometricsEnabled = allowBiometrics && !isSetupMode && !rewrapKdfOnUnlock
 
@@ -143,104 +154,8 @@ class VaultSecurityDialog(
 
         if (isSetupMode) {
             binding.vaultNoRecoveryWarning.beVisible()
-            // Palette-aware rounded row: it reads as a tappable setting, not plain body text.
-            binding.vaultBruteForceHolder.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 10f * density
-                setColor(palette.surface)
-                setStroke((1f * density).toInt().coerceAtLeast(1), palette.border)
-            }
-            fun refreshBruteForceLabel() {
-                val value = BruteForceDialog.summary(activity)
-                binding.vaultBruteForceHolder.text = SpannableStringBuilder().apply {
-                    append(
-                        activity.getString(R.string.brute_force_time_title),
-                        StyleSpan(Typeface.BOLD),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    if (value.isNotEmpty()) {
-                        append('\n')
-                        val valueStart = length
-                        append(value)
-                        setSpan(ForegroundColorSpan(primaryColor), valueStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        // Same security-level wording as the Settings row and the shared dial.
-                        append(" · ")
-                        val levelStart = length
-                        append(BruteForceDialog.levelForCurrentTarget(activity))
-                        setSpan(ForegroundColorSpan(palette.secondary), levelStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    }
-                }
-            }
-            refreshBruteForceLabel()
-            binding.vaultBruteForceHolder.setOnClickListener {
-                BruteForceDialog.show(activity) { refreshBruteForceLabel() }
-            }
-
-            // Strength guidance: local-only estimate, never blocks vault creation. The row keeps
-            // its space so nothing moves; only the bar/label appear after the first character.
-            val strengthRadius = 3f * density
-            val track = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = strengthRadius
-                setColor(ColorUtils.blendARGB(palette.background, palette.text, 0.12f))
-            }
-            val fill = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = strengthRadius
-                setColor(primaryColor)
-            }
-            binding.vaultStrengthBar.progressDrawable = LayerDrawable(
-                arrayOf(track, ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL))
-            ).apply {
-                setId(0, android.R.id.background)
-                setId(1, android.R.id.progress)
-            }
-            binding.vaultStrengthLabel.setTextColor(palette.secondary)
-            // Reserve the strength row's space up front. Only its contents toggle between invisible
-            // and visible: the first character reveals the bar without changing the form's height,
-            // so the PIN keys and the brute-force row never shift position.
-            binding.vaultStrengthHolder.beVisible()
-            binding.vaultStrengthBar.beInvisible()
-            binding.vaultStrengthLabel.beInvisible()
-            fun refreshStrength(secret: CharArray, isPin: Boolean) {
-                if (secret.isEmpty()) {
-                    binding.vaultStrengthBar.beInvisible()
-                    binding.vaultStrengthLabel.beInvisible()
-                    return
-                }
-                binding.vaultStrengthBar.beVisible()
-                binding.vaultStrengthLabel.beVisible()
-                val result = VaultPasswordStrength.evaluate(secret, isPin)
-                binding.vaultStrengthBar.progress = result.score
-                binding.vaultStrengthLabel.text = activity.getString(
-                    when (result.level) {
-                        VaultPasswordStrength.Level.BAD -> R.string.password_strength_bad
-                        VaultPasswordStrength.Level.POOR -> R.string.password_strength_poor
-                        VaultPasswordStrength.Level.WEAK -> R.string.password_strength_weak
-                        VaultPasswordStrength.Level.GOOD -> R.string.password_strength_good
-                        VaultPasswordStrength.Level.EXCELLENT -> R.string.password_strength_excellent
-                    }
-                )
-            }
-            inputHelper.onPinChanged = { pin ->
-                try {
-                    refreshStrength(pin, true)
-                } finally {
-                    pin.fill('\u0000')
-                }
-            }
-            binding.vaultPasswordInput.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: android.text.Editable?) {
-                    val chars = if (s != null) CharArray(s.length) { s[it] } else CharArray(0)
-                    try {
-                        refreshStrength(chars, false)
-                    } finally {
-                        chars.fill('\u0000')
-                    }
-                }
-            })
+            VaultSetupUiHelper.setupBruteForceCard(activity, binding, palette)
+            VaultSetupUiHelper.setupStrengthMeter(activity, binding, inputHelper, palette)
             binding.vaultTabs.apply {
                 beVisible()
                 setBackgroundColor(backgroundColor)
@@ -289,6 +204,7 @@ class VaultSecurityDialog(
             dialogSucceeded = true
             completeUnlockSuccess(viaBiometric = true)
         }
+        keyfileHelper.setup(translucentSurfaces = false)
 
         // Host the security form on the same ambient frosted backdrop as the full-screen lock
         // gate, so every credential prompt has the blurred gallery depth instead of flat black.
@@ -350,6 +266,7 @@ class VaultSecurityDialog(
                 if (!dialogSucceeded) {
                     cancelDialog()
                 }
+                keyfileHelper.wipe()
             }
             window?.apply {
                 addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -483,6 +400,7 @@ class VaultSecurityDialog(
 
     private fun setDialogBusy(busy: Boolean) {
         inputHelper.setInputsEnabled(!busy)
+        keyfileHelper.setEnabled(!busy)
         // The top-left arrow is the only way out of a credential prompt, but it must never be
         // usable while a KDF/setup/rewrap is running - a late result would otherwise be applied
         // after the caller has already been told the prompt was cancelled.
@@ -512,13 +430,16 @@ class VaultSecurityDialog(
             // the secret (and its length) here, on the calling thread, or verification would read
             // an already-cleared array and always fail - leaving every verification prompt stuck.
             val secretCopy = secret.copyOf()
+            val keyfileCopy = keyfileHelper.activeKeyfileMaterial()?.copyOf()
             val enteredLength = secretCopy.size
             ensureBackgroundThread {
-                val success = CryptoManager.isCurrentVaultSecret(activity, secretCopy)
+                val success = CryptoManager.isCurrentVaultSecret(activity, secretCopy, keyfileCopy)
                 secretCopy.fill('\u0000')
+                keyfileCopy?.fill(0)
                 activity.runOnUiThread {
                     setDialogBusy(false)
                     if (success) {
+                        keyfileHelper.commitPersistenceOnSuccess()
                         // PIN-dot settings need the entered length without promoting a session key.
                         VaultAuthInputHelper.lastAuthenticatedPinLength =
                             if (currentType == PROTECTION_PIN) enteredLength else 0
@@ -532,28 +453,33 @@ class VaultSecurityDialog(
                         updateStatusLabel()
                         activity.toast(
                             if (currentType == PROTECTION_PASSWORD) {
-                                R.string.wrong_password
+                                R.string.vault_wrong_password_or_keyfile
                             } else {
-                                org.fossify.commons.R.string.wrong_pin
+                                R.string.vault_wrong_pin_or_keyfile
                             }
                         )
                     }
                 }
             }
         } else {
+            val activeKeyfile = keyfileHelper.activeKeyfileMaterial()
+            val submittedSecret = if (onAuthCompleted != null) secret.copyOf() else null
             inputHelper.unlockWithSecretAsync(
                 secret = secret,
                 currentType = currentType,
+                keyfileMaterial = activeKeyfile,
                 rewrapKdfOnSuccess = rewrapKdfOnUnlock,
                 onPreExecute = { setDialogBusy(true) },
                 onPostExecute = { setDialogBusy(false) }
             ) { success ->
                 if (success) {
+                    keyfileHelper.commitPersistenceOnSuccess()
                     // A real password/PIN entry restarts the "only biometrics" reminder window.
                     markVaultPasswordEntered(activity.config)
                     dialogSucceeded = true
-                    completeUnlockSuccess(viaBiometric = false)
+                    completeUnlockSuccess(viaBiometric = false, verifiedSecret = submittedSecret)
                 } else {
+                    submittedSecret?.fill('\u0000')
                     updateStatusLabel()
                 }
             }
@@ -610,6 +536,7 @@ class VaultSecurityDialog(
                 // real KDF, so it must stay off the UI thread.
                 val newSecret = secret.copyOf()
                 val candidate = newSecret.copyOf()
+                val keyfileCandidate = keyfileHelper.activeKeyfileMaterial()?.copyOf()
                 weakWarningInFlight = true
                 // The KDF comparison runs on a background thread; lock every credential input
                 // (password field, PIN pad, OK and the back arrow) until it returns. Otherwise the
@@ -623,11 +550,12 @@ class VaultSecurityDialog(
                         var postedToUi = false
                         try {
                             val same = try {
-                                CryptoManager.isCurrentVaultSecret(activity, candidate)
+                                CryptoManager.isCurrentVaultSecret(activity, candidate, keyfileCandidate)
                             } catch (_: Throwable) {
                                 false
                             } finally {
                                 candidate.fill('\u0000')
+                                keyfileCandidate?.fill(0)
                             }
                             activity.runOnUiThread {
                                 try {
@@ -685,14 +613,21 @@ class VaultSecurityDialog(
             return
         }
 
+        commitSetupCredentials(secret)
+    }
+
+    private fun commitSetupCredentials(secret: CharArray) {
         setupInFlight = true
         setDialogBusy(true)
         binding.vaultStatusLabel.beVisible()
         binding.vaultStatusLabel.setText(R.string.unlocking_encrypted_vault)
         val secretCopy = secret.copyOf()
+        val keyfileCopy = keyfileHelper.activeKeyfileMaterial()?.copyOf()
         ensureBackgroundThread {
             val hash = try {
-                CryptoManager.setupOrUpdateCredentials(activity, secretCopy, currentType, customTargetDir)
+                CryptoManager.setupOrUpdateCredentials(
+                    activity, secretCopy, currentType, customTargetDir, keyfileCopy
+                )
             } catch (_: OutOfMemoryError) {
                 System.gc()
                 null
@@ -700,6 +635,7 @@ class VaultSecurityDialog(
                 null
             } finally {
                 secretCopy.fill('\u0000')
+                keyfileCopy?.fill(0)
             }
 
             activity.runOnUiThread {
@@ -707,12 +643,20 @@ class VaultSecurityDialog(
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 setDialogBusy(false)
                 if (hash != null) {
+                    keyfileHelper.commitPersistenceOnSuccess()
+                    val hasResultKeyfile = keyfileHelper.hasActiveKeyfile()
+                    val removed = keyfileHelper.wasRemovedInChangeMode()
                     activity.config.hiddenProtectionType = currentType
                     activity.applyVaultScreenProtection(true)
                     activity.hideKeyboard()
                     clearFirstStepSecret()
                     dialogSucceeded = true
                     dialog?.dismiss()
+                    notifyAuthCompleted(
+                        secret = null,
+                        keyfileRemoved = removed,
+                        hasResultKeyfile = hasResultKeyfile
+                    )
                     callback(hash, currentType, true)
                     // The one-time biometric offer is triggered by showVaultPasswordSavedDialog's
                     // acknowledgement (HTML screen 3a → 3b), never directly from this callback.
@@ -726,16 +670,54 @@ class VaultSecurityDialog(
         }
     }
 
+    private fun notifyAuthCompleted(
+        secret: CharArray?,
+        keyfileRemoved: Boolean,
+        hasResultKeyfile: Boolean
+    ) {
+        val listener = onAuthCompleted
+        if (listener == null) {
+            secret?.fill('\u0000')
+            return
+        }
+        val keyfileCopy = keyfileHelper.activeKeyfileCopy()
+        try {
+            listener(secret, keyfileCopy, keyfileRemoved, hasResultKeyfile)
+        } finally {
+            secret?.fill('\u0000')
+            keyfileCopy?.wipe()
+        }
+    }
+
+    private fun finishUnlockAndNotify(verifiedSecret: CharArray?, hasResultKeyfile: Boolean) {
+        dialog?.dismiss()
+        notifyAuthCompleted(
+            secret = verifiedSecret,
+            keyfileRemoved = false,
+            hasResultKeyfile = hasResultKeyfile
+        )
+        callback(requiredHash, currentType, true)
+    }
+
+    private fun resolveSweepView(isPassword: Boolean): View? = when {
+        isPassword -> binding.vaultUnlockSweepPassword
+        activity.config.showVaultPinDots -> null
+        else -> binding.vaultUnlockSweep
+    }
+
     /**
      * Plays the approved shutter feedback on a real unlock. Setup, password-change and KDF
      * rewrap flows keep their immediate behaviour - the motion is only for entering the vault.
      */
-    private fun completeUnlockSuccess(viaBiometric: Boolean = false) {
-        if (isSetupMode || isChangePasswordMode || rewrapKdfOnUnlock || verifyOnly ||
+    private fun completeUnlockSuccess(
+        viaBiometric: Boolean = false,
+        verifiedSecret: CharArray? = null
+    ) {
+        val hasResultKeyfile = !viaBiometric && keyfileHelper.hasActiveKeyfile()
+        val immediate = isSetupMode || isChangePasswordMode || rewrapKdfOnUnlock || verifyOnly ||
             !android.animation.ValueAnimator.areAnimatorsEnabled()
-        ) {
-            dialog?.dismiss()
-            callback(requiredHash, currentType, true)
+        if (immediate) {
+            finishUnlockAndNotify(verifiedSecret, hasResultKeyfile)
             return
         }
 
@@ -743,17 +725,12 @@ class VaultSecurityDialog(
         haloPulseAnimator?.cancel()
         haloPulseAnimator = null
         val isPassword = currentType == PROTECTION_PASSWORD
-        val sweepView = when {
-            isPassword -> binding.vaultUnlockSweepPassword
-            activity.config.showVaultPinDots -> null
-            else -> binding.vaultUnlockSweep
-        }
         binding.vaultUnlockSweep.visibility = View.INVISIBLE
         binding.vaultUnlockSweepPassword.visibility = View.INVISIBLE
         val animator = VaultShutterAnimator(
             lock = binding.vaultUnlockEmblem,
             dots = if (isPassword) null else binding.vaultPinDots,
-            sweep = sweepView,
+            sweep = resolveSweepView(isPassword),
             panel = binding.root,
             pulseView = if (isPassword) binding.vaultPasswordInputLayout else null,
             sweepColor = AppearanceManager.resolve(activity, activity.config).primary,
@@ -767,8 +744,7 @@ class VaultSecurityDialog(
         )
         shutterAnimator = animator
         animator.play {
-            dialog?.dismiss()
-            callback(requiredHash, currentType, true)
+            finishUnlockAndNotify(verifiedSecret, hasResultKeyfile)
         }
     }
 
@@ -780,6 +756,7 @@ class VaultSecurityDialog(
         shutterAnimator = null
         clearFirstStepSecret()
         inputHelper.clearInputs()
+        keyfileHelper.wipe()
         if (dialogSucceeded || cancelNotified) return
         cancelNotified = true
         activity.hideKeyboard()

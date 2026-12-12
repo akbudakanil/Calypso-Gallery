@@ -554,6 +554,7 @@ class VaultAuthInputHelper(
     fun unlockWithSecretAsync(
         secret: CharArray,
         currentType: Int,
+        keyfileMaterial: ByteArray? = null,
         rewrapKdfOnSuccess: Boolean = false,
         onPreExecute: (() -> Unit)? = null,
         onPostExecute: (() -> Unit)? = null,
@@ -567,13 +568,14 @@ class VaultAuthInputHelper(
         binding.vaultStatusLabel.setText(R.string.unlocking_encrypted_vault)
 
         val secretCopy = secret.copyOf()
+        val keyfileCopy = keyfileMaterial?.copyOf()
         val enteredLength = secretCopy.size
         ensureBackgroundThread {
             val unlocked = try {
                 if (rewrapKdfOnSuccess) {
-                    CryptoManager.rewrapVaultHeaderWithCurrentKdf(activity, secretCopy)
+                    CryptoManager.rewrapVaultHeaderWithCurrentKdf(activity, secretCopy, keyfileCopy)
                 } else {
-                    CryptoManager.unlockWithSecret(activity, secretCopy)
+                    CryptoManager.unlockWithSecret(activity, secretCopy, keyfileCopy)
                 }
             } catch (_: OutOfMemoryError) {
                 System.gc()
@@ -582,6 +584,7 @@ class VaultAuthInputHelper(
                 false
             } finally {
                 secretCopy.fill('\u0000')
+                keyfileCopy?.fill(0)
             }
 
             activity.runOnUiThread {
@@ -600,9 +603,9 @@ class VaultAuthInputHelper(
                 } else {
                     clearInputs()
                     val errId = if (currentType == PROTECTION_PASSWORD) {
-                        R.string.wrong_password
+                        R.string.vault_wrong_password_or_keyfile
                     } else {
-                        org.fossify.commons.R.string.wrong_pin
+                        R.string.vault_wrong_pin_or_keyfile
                     }
                     activity.toast(errId)
                     onResult(false)
@@ -611,8 +614,12 @@ class VaultAuthInputHelper(
         }
     }
 
-    fun unlockWithSecret(secret: CharArray, currentType: Int): Boolean {
-        val unlocked = CryptoManager.unlockWithSecret(activity, secret)
+    fun unlockWithSecret(
+        secret: CharArray,
+        currentType: Int,
+        keyfileMaterial: ByteArray? = null
+    ): Boolean {
+        val unlocked = CryptoManager.unlockWithSecret(activity, secret, keyfileMaterial)
         if (unlocked) {
             activity.config.hiddenProtectionType = currentType
             activity.applyVaultScreenProtection(true)
@@ -621,9 +628,9 @@ class VaultAuthInputHelper(
         }
         clearInputs()
         val errId = if (currentType == PROTECTION_PASSWORD) {
-            R.string.wrong_password
+            R.string.vault_wrong_password_or_keyfile
         } else {
-            org.fossify.commons.R.string.wrong_pin
+            R.string.vault_wrong_pin_or_keyfile
         }
         activity.toast(errId)
         return false

@@ -357,6 +357,8 @@ fun BaseSimpleActivity.promptExportEncryptedVault(
 /** Shown right after vault creation / password change, before any biometric offer. */
 fun BaseSimpleActivity.showVaultPasswordSavedDialog(
     isInitialCreation: Boolean = false,
+    hasKeyfile: Boolean = false,
+    keyfileRemoved: Boolean = false,
     onDone: () -> Unit,
 ) {
     // Tapping outside does not dismiss it; Back does. Both Back and the confirmation button
@@ -376,7 +378,7 @@ fun BaseSimpleActivity.showVaultPasswordSavedDialog(
     val proceedToBiometricOffer: () -> Unit = {
         if (!isFinishing && !isDestroyed) {
             config.vaultBiometricOfferShown = false
-            VaultBiometricOfferDialog.showIfNeeded(this) {
+            VaultBiometricOfferDialog.showIfNeeded(this, hasKeyfile = hasKeyfile) {
                 finishSetup()
             }
         } else {
@@ -384,11 +386,18 @@ fun BaseSimpleActivity.showVaultPasswordSavedDialog(
         }
     }
 
+    val baseMessage = getString(R.string.vault_password_saved_message) +
+        "\n\n" + getString(R.string.vault_password_reminder_setup_note)
+    val fullMessage = if (keyfileRemoved) {
+        baseMessage + "\n\n" + getString(R.string.vault_keyfile_change_removed_note)
+    } else {
+        baseMessage
+    }
+
     VaultNoticeDialog(
         activity = this,
         title = getString(R.string.vault_password_saved_title),
-        message = getString(R.string.vault_password_saved_message) +
-            "\n\n" + getString(R.string.vault_password_reminder_setup_note),
+        message = fullMessage,
         positiveText = getString(R.string.vault_password_saved_confirm),
         cancelable = true,
         onPositive = proceedToBiometricOffer,

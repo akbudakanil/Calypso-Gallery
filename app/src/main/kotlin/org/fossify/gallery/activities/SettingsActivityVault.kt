@@ -42,6 +42,7 @@ import org.fossify.gallery.helpers.SHARE_METADATA_MODE_OFF
 import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
 import org.fossify.gallery.helpers.VaultArchiveManager
 import org.fossify.gallery.helpers.VaultAuthInputHelper
+import org.fossify.gallery.helpers.VaultKeyfilePickerHelper.KeyfileSelection
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.deleteExistingVault
 import org.fossify.gallery.helpers.formatPasswordReminderInterval
@@ -141,6 +142,9 @@ internal fun SettingsActivity.setupVaultSettings() {
     binding.settingsVaultBiometricAutoReturnHolder.beVisibleIf(
         hasStoragePermission && vaultExists && biometricUsable && config.isVaultBiometricEnabled
     )
+    binding.settingsVaultCard
+        .findViewById<View>(R.id.settings_vault_biometric_require_password_after_reboot_holder)
+        ?.beVisibleIf(hasStoragePermission && vaultExists && biometricUsable && config.isVaultBiometricEnabled)
     binding.settingsVaultPasswordReminderHolder.beVisibleIf(hasStoragePermission && vaultExists)
     // An already archived vault cannot be archived again (ADR 0007).
     val activeArchived = VaultArchiveManager.isActiveVaultArchived(this)
@@ -192,8 +196,10 @@ internal fun SettingsActivity.setupVaultSettings() {
     setupExportVault()
     setupSyncVault()
     setupChangeVaultPassword()
+    setupVaultKeyfile()
     setupVaultBiometric()
     setupVaultBiometricAutoReturn()
+    setupVaultBiometricRequirePasswordAfterReboot()
     setupVaultPasswordReminder()
     setupArchiveVault()
     setupUnarchiveVault()
@@ -566,38 +572,57 @@ private fun SettingsActivity.setupChangeVaultPassword() {
 
         val currentType = CryptoManager.getVaultProtectionType(this)
             ?: if (config.hiddenProtectionType == PROTECTION_PASSWORD) PROTECTION_PASSWORD else PROTECTION_PIN
+        var verifiedKeyfile: KeyfileSelection? = null
         VaultSecurityDialog(
             activity = this,
             requiredHash = config.hiddenPasswordHash,
             showTabIndex = currentType,
             minimalist = false,
-            allowBiometrics = false
+            allowBiometrics = false,
+            onAuthCompleted = { _, keyfile, _, _ ->
+                verifiedKeyfile = keyfile?.copy()
+            }
         ) { _, _, authSuccess ->
             if (authSuccess) {
-                promptChangeVaultPassword()
+                promptChangeVaultPassword(verifiedKeyfile)
+            } else {
+                verifiedKeyfile?.wipe()
+                verifiedKeyfile = null
             }
         }
     }
 }
 
-private fun SettingsActivity.promptChangeVaultPassword() {
+private fun SettingsActivity.promptChangeVaultPassword(initialKeyfile: KeyfileSelection? = null) {
+    var resultHasKeyfile = initialKeyfile != null
+    var resultKeyfileRemoved = false
     VaultSecurityDialog(
         activity = this,
         requiredHash = "",
         showTabIndex = SHOW_ALL_TABS,
         minimalist = false,
         isChangePasswordMode = true,
+        initialKeyfile = initialKeyfile,
+        onAuthCompleted = { _, _, keyfileRemoved, hasResultKeyfile ->
+            resultHasKeyfile = hasResultKeyfile
+            resultKeyfileRemoved = keyfileRemoved
+        },
         onCancelCallback = {
+            initialKeyfile?.wipe()
             VaultSessionManager.lockVaultIfOutsideSession(this)
         }
     ) { _, _, changeSuccess ->
+        initialKeyfile?.wipe()
         if (changeSuccess) {
             setupVaultSettings()
             toast(R.string.password_changed_successfully)
             // 3a → 3b akışı unlockedMasterKey'i kullanır. Anahtarı ancak teklif
             // tamamlandıktan (veya Geri ile atlandıktan) sonra RAM'den sil; aksi
             // halde completeBiometricSetup() sessizce false döner.
-            showVaultPasswordSavedDialog {
+            showVaultPasswordSavedDialog(
+                hasKeyfile = resultHasKeyfile,
+                keyfileRemoved = resultKeyfileRemoved
+            ) {
                 VaultSessionManager.lockVaultIfOutsideSession(this)
             }
         } else {

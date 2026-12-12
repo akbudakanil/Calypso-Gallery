@@ -26,6 +26,7 @@ import org.fossify.gallery.helpers.EXTRA_EXITED_FROM_VAULT
 import org.fossify.gallery.helpers.OnboardingUiHelper
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.helpers.VaultAuthInputHelper
+import org.fossify.gallery.helpers.VaultKeyfileAuthHelper
 import org.fossify.gallery.helpers.VaultLockEmblemHelper
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VaultShutterAnimator
@@ -43,6 +44,7 @@ class VaultLockActivity : SimpleActivity() {
 
     private lateinit var binding: ActivityVaultLockBinding
     private lateinit var inputHelper: VaultAuthInputHelper
+    private lateinit var keyfileHelper: VaultKeyfileAuthHelper
     private var currentType: Int = PROTECTION_PIN
     private var autoBiometricTriggered = false
     private var haloPulseAnimator: Animator? = null
@@ -128,6 +130,12 @@ class VaultLockActivity : SimpleActivity() {
         inputHelper.setupBiometricButton(enabled = true) {
             onAuthenticated(viaBiometric = true)
         }
+        keyfileHelper = VaultKeyfileAuthHelper(
+            activity = this,
+            binding = securityBinding,
+            isSetupMode = false,
+            isChangePasswordMode = false
+        ).also { it.setup(translucentSurfaces = true) }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -183,6 +191,9 @@ class VaultLockActivity : SimpleActivity() {
         haloPulseAnimator = null
         shutterAnimator?.cancel()
         shutterAnimator = null
+        if (::keyfileHelper.isInitialized) {
+            keyfileHelper.wipe()
+        }
         VaultSessionManager.setLockScreenOpen(false)
         super.onDestroy()
     }
@@ -191,19 +202,23 @@ class VaultLockActivity : SimpleActivity() {
         inputHelper.unlockWithSecretAsync(
             secret = secret,
             currentType = currentType,
+            keyfileMaterial = keyfileHelper.activeKeyfileMaterial(),
             onPreExecute = {
+                keyfileHelper.setEnabled(false)
                 binding.vaultLockBackBtn.isEnabled = false
                 // Arrow colour is set from palette.text in onCreate; only its availability changes.
                 binding.vaultLockBackBtn.alpha = VaultAuthInputHelper.DISABLED_BACK_ALPHA
                 binding.vaultLockBackBtn.contentDescription = getString(R.string.unlocking_encrypted_vault)
             },
             onPostExecute = {
+                keyfileHelper.setEnabled(true)
                 binding.vaultLockBackBtn.isEnabled = true
                 binding.vaultLockBackBtn.alpha = 1f
                 binding.vaultLockBackBtn.contentDescription = getString(org.fossify.commons.R.string.back)
             }
         ) { success ->
             if (success) {
+                keyfileHelper.commitPersistenceOnSuccess()
                 onAuthenticated(viaBiometric = false)
             } else {
                 binding.vaultSecurityContent.vaultStatusLabel.beGone()
