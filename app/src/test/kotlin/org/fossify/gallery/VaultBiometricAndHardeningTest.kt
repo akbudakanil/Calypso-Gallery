@@ -558,6 +558,82 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
     }
 
     @Test
+    fun vaultUnlockKeyfilePillAndBiometricButtonShareHeightAndHideOptIn() {
+        val layout = locateAppFile("src/main/res/layout/dialog_vault_security.xml").readText()
+        val pillBlock = layout
+            .substringAfter("android:id=\"@+id/vault_keyfile_factor_pill\"")
+            .substringBefore("/>")
+        val biometricBlock = layout
+            .substringAfter("android:id=\"@+id/vault_biometric_btn\"")
+            .substringBefore("/>")
+        assertTrue(
+            "Keyfile pill and biometric button must start at the same height",
+            pillBlock.contains("android:minHeight=\"56dp\"") &&
+                biometricBlock.contains("android:layout_height=\"56dp\"")
+        )
+        assertTrue(
+            "Hidden pill must keep a minimal reveal affordance in the layout",
+            layout.contains("android:id=\"@+id/vault_keyfile_factor_reveal\"") &&
+                layout.contains("android:text=\"@string/vault_keyfile_title\"")
+        )
+
+        val helper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
+        ).readText()
+        assertTrue(
+            "Biometric height must track the pill height when a file name grows the pill",
+            helper.contains("addOnLayoutChangeListener") &&
+                helper.contains("setBiometricButtonHeight(binding.vaultBiometricBtn, height)")
+        )
+        assertTrue(
+            "Hiding must be opt-in, session-expandable, and never hide a selected keyfile",
+            helper.contains("isFactorHiddenWhenNotSelected(activity)") &&
+                helper.contains("pillExpandedForSession") &&
+                helper.contains("selection != null || pillExpandedForSession") &&
+                helper.contains("vaultKeyfileFactorReveal.beVisibleIf(!showPill)")
+        )
+        assertTrue(
+            "A keyfile-protected vault must leave hide mode on create/unlock success",
+            helper.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)")
+        )
+        val settingsKeyfile = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        assertTrue(
+            "Adding a keyfile in Settings must clear the hide preference",
+            settingsKeyfile.contains(
+                "VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)"
+            )
+        )
+
+        val storage = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/vault/VaultKeyfileStorage.kt"
+        ).readText()
+        assertTrue(
+            "Hide-when-not-selected must default to off (pill shown, deniability preserved)",
+            storage.contains("PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED") &&
+                storage.contains("getBoolean(PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED, false)")
+        )
+
+        val settingsLayout = locateAppFile("src/main/res/layout/activity_settings.xml").readText()
+        val hideFactorLayout = locateAppFile(
+            "src/main/res/layout/item_vault_keyfile_hide_factor.xml"
+        ).readText()
+        val settingsVault = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
+        ).readText()
+        assertTrue(
+            "Settings must expose the opt-in hide toggle wired to VaultKeyfileStorage",
+            settingsLayout.contains("@layout/item_vault_keyfile_hide_factor") &&
+                hideFactorLayout.contains("settings_hide_vault_keyfile_factor") &&
+                hideFactorLayout.contains("@string/vault_keyfile_hide_when_not_selected") &&
+                settingsVault.contains("setupHideVaultKeyfileFactor()") &&
+                settingsVault.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(") &&
+                settingsVault.contains("VaultKeyfileStorage.getRememberedUri(this) == null")
+        )
+    }
+
+    @Test
     fun postRebootBiometricPolicyWiringAndDirectBootReceiverContractsHold() {
         val manifestText = locateAppFile("src/main/AndroidManifest.xml").readText()
         assertTrue(
