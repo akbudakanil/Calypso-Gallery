@@ -316,7 +316,7 @@ class AppearanceActivity : SimpleActivity() {
             if (lowContrast) {
                 binding.appearanceContrastWarning.text =
                     getString(R.string.appearance_contrast_warning, textContrast, buttonContrast)
-                binding.appearanceContrastWarning.setTextColor(SettingsCardUi.dangerColor(palette))
+                binding.appearanceContrastWarning.setTextColor(SettingsCardUi.dangerTextColor(palette))
                 binding.appearanceContrastWarning.setTypeface(binding.appearanceContrastWarning.typeface, Typeface.BOLD)
             } else {
                 binding.appearanceContrastWarning.text =

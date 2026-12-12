@@ -4,13 +4,10 @@ import org.fossify.gallery.extensions.secureVaultWindow
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Color
 import android.widget.RadioButton
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.getContrastColor
-import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -31,8 +28,10 @@ import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_ASK
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_DELETE
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_KEEP
+import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.MediaIdentity
+import org.fossify.gallery.helpers.SettingsCardUi
 import java.io.File
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.clearAppImageCaches
@@ -62,11 +61,6 @@ fun resolveSkippedCryptoMessageRes(
         2 -> if (isEncrypt) R.string.skipped_crypto_files_both_encrypt_message else R.string.skipped_crypto_files_both_decrypt_message
         else -> if (isEncrypt) R.string.skipped_crypto_files_encrypt_message else R.string.skipped_crypto_files_decrypt_message
     }
-}
-
-fun Activity.getDestructiveRedColor(): Int {
-    val isDarkBg = getProperBackgroundColor().getContrastColor() == Color.WHITE
-    return if (isDarkBg) Color.parseColor("#FF5252") else Color.parseColor("#D32F2F")
 }
 
 fun showDeleteSkippedFilesConfirmation(
@@ -109,7 +103,10 @@ fun showDeleteSkippedFilesConfirmation(
                 dialog = this,
                 titleId = R.string.delete_skipped_files_confirm_title
             ) { alertDialog -> alertDialog.secureVaultWindow()
-                alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(activity.getDestructiveRedColor())
+                val dangerText = SettingsCardUi.dangerTextColor(
+                    AppearanceManager.resolve(activity, activity.config)
+                )
+                alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(dangerText)
             }
         }
 }
@@ -236,9 +233,11 @@ fun showSkippedCryptoFilesSettingsDialog(
                 dialog = this,
                 titleId = 0
             ) { alertDialog -> alertDialog.secureVaultWindow()
-                val redColor = activity.getDestructiveRedColor()
+                val dangerText = SettingsCardUi.dangerTextColor(
+                    AppearanceManager.resolve(activity, activity.config)
+                )
                 val deleteRadio: RadioButton = binding.skippedCryptoFilesModeDelete
-                deleteRadio.setTextColor(redColor)
+                deleteRadio.setTextColor(dangerText)
 
                 binding.skippedCryptoFilesModeAsk.setOnClickListener {
                     activity.setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_ASK)
@@ -382,7 +381,10 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
         .apply {
             setupDialogStuff(binding.root, this) { alertDialog -> alertDialog.secureVaultWindow()
                 val deleteBtn = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                deleteBtn?.setTextColor(getDestructiveRedColor())
+                val dangerText = SettingsCardUi.dangerTextColor(
+                    AppearanceManager.resolve(this@resolveSkippedCryptoFiles, config)
+                )
+                deleteBtn?.setTextColor(dangerText)
                 deleteBtn?.setOnClickListener {
                     showDeleteSkippedFilesConfirmation(
                         activity = this@resolveSkippedCryptoFiles,

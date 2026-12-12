@@ -495,5 +495,5 @@ private fun styleUnlockKeyfilePill(
         intArrayOf(palette.onPrimary, palette.text)
     )
     binding.vaultKeyfileFactorTitle.setTextColor(palette.text)
-    binding.vaultKeyfileUnreachableLabel.setTextColor(SettingsCardUi.dangerColor(palette))
+    binding.vaultKeyfileUnreachableLabel.setTextColor(SettingsCardUi.dangerTextColor(palette))
 }

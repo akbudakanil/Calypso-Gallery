@@ -405,7 +405,7 @@ internal fun SettingsActivity.refreshRowDecorations() {
         SettingsCardUi.styleCardGroup(card, palette, insetStartDp = 14f, eyebrow = eyebrow)
     }
 
-    val dangerColor = SettingsCardUi.dangerColor(palette)
+    val dangerColor = SettingsCardUi.dangerTextColor(palette)
     binding.settingsEmptyVault.setTextColor(dangerColor)
     binding.settingsEmptyRecycleBinLabel.setTextColor(dangerColor)
     binding.settingsVaultBiometricInfo.imageTintList = chevronTint

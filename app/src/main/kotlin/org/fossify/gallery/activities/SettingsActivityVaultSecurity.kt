@@ -121,6 +121,7 @@ internal fun SettingsActivity.setupArchiveVault() {
                 this,
                 getString(R.string.archive_vault_confirm),
                 titleId = R.string.archive_vault,
+                destructive = false,
             ) {
                 CryptoManager.lockVault(this@setupArchiveVault)
                 val entry = VaultArchiveManager.archiveActiveVault(this)
@@ -226,6 +227,7 @@ internal fun SettingsActivity.setupUnarchiveVault() {
                 this,
                 getString(R.string.unarchive_vault_confirm),
                 titleId = R.string.unarchive_vault,
+                destructive = false,
             ) {
                 val result = VaultArchiveManager.restoreArchivedVault(this, entry)
                 if (result == VaultArchiveManager.UnarchiveResult.OK) {

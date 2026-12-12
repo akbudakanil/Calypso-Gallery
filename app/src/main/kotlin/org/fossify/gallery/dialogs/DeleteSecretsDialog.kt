@@ -12,11 +12,13 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogDeleteSecretsBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.SettingsCardUi
 
 class DeleteSecretsDialog(
     private val activity: BaseSimpleActivity,
     private val messageText: String? = null,
     private val titleId: Int = 0,
+    private val destructive: Boolean = true,
     private val onConfirmed: () -> Unit
 ) {
     private var dialog: AlertDialog? = null
@@ -25,7 +27,10 @@ class DeleteSecretsDialog(
     init {
         val binding = DialogDeleteSecretsBinding.inflate(activity.layoutInflater)
         val palette = AppearanceManager.resolve(activity, activity.config)
-        val destructiveRed = activity.getDestructiveRedColor()
+        // Non-destructive flows reusing this dialog (archive/unarchive) confirm in the theme
+        // primary; the danger fill is reserved for irreversible deletion.
+        val confirmFill = if (destructive) SettingsCardUi.dangerFillColor(palette) else palette.primary
+        val confirmText = if (destructive) Color.WHITE else palette.onPrimary
         val disabledBg = ColorUtils.setAlphaComponent(palette.text, 0x1F)
         val disabledText = ColorUtils.setAlphaComponent(palette.text, 0x61)
         val rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.text, 0x1F))
@@ -41,12 +46,12 @@ class DeleteSecretsDialog(
             text = activity.getString(org.fossify.commons.R.string.yes)
             backgroundTintList = ColorStateList(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                intArrayOf(disabledBg, destructiveRed)
+                intArrayOf(disabledBg, confirmFill)
             )
             setTextColor(
                 ColorStateList(
                     arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                    intArrayOf(disabledText, Color.WHITE)
+                    intArrayOf(disabledText, confirmText)
                 )
             )
             this.rippleColor = rippleColor

@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calypso Gallery — Eski vs Yeni Tehlike (Danger) Renk Karşılaştırması</title>
+<style>
+  :root{
+    /* Tema değişkenleri (JS tarafından seçilen temaya göre doldurulur) */
+    --bg:#FAFAFA; --surface:#FFFFFF; --text:#18181B; --secondary:#52525B;
+    --primary:#27272A; --on-primary:#FFFFFF; --border:#E4E4E7;
+    /* Eski sistem */
+    --danger-settings-old:#DC2626;   /* SettingsCardUi.dangerColor() */
+    --danger-fill-old:#D32F2F;       /* getDestructiveRedColor() */
+    --smart-orange-old:#E65100;      /* SmartFileConflictDialog banner metni */
+    /* Yeni sistem */
+    --danger-text-new:#DC2626;       /* tek token, yüzeye göre kontrast ayarlı */
+    --danger-fill-new:#B91C1C;       /* beyaz metne göre kontrast ayarlı dolgu */
+    --smart-bg-new:#FDF0E7; --smart-title-new:#C2410C;
+    --d1-bg:#FDECEC; --d1-border:#F5B5B5; --d1-title:#DC2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);transition:background .25s,color .25s}
+  header.top{max-width:1180px;margin:0 auto;padding:28px 20px 6px}
+  header.top h1{font-size:24px;margin:0 0 8px;letter-spacing:-.02em}
+  header.top p{margin:0;color:var(--secondary);font-size:14.5px;line-height:1.55;max-width:880px}
+  .controls{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border);backdrop-filter:blur(6px)}
+  .controls-inner{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .ctl-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary)}
+  .theme-chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1.5px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .chip .dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none}
+  .chip[aria-pressed="true"]{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset}
+  .seg{display:inline-flex;border:1.5px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface)}
+  .seg button{border:0;background:transparent;color:var(--secondary);padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+  .check{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer}
+  main{max-width:1180px;margin:0 auto;padding:8px 20px 40px}
+  .tokens{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  .token{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 11px 6px 7px;font-size:12px}
+  .token .sw{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.15);flex:none}
+  .token b{font-weight:700}.token span{color:var(--secondary);font-variant-numeric:tabular-nums}
+
+  section.scene{margin-top:30px}
+  section.scene>h2{font-size:18px;margin:0 0 4px}
+  section.scene>.desc{margin:0 0 14px;color:var(--secondary);font-size:13.5px;line-height:1.55;max-width:900px}
+  section.scene>.desc code{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:12px;color:var(--text)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:860px){.pair{grid-template-columns:1fr}}
+  body.view-old .col-new{display:none}
+  body.view-new .col-old{display:none}
+  body.view-old .pair,body.view-new .pair{grid-template-columns:1fr}
+  .col-head{display:flex;align-items:center;gap:9px;margin:0 0 9px}
+  .col-head .tag{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+  .tag-old{background:#3F3F46;color:#FAFAFA}
+  .tag-new{background:var(--primary);color:var(--on-primary)}
+  .col-head span{font-size:12.5px;color:var(--secondary)}
+  .notes{margin:11px 2px 0;padding:0;list-style:none}
+  .notes li{font-size:13px;line-height:1.5;color:var(--secondary);padding-left:17px;position:relative;margin-bottom:4px}
+  .notes li::before{content:"•";position:absolute;left:4px}
+  .notes li b{color:var(--text)}
+  .ratio{font-variant-numeric:tabular-nums;font-weight:700;border-radius:5px;padding:1px 6px;font-size:11.5px;background:var(--surface);border:1px solid var(--border)}
+  .ratio.ok{color:#15803D;border-color:#15803D55}
+  .ratio.fail{color:#DC2626;border-color:#DC262655}
+  body.no-ratios .ratio{display:none}
+
+  /* ---- Cihaz / diyalog kartı ---- */
+  .device{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.07);max-width:380px}
+  .device.wide{max-width:430px}
+  .card-stack{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden}
+  .srow{display:flex;align-items:center;gap:12px;padding:14px 16px}
+  .srow + .srow{border-top:1px solid var(--border)}
+  .srow .lab{flex:1;font-size:14.5px}
+  .srow .sub{display:block;font-size:12px;color:var(--secondary);margin-top:2px}
+  .srow .chev{color:var(--secondary);font-size:17px;line-height:1}
+  .danger-lab-old{color:var(--danger-settings-old);font-weight:600}
+  .danger-lab-new{color:var(--danger-text-new);font-weight:600}
+  .divider{height:1px;background:var(--border);margin:0 16px 0 16px}
+
+  .dlg-title{font-size:16px;font-weight:700;margin:2px 0 8px}
+  .dlg-msg{font-size:14px;line-height:1.55;color:var(--secondary)}
+  .dlg-msg.danger-msg{color:var(--text)}
+  .confirm-box{display:flex;align-items:center;gap:9px;border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin:13px 0 15px;font-size:13px;color:var(--secondary)}
+  .confirm-box .box{width:17px;height:17px;border-radius:4px;border:1.5px solid var(--secondary);flex:none;position:relative}
+  .confirm-box .box.on{background:var(--primary);border-color:var(--primary)}
+  .btn-row{display:flex;gap:10px}
+  .mbtn{flex:1;text-align:center;font-size:14px;font-weight:700;padding:11px 8px;cursor:default;user-select:none}
+  .mbtn.old{border-radius:4px}
+  .mbtn.new{border-radius:24px}
+  .mbtn-yes-old{background:var(--danger-fill-old);color:#fff}
+  .mbtn-yes-new-danger{background:var(--danger-fill-new);color:#fff}
+  .mbtn-yes-new-primary{background:var(--primary);color:var(--on-primary)}
+  .mbtn-no{border:1.5px solid var(--primary);color:var(--text);background:transparent}
+  .mbtn-old-flat{border-radius:4px}
+
+  .radio-row{display:flex;align-items:center;gap:11px;padding:10px 2px;font-size:14px;cursor:default}
+  .radio{width:19px;height:19px;border-radius:50%;border:2px solid var(--secondary);flex:none;position:relative}
+  .radio.sel{border-color:var(--primary)}
+  .radio.sel::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--primary)}
+  .radio-lab-delete-old{color:var(--danger-fill-old);font-weight:600}
+  .radio-lab-delete-new{color:var(--danger-text-new);font-weight:600}
+  .alert-btns{display:flex;justify-content:flex-end;gap:20px;padding:10px 2px 2px;font-weight:700;font-size:14px}
+  .alert-btns .del-old{color:var(--danger-fill-old)}
+  .alert-btns .del-new{color:var(--danger-text-new)}
+  .alert-btns .keep{color:var(--primary)}
+
+  .thumbs{display:flex;gap:10px;margin-top:12px}
+  .thumb-col{flex:1}
+  .thumb-lab{text-align:center;font-weight:700;font-size:12.5px;margin-bottom:6px}
+  .thumb{height:104px;border-radius:6px;background:linear-gradient(135deg,#7C8DA6,#46586E 55%,#2E3B4E);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);font-size:11.5px;font-weight:600;letter-spacing:.02em;border:1px solid var(--border)}
+  .thumb.b{background:linear-gradient(135deg,#A67C7C,#6E4646 55%,#4E2E2E)}
+  .thumb-meta{text-align:center;font-size:11.5px;color:var(--secondary);line-height:1.5;margin-top:6px}
+  .integrity{text-align:center;font-size:11.5px;font-weight:700;margin-top:5px}
+  .integrity-old{color:var(--danger-fill-old)}
+  .integrity-new{color:var(--danger-text-new)}
+  .banner{margin-top:12px;border-radius:3px;padding:9px 12px;text-align:center;font-size:12.5px;line-height:1.45}
+  .banner-old{background:rgba(128,128,128,.10);color:var(--smart-orange-old);font-weight:700;border-top:1px solid rgba(128,128,128,.18);border-bottom:1px solid rgba(128,128,128,.18)}
+  .banner-new{background:var(--smart-bg-new);color:var(--text);border:1px solid var(--smart-title-new);border-radius:10px}
+  .banner-new b{color:var(--smart-title-new)}
+  .hint{text-align:center;font-size:11.5px;color:var(--secondary);opacity:.75;margin-top:10px}
+
+  .d1box{background:var(--d1-bg);border:1px solid var(--d1-border);border-radius:13px;padding:13px 15px}
+  .d1box .t{font-weight:700;font-size:14px;color:var(--d1-title);margin-bottom:5px}
+  .d1box .b{font-size:13px;line-height:1.55;color:var(--text)}
+
+  table.summary{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;font-size:13px}
+  table.summary th,table.summary td{padding:11px 13px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.5}
+  table.summary th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--secondary)}
+  table.summary tr:last-child td{border-bottom:0}
+  .hexchip{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  .hexchip i{width:13px;height:13px;border-radius:4px;border:1px solid rgba(0,0,0,.18);display:inline-block}
+  footer{max-width:1180px;margin:0 auto;padding:0 20px 34px;color:var(--secondary);font-size:12.5px;line-height:1.6}
+  footer code{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--text)}
+</style>
+</head>
+<body class="view-both">
+
+<header class="top">
+  <h1>Eski vs Yeni: sabit tehlike renkleri ve tema uyumu</h1>
+  <p>Sol sütun mevcut kodun ürettiği görünüm, sağ sütun önerilen görünüm. Bir sahnedeki her öğe gerçek
+  tokenlardan besleniyor: eski <b>iki</b> ayrı kırmızı sistemi (<code>SettingsCardUi.dangerColor</code> ve
+  <code>getDestructiveRedColor()</code>) ile yeni <b>tek, kontrast ayarlı</b> danger tokenı. Temayı değiştirince
+  oran rozetleri canlı hesaplanır (WCAG kontrastı, hedef ≥ 4.5).</p>
+</header>
+
+<div class="controls">
+  <div class="controls-inner">
+    <span class="ctl-label">Tema</span>
+    <div class="theme-chips" id="themeChips" role="group" aria-label="Tema seçimi"></div>
+    <span class="ctl-label">Görünüm</span>
+    <div class="seg" id="viewSeg" role="group" aria-label="Karşılaştırma modu">
+      <button data-view="both" aria-pressed="true">Yan yana</button>
+      <button data-view="old" aria-pressed="false">Yalnız eski</button>
+      <button data-view="new" aria-pressed="false">Yalnız yeni</button>
+    </div>
+    <label class="check"><input type="checkbox" id="ratioToggle" checked> Kontrast rozetleri</label>
+  </div>
+</div>
+
+<main>
+  <div class="tokens" id="tokenBar" aria-label="Aktif tema tokenları"></div>
+
+  <!-- 1 ─ Ayar satırları -->
+  <section class="scene">
+    <h2>1 · Ayar satırları — “Şifreli kasayı sıfırla” ve “Geri dönüşümü boşalt”</h2>
+    <p class="desc">Eski: iki satır da <code>SettingsCardUi.dangerColor()</code> — yalnızca arkaplan luminansına
+    bakarak <code>#DC2626</code>/<code>#F87171</code> seçiyor; satırın kendi yüzeyi (surface) hesaba katılmıyor.
+    Yeni: aynı danger ailesi, ama ton <b>satır yüzeyine göre</b> kontrast ≥ 4.5 olacak şekilde ayarlanıyor.
+    Çoğu preset temada fark görünmez; orta tonlu özel temalarda eski ton okunaksızlaşıyor.</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span><code>#DC2626</code> / <code>#F87171</code> (luminans ikilisi)</span></div>
+        <div class="card-stack">
+          <div class="srow"><div class="lab danger-lab-old">Şifreli kasayı sıfırla<span class="sub">Kasadaki tüm dosyalar kalıcı silinir</span></div><span class="chev">›</span></div>
+          <div class="srow"><div class="lab danger-lab-old">Geri dönüşümü boşalt<span class="sub">Geri dönüşüm kutusundaki 128 MB silinir</span></div><span class="chev">›</span></div>
+        </div>
+        <ul class="notes">
+          <li>Kontrast (satır metni / yüzey): <span class="ratio" data-ratio="old-settings-text"></span></li>
+          <li>Orta tonlu surface + koyu bg kombinasyonunda koyu dal (<code>#F87171</code>) yüzeye yetersiz kalabiliyor.</li>
+        </ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>tek token, yüzeye göre ayarlı</span></div>
+        <div class="card-stack">
+          <div class="srow"><div class="lab danger-lab-new">Şifreli kasayı sıfırla<span class="sub">Kasadaki tüm dosyalar kalıcı silinir</span></div><span class="chev">›</span></div>
+          <div class="srow"><div class="lab danger-lab-new">Geri dönüşümü boşalt<span class="sub">Geri dönüşüm kutusundaki 128 MB silinir</span></div><span class="chev">›</span></div>
+        </div>
+        <ul class="notes">
+          <li>Kontrast (satır metni / yüzey): <span class="ratio" data-ratio="new-settings-text"></span></li>
+          <li>Kırmızı <b>metin rengi olarak kalıyor</b> — yıkıcı satır taraması zayıflasın diye primary’ye çevrilmiyor; yalnızca ton tekilleştiriliyor.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 ─ Arşivleme diyaloğu -->
+  <section class="scene">
+    <h2>2 · “Şifreli kasayı arşivle” onay diyaloğu</h2>
+    <p class="desc">İki taraf da <code>DeleteSecretsDialog</code>. Eski: arşivleme yıkıcı <b>olmadığı</b> hâlde
+    <code>Evet</code> kırmızısı dolgu + köşeleri keskin (4dp) butonlar; sağdaki “Hayır”ın çerçevesi primary olduğu için
+    custom kırmızı temada o da kırmızı görünüyor. Yeni: işlem taşıma/sıfırlama olduğu için <code>Evet</code> tema
+    primary’si, her iki buton da eşit 24dp köşe.</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span><code>getDestructiveRedColor()</code> dolgusu, radius 4dp</span></div>
+        <div class="device">
+          <div class="dlg-title">Şifreli kasayı arşivle</div>
+          <div class="dlg-msg">Mevcut kasa arşive taşınacak ve varsayılan konumda yeni bir kasa oluşturulacak. Hiçbir içerik silinmeyecek.</div>
+          <div class="confirm-box"><span class="box"></span> Onaylıyorum (10 sn)</div>
+          <div class="btn-row"><div class="mbtn old mbtn-yes-old">Evet</div><div class="mbtn old mbtn-no">Hayır</div></div>
+        </div>
+        <ul class="notes">
+          <li>“Evet” beyazı / dolgu kontrastı: <span class="ratio" data-ratio="old-fill"></span> — koyu temada açık kırmızı dolgu beyaz metni zayıflatıyor.</li>
+          <li>Arşiv silmiyor; kırmızı dolgu yanlış tehlike sinyali üretiyor.</li>
+        </ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>primary dolgu (yıkıcı değil), radius 24dp</span></div>
+        <div class="device">
+          <div class="dlg-title">Şifreli kasayı arşivle</div>
+          <div class="dlg-msg">Mevcut kasa arşive taşınacak ve varsayılan konumda yeni bir kasa oluşturulacak. Hiçbir içerik silinmeyecek.</div>
+          <div class="confirm-box"><span class="box"></span> Onaylıyorum (10 sn)</div>
+          <div class="btn-row"><div class="mbtn new mbtn-yes-new-primary">Evet</div><div class="mbtn new mbtn-no">Hayır</div></div>
+        </div>
+        <ul class="notes">
+          <li>Metin / primary kontrastı: <span class="ratio" data-ratio="new-primary-fill"></span> (onPrimary tokenı zaten bu kontrasta göre tasarlanmış).</li>
+          <li>Yeşil/mavi/mor temada <code>Evet</code> artık temayla aynı aileden; kırmızı yalnızca gerçekten silen işlemlere ayrılıyor.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ─ Sıfırlama diyaloğu -->
+  <section class="scene">
+    <h2>3 · “Şifreli kasayı sıfırla” onay diyaloğu</h2>
+    <p class="desc">Burada işlem gerçekten geri dönüşsüz silme; kırmızı dolgu <b>kalıyor</b>. Değişen: (a) ton artık
+    ikinci sistemden (<code>#D32F2F/#FF5252</code>) değil tek danger tokenından geliyor, (b) dolgu rengi beyaz
+    metne göre ≥ 4.5 kontrasta ayarlanıyor, (c) köşe yarıçapı iki butonda eşit.</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span>radius 4dp · ikinci kırmızı sistemi</span></div>
+        <div class="device">
+          <div class="dlg-title">Şifreli kasayı sıfırla</div>
+          <div class="dlg-msg danger-msg">Şifreli kasa (Secrets) ve içindeki tüm dosyalar kalıcı olarak silinecek. Emin misiniz?</div>
+          <div class="confirm-box"><span class="box"></span> Onaylıyorum (10 sn)</div>
+          <div class="btn-row"><div class="mbtn old mbtn-yes-old">Evet</div><div class="mbtn old mbtn-no">Hayır</div></div>
+        </div>
+        <ul class="notes">
+          <li>“Evet” beyazı / dolgu kontrastı: <span class="ratio" data-ratio="old-fill"></span></li>
+          <li>Ayar satırındaki kırmızıyla aynı ton değil — sahne 1 ile yan yana bakınca fark seçilebiliyor.</li>
+        </ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>tek token · radius 24dp</span></div>
+        <div class="device">
+          <div class="dlg-title">Şifreli kasayı sıfırla</div>
+          <div class="dlg-msg danger-msg">Şifreli kasa (Secrets) ve içindeki tüm dosyalar kalıcı olarak silinecek. Emin misiniz?</div>
+          <div class="confirm-box"><span class="box"></span> Onaylıyorum (10 sn)</div>
+          <div class="btn-row"><div class="mbtn new mbtn-yes-new-danger">Evet</div><div class="mbtn new mbtn-no">Hayır</div></div>
+        </div>
+        <ul class="notes">
+          <li>“Evet” beyazı / dolgu kontrastı: <span class="ratio" data-ratio="new-danger-fill"></span> — koyu temada dolgu koyulaşıyor, metin hep okunaklı.</li>
+          <li>Tehlike sinyali korunuyor: kırmızı yalnızca geri dönüşsüz silmede.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 ─ Atlanan dosyalar -->
+  <section class="scene">
+    <h2>4 · Dosya işlemleri → “Şifreleme sırasında atlanan dosyaları yönet”</h2>
+    <p class="desc">Ayar diyaloğundaki <code>Sil</code> radyo seçeneği ve işlem sonu diyalogundaki <code>Sil</code>
+    butonu eski sistemde <code>getDestructiveRedColor()</code> ile boyanıyor. Yeni: aynı kaldırma uyarısı tek
+    danger tokenının metin tonuyla; ayrıca onay diyaloğunun <code>Evet</code>’i de aynı tokendan (bugünkü ikinci
+    kırmızı yerine).</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span><code>#D32F2F</code> / <code>#FF5252</code></span></div>
+        <div class="device wide">
+          <div class="radio-row"><span class="radio"></span> Her zaman sor (varsayılan)</div>
+          <div class="radio-row"><span class="radio"></span> Sakla</div>
+          <div class="radio-row"><span class="radio sel"></span> <span class="radio-lab-delete-old">Sil</span></div>
+          <div class="divider" style="margin:8px 0"></div>
+          <div class="dlg-msg" style="font-size:13px">…sonrası onayı: “Dosyalarınız silinecek!”</div>
+          <div class="alert-btns"><span class="del-old">Evet</span><span class="keep">Hayır</span></div>
+        </div>
+        <ul class="notes"><li>“Sil” etiketi / yüzey kontrastı: <span class="ratio" data-ratio="old-fill-as-text"></span></li></ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>tek danger tokenı (metin tonu)</span></div>
+        <div class="device wide">
+          <div class="radio-row"><span class="radio"></span> Her zaman sor (varsayılan)</div>
+          <div class="radio-row"><span class="radio"></span> Sakla</div>
+          <div class="radio-row"><span class="radio sel"></span> <span class="radio-lab-delete-new">Sil</span></div>
+          <div class="divider" style="margin:8px 0"></div>
+          <div class="dlg-msg" style="font-size:13px">…sonrası onayı: “Dosyalarınız silinecek!”</div>
+          <div class="alert-btns"><span class="del-new">Evet</span><span class="keep">Hayır</span></div>
+        </div>
+        <ul class="notes"><li>“Sil” etiketi / yüzey kontrastı: <span class="ratio" data-ratio="new-settings-text"></span></li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ─ Akıllı diyalog -->
+  <section class="scene">
+    <h2>5 · Akıllı diyalog (SmartFileConflictDialog) — sarı/turuncu bant</h2>
+    <p class="desc">Eski: bant zemini sabit yarı saydam gri, metin <code>#FFB74D</code>/<code>#E65100</code> — koyu
+    temada bant büyük sarı bir alan gibi görünüyor ve tema yüzeyiyle ilişkisi yok. Yeni: D1 deseni — zemin,
+    turuncunun surface’e %12 harmanı; gövde tema metin rengi, yalnızca anahtar kelime kontrasta ayarlı turuncu.
+    (Bütünlük uyarıları da aynı danger tokenına geçiyor; layout’taki sabit <code>#E53935</code> fallback’i kalkıyor.)</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span>sabit gri bant + turuncu metin</span></div>
+        <div class="device wide">
+          <div class="dlg-msg" style="color:var(--text)">“photo.jpg” zaten var (1 / 3)</div>
+          <div class="thumbs">
+            <div class="thumb-col"><div class="thumb-lab">Gelen</div><div class="thumb">photo.jpg</div><div class="integrity integrity-old">Bütünlük denetimi başarısız</div><div class="thumb-meta">2,4 MB · 1920×1080</div></div>
+            <div class="thumb-col"><div class="thumb-lab">Mevcut</div><div class="thumb b">photo.jpg</div><div class="integrity integrity-old">Bütünlük denetimi başarısız</div><div class="thumb-meta">2,4 MB · 1920×1080</div></div>
+          </div>
+          <div class="banner banner-old">İçerik farklı — iki dosya da aynı isimde ama aynı fotoğraf değil</div>
+          <div class="hint">Dokunarak tam boy önizleyin</div>
+        </div>
+        <ul class="notes"><li>Bant metni / bant zemini kontrastı: <span class="ratio" data-ratio="old-smart"></span></li></ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>surface’e %12 harman + tema metni</span></div>
+        <div class="device wide">
+          <div class="dlg-msg" style="color:var(--text)">“photo.jpg” zaten var (1 / 3)</div>
+          <div class="thumbs">
+            <div class="thumb-col"><div class="thumb-lab">Gelen</div><div class="thumb">photo.jpg</div><div class="integrity integrity-new">Bütünlük denetimi başarısız</div><div class="thumb-meta">2,4 MB · 1920×1080</div></div>
+            <div class="thumb-col"><div class="thumb-lab">Mevcut</div><div class="thumb b">photo.jpg</div><div class="integrity integrity-new">Bütünlük denetimi başarısız</div><div class="thumb-meta">2,4 MB · 1920×1080</div></div>
+          </div>
+          <div class="banner banner-new"><b>İçerik farklı</b> — iki dosya da aynı isimde ama aynı fotoğraf değil</div>
+          <div class="hint">Dokunarak tam boy önizleyin</div>
+        </div>
+        <ul class="notes"><li>Bant gövdesi tema metni kontrastı: <span class="ratio" data-ratio="new-smart"></span></li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 ─ D1 referansı -->
+  <section class="scene">
+    <h2>6 · D1 uyarı kutusu — değişmeyen şablon (referans)</h2>
+    <p class="desc">Anahtar dosyası seçili değilken beliren “Kalıcı Veri Kaybı Uyarısı”. ADR-0012 madde 10 ile kilitli:
+    zemin danger’ın %12, kenarlık %30 harmanı; gövde her zaman tema metin rengi. İki sütun da aynı — yeni desenin
+    geri kalan her şeye uygulanacağı model bu. Başlıktaki danger tonu burada da eski ikiliden geliyor; rozet,
+    orta tonlu özel temalarda başlığın kontrast sınırını nasıl aşabildiğini gösteriyor (gövde tema rengi olduğu
+    için kullanılabilirlik korunuyor).</p>
+    <div class="pair">
+      <div class="col-old">
+        <div class="col-head"><span class="tag tag-old">Eski</span><span>ADR-0012 §10 — aynen korunacak</span></div>
+        <div class="device wide"><div class="d1box"><div class="t">Kalıcı Veri Kaybı Uyarısı</div><div class="b">Anahtar dosyası silinir, kaybolur veya değiştirilirse kasa parolanızı bilseniz dahi dosyalarınıza bir daha erişemezsiniz. Dosyayı mutlaka yedekleyin.</div></div></div>
+        <ul class="notes"><li>Başlık / kutu zemini kontrastı: <span class="ratio" data-ratio="d1-title"></span></li></ul>
+      </div>
+      <div class="col-new">
+        <div class="col-head"><span class="tag tag-new">Yeni</span><span>aynı şablon (dokunulmaz)</span></div>
+        <div class="device wide"><div class="d1box"><div class="t">Kalıcı Veri Kaybı Uyarısı</div><div class="b">Anahtar dosyası silinir, kaybolur veya değiştirilirse kasa parolanızı bilseniz dahi dosyalarınıza bir daha erişemezsiniz. Dosyayı mutlaka yedekleyin.</div></div></div>
+        <ul class="notes"><li>Başlık / kutu zemini kontrastı: <span class="ratio" data-ratio="d1-title"></span></li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Özet -->
+  <section class="scene">
+    <h2>Özet: token eşlemesi</h2>
+    <p class="desc">Aktif temadaki hex değerleri canlı güncellenir. Uygulama karşılığı dosya/satır referanslarıyla.</p>
+    <div style="overflow-x:auto">
+    <table class="summary">
+      <thead><tr><th>Sahne</th><th>Eski</th><th>Yeni</th><th>Gerekçe</th></tr></thead>
+      <tbody>
+        <tr><td>Ayar satırları: sıfırla / boşalt</td>
+          <td><span class="hexchip"><i id="sw-old-settings"></i><span id="hex-old-settings"></span></span><br><small>SettingsCardUi.kt:35</small></td>
+          <td><span class="hexchip"><i id="sw-new-text"></i><span id="hex-new-text"></span></span><br><small>tek token, surface’e göre ≥4.5</small></td>
+          <td>Yıkıcı satır kırmızı kalmalı; luminans ikilisi yerine yüzey kontrastı garanti edilmeli.</td></tr>
+        <tr><td>Arşivle onayı (“Evet”)</td>
+          <td><span class="hexchip"><i id="sw-old-fill"></i><span id="hex-old-fill"></span></span></td>
+          <td><span class="hexchip"><i id="sw-primary"></i><span id="hex-primary"></span></span><br><small>palette.primary / onPrimary</small></td>
+          <td>Arşiv silmiyor; kırmızı yalnızca geri dönüşsüz silmede kullanılmalı. Ayrıca köşe 4dp → 24dp.</td></tr>
+        <tr><td>Sıfırla onayı (“Evet”) + atlananları sil</td>
+          <td><span class="hexchip"><i id="sw-old-fill2"></i><span id="hex-old-fill2"></span></span><br><small>SkippedCryptoFilesDialog.kt:67</small></td>
+          <td><span class="hexchip"><i id="sw-new-fill"></i><span id="hex-new-fill"></span></span><br><small>tek token, beyaz metne ≥4.5</small></td>
+          <td>İkinci kırmızı sistemi kaldırılıyor; koyu temada beyaz metin okunabilirliği garanti.</td></tr>
+        <tr><td>Akıllı diyalog bandı</td>
+          <td><span class="hexchip"><i id="sw-old-smart"></i><span id="hex-old-smart"></span></span> / sabit gri bant<br><small>SmartFileConflictDialog.kt:184</small></td>
+          <td><span class="hexchip"><i id="sw-new-smartbg"></i><span id="hex-new-smartbg"></span></span> yüzey harmanı + tema metni</td>
+          <td>Turuncu “dikkat” ailesi kalsın, görünüm D1 desenine geçsin; bant tema yüzeyiyle bütünleşsin.</td></tr>
+        <tr><td>D1 veri kaybı uyarısı</td><td colspan="2">Değişmez — ADR-0012 §10 şablonu yeni desenlerin modeli</td><td>Primary’ye çevirmek presetlerde uyarıyı görünmez, custom’da keyfî yapar.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Kaynak eşlemesi: eski sabitler <code>helpers/SettingsCardUi.kt:35</code> (<code>#DC2626/#F87171</code>) ve
+  <code>dialogs/SkippedCryptoFilesDialog.kt:67</code> (<code>#D32F2F/#FF5252</code>); diyalog butonları
+  <code>dialogs/DeleteSecretsDialog.kt:28</code>, köşeler <code>res/layout/dialog_delete_secrets.xml</code> ve
+  <code>dialog_delete_auto_backups.xml</code>; akıllı bant <code>dialogs/SmartFileConflictDialog.kt:184</code>;
+  tema presetleri <code>helpers/AppearancePalette.kt</code> (LIGHT/DARK/NAVY/PAPER/FOREST/VIOLET/CORAL birebir alındı;
+  “Özel — orta ton” temaları sınır durumunu göstermek için eklendi). Bu sayfa yalnızca tasarım karşılaştırmasıdır, uygulamaya bağlı değildir.
+</footer>
+
+<script>
+const PRESETS = {
+  light:{label:"Açık",        bg:"#FAFAFA",surface:"#FFFFFF",text:"#18181B",secondary:"#52525B",primary:"#27272A",onPrimary:"#FFFFFF",border:"#E4E4E7"},
+  dark: {label:"Koyu",        bg:"#000000",surface:"#18181B",text:"#FAFAFA",secondary:"#A1A1AA",primary:"#E4E4E7",onPrimary:"#000000",border:"#27272A"},
+  navy: {label:"Gece mavisi", bg:"#0C111B",surface:"#151E2E",text:"#DAE3F0",secondary:"#899EB8",primary:"#7EACD8",onPrimary:"#000000",border:"#25334A"},
+  paper:{label:"Kâğıt",       bg:"#F4EFE6",surface:"#FAF7F2",text:"#29231E",secondary:"#6E5B4B",primary:"#7C5438",onPrimary:"#FFFFFF",border:"#DDD5C9"},
+  forest:{label:"Orman",      bg:"#0C1511",surface:"#15231E",text:"#DAE8E2",secondary:"#87A89A",primary:"#79C4A7",onPrimary:"#000000",border:"#253B33"},
+  violet:{label:"Menekşe",    bg:"#100C18",surface:"#1B1528",text:"#E3DDEE",secondary:"#A396BC",primary:"#B19BD9",onPrimary:"#000000",border:"#302643"},
+  coral:{label:"Mercan",      bg:"#FFF7F5",surface:"#FFFFFF",text:"#2B1A18",secondary:"#7D5350",primary:"#C44047",onPrimary:"#FFFFFF",border:"#F1DDD8"},
+  customMidDark:{label:"Özel · Orta koyu mor", bg:"#3B2A63",surface:"#4A3680",text:"#FFFFFF",secondary:"#CFC4F5",primary:"#B388FF",onPrimary:"#22103D",border:"#6A54B8",custom:true},
+  customMidLight:{label:"Özel · Orta açık kum", bg:"#EAD9B0",surface:"#F3E5C3",text:"#3A2E14",secondary:"#7A683F",primary:"#B45309",onPrimary:"#FFFFFF",border:"#D9C48F",custom:true}
+};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+function hexRgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function rgbHex(r,g,b){return '#'+[r,g,b].map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('').toUpperCase();}
+function lum(h){const [r,g,b]=hexRgb(h).map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*r+0.7152*g+0.0722*b;}
+function contrast(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);}
+function isLight(h){return lum(h)>0.35;}               /* kaba luminans ikilisi (eski davranışların modeli) */
+function blend(a,b,t){const A=hexRgb(a),B=hexRgb(b);return rgbHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t);}
+function ensureContrast(fg,bg,target){                  /* yeni token: hedef kontrasta ulaşana kadar zemin yönüne aç/koyulaştır */
+  if(contrast(fg,bg)>=target) return fg;
+  const toWhite = lum(bg) < 0.18; let c=fg;
+  for(let i=0;i<40;i++){ c=blend(c,toWhite?'#FFFFFF':'#000000',0.08); if(contrast(c,bg)>=target) return c; }
+  return c;
+}
+function fmt(r){return r.toFixed(2)+' : 1';}
+function setRatio(key,val){$$(`[data-ratio="${key}"]`).forEach(el=>{el.textContent=fmt(val);el.classList.toggle('ok',val>=4.5);el.classList.toggle('fail',val<4.5);el.title=val>=4.5?'WCAG AA metin kontrastı sağlanıyor':'WCAG AA metin kontrastının altında (≥ 4.5 hedeflenir)';});}
+function setSw(id,hex){const el=document.getElementById(id);if(el)el.style.background=hex;}
+function setHex(id,hex){const el=document.getElementById(id);if(el)el.textContent=hex;}
+
+function applyTheme(t){
+  const root=document.documentElement.style;
+  for(const k of ['bg','surface','text','secondary','primary','onPrimary','border']) root.setProperty('--'+k.replace(/([A-Z])/g,'-$1').toLowerCase(),t[k]);
+  const light=isLight(t.bg);
+  /* Eski sistemler */
+  const oldSettings = light ? '#DC2626' : '#F87171';      /* SettingsCardUi.dangerColor */
+  const oldFill     = light ? '#D32F2F' : '#FF5252';      /* getDestructiveRedColor */
+  const oldSmart    = light ? '#E65100' : '#FFB74D';
+  /* Yeni sistem: tek danger ailesi, kullanım yerine göre kontrast ayarlı */
+  const newText = ensureContrast('#DC2626', t.surface, 4.5);
+  const newFill = ensureContrast('#C81E1E', '#FFFFFF', 4.5);
+  const smartBgNew = blend(t.surface,'#E65100',0.12);
+  const smartTitleNew = ensureContrast('#C2410C', smartBgNew, 4.5);
+  const d1Bg = blend(t.surface, oldSettings, 0.12);
+  const d1Border = blend(t.surface, oldSettings, 0.30);
+
+  root.setProperty('--danger-settings-old',oldSettings);
+  root.setProperty('--danger-fill-old',oldFill);
+  root.setProperty('--smart-orange-old',oldSmart);
+  root.setProperty('--danger-text-new',newText);
+  root.setProperty('--danger-fill-new',newFill);
+  root.setProperty('--smart-bg-new',smartBgNew);
+  root.setProperty('--smart-title-new',smartTitleNew);
+  root.setProperty('--d1-bg',d1Bg); root.setProperty('--d1-border',d1Border); root.setProperty('--d1-title',oldSettings);
+
+  /* Token çubuğu + özet tablosu */
+  const toks=[
+    ['Eski ayar kırmızısı',oldSettings],['Eski dolgu kırmızısı',oldFill],['Eski akıllı turuncu',oldSmart],
+    ['Yeni danger (metin)',newText],['Yeni danger (dolgu)',newFill],['Yeni akıllı bant zemini',smartBgNew],['Tema primary',t.primary]
+  ];
+  $('#tokenBar').innerHTML=toks.map(([n,h])=>`<span class="token"><span class="sw" style="background:${h}"></span><b>${n}</b><span>${h}</span></span>`).join('');
+  setSw('sw-old-settings',oldSettings); setHex('hex-old-settings',oldSettings);
+  setSw('sw-old-fill',oldFill); setHex('hex-old-fill',oldFill);
+  setSw('sw-old-fill2',oldFill); setHex('hex-old-fill2',oldFill);
+  setSw('sw-old-smart',oldSmart); setHex('hex-old-smart',oldSmart);
+  setSw('sw-new-text',newText); setHex('hex-new-text',newText);
+  setSw('sw-new-fill',newFill); setHex('hex-new-fill',newFill);
+  setSw('sw-primary',t.primary); setHex('hex-primary',t.primary);
+  setSw('sw-new-smartbg',smartBgNew); setHex('hex-new-smartbg',smartBgNew);
+
+  /* Kontrast rozetleri */
+  setRatio('old-settings-text', contrast(oldSettings,t.surface));
+  setRatio('new-settings-text', contrast(newText,t.surface));
+  setRatio('old-fill', contrast('#FFFFFF',oldFill));
+  setRatio('old-fill-as-text', contrast(oldFill,t.surface));
+  setRatio('new-danger-fill', contrast('#FFFFFF',newFill));
+  setRatio('new-primary-fill', contrast(t.onPrimary,t.primary));
+  setRatio('old-smart', contrast(oldSmart, blend(t.surface,'#808080',0.10)));
+  setRatio('new-smart', contrast(smartTitleNew,smartBgNew));
+  setRatio('d1-title', contrast(oldSettings,d1Bg));
+}
+
+/* Tema çipleri */
+const chipsWrap=$('#themeChips');
+Object.entries(PRESETS).forEach(([key,t],i)=>{
+  const b=document.createElement('button');
+  b.className='chip'; b.dataset.theme=key; b.setAttribute('aria-pressed', i===0?'true':'false');
+  b.innerHTML=`<span class="dot" style="background:${t.primary}"></span>${t.label}${t.custom?' · sınır':''}`;
+  b.title=`bg ${t.bg} · surface ${t.surface} · primary ${t.primary}`;
+  b.addEventListener('click',()=>{
+    $$('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));
+    b.setAttribute('aria-pressed','true'); applyTheme(t);
+  });
+  chipsWrap.appendChild(b);
+});
+applyTheme(PRESETS.light);
+
+/* Görünüm modu */
+$('#viewSeg').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn) return;
+  $$('#viewSeg button').forEach(x=>x.setAttribute('aria-pressed','false'));
+  btn.setAttribute('aria-pressed','true');
+  document.body.className = document.body.className.replace(/view-\w+/,'view-'+btn.dataset.view);
+});
+$('#ratioToggle').addEventListener('change',e=>document.body.classList.toggle('no-ratios',!e.target.checked));
+</script>
+</body>
+</html>

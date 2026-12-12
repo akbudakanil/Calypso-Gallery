@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/dialog_delete_auto_backups_holder"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -24,7 +25,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="@dimen/small_margin" />
+            android:layout_marginEnd="@dimen/small_margin"
+            app:cornerRadius="24dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/delete_auto_backups_btn_no"
@@ -32,7 +34,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="@dimen/small_margin" />
+            android:layout_marginStart="@dimen/small_margin"
+            app:cornerRadius="24dp" />
     </LinearLayout>
 
 </LinearLayout>

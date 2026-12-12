@@ -20,6 +20,13 @@ import androidx.core.view.isVisible
  */
 object SettingsCardUi {
     private const val CARD_DIVIDER_TAG = "calypso_card_divider"
+    private const val DANGER_LIGHT_HEX = "#DC2626"
+    private const val DANGER_DARK_HEX = "#F87171"
+    private const val WARNING_LIGHT_HEX = "#E65100"
+    private const val WARNING_DARK_HEX = "#FFB74D"
+    private const val DANGER_MIN_CONTRAST = 4.5f
+    private const val CONTRAST_BLEND_STEP = 0.08f
+    private const val CONTRAST_MAX_STEPS = 40
 
     fun dividerColor(palette: AppearancePalette): Int {
         val light = AppearancePalette.isLightBackground(palette.background)
@@ -34,10 +41,48 @@ object SettingsCardUi {
 
     fun dangerColor(palette: AppearancePalette): Int =
         if (AppearancePalette.isLightBackground(palette.background)) {
-            Color.parseColor("#DC2626")
+            Color.parseColor(DANGER_LIGHT_HEX)
         } else {
-            Color.parseColor("#F87171")
+            Color.parseColor(DANGER_DARK_HEX)
         }
+
+    /** Attention (non-destructive) hue pair, luminance-adapted like [dangerColor]. */
+    fun warningColor(palette: AppearancePalette): Int =
+        if (AppearancePalette.isLightBackground(palette.background)) {
+            Color.parseColor(WARNING_LIGHT_HEX)
+        } else {
+            Color.parseColor(WARNING_DARK_HEX)
+        }
+
+    /**
+     * Danger tone for text/icons on [AppearancePalette.surface]: the [dangerColor] hue
+     * nudged toward black/white until it reaches [DANGER_MIN_CONTRAST] against the surface.
+     * Keeps the binary luminance pair on preset themes, but stays readable on mid-tone
+     * custom surfaces where the fixed pair can drop below the threshold.
+     */
+    fun dangerTextColor(palette: AppearancePalette): Int =
+        adjustedForContrast(dangerColor(palette), palette.surface)
+
+    /**
+     * Danger tone for filled buttons carrying white text: nudged (toward black) until the
+     * white label reaches [DANGER_MIN_CONTRAST]. The dark-theme pair is too light for white
+     * text as a fill, so filled destructive buttons darken instead of using it raw.
+     */
+    fun dangerFillColor(palette: AppearancePalette): Int =
+        adjustedForContrast(dangerColor(palette), Color.WHITE)
+
+    private fun adjustedForContrast(color: Int, background: Int): Int {
+        if (ColorUtils.calculateContrast(color, background) >= DANGER_MIN_CONTRAST) {
+            return color
+        }
+        val target = if (AppearancePalette.isLightBackground(background)) Color.BLACK else Color.WHITE
+        var adjusted = color
+        repeat(CONTRAST_MAX_STEPS) {
+            if (ColorUtils.calculateContrast(adjusted, background) >= DANGER_MIN_CONTRAST) return adjusted
+            adjusted = ColorUtils.blendARGB(adjusted, target, CONTRAST_BLEND_STEP)
+        }
+        return adjusted
+    }
 
     fun createCardBackground(
         context: Context,

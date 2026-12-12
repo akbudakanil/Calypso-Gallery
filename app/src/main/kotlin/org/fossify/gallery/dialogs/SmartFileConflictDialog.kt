@@ -5,14 +5,15 @@ import org.fossify.gallery.extensions.secureVaultWindow
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.ColorUtils
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.DecodeFormat
@@ -25,8 +26,6 @@ import com.bumptech.glide.signature.ObjectKey
 import org.fossify.commons.extensions.formatDate
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.getContrastColor
-import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.isSvg
@@ -39,8 +38,11 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogSmartFileConflictBinding
+import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EncryptedGlideOptions
+import org.fossify.gallery.helpers.SettingsCardUi
 import org.fossify.gallery.helpers.TYPE_VIDEOS
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -63,6 +65,12 @@ private data class SmartSideDisplayInfo(
 )
 
 private const val MAX_INLINE_MAC_VERIFY_BYTES = 64L * 1024L * 1024L
+private const val BANNER_CORNER_DP = 10f
+private const val BANNER_STROKE_DP = 1f
+private const val BANNER_NEUTRAL_FILL_BLEND = 0.08f
+private const val BANNER_NEUTRAL_STROKE_BLEND = 0.18f
+private const val BANNER_WARNING_FILL_BLEND = 0.12f
+private const val BANNER_WARNING_STROKE_BLEND = 0.30f
 
 class SmartFileConflictDialog(
     val activity: Activity,
@@ -155,9 +163,11 @@ class SmartFileConflictDialog(
             }
             .apply {
                 activity.setupDialogStuff(binding.root, this) {
-                    val redColor = activity.getDestructiveRedColor()
-                    binding.smartConflictSourceIntegrityWarning.setTextColor(redColor)
-                    binding.smartConflictExistingIntegrityWarning.setTextColor(redColor)
+                    val dangerText = SettingsCardUi.dangerTextColor(
+                        AppearanceManager.resolve(activity, activity.config)
+                    )
+                    binding.smartConflictSourceIntegrityWarning.setTextColor(dangerText)
+                    binding.smartConflictExistingIntegrityWarning.setTextColor(dangerText)
                     applyDifferenceBanner(binding, currentDifference)
                 }
             }
@@ -168,43 +178,72 @@ class SmartFileConflictDialog(
         difference: CryptoManager.SmartConflictDifference?
     ) {
         val banner = binding.smartConflictDifferenceBanner
+        val palette = AppearanceManager.resolve(activity, activity.config)
         if (difference == null) {
             banner.visibility = View.VISIBLE
             banner.text = activity.getString(R.string.smart_conflict_comparing)
-            banner.setTextColor(activity.getProperTextColor())
+            banner.setTextColor(palette.text)
             banner.setTypeface(null, Typeface.NORMAL)
+            styleBanner(binding, palette.primary, BANNER_NEUTRAL_FILL_BLEND, BANNER_NEUTRAL_STROKE_BLEND)
             return
         }
 
         when (difference) {
             CryptoManager.SmartConflictDifference.CONTENT_DIFFERS -> {
-                val isDarkBg = activity.getProperBackgroundColor().getContrastColor() == Color.WHITE
                 banner.visibility = View.VISIBLE
                 banner.text = activity.getString(R.string.smart_conflict_content_differs_warning)
-                banner.setTextColor(if (isDarkBg) Color.parseColor("#FFB74D") else Color.parseColor("#E65100"))
+                banner.setTextColor(palette.text)
                 banner.setTypeface(null, Typeface.BOLD)
+                styleBanner(
+                    binding, SettingsCardUi.warningColor(palette),
+                    BANNER_WARNING_FILL_BLEND, BANNER_WARNING_STROKE_BLEND
+                )
             }
             CryptoManager.SmartConflictDifference.DATE_TAKEN_DIFFERS -> {
                 banner.visibility = View.VISIBLE
                 banner.text = activity.getString(R.string.smart_conflict_date_taken_differs)
-                banner.setTextColor(activity.getProperTextColor())
+                banner.setTextColor(palette.text)
                 banner.setTypeface(null, Typeface.NORMAL)
+                styleBanner(binding, palette.primary, BANNER_NEUTRAL_FILL_BLEND, BANNER_NEUTRAL_STROKE_BLEND)
             }
             CryptoManager.SmartConflictDifference.MODIFIED_DATE_DIFFERS -> {
                 banner.visibility = View.VISIBLE
                 banner.text = activity.getString(R.string.smart_conflict_modified_date_differs)
-                banner.setTextColor(activity.getProperTextColor())
+                banner.setTextColor(palette.text)
                 banner.setTypeface(null, Typeface.NORMAL)
+                styleBanner(binding, palette.primary, BANNER_NEUTRAL_FILL_BLEND, BANNER_NEUTRAL_STROKE_BLEND)
             }
             CryptoManager.SmartConflictDifference.BOTH_DATES_DIFFER -> {
                 banner.visibility = View.VISIBLE
                 banner.text = activity.getString(R.string.smart_conflict_both_dates_differ)
-                banner.setTextColor(activity.getProperTextColor())
+                banner.setTextColor(palette.text)
                 banner.setTypeface(null, Typeface.NORMAL)
+                styleBanner(binding, palette.primary, BANNER_NEUTRAL_FILL_BLEND, BANNER_NEUTRAL_STROKE_BLEND)
             }
             CryptoManager.SmartConflictDifference.IDENTICAL_MATCH -> {
                 banner.visibility = View.GONE
             }
+        }
+    }
+
+    /**
+     * Banner fill/stroke blended into the theme surface (same pattern as the D1 warning box),
+     * replacing the layout's fixed translucent-grey background.
+     */
+    private fun styleBanner(
+        binding: DialogSmartFileConflictBinding,
+        accent: Int,
+        fillBlend: Float,
+        strokeBlend: Float
+    ) {
+        val palette = AppearanceManager.resolve(activity, activity.config)
+        val density = activity.resources.displayMetrics.density
+        binding.smartConflictDifferenceBanner.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = BANNER_CORNER_DP * density
+            setColor(ColorUtils.blendARGB(palette.surface, accent, fillBlend))
+            val strokePx = (BANNER_STROKE_DP * density).toInt().coerceAtLeast(1)
+            setStroke(strokePx, ColorUtils.blendARGB(palette.surface, accent, strokeBlend))
         }
     }
 

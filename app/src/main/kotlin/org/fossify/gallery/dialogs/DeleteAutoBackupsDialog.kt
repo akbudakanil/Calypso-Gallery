@@ -10,6 +10,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.databinding.DialogDeleteAutoBackupsBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.SettingsCardUi
 
 class DeleteAutoBackupsDialog(
     private val activity: BaseSimpleActivity,
@@ -22,7 +23,7 @@ class DeleteAutoBackupsDialog(
     init {
         val binding = DialogDeleteAutoBackupsBinding.inflate(activity.layoutInflater)
         val palette = AppearanceManager.resolve(activity, activity.config)
-        val destructiveRed = activity.getDestructiveRedColor()
+        val destructiveRed = SettingsCardUi.dangerFillColor(palette)
         val rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.text, 0x1F))
 
         binding.deleteAutoBackupsMessage.text = messageText
