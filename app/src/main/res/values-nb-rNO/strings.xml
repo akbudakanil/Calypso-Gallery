@@ -852,7 +852,7 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Mediesikkerhet</string>
     <string name="show_svg_files">Vis SVG-filer</string>
-    <string name="show_svg_files_warning">SVG-filer gjengis i en isolert prosess ved hjelp av et eldre tredjepartsbibliotek som ikke lenger mottar oppdateringer. Aktiver dette bare hvis du må se SVG-filer.</string>
+    <string name="show_svg_files_warning">SVG er et dokumentformat, så det er av som standard. Når det er aktivert, vises SVG-filer statisk i en isolert prosess med en minnesikker motor: tekst, skript og eksterne bilder lastes ikke inn. Aktiver dette bare hvis du trenger å vise SVG-filer.</string>
     <string name="enable_svg_files">Aktiver</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

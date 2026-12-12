@@ -835,7 +835,7 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Mediensicherheit</string>
     <string name="show_svg_files">SVG-Dateien anzeigen</string>
-    <string name="show_svg_files_warning">SVG-Dateien werden in einem isolierten Prozess mit einer älteren Drittanbieter-Bibliothek dargestellt, die keine Updates mehr erhält. Aktiviere dies nur, wenn du SVG-Dateien ansehen musst.</string>
+    <string name="show_svg_files_warning">SVG ist ein Dokumentformat und daher standardmäßig deaktiviert. Wenn aktiviert, werden SVG-Dateien in einem isolierten Prozess mit einer speichersicheren Engine statisch dargestellt: Text, Skripte und externe Bilder werden nicht geladen. Aktiviere dies nur, wenn du SVG-Dateien ansehen musst.</string>
     <string name="enable_svg_files">Aktivieren</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

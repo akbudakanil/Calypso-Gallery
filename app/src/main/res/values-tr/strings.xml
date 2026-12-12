@@ -839,7 +839,7 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Medya güvenliği</string>
     <string name="show_svg_files">SVG dosyalarını göster</string>
-    <string name="show_svg_files_warning">SVG dosyaları, artık güncelleme almayan eski bir üçüncü parti kütüphane ile izole bir süreçte işlenir. Yalnızca SVG dosyalarını görüntülemeniz gerekiyorsa etkinleştirin.</string>
+    <string name="show_svg_files_warning">SVG bir belge biçimidir, bu nedenle varsayılan olarak kapalıdır. Etkinleştirildiğinde SVG dosyaları, bellek güvenli bir motorla izole bir işlemde durağan olarak görüntülenir: metinler, script\'ler ve dış görseller yüklenmez. Yalnızca SVG dosyalarını görüntülemeniz gerekiyorsa etkinleştirin.</string>
     <string name="enable_svg_files">Etkinleştir</string>
 
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->

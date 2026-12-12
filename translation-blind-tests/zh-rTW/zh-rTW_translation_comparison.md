@@ -1336,7 +1336,7 @@ Added 4 new fork-only Media security & SVG toggle strings in `values-zh-rTW/stri
 |---|---|---|---|
 | `media_security` | Media security | 媒體安全性 | Eyebrow heading for the Media security card under Settings → Media viewer |
 | `show_svg_files` | Show SVG files | 顯示 SVG 檔案 | Switch row label (default OFF) and confirmation dialog title |
-| `show_svg_files_warning` | SVG files are rendered in an isolated process using an older third-party library that no longer receives updates. Only enable this if you need to view SVG files. | SVG 檔案會透過已不再接收更新的舊版第三方程式庫，在隔離的處理程序中算繪。僅在需要檢視 SVG 檔案時才啟用此選項。 | Confirmation dialog body shown before enabling `show_svg_files` |
+| `show_svg_files_warning` | SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files. | SVG 是一種文件格式，因此預設為停用。啟用後，SVG 檔案會在隔離處理 程序中以記憶體安全的引擎靜態渲染：文字、指令碼和外部圖片不會被載入。只有在需要檢視 SVG 檔案時才啟用。 | Confirmation dialog body shown before enabling `show_svg_files` |
 | `enable_svg_files` | Enable | 啟用 | Positive button in the confirmation dialog |
 
 

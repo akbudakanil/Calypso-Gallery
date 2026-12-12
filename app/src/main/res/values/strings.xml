@@ -924,7 +924,8 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Media security</string>
     <string name="show_svg_files">Show SVG files</string>
-    <string name="show_svg_files_warning">SVG files are rendered in an isolated process by a third-party library. Only enable this if you need to view SVG files.</string>
+    <string name="show_svg_files_warning">SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files.</string>
+    <string name="avif" translatable="false">AVIF</string>
     <string name="enable_svg_files">Enable</string>
 
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->

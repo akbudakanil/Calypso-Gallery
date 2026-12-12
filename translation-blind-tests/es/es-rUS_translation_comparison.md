@@ -1332,7 +1332,7 @@ Added 4 new fork-only Media security & SVG toggle strings in `values-es-rUS/stri
 |---|---|---|---|
 | `media_security` | Media security | Seguridad multimedia | Eyebrow heading for the Media security card under Settings → Media viewer |
 | `show_svg_files` | Show SVG files | Mostrar archivos SVG | Switch row label (default OFF) and confirmation dialog title |
-| `show_svg_files_warning` | SVG files are rendered in an isolated process using an older third-party library that no longer receives updates. Only enable this if you need to view SVG files. | Los archivos SVG se renderizan en un proceso aislado mediante una biblioteca de terceros antigua que ya no recibe actualizaciones. Actívalo solo si necesitas ver archivos SVG. | Confirmation dialog body shown before enabling `show_svg_files` (`tú` register) |
+| `show_svg_files_warning` | SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files. | SVG es un formato de documento, por lo que está desactivado de forma predeterminada. Cuando está activado, los archivos SVG se renderizan de forma estática en un proceso aislado con un motor con seguridad de memoria: no se cargan texto, scripts ni imágenes externas. Actívalo solo si necesitas ver archivos SVG. | Confirmation dialog body shown before enabling `show_svg_files` (`tú` register) |
 | `enable_svg_files` | Enable | Activar | Positive button in the confirmation dialog |
 
 

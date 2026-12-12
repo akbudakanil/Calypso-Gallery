@@ -1325,7 +1325,7 @@ Added 4 new fork-only Media security & SVG toggle strings in `values-az/strings.
 |---|---|---|---|
 | `media_security` | Media security | Media təhlükəsizliyi | Eyebrow heading for the Media security card under Settings → Media viewer |
 | `show_svg_files` | Show SVG files | SVG fayllarını göstər | Switch row label (default OFF) and confirmation dialog title |
-| `show_svg_files_warning` | SVG files are rendered in an isolated process using an older third-party library that no longer receives updates. Only enable this if you need to view SVG files. | SVG faylları artıq yeniləmə almayan köhnə üçüncü tərəf kitabxanası vasitəsilə təcrid olunmuş prosesdə emal edilir. Yalnız SVG fayllarına baxmağa ehtiyacınız varsa aktivləşdirin. | Confirmation dialog body shown before enabling `show_svg_files` |
+| `show_svg_files_warning` | SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files. | SVG sənəd formatıdır, ona görə default olaraq söndürülüdür. Aktivləşdirildikdə SVG faylları təhlükəsiz yaddaş mühərriki ilə təcrid olunmuş prosesdə statik şəkildə göstərilir: mətnlər, skriptlər və xarici şəkillər yüklənmir. Yalnız SVG fayllarına baxmanız lazımsa aktivləşdirin. | Confirmation dialog body shown before enabling `show_svg_files` |
 | `enable_svg_files` | Enable | Aktivləşdir | Positive button in the confirmation dialog |
 
 

@@ -908,7 +908,7 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Media təhlükəsizliyi</string>
     <string name="show_svg_files">SVG fayllarını göstər</string>
-    <string name="show_svg_files_warning">SVG faylları artıq yeniləmə almayan köhnə üçüncü tərəf kitabxanası vasitəsilə təcrid olunmuş prosesdə emal edilir. Yalnız SVG fayllarına baxmağa ehtiyacınız varsa aktivləşdirin.</string>
+    <string name="show_svg_files_warning">SVG sənəd formatıdır, ona görə default olaraq söndürülüdür. Aktivləşdirildikdə SVG faylları təhlükəsiz yaddaş mühərriki ilə təcrid olunmuş prosesdə statik şəkildə göstərilir: mətnlər, skriptlər və xarici şəkillər yüklənmir. Yalnız SVG fayllarına baxmanız lazımsa aktivləşdirin.</string>
     <string name="enable_svg_files">Aktivləşdir</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

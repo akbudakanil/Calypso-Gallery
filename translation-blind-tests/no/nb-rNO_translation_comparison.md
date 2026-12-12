@@ -1351,7 +1351,7 @@ Added 4 new fork-only Media security & SVG toggle strings in `values-nb-rNO/stri
 |---|---|---|---|
 | `media_security` | Media security | Mediesikkerhet | Eyebrow heading for the Media security card under Settings → Media viewer |
 | `show_svg_files` | Show SVG files | Vis SVG-filer | Switch row label (default OFF) and confirmation dialog title |
-| `show_svg_files_warning` | SVG files are rendered in an isolated process using an older third-party library that no longer receives updates. Only enable this if you need to view SVG files. | SVG-filer gjengis i en isolert prosess ved hjelp av et eldre tredjepartsbibliotek som ikke lenger mottar oppdateringer. Aktiver dette bare hvis du må se SVG-filer. | Confirmation dialog body shown before enabling `show_svg_files` |
+| `show_svg_files_warning` | SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files. | SVG er et dokumentformat, så det er av som standard. Når det er aktivert, vises SVG-filer statisk i en isolert prosess med en minnesikker motor: tekst, skript og eksterne bilder lastes ikke inn. Aktiver dette bare hvis du trenger å vise SVG-filer. | Confirmation dialog body shown before enabling `show_svg_files` |
 | `enable_svg_files` | Enable | Aktiver | Positive button in the confirmation dialog |
 
 

@@ -1328,7 +1328,7 @@ Added 4 new fork-only Media security & SVG toggle strings in `values-ja/strings.
 |---|---|---|---|
 | `media_security` | Media security | メディアのセキュリティ | Eyebrow heading for the Media security card under Settings → Media viewer |
 | `show_svg_files` | Show SVG files | SVG ファイルを表示 | Switch row label (default OFF) and confirmation dialog title |
-| `show_svg_files_warning` | SVG files are rendered in an isolated process using an older third-party library that no longer receives updates. Only enable this if you need to view SVG files. | SVG ファイルは、更新されなくなった古いサードパーティ製ライブラリを使用して、分離されたプロセスでレンダリングされます。SVG ファイルを表示する必要がある場合のみ有効にしてください。 | Confirmation dialog body shown before enabling `show_svg_files` |
+| `show_svg_files_warning` | SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files. | SVG はドキュメント形式であるため、既定では無効になっています。有効にすると、SVG ファイルはメモリセーフなエンジンで分離プロセス内に静的に描画されます。テキスト、スクリプト、外部画像は読み込まれません。SVG ファイルを表示する必要がある場合のみ有効にしてください。 | Confirmation dialog body shown before enabling `show_svg_files` |
 | `enable_svg_files` | Enable | 有効にする | Positive button in the confirmation dialog |
 
 

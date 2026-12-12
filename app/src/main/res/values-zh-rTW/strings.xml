@@ -832,7 +832,7 @@
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">媒體安全性</string>
     <string name="show_svg_files">顯示 SVG 檔案</string>
-    <string name="show_svg_files_warning">SVG 檔案會透過已不再接收更新的舊版第三方程式庫，在隔離的處理程序中算繪。僅在需要檢視 SVG 檔案時才啟用此選項。</string>
+    <string name="show_svg_files_warning">SVG 是一種文件格式，因此預設為停用。啟用後，SVG 檔案會在隔離處理 程序中以記憶體安全的引擎靜態渲染：文字、指令碼和外部圖片不會被載入。只有在需要檢視 SVG 檔案時才啟用。</string>
     <string name="enable_svg_files">啟用</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">
