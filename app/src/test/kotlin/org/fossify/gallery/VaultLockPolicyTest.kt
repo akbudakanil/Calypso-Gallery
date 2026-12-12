@@ -753,6 +753,15 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
             "src/main/kotlin/org/fossify/gallery/extensions/ActivityVaultEncrypt.kt"
         ).readText()
         assertTrue(encryptText.contains("pickEncryptionDestinationAlbum("))
+
+        // Encrypted-target pickers must blank plaintext covers before they reach the
+        // loader's disk cache; only .bin/.fenc vault covers may load (RAM-only there).
+        val pickDirectoryText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/PickDirectoryDialog.kt"
+        ).readText()
+        assertTrue(
+            pickDirectoryText.contains("sanitizeEncryptedTargetThumbnail(")
+        )
     }
 
 }

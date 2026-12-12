@@ -233,6 +233,49 @@ class CopyMovePolicyTest {
     }
 
     @Test
+    fun sanitizeEncryptedTargetThumbnailBlanksPlaintextCoversOnlyForEncryptedTargets() {
+        val binCover = "/storage/emulated/0/Calypso Gallery/Secrets/a1b2c3/a1b2c3d4.bin"
+        val fencCover = "/storage/emulated/0/Calypso Gallery/Secrets/a1b2c3/.fv_abc.fenc"
+        val plainCover = "/storage/emulated/0/DCIM/Camera/photo.jpg"
+
+        val encryptedTargetModes = listOf(
+            PickDirectoryMode.ENCRYPTED_COPY,
+            PickDirectoryMode.ENCRYPTED_MOVE,
+            PickDirectoryMode.ENCRYPT_TO_VAULT
+        )
+        for (mode in encryptedTargetModes) {
+            // Vault covers pass through unchanged (loader keeps them RAM-only).
+            assertEquals(binCover, CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, binCover))
+            assertEquals(fencCover, CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, fencCover))
+
+            // Plaintext covers are blanked so they can never enter the loader's disk cache;
+            // the picker renders the empty-folder icon for a blank thumbnail instead.
+            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, plainCover))
+            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, "/storage/emulated/0/DCIM/Camera/clip.mp4"))
+            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, ""))
+            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, "/x/.tmp_12345678.bin"))
+        }
+
+        // Case-insensitive vault extension still passes.
+        assertEquals(
+            "/x/ABCDEF01.BIN",
+            CopyMovePolicy.sanitizeEncryptedTargetThumbnail(PickDirectoryMode.ENCRYPT_TO_VAULT, "/x/ABCDEF01.BIN")
+        )
+
+        // Non-encrypted-target pickers keep their plaintext thumbnails untouched.
+        val plainTargetModes = listOf(
+            PickDirectoryMode.DEFAULT,
+            PickDirectoryMode.UNENCRYPTED_COPY,
+            PickDirectoryMode.UNENCRYPTED_MOVE,
+            PickDirectoryMode.DECRYPT_MOVE
+        )
+        for (mode in plainTargetModes) {
+            assertEquals(plainCover, CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, plainCover))
+            assertEquals(binCover, CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, binCover))
+        }
+    }
+
+    @Test
     fun shouldCollectFolderEntryIgnoresBinAndFencInUnencryptedFolders() {
         val allMediaFilter = TYPE_IMAGES or TYPE_VIDEOS or TYPE_GIFS or TYPE_RAWS or TYPE_SVGS
 

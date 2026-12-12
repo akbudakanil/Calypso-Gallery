@@ -171,6 +171,21 @@ object CopyMovePolicy {
             fileName.endsWith(ENCRYPTED_FILE_EXT, ignoreCase = true)
     }
 
+    /**
+     * Encrypted-target pickers must never hand a plaintext thumbnail to the image loader:
+     * unencrypted resources are disk-cached there (DiskCacheStrategy.RESOURCE), which would
+     * write a decrypted cover to disk. Blank any non-vault thumbnail so the picker falls
+     * back to the empty-folder icon; vault covers (.bin/.fenc) still load RAM-only via
+     * DiskCacheStrategy.NONE in the loader.
+     */
+    fun sanitizeEncryptedTargetThumbnail(mode: PickDirectoryMode, thumbnailPath: String): String {
+        if (!isEncryptedTargetMode(mode)) {
+            return thumbnailPath
+        }
+        val fileName = thumbnailPath.substringAfterLast('/')
+        return if (isEncryptedVaultFileName(fileName)) thumbnailPath else ""
+    }
+
     fun shouldCollectFolderEntry(
         fileName: String,
         isDirectory: Boolean,

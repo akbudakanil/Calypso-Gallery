@@ -406,6 +406,11 @@ class PickDirectoryDialog(
                 sourceDirs.forEach { d ->
                     if (isDirectoryAllowedForMode(d)) {
                         d.subfoldersMediaCount = d.mediaCnt
+                        if (isEncryptedMode) {
+                            // Never let a plaintext cover reach the loader in an encrypted-target
+                            // picker (it would be disk-cached); a blank tmb renders the folder icon.
+                            d.tmb = CopyMovePolicy.sanitizeEncryptedTargetThumbnail(effectiveMode, d.tmb)
+                        }
                         allowedDirs.add(d)
                     }
                 }
