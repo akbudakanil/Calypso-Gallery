@@ -465,6 +465,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!((plum.width, plum.height), (128, 128));
+        // Pixel-value checks against an independent decoder (ffmpeg/libaom,
+        // cross-checked with dav1d semantics): YUV decoding is bit-exact
+        // across conforming AV1 decoders, so allow only conversion-rounding
+        // tolerance. A gamut/primaries mix-up (e.g. treating BT.2020 as
+        // sRGB) shifts these samples by far more than the tolerance.
+        let plum_pixel = |x: u32, y: u32| -> [u8; 4] {
+            let i = ((y * plum.width + x) * 4) as usize;
+            plum.rgba[i..i + 4].try_into().unwrap()
+        };
+        let assert_pixel_near = |x: u32, y: u32, expected: [u8; 4]| {
+            let actual = plum_pixel(x, y);
+            for ch in 0..4 {
+                let diff = (actual[ch] as i32 - expected[ch] as i32).abs();
+                assert!(
+                    diff <= 4,
+                    "plum pixel ({x},{y}) channel {ch}: got {} expected {}",
+                    actual[ch],
+                    expected[ch]
+                );
+            }
+        };
+        assert_pixel_near(0, 0, [0, 0, 0, 255]);
+        assert_pixel_near(64, 20, [253, 211, 212, 255]);
+        assert_pixel_near(64, 64, [254, 236, 171, 255]);
+        assert_pixel_near(20, 100, [20, 0, 0, 255]);
 
         let truncated = &SAMPLE_AVIF_YUV[..40];
         assert!(matches!(
