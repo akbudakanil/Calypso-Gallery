@@ -178,7 +178,7 @@ fn decode_jxl_static(
     let mut rgba: Option<Vec<u8>> = None;
     let mut src_w = 0u32;
     let mut src_h = 0u32;
-    let mut has_alpha = false;
+    let mut premultiply_alpha = false;
     let decoded = loop {
         let event = match rgba.as_deref_mut() {
             Some(buf) => {
@@ -190,14 +190,17 @@ fn decode_jxl_static(
         };
         match event {
             Ok(Event::BasicInfo) => {
-                let (w, h, extra_count, alpha) = {
+                let (w, h, extra_count, has_alpha, alpha_associated) = {
                     let info = decoder.basic_info().ok_or(MediaError::DecodeFailed)?;
                     let (w, h) = jxl_dimensions(info.size)?;
-                    let alpha = info
+                    let alpha_channel = info
                         .extra_channels
                         .iter()
-                        .any(|ec| ec.ec_type == ExtraChannel::Alpha);
-                    (w, h, info.extra_channels.len(), alpha)
+                        .find(|ec| ec.ec_type == ExtraChannel::Alpha);
+                    let has_alpha = alpha_channel.is_some();
+                    let alpha_associated =
+                        alpha_channel.map(|ec| ec.alpha_associated).unwrap_or(false);
+                    (w, h, info.extra_channels.len(), has_alpha, alpha_associated)
                 };
                 validate_jxl_source_dimensions(w, h)?;
                 decoder
@@ -210,7 +213,9 @@ fn decode_jxl_static(
                 rgba = Some(try_alloc_zeroed(out_len)?);
                 src_w = w;
                 src_h = h;
-                has_alpha = alpha;
+                // finish_rgba premultiplies unless told the image is opaque.
+                // Associated (premultiplied) alpha must not be premultiplied twice.
+                premultiply_alpha = has_alpha && !alpha_associated;
             }
             Ok(Event::FrameComplete { .. }) => break rgba.ok_or(MediaError::DecodeFailed)?,
             Ok(Event::FrameHeader) => {}
@@ -228,6 +233,6 @@ fn decode_jxl_static(
         req_h,
         exif_orientation,
         scale_mode,
-        !has_alpha,
+        !premultiply_alpha,
     )
 }
