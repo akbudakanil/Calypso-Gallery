@@ -874,10 +874,8 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Anahtar dosyası</string>
-    <string name="vault_keyfile_hide_when_not_selected">Anahtar dosyası alanını yalnızca dosya seçiliyken göster</string>
-    <string name="vault_keyfile_hide_unavailable_body">Bu kasa bir anahtar dosyası ile korunuyor. Anahtar dosyası alanı kilit açılırken her zaman gösterilecek.</string>
-    <string name="vault_keyfile_hide_confirm_body">Bu kasa bir anahtar dosyası ile korunmuyor. Anahtar dosyası alanı, bir dosya seçilene kadar kilit açma ekranında gizlenecek. İstediğiniz an dosya seçebilmeniz için küçük bir Anahtar dosyası bağlantısı kalacak.</string>
-    <string name="vault_keyfile_hide_action">Alanı gizle</string>
+    <string name="vault_keyfile_hide_on_unlock">Parola girme ekranında anahtar dosyası alanını gizle</string>
+    <string name="vault_keyfile_hide_note">Bu seçenek açıkken anahtar dosyası alanı parola girme ekranında hiç görünmez; anahtar dosyası yalnızca hatırlanan konumdan gelebilir. Parola girme ekranını gören biri, anahtar dosyası kullandığınızı anlayabilir.</string>
     <string name="vault_keyfile_setup_title">Anahtar dosya koruması</string>
     <string name="vault_keyfile_loss_warning_title">Kalıcı Veri Kaybı Uyarısı</string>
     <string name="vault_keyfile_loss_warning_body">Anahtar dosya silinir, kaybolur veya değiştirilirse kasa parolanızı bilseniz dahi dosyalarınıza bir daha erişemezsiniz. Dosyayı mutlaka yedekleyin.</string>

@@ -567,8 +567,6 @@
                             android:text="@string/hide_vault_key_presses" />
                     </RelativeLayout>
 
-                    <include layout="@layout/item_vault_keyfile_hide_factor" />
-
                     <RelativeLayout
                         android:id="@+id/settings_show_vault_pin_dots_holder"
                         style="@style/CalypsoCardRowStyle"

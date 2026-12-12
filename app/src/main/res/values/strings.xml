@@ -958,10 +958,8 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Keyfile</string>
-    <string name="vault_keyfile_hide_when_not_selected">Hide keyfile field unless a file is selected</string>
-    <string name="vault_keyfile_hide_unavailable_body">This vault is protected with a keyfile. The keyfile field will always be shown when unlocking.</string>
-    <string name="vault_keyfile_hide_confirm_body">This vault is not protected with a keyfile. The keyfile field will be hidden on the unlock screen until a keyfile is selected. A small Keyfile link stays available, so a keyfile can still be selected at any time.</string>
-    <string name="vault_keyfile_hide_action">Hide field</string>
+    <string name="vault_keyfile_hide_on_unlock">Hide keyfile field on password entry screen</string>
+    <string name="vault_keyfile_hide_note">When this is on, the keyfile field never appears on the password entry screen; the keyfile can then only come from a remembered location. Anyone who sees the password entry screen can tell that you use a keyfile.</string>
     <string name="vault_keyfile_setup_title">Keyfile protection</string>
     <string name="vault_keyfile_loss_warning_title">Permanent Data Loss Warning</string>
     <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file.</string>

@@ -256,6 +256,7 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
     fun buildRememberRow(
         label: String,
         initialChecked: Boolean,
+        noteRes: Int = R.string.vault_keyfile_remember_security_note,
         onToggle: (Boolean) -> Unit
     ): Pair<LinearLayout, CheckBox> {
         val wrapper = LinearLayout(activity).apply {
@@ -263,7 +264,7 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
             layoutParams = modalMarginBottomParams(dp(PAD_6_DP))
         }
         val noteView = TextView(activity).apply {
-            text = activity.getString(R.string.vault_keyfile_remember_security_note)
+            text = activity.getString(noteRes)
             textSize = TEXT_ACTION_SUB_SP
             setTextColor(palette.secondary)
             setPadding(dp(NOTE_INDENT_DP), 0, dp(PAD_4_DP), dp(PAD_6_DP))

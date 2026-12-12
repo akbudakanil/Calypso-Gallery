@@ -56,17 +56,9 @@ class VaultKeyfileAuthHelper(
     internal var destroyed: Boolean = false
     internal var manualSelectionTouched: Boolean = false
 
-    /**
-     * Session-local escape hatch for the hide-when-not-selected preference: tapping the
-     * minimal reveal affordance expands the pill for this unlock attempt only, so a
-     * hidden pill can never lock out a vault that turns out to require a keyfile.
-     */
-    internal var pillExpandedForSession: Boolean = false
-
     fun setup(translucentSurfaces: Boolean = false) {
         if (isSetupMode) {
             binding.vaultKeyfileFactorPill.beGone()
-            binding.vaultKeyfileFactorReveal.beGone()
             binding.vaultKeyfileUnreachableLabel.beGone()
             binding.vaultKeyfileCard.beVisible()
             styleSetupKeyfileCard(activity, binding)
@@ -80,7 +72,6 @@ class VaultKeyfileAuthHelper(
             }
         } else {
             binding.vaultKeyfileCard.beGone()
-            binding.vaultKeyfileFactorReveal.beGone()
             binding.vaultKeyfileUnreachableLabel.beGone()
             styleUnlockKeyfilePill(activity, binding, translucentSurfaces)
             // Keep the biometric button exactly as tall as the keyfile pill: the pill
@@ -94,11 +85,6 @@ class VaultKeyfileAuthHelper(
             }
             refreshUnlockKeyfilePillState()
             binding.vaultKeyfileFactorPill.setOnClickListener {
-                VaultKeyfileAuthModals.openUnlockSelectModal(activity, binding, this)
-            }
-            binding.vaultKeyfileFactorReveal.setOnClickListener {
-                pillExpandedForSession = true
-                refreshUnlockKeyfilePillState()
                 VaultKeyfileAuthModals.openUnlockSelectModal(activity, binding, this)
             }
             binding.vaultKeyfileFactorSwitch.setOnCheckedChangeListener { _, isChecked ->
@@ -125,10 +111,10 @@ class VaultKeyfileAuthHelper(
     }
 
     /**
-     * Refreshes the unlock pill's file-name line and its visibility. The pill is hidden
-     * (replaced by the minimal reveal affordance) only when the user opted in via
-     * [VaultKeyfileStorage.isFactorHiddenWhenNotSelected], no keyfile is selected, the
-     * reveal was not tapped in this session, and no remembered keyfile is pending.
+     * Refreshes the unlock pill's file-name line and its visibility. When the user
+     * opted in via [VaultKeyfileStorage.isFactorHiddenWhenNotSelected] (only possible
+     * while a keyfile is present, from the keyfile modals), the pill never appears on
+     * the unlock screen at all; a remembered keyfile still loads invisibly behind it.
      */
     internal fun refreshUnlockKeyfilePillState() {
         val palette = AppearanceManager.resolve(activity, activity.config)
@@ -143,10 +129,8 @@ class VaultKeyfileAuthHelper(
                 if (binding.vaultKeyfileFactorSwitch.isChecked) palette.text else palette.secondary
             )
         }
-        val showPill = selection != null || pillExpandedForSession ||
-            !VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
+        val showPill = !VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
         binding.vaultKeyfileFactorPill.beVisibleIf(showPill)
-        binding.vaultKeyfileFactorReveal.beVisibleIf(!showPill)
         if (!showPill) {
             val density = activity.resources.displayMetrics.density
             setBiometricButtonHeight(
@@ -159,7 +143,6 @@ class VaultKeyfileAuthHelper(
     fun setEnabled(enabled: Boolean) {
         binding.vaultKeyfileCard.isEnabled = enabled
         binding.vaultKeyfileFactorPill.isEnabled = enabled
-        binding.vaultKeyfileFactorReveal.isEnabled = enabled
         binding.vaultKeyfileFactorSwitch.isEnabled = enabled
     }
 
@@ -191,18 +174,13 @@ class VaultKeyfileAuthHelper(
             if (!removedInChangeMode && pendingRememberOnSuccess) {
                 activeSelection?.uri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
             }
-            // A vault that ends up keyfile-protected must never stay in the
-            // hide-until-selected display mode; the pill shows unconditionally again.
-            if (!removedInChangeMode && activeSelection != null) {
+            // Removing the keyfile in change-password mode ends keyfile protection,
+            // so the never-show-the-field preference no longer applies.
+            if (removedInChangeMode) {
                 VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
             }
         } else if (binding.vaultKeyfileFactorSwitch.isChecked) {
             pendingRememberUri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
-            // A successful unlock with a keyfile proves this vault requires one, so
-            // the hide preference no longer applies to it.
-            if (activeSelection != null) {
-                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
-            }
         }
     }
 
@@ -242,9 +220,6 @@ private object VaultKeyfileAuthModals {
                     VaultKeyfileParser.KeyfileParseResult.EmptyFile,
                     is VaultKeyfileParser.KeyfileParseResult.ParseError -> {
                         setSwitchCheckedSilently(helper, false)
-                        // Keep the pill visible so the unreachable notice has context and
-                        // another keyfile can be picked without hunting for the reveal.
-                        helper.pillExpandedForSession = true
                         helper.binding.vaultKeyfileUnreachableLabel.beVisible()
                         helper.refreshUnlockKeyfilePillState()
                     }
@@ -495,6 +470,5 @@ private fun styleUnlockKeyfilePill(
     binding.vaultKeyfileFactorPill.background = RippleDrawable(ripple, content, mask)
     binding.vaultKeyfileFactorIcon.imageTintList = ColorStateList.valueOf(palette.primary)
     binding.vaultKeyfileFactorTitle.setTextColor(palette.text)
-    binding.vaultKeyfileFactorReveal.setTextColor(palette.secondary)
     binding.vaultKeyfileUnreachableLabel.setTextColor(SettingsCardUi.dangerColor(palette))
 }
