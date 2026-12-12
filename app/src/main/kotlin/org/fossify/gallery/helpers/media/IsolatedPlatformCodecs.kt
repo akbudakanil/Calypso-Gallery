@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.os.Build
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
+
+private const val TAG = "IsolatedMediaDecoder"
 
 internal fun probePlatformBounds(bytes: ByteArray): Pair<Int, Int>? {
     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -40,7 +43,7 @@ internal fun decodePlatform(
 
 internal fun decodeWithImageDecoder(bytes: ByteArray, targetW: Int, targetH: Int): Bitmap? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
-    return runCatching {
+    return try {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -57,7 +60,12 @@ internal fun decodeWithImageDecoder(bytes: ByteArray, targetW: Int, targetH: Int
                 }
             }
         }
-    }.getOrNull()
+    } catch (e: Throwable) {
+        // No file names or paths in the message: decode failures must stay
+        // diagnosable from logcat without leaking library contents.
+        Log.e(TAG, "ImageDecoder decode failed", e)
+        null
+    }
 }
 
 internal fun decodeRaw(

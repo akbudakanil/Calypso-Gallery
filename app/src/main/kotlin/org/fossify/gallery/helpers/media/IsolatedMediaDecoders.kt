@@ -2,8 +2,10 @@ package org.fossify.gallery.helpers.media
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 
+private const val TAG = "IsolatedMediaDecoder"
 private const val HEADER_SNIFF_BYTES = 512
 private const val RGBA_BYTES_PER_PIXEL = 4L
 
@@ -39,7 +41,8 @@ object IsolatedMediaDecoders {
                 IsolatedFormatSniffer.MAX_IN_MEMORY_INPUT_BYTES,
             ) ?: return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             probeBoundsBytes(bytes, request)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.e(TAG, "Isolated bounds probe failed", e)
             IsolatedBoundsResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         }
     }
@@ -52,7 +55,8 @@ object IsolatedMediaDecoders {
                 IsolatedFormatSniffer.MAX_IN_MEMORY_INPUT_BYTES,
             ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             decodeStaticBytes(bytes, request)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.e(TAG, "Isolated static decode failed", e)
             IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         }
     }
