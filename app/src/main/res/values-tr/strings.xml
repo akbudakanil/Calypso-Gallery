@@ -902,7 +902,6 @@
     <string name="vault_wrong_pin_or_keyfile">PIN veya anahtar dosyası hatalı</string>
     <string name="vault_keyfile_change_keep_title">Mevcut dosyayı koru (varsayılan)</string>
     <string name="vault_keyfile_change_keep_sub">Mevcut anahtar dosyası yeni parolayla kullanılmaya devam edecek</string>
-    <string name="vault_keyfile_settings_subtitle">İsteğe bağlı ikinci faktör</string>
     <string name="vault_keyfile_add_title">Anahtar dosyası ekle</string>
     <string name="vault_keyfile_manage_title">Anahtar dosyası yönetimi</string>
     <string name="vault_keyfile_verified_with_current">Mevcut anahtar dosya ile doğrulandı</string>

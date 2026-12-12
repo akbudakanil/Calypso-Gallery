@@ -24,7 +24,7 @@ import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 /**
  * Settings -> Encrypted Vault -> Keyfile management (`O6-A`, `4a`-`4d`).
  *
- * The row title and subtitle remain static to preserve plausible deniability (`O3-B`).
+ * The row title remains static to preserve plausible deniability (`O3-B`).
  * All modifications require manual credential verification (`allowBiometrics = false`) first.
  */
 internal fun SettingsActivity.setupVaultKeyfile() {

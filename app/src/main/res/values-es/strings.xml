@@ -900,7 +900,6 @@
     <string name="vault_wrong_pin_or_keyfile">PIN o archivo de clave incorrectos</string>
     <string name="vault_keyfile_change_keep_title">Conservar archivo actual (predeterminado)</string>
     <string name="vault_keyfile_change_keep_sub">El archivo de clave actual se seguirá usando con la nueva contraseña</string>
-    <string name="vault_keyfile_settings_subtitle">Segundo factor opcional</string>
     <string name="vault_keyfile_add_title">Añadir archivo de clave</string>
     <string name="vault_keyfile_manage_title">Gestión del archivo de clave</string>
     <string name="vault_keyfile_verified_with_current">Verificado con el archivo de clave actual</string>

@@ -894,7 +894,6 @@
     <string name="vault_wrong_pin_or_keyfile">PIN またはキーファイルが正しくありません</string>
     <string name="vault_keyfile_change_keep_title">現在のファイルを保持（既定）</string>
     <string name="vault_keyfile_change_keep_sub">現在のキーファイルは新しいパスワードでも引き続き使用されます</string>
-    <string name="vault_keyfile_settings_subtitle">オプションの第2要素</string>
     <string name="vault_keyfile_add_title">キーファイルを追加</string>
     <string name="vault_keyfile_manage_title">キーファイルの管理</string>
     <string name="vault_keyfile_verified_with_current">現在のキーファイルで確認済み</string>

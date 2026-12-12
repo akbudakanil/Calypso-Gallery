@@ -914,7 +914,6 @@
     <string name="vault_wrong_pin_or_keyfile">Feil PIN eller nøkkelfil</string>
     <string name="vault_keyfile_change_keep_title">Behold gjeldende fil (standard)</string>
     <string name="vault_keyfile_change_keep_sub">Gjeldende nøkkelfil vil fortsette å bli brukt med det nye passordet</string>
-    <string name="vault_keyfile_settings_subtitle">Valgfri annen faktor</string>
     <string name="vault_keyfile_add_title">Legg til nøkkelfil</string>
     <string name="vault_keyfile_manage_title">Håndtering av nøkkelfil</string>
     <string name="vault_keyfile_verified_with_current">Bekreftet med gjeldende nøkkelfil</string>

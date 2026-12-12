@@ -897,7 +897,6 @@
     <string name="vault_wrong_pin_or_keyfile">Falsche PIN oder falsche Schlüsseldatei</string>
     <string name="vault_keyfile_change_keep_title">Aktuelle Datei behalten (Standard)</string>
     <string name="vault_keyfile_change_keep_sub">Die aktuelle Schlüsseldatei wird weiterhin mit dem neuen Passwort verwendet</string>
-    <string name="vault_keyfile_settings_subtitle">Optionaler zweiter Faktor</string>
     <string name="vault_keyfile_add_title">Schlüsseldatei hinzufügen</string>
     <string name="vault_keyfile_manage_title">Schlüsseldatei-Verwaltung</string>
     <string name="vault_keyfile_verified_with_current">Mit aktueller Schlüsseldatei verifiziert</string>

@@ -207,7 +207,6 @@ class VaultKeyfileEndToEndTest : VaultTestBase() {
             "vault_wrong_pin_or_keyfile",
             "vault_keyfile_change_keep_title",
             "vault_keyfile_change_keep_sub",
-            "vault_keyfile_settings_subtitle",
             "vault_keyfile_add_title",
             "vault_keyfile_manage_title",
             "vault_keyfile_verified_with_current",
@@ -265,7 +264,7 @@ class VaultKeyfileEndToEndTest : VaultTestBase() {
                 "Missing %1\$d placeholder in $dir vault_keyfile_small_body",
                 map["vault_keyfile_small_body"]!!.contains("%1\$d")
             )
-            assertEquals(47, requiredKeys.size)
+            assertEquals(46, requiredKeys.size)
         }
 
         val mdFiles = listOf(

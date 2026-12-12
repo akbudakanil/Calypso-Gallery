@@ -986,7 +986,6 @@
     <string name="vault_wrong_pin_or_keyfile">Wrong PIN or keyfile</string>
     <string name="vault_keyfile_change_keep_title">Keep current file (default)</string>
     <string name="vault_keyfile_change_keep_sub">The current keyfile will continue to be used with the new password</string>
-    <string name="vault_keyfile_settings_subtitle">Optional second factor</string>
     <string name="vault_keyfile_add_title">Add keyfile</string>
     <string name="vault_keyfile_manage_title">Keyfile management</string>
     <string name="vault_keyfile_verified_with_current">Verified with current keyfile</string>

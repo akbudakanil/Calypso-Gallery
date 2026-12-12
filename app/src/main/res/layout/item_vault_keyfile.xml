@@ -12,13 +12,4 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="28dp"
         android:text="@string/vault_keyfile_title" />
-
-    <org.fossify.commons.views.MyTextView
-        android:id="@+id/settings_vault_keyfile_value"
-        style="@style/SettingsTextValueStyle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/settings_vault_keyfile_label"
-        android:layout_marginEnd="28dp"
-        android:text="@string/vault_keyfile_settings_subtitle" />
 </RelativeLayout>

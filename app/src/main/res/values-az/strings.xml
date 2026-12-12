@@ -970,7 +970,6 @@
     <string name="vault_wrong_pin_or_keyfile">Yanlış PIN və ya açar faylı</string>
     <string name="vault_keyfile_change_keep_title">Cari faylı saxla (varsayılan)</string>
     <string name="vault_keyfile_change_keep_sub">Cari açar faylı yeni parolla istifadə olunmağa davam edəcək</string>
-    <string name="vault_keyfile_settings_subtitle">İstəyə bağlı ikinci faktor</string>
     <string name="vault_keyfile_add_title">Açar faylı əlavə et</string>
     <string name="vault_keyfile_manage_title">Açar faylının idarə edilməsi</string>
     <string name="vault_keyfile_verified_with_current">Cari açar faylı ilə doğrulandı</string>

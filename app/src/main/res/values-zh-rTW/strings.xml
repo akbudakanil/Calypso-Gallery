@@ -891,7 +891,6 @@
     <string name="vault_wrong_pin_or_keyfile">PIN 碼或金鑰檔案錯誤</string>
     <string name="vault_keyfile_change_keep_title">保留目前檔案（預設）</string>
     <string name="vault_keyfile_change_keep_sub">目前的金鑰檔案將繼續與新密碼搭配使用</string>
-    <string name="vault_keyfile_settings_subtitle">選用第二驗證因素</string>
     <string name="vault_keyfile_add_title">新增金鑰檔案</string>
     <string name="vault_keyfile_manage_title">金鑰檔案管理</string>
     <string name="vault_keyfile_verified_with_current">已使用目前的金鑰檔案驗證</string>
