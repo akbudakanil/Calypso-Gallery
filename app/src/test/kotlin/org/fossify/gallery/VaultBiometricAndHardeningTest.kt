@@ -591,15 +591,16 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
                 !helper.contains("vaultKeyfileFactorReveal")
         )
         assertTrue(
-            "Removing the keyfile must clear the never-show preference",
-            helper.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)")
+            "A keyfile-protected vault must leave the never-show mode on success",
+            helper.contains("if (!removedInChangeMode && activeSelection != null)") &&
+                helper.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)")
         )
         val settingsKeyfile = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
         ).readText()
         assertTrue(
-            "Removing a keyfile in Settings must clear the hide preference, adding must not",
-            settingsKeyfile.contains("newSelection == null") &&
+            "Adding a keyfile in Settings must clear the hide preference",
+            settingsKeyfile.contains("newSelection != null") &&
                 settingsKeyfile.contains(
                     "VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)"
                 )
@@ -631,12 +632,11 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "src/main/kotlin/org/fossify/gallery/dialogs/VaultKeyfileModalDialog.kt"
         ).readText()
         assertTrue(
-            "Hide toggle must live in the keyfile modals next to remember",
-            modal.contains("vault_keyfile_hide_on_unlock") &&
+            "Hide toggle must appear only in the no-keyfile creation/add modal",
+            modal.split("vault_keyfile_hide_on_unlock").size == 2 &&
                 modal.contains("vault_keyfile_hide_note") &&
                 modal.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, checked)") &&
-                !modal.contains("hideFieldBox.isEnabled = false") &&
-                modal.contains("data class CommitRemember(val rememberLocation: Boolean, val hideField: Boolean)")
+                !modal.contains("CommitRemember(val rememberLocation: Boolean, val hideField: Boolean)")
         )
     }
 
