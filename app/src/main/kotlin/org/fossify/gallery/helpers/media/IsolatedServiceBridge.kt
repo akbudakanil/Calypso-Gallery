@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.RemoteException
+import android.util.Log
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
+private const val TAG = "IsolatedMediaDecoder"
 private const val CONNECT_TIMEOUT_MS = 5_000L
 private const val REQUEST_TIMEOUT_MS = 20_000L
 private const val GIF_REQUEST_TIMEOUT_MS = 12_000L
@@ -225,7 +227,10 @@ internal object IsolatedServiceBridge {
         ): T? {
             if (cancelFlag?.get() == true) return null
             val genBefore = connectionGen.get()
-            val decoder = ensureConnected(context) ?: return null
+            val decoder = ensureConnected(context) ?: run {
+                Log.e(TAG, "ensureConnected returned null (bind/connect failed)")
+                return null
+            }
             if (cancelFlag?.get() == true) return null
             val started = AtomicBoolean(false)
             val task = PrioritizedCallableTask(priority, taskSeq.getAndIncrement()) {
@@ -242,6 +247,7 @@ internal object IsolatedServiceBridge {
             try {
                 outcome = task.get(timeoutMs, TimeUnit.MILLISECONDS)
             } catch (_: TimeoutException) {
+                Log.e(TAG, "Watchdog timeout after ${timeoutMs}ms started=${started.get()}")
                 task.cancel(true)
                 if (started.get()) {
                     if (quarantineKey.isNotEmpty()) quarantine.recordFailure(quarantineKey)
@@ -285,6 +291,7 @@ internal object IsolatedServiceBridge {
             allowRetry: Boolean,
         ): Boolean {
             val cause = err.cause
+            Log.e(TAG, "Watchdog execution error cause=${cause?.javaClass?.simpleName}")
             if (cause !is DeadObjectException && cause !is RemoteException) {
                 return false
             }

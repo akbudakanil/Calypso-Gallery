@@ -223,7 +223,10 @@ internal object IsolatedFdStreamingCodecs {
             flags = request.flags,
             applyExif = applyExif,
             exif = exif,
-        ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        ) ?: run {
+            Log.e(TAG, "FD decode produced no bitmap format=$format")
+            return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
+        }
         val packOrientation = if (decoded.alreadyOriented) {
             ExifInterface.ORIENTATION_NORMAL
         } else {
@@ -258,6 +261,7 @@ private object PfdStreamHelpers {
             normalized = IsolatedHdrTransport.normalizeColorSpaceForTransport(transformed)
             val packed = IsolatedPixelTransport.packBitmap("calypso-dec", normalized)
             if (packed == null) {
+                Log.e(TAG, "FD finalize packBitmap returned null")
                 IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
             } else {
                 IsolatedDecodeResult(
@@ -369,7 +373,7 @@ private object PfdStreamHelpers {
                     AssetFileDescriptor(dup, 0L, AssetFileDescriptor.UNKNOWN_LENGTH)
                 },
             )
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val bmp: Bitmap? = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val size = info.size
                 if (size.width > 0 && size.height > 0) {
@@ -384,6 +388,10 @@ private object PfdStreamHelpers {
                     }
                 }
             }
+            if (bmp == null) {
+                Log.e(TAG, "ImageDecoder PFD returned null bitmap")
+            }
+            bmp
         } catch (e: Throwable) {
             Log.e(TAG, "ImageDecoder PFD decode failed", e)
             null
@@ -427,7 +435,10 @@ private object PfdStreamHelpers {
             pfd,
             IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
             IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
-        ) ?: return null
+        ) ?: run {
+            Log.e(TAG, "FD AVIF bounds fallback produced no bitmap")
+            return null
+        }
         return try {
             decoded.width to decoded.height
         } finally {

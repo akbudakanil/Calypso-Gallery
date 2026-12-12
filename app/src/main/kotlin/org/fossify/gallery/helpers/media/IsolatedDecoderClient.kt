@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.TYPE_VIDEOS
@@ -14,6 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Main-process broker for [IsolatedMediaDecoderService] and [VaultIsolatedMediaDecoderService]
  * with warm worker connection reuse, per-request watchdog timeouts, and failure quarantine.
  */
+private const val TAG = "IsolatedMediaDecoder"
+
 object IsolatedDecoderClient {
     internal val quarantine = IsolatedFailureQuarantine()
 
@@ -315,12 +318,22 @@ private fun decodeLocalFileResult(
 ): IsolatedDecodeResult? {
     if (cancelFlag?.get() == true) return null
     val ctx = context ?: IsolatedDecoderClient.appContextOrNull ?: return null
-    if (ProcessIsolation.isIsolatedProcess() || !file.isFile) return null
+    if (ProcessIsolation.isIsolatedProcess()) return null
+    if (!file.isFile) {
+        Log.e(TAG, "Local file decode skipped: not a regular file (missing or no path access)")
+        return null
+    }
     val key = "file:${file.absolutePath}:${file.lastModified()}:${file.length()}"
-    if (IsolatedDecoderClient.quarantine.isQuarantined(key)) return null
+    if (IsolatedDecoderClient.quarantine.isQuarantined(key)) {
+        Log.e(TAG, "Local file decode skipped: quarantined")
+        return null
+    }
     val pfd = runCatching {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    }.getOrNull() ?: return null
+    }.getOrNull() ?: run {
+        Log.e(TAG, "Local file decode failed: could not open PFD")
+        return null
+    }
     val request = IsolatedDecodeRequest(
         inputPfd = pfd,
         inputLength = file.length(),
@@ -359,8 +372,14 @@ private fun decodeContentUriResult(
     val ctx = context ?: IsolatedDecoderClient.appContextOrNull ?: return null
     if (ProcessIsolation.isIsolatedProcess()) return null
     val key = "uri:$uri"
-    if (IsolatedDecoderClient.quarantine.isQuarantined(key)) return null
-    val pfd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r") }.getOrNull() ?: return null
+    if (IsolatedDecoderClient.quarantine.isQuarantined(key)) {
+        Log.e(TAG, "Content-URI decode skipped: quarantined")
+        return null
+    }
+    val pfd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r") }.getOrNull() ?: run {
+        Log.e(TAG, "Content-URI decode failed: could not open PFD")
+        return null
+    }
     val request = IsolatedDecodeRequest(
         inputPfd = pfd,
         inputLength = pfd.statSize.coerceAtLeast(0L),
@@ -436,8 +455,12 @@ internal fun executeDecode(
     quarantine: IsolatedFailureQuarantine,
     channel: IsolatedDecoderChannel = IsolatedDecoderChannel.PUBLIC,
 ): Bitmap? {
-    return executeDecodeResult(context, request, quarantineKey, quarantine, channel)
-        ?.use { res -> IsolatedPixelTransport.unpackBitmap(res) }
+    val result = executeDecodeResult(context, request, quarantineKey, quarantine, channel)
+    val bitmap = result?.use { res -> IsolatedPixelTransport.unpackBitmap(res) }
+    if (bitmap == null) {
+        Log.e(TAG, "Isolated decode produced no bitmap (result=${result?.status})")
+    }
+    return bitmap
 }
 
 @Suppress("LongParameterList")
@@ -452,7 +475,7 @@ internal fun executeDecodeResult(
 ): IsolatedDecodeResult? {
     return request.use { req ->
         if (cancelFlag?.get() == true) return@use null
-        IsolatedServiceBridge.runWatchdogCall(
+        val watched = IsolatedServiceBridge.runWatchdogCall(
             context = context,
             quarantineKey = quarantineKey,
             quarantine = quarantine,
@@ -467,12 +490,17 @@ internal fun executeDecodeResult(
             }
             val res = decoder.decodeStatic(taggedReq)
             if (res == null || res.status != IsolatedDecodeResult.STATUS_OK) {
+                Log.e(TAG, "Isolated decodeStatic returned status=${res?.status}")
                 res?.close()
                 null
             } else {
                 res
             }
         }
+        if (watched == null) {
+            Log.e(TAG, "Watchdog decode call returned null (connect/timeout/cancel)")
+        }
+        watched
     }
 }
 
@@ -492,7 +520,12 @@ internal fun executeProbe(
             priority = IsolatedServiceBridge.PRIORITY_LOW,
         ) { decoder ->
             val result = decoder.probeBounds(req)
-            if (result != null && result.status == IsolatedDecodeResult.STATUS_OK) result else null
+            if (result != null && result.status == IsolatedDecodeResult.STATUS_OK) {
+                result
+            } else {
+                Log.e(TAG, "Isolated probeBounds returned status=${result?.status}")
+                null
+            }
         }
     }
 }

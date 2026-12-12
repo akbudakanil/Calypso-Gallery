@@ -6,6 +6,7 @@ import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.Option
@@ -30,6 +31,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val TAG = "IsolatedMediaDecoder"
 private const val THUMB_PREVIEW_LIMIT = 600
 private const val GLIDE_DISK_CACHE_DIR = "image_manager_disk_cache"
 
@@ -93,7 +95,10 @@ class IsolatedBitmapResourceDecoder(
                     { w, h -> bitmapPool.getDirty(w, h, Bitmap.Config.ARGB_8888) }
                 }
                 IsolatedPixelTransport.unpackBitmap(res, supplier)
-            } ?: return@use null
+            } ?: run {
+                Log.e(TAG, "Bitmap resource decode returned null")
+                return@use null
+            }
 
             if (pkt.isEncrypted) {
                 VaultBitmapResource(bmp)

@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.os.Parcelable
 import android.os.SharedMemory
 import android.system.OsConstants
+import android.util.Log
 import androidx.annotation.RequiresApi
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -17,6 +18,7 @@ import java.nio.ByteBuffer
  * `isolatedProcess="true"` Binder boundary without touching GPU/gralloc HALs.
  */
 object IsolatedPixelTransport {
+    private const val TAG = "IsolatedMediaDecoder"
     private const val BYTES_PER_PIXEL = 4L
     private const val PIPE_CHUNK_BYTES = 64 * 1024
     private const val MAX_TRANSFER_DIM = IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION
@@ -111,7 +113,10 @@ object IsolatedPixelTransport {
         val width = result.width
         val height = result.height
         val expectedBytes = result.byteCount
-        if (!isValidTransferDimensions(width, height, expectedBytes)) return null
+        if (!isValidTransferDimensions(width, height, expectedBytes)) {
+            Log.e(TAG, "Unpack rejected dimensions ${width}x${height} bytes=$expectedBytes")
+            return null
+        }
 
         val colorSpace = IsolatedHdrTransport.resolveColorSpace(result.colorSpaceId)
         val allowPoolReuse = result.colorSpaceId == IsolatedHdrTransport.COLOR_SPACE_SRGB &&
@@ -138,7 +143,10 @@ object IsolatedPixelTransport {
                     bitmapSupplier = effectiveSupplier,
                 )
             else -> null
-        } ?: return null
+        } ?: run {
+            Log.e(TAG, "Unpack produced no bitmap ${width}x${height} shm=${sharedHandle != null} pipe=${result.pixelPipePfd != null}")
+            return null
+        }
 
         IsolatedHdrTransport.unpackAndAttachGainmap(bitmap, result)
         return bitmap
