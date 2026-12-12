@@ -244,3 +244,14 @@ Three fork-only keys (`show_vault_album_thumbnails_when_encrypting`, `encrypt_th
 | 繁體中文 (`values-zh-rTW/`) | `values-zh-rTW/strings.xml` | 加密時顯示相簿縮圖 | 相簿縮圖檢視 |
 
 Each `<lang>_translation_comparison.md` also records all three keys in Section 2 and ends with an `## Encryption album picker thumbnails toggle (this revision)` table.
+
+### Vault keyfile & post-reboot biometric policy (this revision)
+
+Forty-seven fork-only ADR 0012 keys (`1` Phase 2 post-reboot biometric policy key `require_password_after_reboot` and `46` Phase 3 vault keyfile protection keys `vault_keyfile_*` / `vault_wrong_*`) were added across all 9 blind-test locales (`values-az`, `values-de`, `values-es`, `values-b+es+419`, `values-es-rUS`, `values-ja`, `values-nb-rNO`, `values-nn`, `values-zh-rTW`) alongside `values/strings.xml` and `values-tr/strings.xml`:
+
+| Scope | Keys | Purpose |
+|---|---|---|
+| ADR 0012 Phase 2 (`1` key) | `require_password_after_reboot` | Settings switch requiring password (and keyfile if configured) on the first unlock after device reboot |
+| ADR 0012 Phase 3 (`46` keys) | `vault_keyfile_*`, `vault_wrong_password_or_keyfile`, `vault_wrong_pin_or_keyfile` | Optional KeePass 2.x `.keyx` / arbitrary-file second-factor setup, loss warning, remember-location toggle & note, password-change/settings management, unlock hints & error messages (preserving `%1$d` placeholders) |
+
+Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile & post-reboot biometric policy (this revision)` 47-row comparison table pairing every English source entry with its localized counterpart.

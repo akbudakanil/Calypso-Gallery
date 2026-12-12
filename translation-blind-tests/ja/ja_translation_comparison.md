@@ -1418,3 +1418,57 @@ Added 3 new fork-only Encryption album picker thumbnails toggle and notice strin
 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 暗号化時にアルバムのサムネイルを表示する | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
 | `encrypt_thumbnails_notice_title` | Album thumbnails view | アルバムサムネイル表示 | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 通常のギャラリーからファイルを暗号化する際、暗号化アルバムのカバーサムネイルが画面に表示されます。画面を見た人にプライベートアルバムのプレビューを見られる可能性があります。 | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |
+
+## Vault keyfile & post-reboot biometric policy (this revision)
+
+Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy key and 46 vault keyfile protection keys) in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `require_password_after_reboot` | Require password (and keyfile) after reboot | 再起動後にパスワード（およびキーファイル）を要求する | Encrypted vault Settings switch requiring password (and keyfile if configured) on the first unlock after device reboot |
+| `vault_keyfile_title` | Keyfile | キーファイル | Section/row title for keyfile protection |
+| `vault_keyfile_setup_title` | Keyfile protection | キーファイル保護 | Header title for keyfile protection step/card |
+| `vault_keyfile_loss_warning_title` | Permanent Data Loss Warning | 永久的なデータ損失の警告 | Warning dialog/banner title about losing the keyfile |
+| `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file. | キーファイルを削除、紛失、または変更すると、保管庫のパスワードを知っていてもファイルに二度とアクセスできなくなります。必ずファイルをバックアップしてください。 | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
+| `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | 新しい .keyx キーファイルを作成（推奨） | Option to generate a new KeePass-compatible .keyx keyfile |
+| `vault_keyfile_create_sub` | KeePass 2.x compatible 256-bit random key — you choose where to save it (Save As) | KeePass 2.x 互換の 256 ビット乱数キー — 保存場所を選択できます（名前を付けて保存） | Subtitle explaining the generated .keyx format and Save As picker |
+| `vault_keyfile_pick_title` | Choose an existing file (.keyx or any file) | 既存のファイルを選択（.keyx または任意のファイル） | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_sub` | Pick from internal storage, microSD, or USB OTG (0-byte files are rejected) | 内部ストレージ、microSD、または USB OTG から選択（0 バイトのファイルは拒否されます） | Subtitle explaining supported storage locations and 0-byte rejection |
+| `vault_keyfile_remember_all` | Remember keyfile location | キーファイルの場所を記憶する | Full label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_short` | Remember location | 場所を記憶する | Compact label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | 場所を保存すると、キーファイルを使用していることが他人に気づかれる可能性があります。隠す場合はオフにしてください。 | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_selected_title` | Keyfile selected | キーファイルを選択済み | Status title shown once a keyfile is chosen |
+| `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | 保管庫の作成時にこのファイルが使用されます。 | Note shown during vault creation when a keyfile is selected |
+| `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | 代わりに新しい .keyx キーファイルを作成 | Action to replace selection with a newly generated .keyx keyfile |
+| `vault_keyfile_replace_pick_title` | Choose an existing file instead | 代わりに既存のファイルを選択 | Action to replace selection with an existing file |
+| `vault_keyfile_replace_sub` | Replaces the current keyfile | 現在のキーファイルを置き換えます | Subtitle for keyfile replacement actions |
+| `vault_keyfile_remove_title` | Remove keyfile | キーファイルを削除 | Action to remove keyfile protection |
+| `vault_keyfile_remove_sub_create` | Vault will be protected by password/PIN only | 保管庫はパスワード/PIN のみで保護されます | Subtitle when removing keyfile during vault creation |
+| `vault_keyfile_remove_sub_change` | Applied together with your new password. If you cancel, existing protection stays untouched | 新しいパスワードとあわせて適用されます。キャンセルした場合、現在の保護設定はそのまま維持されます | Subtitle when removing keyfile during password change |
+| `vault_keyfile_remove_sub_settings` | If confirmed, the vault will open with password/PIN only | 確定すると、保管庫はパスワード/PIN のみで開くようになります | Subtitle when removing keyfile in vault settings |
+| `vault_keyfile_unlock_hint` | If your vault is protected with a keyfile, select the file. | 保管庫がキーファイルで保護されている場合は、ファイルを選択してください。 | Helper hint on unlock dialog when vault uses a keyfile |
+| `vault_keyfile_remembered_unreachable` | Saved keyfile could not be reached | 保存されたキーファイルにアクセスできませんでした | Error/notice shown when remembered keyfile URI is unavailable |
+| `vault_wrong_password_or_keyfile` | Wrong password or keyfile | パスワードまたはキーファイルが正しくありません | Error message on unlock failure with password + keyfile |
+| `vault_wrong_pin_or_keyfile` | Wrong PIN or keyfile | PIN またはキーファイルが正しくありません | Error message on unlock failure with PIN + keyfile |
+| `vault_keyfile_change_keep_title` | Keep current file (default) | 現在のファイルを保持（既定） | Default option in password-change flow to retain existing keyfile |
+| `vault_keyfile_change_keep_sub` | The current keyfile will continue to be used with the new password | 現在のキーファイルは新しいパスワードでも引き続き使用されます | Subtitle explaining current keyfile remains active with new password |
+| `vault_keyfile_settings_subtitle` | Optional second factor | オプションの第2要素 | Subtitle under Keyfile row in vault settings |
+| `vault_keyfile_add_title` | Add keyfile | キーファイルを追加 | Action title when vault currently has no keyfile |
+| `vault_keyfile_manage_title` | Keyfile management | キーファイルの管理 | Screen/dialog title for managing an existing keyfile |
+| `vault_keyfile_verified_with_current` | Verified with current keyfile | 現在のキーファイルで確認済み | Status confirming current keyfile verification succeeded |
+| `vault_keyfile_remove_confirm_title` | Remove keyfile? | キーファイルを削除しますか？ | Confirmation dialog title before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | 保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。 | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_action` | Remove | 削除 | Positive confirmation button for removing keyfile |
+| `vault_keyfile_updated_success` | Vault keyfile setting updated | 保管庫のキーファイル設定を更新しました | Toast/snackbar shown after updating vault keyfile setting |
+| `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | 保存されたキーファイルの場所を消去しました | Confirmation message after clearing remembered keyfile URI |
+| `vault_keyfile_biometric_bypass_note` | Biometric unlock does not ask for the keyfile. | 生体認証によるロック解除ではキーファイルは求められません。 | Note explaining biometric unlock does not prompt for keyfile |
+| `vault_keyfile_small_title` | Small file selected (%1$d bytes) | 小さいファイルが選択されました（%1$d バイト） | Warning dialog title when selected file has low entropy/size (`%1$d` = byte count) |
+| `vault_keyfile_small_body` | This file is very small (%1$d bytes) and may not contain enough randomness. While it does not weaken your vault encryption, second-factor protection may be weak. Creating a new .keyx file is recommended for maximum security. | このファイルは非常に小さく（%1$d バイト）、十分なランダム性が含まれていない可能性があります。保管庫の暗号化自体は弱まりませんが、第2要素保護が弱くなる場合があります。最大のセキュリティのため、新しい .keyx ファイルの作成を推奨します。 | Warning body advising a new .keyx file for low-size file (`%1$d` = byte count) |
+| `vault_keyfile_small_continue` | Continue anyway | このまま続行 | Button to proceed with the small file |
+| `vault_keyfile_read_error_title` | Could not use keyfile | キーファイルを使用できませんでした | Error dialog title when selected keyfile cannot be used |
+| `vault_keyfile_empty_file_body` | File is empty (0 bytes). It cannot be used as a keyfile. | ファイルが空（0 バイト）です。キーファイルとして使用できません。 | Error body for 0-byte files |
+| `vault_keyfile_parse_error_body` | Could not read file or invalid keyfile. Choose another file. | ファイルを読み込めないか、無効なキーファイルです。別のファイルを選択してください。 | Error body when reading or parsing a keyfile fails |
+| `vault_keyfile_change_removed_note` | Keyfile removed. The vault will now open with password only. | キーファイルを削除しました。保管庫はパスワードのみで開くようになります。 | Notice after keyfile is removed during password change |
+| `vault_keyfile_done` | Done | 完了 | Completion button label in keyfile setup/management |
+| `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | セキュリティメモを表示または非表示 | Content description for security-note expand/collapse button |
+| `vault_keyfile_change_footer_note` | Applied when new password is confirmed | 新しいパスワードの確定時に適用されます | Footer note in password-change keyfile panel |

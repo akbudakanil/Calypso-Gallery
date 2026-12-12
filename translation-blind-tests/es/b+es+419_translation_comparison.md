@@ -1415,3 +1415,57 @@ Added 3 new fork-only Encryption album picker thumbnails toggle and notice strin
 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Mostrar miniaturas de álbumes al cifrar | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
 | `encrypt_thumbnails_notice_title` | Album thumbnails view | Vista de miniaturas de álbumes | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Al cifrar archivos desde la galería normal, aparecerán en pantalla las miniaturas de portada de tus álbumes cifrados. Cualquiera que vea tu pantalla podrá ver vistas previas de tus álbumes privados. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |
+
+## Vault keyfile & post-reboot biometric policy (this revision)
+
+Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy key and 46 vault keyfile protection keys) in `values-b+es+419/strings.xml` (Spanish (Latin America)). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Spanish (Latin America) (`values-b+es+419/strings.xml`) | Notes |
+|---|---|---|---|
+| `require_password_after_reboot` | Require password (and keyfile) after reboot | Pedir contraseña (y archivo de clave) tras reiniciar | Encrypted vault Settings switch requiring password (and keyfile if configured) on the first unlock after device reboot |
+| `vault_keyfile_title` | Keyfile | Archivo de clave | Section/row title for keyfile protection |
+| `vault_keyfile_setup_title` | Keyfile protection | Protección con archivo de clave | Header title for keyfile protection step/card |
+| `vault_keyfile_loss_warning_title` | Permanent Data Loss Warning | Advertencia de pérdida permanente de datos | Warning dialog/banner title about losing the keyfile |
+| `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file. | Si el archivo de clave se elimina, se pierde o se modifica, nunca podrás volver a acceder a tus archivos aunque conozcas la contraseña de tu bóveda. Asegúrate de respaldar el archivo. | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
+| `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | Crear un nuevo archivo de clave .keyx (Recomendado) | Option to generate a new KeePass-compatible .keyx keyfile |
+| `vault_keyfile_create_sub` | KeePass 2.x compatible 256-bit random key — you choose where to save it (Save As) | Clave aleatoria de 256 bits compatible con KeePass 2.x — tú eliges dónde guardarlo (Guardar como) | Subtitle explaining the generated .keyx format and Save As picker |
+| `vault_keyfile_pick_title` | Choose an existing file (.keyx or any file) | Elegir un archivo existente (.keyx o cualquier archivo) | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_sub` | Pick from internal storage, microSD, or USB OTG (0-byte files are rejected) | Elige desde almacenamiento interno, microSD o USB OTG (se rechazan archivos de 0 bytes) | Subtitle explaining supported storage locations and 0-byte rejection |
+| `vault_keyfile_remember_all` | Remember keyfile location | Recordar ubicación del archivo de clave | Full label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_short` | Remember location | Recordar ubicación | Compact label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | Si se guarda la ubicación, otras personas pueden notar que usas un archivo de clave. Mantenlo desactivado para ocultarlo. | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_selected_title` | Keyfile selected | Archivo de clave seleccionado | Status title shown once a keyfile is chosen |
+| `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | Este archivo se usará al crear la bóveda. | Note shown during vault creation when a keyfile is selected |
+| `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | Crear en su lugar un nuevo archivo de clave .keyx | Action to replace selection with a newly generated .keyx keyfile |
+| `vault_keyfile_replace_pick_title` | Choose an existing file instead | Elegir en su lugar un archivo existente | Action to replace selection with an existing file |
+| `vault_keyfile_replace_sub` | Replaces the current keyfile | Reemplaza el archivo de clave actual | Subtitle for keyfile replacement actions |
+| `vault_keyfile_remove_title` | Remove keyfile | Quitar archivo de clave | Action to remove keyfile protection |
+| `vault_keyfile_remove_sub_create` | Vault will be protected by password/PIN only | La bóveda estará protegida solo con contraseña/PIN | Subtitle when removing keyfile during vault creation |
+| `vault_keyfile_remove_sub_change` | Applied together with your new password. If you cancel, existing protection stays untouched | Se aplica junto con tu nueva contraseña. Si cancelas, la protección actual permanece intacta | Subtitle when removing keyfile during password change |
+| `vault_keyfile_remove_sub_settings` | If confirmed, the vault will open with password/PIN only | Si lo confirmas, la bóveda se abrirá solo con contraseña/PIN | Subtitle when removing keyfile in vault settings |
+| `vault_keyfile_unlock_hint` | If your vault is protected with a keyfile, select the file. | Si tu bóveda está protegida con un archivo de clave, selecciona el archivo. | Helper hint on unlock dialog when vault uses a keyfile |
+| `vault_keyfile_remembered_unreachable` | Saved keyfile could not be reached | No se pudo acceder al archivo de clave guardado | Error/notice shown when remembered keyfile URI is unavailable |
+| `vault_wrong_password_or_keyfile` | Wrong password or keyfile | Contraseña o archivo de clave incorrectos | Error message on unlock failure with password + keyfile |
+| `vault_wrong_pin_or_keyfile` | Wrong PIN or keyfile | PIN o archivo de clave incorrectos | Error message on unlock failure with PIN + keyfile |
+| `vault_keyfile_change_keep_title` | Keep current file (default) | Mantener archivo actual (predeterminado) | Default option in password-change flow to retain existing keyfile |
+| `vault_keyfile_change_keep_sub` | The current keyfile will continue to be used with the new password | El archivo de clave actual se seguirá usando con la nueva contraseña | Subtitle explaining current keyfile remains active with new password |
+| `vault_keyfile_settings_subtitle` | Optional second factor | Segundo factor opcional | Subtitle under Keyfile row in vault settings |
+| `vault_keyfile_add_title` | Add keyfile | Agregar archivo de clave | Action title when vault currently has no keyfile |
+| `vault_keyfile_manage_title` | Keyfile management | Administración de archivo de clave | Screen/dialog title for managing an existing keyfile |
+| `vault_keyfile_verified_with_current` | Verified with current keyfile | Verificado con el archivo de clave actual | Status confirming current keyfile verification succeeded |
+| `vault_keyfile_remove_confirm_title` | Remove keyfile? | ¿Quitar archivo de clave? | Confirmation dialog title before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | La bóveda ahora se abrirá solo con contraseña/PIN. Después de este cambio, ya no se requerirá el archivo de clave. | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_action` | Remove | Quitar | Positive confirmation button for removing keyfile |
+| `vault_keyfile_updated_success` | Vault keyfile setting updated | Configuración del archivo de clave de la bóveda actualizada | Toast/snackbar shown after updating vault keyfile setting |
+| `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | Se olvidó la ubicación guardada del archivo de clave | Confirmation message after clearing remembered keyfile URI |
+| `vault_keyfile_biometric_bypass_note` | Biometric unlock does not ask for the keyfile. | El desbloqueo biométrico no solicita el archivo de clave. | Note explaining biometric unlock does not prompt for keyfile |
+| `vault_keyfile_small_title` | Small file selected (%1$d bytes) | Archivo pequeño seleccionado (%1$d bytes) | Warning dialog title when selected file has low entropy/size (`%1$d` = byte count) |
+| `vault_keyfile_small_body` | This file is very small (%1$d bytes) and may not contain enough randomness. While it does not weaken your vault encryption, second-factor protection may be weak. Creating a new .keyx file is recommended for maximum security. | Este archivo es muy pequeño (%1$d bytes) y puede que no contenga suficiente aleatoriedad. Aunque no debilita el cifrado de tu bóveda, la protección de segundo factor puede ser débil. Se recomienda crear un nuevo archivo .keyx para máxima seguridad. | Warning body advising a new .keyx file for low-size file (`%1$d` = byte count) |
+| `vault_keyfile_small_continue` | Continue anyway | Continuar de todos modos | Button to proceed with the small file |
+| `vault_keyfile_read_error_title` | Could not use keyfile | No se pudo usar el archivo de clave | Error dialog title when selected keyfile cannot be used |
+| `vault_keyfile_empty_file_body` | File is empty (0 bytes). It cannot be used as a keyfile. | El archivo está vacío (0 bytes). No se puede usar como archivo de clave. | Error body for 0-byte files |
+| `vault_keyfile_parse_error_body` | Could not read file or invalid keyfile. Choose another file. | No se pudo leer el archivo o el archivo de clave no es válido. Elige otro archivo. | Error body when reading or parsing a keyfile fails |
+| `vault_keyfile_change_removed_note` | Keyfile removed. The vault will now open with password only. | Se quitó el archivo de clave. La bóveda ahora se abrirá solo con contraseña. | Notice after keyfile is removed during password change |
+| `vault_keyfile_done` | Done | Listo | Completion button label in keyfile setup/management |
+| `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | Mostrar u ocultar nota de seguridad | Content description for security-note expand/collapse button |
+| `vault_keyfile_change_footer_note` | Applied when new password is confirmed | Se aplica al confirmar la nueva contraseña | Footer note in password-change keyfile panel |

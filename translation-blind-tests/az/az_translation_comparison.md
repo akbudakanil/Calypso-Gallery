@@ -1415,3 +1415,57 @@ Added 3 new fork-only Encryption album picker thumbnails toggle and notice strin
 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | Şifrələmə zamanı albom miniatürlərini göstər | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
 | `encrypt_thumbnails_notice_title` | Album thumbnails view | Albom miniatürləri görünüşü | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | Adi qalereyadan fayl şifrələyərkən şifrəli albomlarınızın üz qabığı miniatürləri ekranda görünür. Ekranınızı görən hər kəs gizli albomlarınızın önizləmələrini görə bilər. | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |
+
+## Vault keyfile & post-reboot biometric policy (this revision)
+
+Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy key and 46 vault keyfile protection keys) in `values-az/strings.xml` (Azerbaijani). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Azerbaijani (`values-az/strings.xml`) | Notes |
+|---|---|---|---|
+| `require_password_after_reboot` | Require password (and keyfile) after reboot | Yenidən başlatdıqdan sonra parol (və açar faylı) tələb et | Encrypted vault Settings switch requiring password (and keyfile if configured) on the first unlock after device reboot |
+| `vault_keyfile_title` | Keyfile | Açar faylı | Section/row title for keyfile protection |
+| `vault_keyfile_setup_title` | Keyfile protection | Açar faylı qoruması | Header title for keyfile protection step/card |
+| `vault_keyfile_loss_warning_title` | Permanent Data Loss Warning | Daimi Məlumat İtkisi Xəbərdarlığı | Warning dialog/banner title about losing the keyfile |
+| `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file. | Açar faylı silinərsə, itərsə və ya dəyişdirilərsə, seyf parolunuzu bilsəniz belə fayllarınıza bir daha daxil ola bilməyəcəksiniz. Faylın ehtiyat nüsxəsini mütləq saxlayın. | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
+| `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | Yeni .keyx açar faylı yarat (Tövsiyə olunur) | Option to generate a new KeePass-compatible .keyx keyfile |
+| `vault_keyfile_create_sub` | KeePass 2.x compatible 256-bit random key — you choose where to save it (Save As) | KeePass 2.x uyğun 256-bit təsadüfi açar — harada saxlayacağınızı siz seçirsiniz (Fərqli saxla) | Subtitle explaining the generated .keyx format and Save As picker |
+| `vault_keyfile_pick_title` | Choose an existing file (.keyx or any file) | Mövcud fayl seç (.keyx və ya istənilən fayl) | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_sub` | Pick from internal storage, microSD, or USB OTG (0-byte files are rejected) | Daxili yaddaş, microSD və ya USB OTG-dən seçin (0 baytlıq fayllar qəbul edilmir) | Subtitle explaining supported storage locations and 0-byte rejection |
+| `vault_keyfile_remember_all` | Remember keyfile location | Açar faylının yerini yadda saxla | Full label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_short` | Remember location | Yeri yadda saxla | Compact label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | Yer yadda saxlanılarsa, başqaları açar faylından istifadə etdiyinizi görə bilər. Gizlətmək üçün bağlı saxlayın. | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_selected_title` | Keyfile selected | Açar faylı seçildi | Status title shown once a keyfile is chosen |
+| `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | Bu fayl seyf yaradılarkən istifadə olunacaq. | Note shown during vault creation when a keyfile is selected |
+| `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | Əvəzinə yeni .keyx açar faylı yarat | Action to replace selection with a newly generated .keyx keyfile |
+| `vault_keyfile_replace_pick_title` | Choose an existing file instead | Əvəzinə mövcud fayl seç | Action to replace selection with an existing file |
+| `vault_keyfile_replace_sub` | Replaces the current keyfile | Cari açar faylını əvəz edir | Subtitle for keyfile replacement actions |
+| `vault_keyfile_remove_title` | Remove keyfile | Açar faylını sil | Action to remove keyfile protection |
+| `vault_keyfile_remove_sub_create` | Vault will be protected by password/PIN only | Seyf yalnız parol/PIN ilə qorunacaq | Subtitle when removing keyfile during vault creation |
+| `vault_keyfile_remove_sub_change` | Applied together with your new password. If you cancel, existing protection stays untouched | Yeni parolunuzla birlikdə tətbiq olunur. Ləğv etsəniz, mövcud qoruma toxunulmaz qalır | Subtitle when removing keyfile during password change |
+| `vault_keyfile_remove_sub_settings` | If confirmed, the vault will open with password/PIN only | Təsdiqlənərsə, seyf yalnız parol/PIN ilə açılacaq | Subtitle when removing keyfile in vault settings |
+| `vault_keyfile_unlock_hint` | If your vault is protected with a keyfile, select the file. | Seyfiniz açar faylı ilə qorunursa, faylı seçin. | Helper hint on unlock dialog when vault uses a keyfile |
+| `vault_keyfile_remembered_unreachable` | Saved keyfile could not be reached | Yadda saxlanılmış açar faylına çatmaq mümkün olmadı | Error/notice shown when remembered keyfile URI is unavailable |
+| `vault_wrong_password_or_keyfile` | Wrong password or keyfile | Yanlış parol və ya açar faylı | Error message on unlock failure with password + keyfile |
+| `vault_wrong_pin_or_keyfile` | Wrong PIN or keyfile | Yanlış PIN və ya açar faylı | Error message on unlock failure with PIN + keyfile |
+| `vault_keyfile_change_keep_title` | Keep current file (default) | Cari faylı saxla (varsayılan) | Default option in password-change flow to retain existing keyfile |
+| `vault_keyfile_change_keep_sub` | The current keyfile will continue to be used with the new password | Cari açar faylı yeni parolla istifadə olunmağa davam edəcək | Subtitle explaining current keyfile remains active with new password |
+| `vault_keyfile_settings_subtitle` | Optional second factor | İstəyə bağlı ikinci faktor | Subtitle under Keyfile row in vault settings |
+| `vault_keyfile_add_title` | Add keyfile | Açar faylı əlavə et | Action title when vault currently has no keyfile |
+| `vault_keyfile_manage_title` | Keyfile management | Açar faylının idarə edilməsi | Screen/dialog title for managing an existing keyfile |
+| `vault_keyfile_verified_with_current` | Verified with current keyfile | Cari açar faylı ilə doğrulandı | Status confirming current keyfile verification succeeded |
+| `vault_keyfile_remove_confirm_title` | Remove keyfile? | Açar faylı silinsin? | Confirmation dialog title before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | Seyf artıq yalnız parol/PIN ilə açılacaq. Bu dəyişiklikdən sonra açar faylı tələb olunmur. | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_action` | Remove | Sil | Positive confirmation button for removing keyfile |
+| `vault_keyfile_updated_success` | Vault keyfile setting updated | Seyfin açar faylı ayarı yeniləndi | Toast/snackbar shown after updating vault keyfile setting |
+| `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | Yadda saxlanılmış açar faylı yeri unuduldu | Confirmation message after clearing remembered keyfile URI |
+| `vault_keyfile_biometric_bypass_note` | Biometric unlock does not ask for the keyfile. | Biometrik kiliddən çıxarma açar faylını soruşmur. | Note explaining biometric unlock does not prompt for keyfile |
+| `vault_keyfile_small_title` | Small file selected (%1$d bytes) | Kiçik fayl seçildi (%1$d bayt) | Warning dialog title when selected file has low entropy/size (`%1$d` = byte count) |
+| `vault_keyfile_small_body` | This file is very small (%1$d bytes) and may not contain enough randomness. While it does not weaken your vault encryption, second-factor protection may be weak. Creating a new .keyx file is recommended for maximum security. | Bu fayl çox kiçikdir (%1$d bayt) və kifayət qədər təsadüfilik ehtiva etməyə bilər. Seyf şifrələmənizi zəiflətməsə də, ikinci faktor qoruması zəif ola bilər. Maksimum təhlükəsizlik üçün yeni .keyx faylı yaratmaq tövsiyə olunur. | Warning body advising a new .keyx file for low-size file (`%1$d` = byte count) |
+| `vault_keyfile_small_continue` | Continue anyway | Yenə də davam et | Button to proceed with the small file |
+| `vault_keyfile_read_error_title` | Could not use keyfile | Açar faylından istifadə edilə bilmədi | Error dialog title when selected keyfile cannot be used |
+| `vault_keyfile_empty_file_body` | File is empty (0 bytes). It cannot be used as a keyfile. | Fayl boşdur (0 bayt). Açar faylı kimi istifadə edilə bilməz. | Error body for 0-byte files |
+| `vault_keyfile_parse_error_body` | Could not read file or invalid keyfile. Choose another file. | Fayl oxunmadı və ya etibarsız açar faylıdır. Başqa fayl seçin. | Error body when reading or parsing a keyfile fails |
+| `vault_keyfile_change_removed_note` | Keyfile removed. The vault will now open with password only. | Açar faylı silindi. Seyf artıq yalnız parol ilə açılacaq. | Notice after keyfile is removed during password change |
+| `vault_keyfile_done` | Done | Hazır | Completion button label in keyfile setup/management |
+| `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | Təhlükəsizlik qeydini göstər və ya gizlət | Content description for security-note expand/collapse button |
+| `vault_keyfile_change_footer_note` | Applied when new password is confirmed | Yeni parol təsdiqləndikdə tətbiq olunur | Footer note in password-change keyfile panel |

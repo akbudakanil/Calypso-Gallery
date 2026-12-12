@@ -1425,3 +1425,57 @@ Added 3 new fork-only Encryption album picker thumbnails toggle and notice strin
 | `show_vault_album_thumbnails_when_encrypting` | Show album thumbnails when encrypting | 加密時顯示相簿縮圖 | Encrypted vault settings switch (default OFF) controlling whether the album picker shown during file encryption displays album cover thumbnails |
 | `encrypt_thumbnails_notice_title` | Album thumbnails view | 相簿縮圖檢視 | `VaultNoticeDialog` title shown before enabling `show_vault_album_thumbnails_when_encrypting` |
 | `encrypt_thumbnails_notice_note` | When encrypting files from the normal gallery, cover thumbnails of your encrypted albums will appear on screen. Anyone seeing your screen can see previews of your private albums. | 從一般相簿加密檔案時，加密相簿的封面縮圖會顯示在畫面上。任何看到您螢幕的人都可能看到私人相簿的預覽畫面。 | Shield-highlighted shoulder-surfing note in `VaultNoticeDialog` |
+
+## Vault keyfile & post-reboot biometric policy (this revision)
+
+Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy key and 46 vault keyfile protection keys) in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (Taiwan) (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `require_password_after_reboot` | Require password (and keyfile) after reboot | 重新啟動後需要密碼（與金鑰檔案） | Encrypted vault Settings switch requiring password (and keyfile if configured) on the first unlock after device reboot |
+| `vault_keyfile_title` | Keyfile | 金鑰檔案 | Section/row title for keyfile protection |
+| `vault_keyfile_setup_title` | Keyfile protection | 金鑰檔案保護 | Header title for keyfile protection step/card |
+| `vault_keyfile_loss_warning_title` | Permanent Data Loss Warning | 永久資料遺失警告 | Warning dialog/banner title about losing the keyfile |
+| `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file. | 如果金鑰檔案被刪除、遺失或修改，即使您知道保險箱密碼，也將永遠無法再次存取您的檔案。請務必備份該檔案。 | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
+| `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | 建立新的 .keyx 金鑰檔案（建議） | Option to generate a new KeePass-compatible .keyx keyfile |
+| `vault_keyfile_create_sub` | KeePass 2.x compatible 256-bit random key — you choose where to save it (Save As) | 相容 KeePass 2.x 的 256 位元隨機金鑰 — 由您選擇儲存位置（另存新檔） | Subtitle explaining the generated .keyx format and Save As picker |
+| `vault_keyfile_pick_title` | Choose an existing file (.keyx or any file) | 選擇現有檔案（.keyx 或任意檔案） | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_sub` | Pick from internal storage, microSD, or USB OTG (0-byte files are rejected) | 從內部儲存空間、microSD 或 USB OTG 選取（將拒絕 0 位元組的檔案） | Subtitle explaining supported storage locations and 0-byte rejection |
+| `vault_keyfile_remember_all` | Remember keyfile location | 記住金鑰檔案位置 | Full label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_short` | Remember location | 記住位置 | Compact label for toggle that saves the keyfile URI |
+| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | 若儲存檔案位置，其他人可能會發現您使用金鑰檔案。請保持關閉以將其隱藏。 | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_selected_title` | Keyfile selected | 已選取金鑰檔案 | Status title shown once a keyfile is chosen |
+| `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | 建立保險箱時將使用此檔案。 | Note shown during vault creation when a keyfile is selected |
+| `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | 改為建立新的 .keyx 金鑰檔案 | Action to replace selection with a newly generated .keyx keyfile |
+| `vault_keyfile_replace_pick_title` | Choose an existing file instead | 改為選擇現有檔案 | Action to replace selection with an existing file |
+| `vault_keyfile_replace_sub` | Replaces the current keyfile | 取代目前的金鑰檔案 | Subtitle for keyfile replacement actions |
+| `vault_keyfile_remove_title` | Remove keyfile | 移除金鑰檔案 | Action to remove keyfile protection |
+| `vault_keyfile_remove_sub_create` | Vault will be protected by password/PIN only | 保險箱將僅受密碼/PIN 保護 | Subtitle when removing keyfile during vault creation |
+| `vault_keyfile_remove_sub_change` | Applied together with your new password. If you cancel, existing protection stays untouched | 與新密碼一併套用。若您取消，現有保護將保持不變 | Subtitle when removing keyfile during password change |
+| `vault_keyfile_remove_sub_settings` | If confirmed, the vault will open with password/PIN only | 確認後，保險箱將僅使用密碼/PIN 開啟 | Subtitle when removing keyfile in vault settings |
+| `vault_keyfile_unlock_hint` | If your vault is protected with a keyfile, select the file. | 若您的保險箱受金鑰檔案保護，請選取該檔案。 | Helper hint on unlock dialog when vault uses a keyfile |
+| `vault_keyfile_remembered_unreachable` | Saved keyfile could not be reached | 無法存取已儲存的金鑰檔案 | Error/notice shown when remembered keyfile URI is unavailable |
+| `vault_wrong_password_or_keyfile` | Wrong password or keyfile | 密碼或金鑰檔案錯誤 | Error message on unlock failure with password + keyfile |
+| `vault_wrong_pin_or_keyfile` | Wrong PIN or keyfile | PIN 碼或金鑰檔案錯誤 | Error message on unlock failure with PIN + keyfile |
+| `vault_keyfile_change_keep_title` | Keep current file (default) | 保留目前檔案（預設） | Default option in password-change flow to retain existing keyfile |
+| `vault_keyfile_change_keep_sub` | The current keyfile will continue to be used with the new password | 目前的金鑰檔案將繼續與新密碼搭配使用 | Subtitle explaining current keyfile remains active with new password |
+| `vault_keyfile_settings_subtitle` | Optional second factor | 選用第二驗證因素 | Subtitle under Keyfile row in vault settings |
+| `vault_keyfile_add_title` | Add keyfile | 新增金鑰檔案 | Action title when vault currently has no keyfile |
+| `vault_keyfile_manage_title` | Keyfile management | 金鑰檔案管理 | Screen/dialog title for managing an existing keyfile |
+| `vault_keyfile_verified_with_current` | Verified with current keyfile | 已使用目前的金鑰檔案驗證 | Status confirming current keyfile verification succeeded |
+| `vault_keyfile_remove_confirm_title` | Remove keyfile? | 移除金鑰檔案？ | Confirmation dialog title before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | 保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_action` | Remove | 移除 | Positive confirmation button for removing keyfile |
+| `vault_keyfile_updated_success` | Vault keyfile setting updated | 已更新保險箱金鑰檔案設定 | Toast/snackbar shown after updating vault keyfile setting |
+| `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | 已清除儲存的金鑰檔案位置 | Confirmation message after clearing remembered keyfile URI |
+| `vault_keyfile_biometric_bypass_note` | Biometric unlock does not ask for the keyfile. | 生物辨識解鎖不會要求提供金鑰檔案。 | Note explaining biometric unlock does not prompt for keyfile |
+| `vault_keyfile_small_title` | Small file selected (%1$d bytes) | 已選取小型檔案（%1$d 位元組） | Warning dialog title when selected file has low entropy/size (`%1$d` = byte count) |
+| `vault_keyfile_small_body` | This file is very small (%1$d bytes) and may not contain enough randomness. While it does not weaken your vault encryption, second-factor protection may be weak. Creating a new .keyx file is recommended for maximum security. | 此檔案非常小（%1$d 位元組），可能未包含足夠的隨機性。雖然不會削弱您的保險箱加密強度，但第二驗證因素的保護力可能較弱。為獲得最高安全性，建議建立新的 .keyx 檔案。 | Warning body advising a new .keyx file for low-size file (`%1$d` = byte count) |
+| `vault_keyfile_small_continue` | Continue anyway | 仍要繼續 | Button to proceed with the small file |
+| `vault_keyfile_read_error_title` | Could not use keyfile | 無法使用金鑰檔案 | Error dialog title when selected keyfile cannot be used |
+| `vault_keyfile_empty_file_body` | File is empty (0 bytes). It cannot be used as a keyfile. | 檔案為空（0 位元組），無法作為金鑰檔案使用。 | Error body for 0-byte files |
+| `vault_keyfile_parse_error_body` | Could not read file or invalid keyfile. Choose another file. | 無法讀取檔案或金鑰檔案無效。請選擇其他檔案。 | Error body when reading or parsing a keyfile fails |
+| `vault_keyfile_change_removed_note` | Keyfile removed. The vault will now open with password only. | 已移除金鑰檔案。保險箱現在將僅使用密碼開啟。 | Notice after keyfile is removed during password change |
+| `vault_keyfile_done` | Done | 完成 | Completion button label in keyfile setup/management |
+| `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | 顯示或隱藏安全性備註 | Content description for security-note expand/collapse button |
+| `vault_keyfile_change_footer_note` | Applied when new password is confirmed | 確認新密碼時套用 | Footer note in password-change keyfile panel |
