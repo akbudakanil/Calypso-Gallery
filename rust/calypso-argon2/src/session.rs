@@ -1,7 +1,7 @@
 use std::sync::RwLock;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
-use crate::argon2_kdf::derive_argon2id_raw;
+use crate::argon2_kdf::derive_pdk;
 use crate::error::VaultError;
 use crate::primitives::{
     aes256_gcm_decrypt, aes256_gcm_encrypt, compute_kek_fingerprint, derive_file_header_key,
@@ -60,18 +60,17 @@ pub(crate) fn install_session_keys(vmk: [u8; KEY_LEN], kek: [u8; KEY_LEN], activ
 fn unwrap_ephemeral_from_password(
     header_bytes: &[u8],
     password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
 ) -> Result<(Zeroizing<[u8; KEY_LEN]>, Zeroizing<[u8; KEY_LEN]>, u16), VaultError> {
     let parsed = parse_vault_header(header_bytes)?;
-    let pdk_vec = derive_argon2id_raw(
+    let pdk = derive_pdk(
         password,
+        keyfile_material,
         &parsed.salt,
         parsed.memory_kb,
         parsed.iterations,
         parsed.parallelism,
-        KEY_LEN,
     )?;
-    let mut pdk = Zeroizing::new([0u8; KEY_LEN]);
-    pdk.copy_from_slice(&pdk_vec[..KEY_LEN]);
 
     let vmk_bundle = aes256_gcm_decrypt(&pdk, &parsed.iv_pdk, b"", &parsed.wrapped_vmk)?;
     if vmk_bundle.len() < KEY_LEN {
@@ -87,6 +86,7 @@ fn unwrap_ephemeral_from_password(
 
 fn wrap_vault_header_with_keys(
     password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
     vmk: &[u8; KEY_LEN],
     kek: &[u8; KEY_LEN],
     key_id: u16,
@@ -97,9 +97,14 @@ fn wrap_vault_header_with_keys(
 ) -> Result<Vec<u8>, VaultError> {
     let mut salt = [0u8; SALT_LEN];
     fill_random(&mut salt)?;
-    let pdk_vec = derive_argon2id_raw(password, &salt, memory_kb, iterations, parallelism, KEY_LEN)?;
-    let mut pdk = Zeroizing::new([0u8; KEY_LEN]);
-    pdk.copy_from_slice(&pdk_vec[..KEY_LEN]);
+    let pdk = derive_pdk(
+        password,
+        keyfile_material,
+        &salt,
+        memory_kb,
+        iterations,
+        parallelism,
+    )?;
 
     let mut iv_pdk = [0u8; GCM_IV_LEN];
     fill_random(&mut iv_pdk)?;
@@ -125,6 +130,7 @@ fn wrap_vault_header_with_keys(
 
 pub(crate) fn create_or_update_vault_header(
     password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
     memory_kb: u32,
     iterations: u32,
     parallelism: u32,
@@ -149,6 +155,7 @@ pub(crate) fn create_or_update_vault_header(
 
     let header = wrap_vault_header_with_keys(
         password,
+        keyfile_material,
         &vmk,
         &kek,
         key_id,
@@ -161,8 +168,12 @@ pub(crate) fn create_or_update_vault_header(
     Ok(header)
 }
 
-pub(crate) fn unlock_with_password(header_bytes: &[u8], password: &[u8]) -> Result<bool, VaultError> {
-    match unwrap_ephemeral_from_password(header_bytes, password) {
+pub(crate) fn unlock_with_password(
+    header_bytes: &[u8],
+    password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
+) -> Result<bool, VaultError> {
+    match unwrap_ephemeral_from_password(header_bytes, password, keyfile_material) {
         Ok((vmk, kek, key_id)) => {
             install_session_keys(*vmk, *kek, key_id);
             Ok(true)
@@ -172,8 +183,12 @@ pub(crate) fn unlock_with_password(header_bytes: &[u8], password: &[u8]) -> Resu
     }
 }
 
-pub(crate) fn verify_secret_ephemeral(header_bytes: &[u8], password: &[u8]) -> Result<bool, VaultError> {
-    match unwrap_ephemeral_from_password(header_bytes, password) {
+pub(crate) fn verify_secret_ephemeral(
+    header_bytes: &[u8],
+    password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
+) -> Result<bool, VaultError> {
+    match unwrap_ephemeral_from_password(header_bytes, password, keyfile_material) {
         Ok((_vmk, _kek, _key_id)) => Ok(true),
         Err(VaultError::AuthFailed) | Err(VaultError::FormatInvalid(_)) => Ok(false),
         Err(e) => Err(e),
@@ -183,18 +198,20 @@ pub(crate) fn verify_secret_ephemeral(header_bytes: &[u8], password: &[u8]) -> R
 pub(crate) fn rewrap_vault_header_ephemeral(
     header_bytes: &[u8],
     password: &[u8],
+    keyfile_material: Option<&[u8; KEY_LEN]>,
     new_memory_kb: u32,
     new_iterations: u32,
     new_parallelism: u32,
     new_protection_type: u8,
 ) -> Result<Option<Vec<u8>>, VaultError> {
-    let (vmk, kek, key_id) = match unwrap_ephemeral_from_password(header_bytes, password) {
+    let (vmk, kek, key_id) = match unwrap_ephemeral_from_password(header_bytes, password, keyfile_material) {
         Ok(keys) => keys,
         Err(VaultError::AuthFailed) | Err(VaultError::FormatInvalid(_)) => return Ok(None),
         Err(e) => return Err(e),
     };
     let wrapped = wrap_vault_header_with_keys(
         password,
+        keyfile_material,
         &vmk,
         &kek,
         key_id,
