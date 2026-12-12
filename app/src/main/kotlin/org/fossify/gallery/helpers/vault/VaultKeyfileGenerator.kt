@@ -2,6 +2,8 @@ package org.fossify.gallery.helpers.vault
 
 import android.content.Context
 import android.net.Uri
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -62,13 +64,72 @@ object VaultKeyfileGenerator {
     }
 
     fun writeToUri(context: Context, uri: Uri, generated: GeneratedKeyfile): Boolean {
+        val wrote = writeBytesToUri(context, uri, generated.xmlBytes)
+        return wrote && verifyWrittenKeyx(context, uri, generated.material)
+    }
+
+    private fun writeBytesToUri(context: Context, uri: Uri, xmlBytes: ByteArray): Boolean {
         return try {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                out.write(generated.xmlBytes)
+            val resolver = context.contentResolver
+            val pfd = resolver.openFileDescriptor(uri, "wt") ?: resolver.openFileDescriptor(uri, "w")
+            if (pfd != null) {
+                writeViaFileDescriptor(pfd, xmlBytes)
+            } else {
+                writeViaOutputStream(resolver, uri, xmlBytes)
+            }
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: UnsupportedOperationException) {
+            false
+        }
+    }
+
+    private fun writeViaFileDescriptor(
+        pfd: android.os.ParcelFileDescriptor,
+        xmlBytes: ByteArray
+    ): Boolean {
+        pfd.use { descriptor ->
+            FileOutputStream(descriptor.fileDescriptor).use { out ->
+                out.write(xmlBytes)
                 out.flush()
-                true
-            } ?: false
-        } catch (_: Throwable) {
+                runCatching { descriptor.fileDescriptor.sync() }
+            }
+        }
+        return true
+    }
+
+    private fun writeViaOutputStream(
+        resolver: android.content.ContentResolver,
+        uri: Uri,
+        xmlBytes: ByteArray
+    ): Boolean {
+        val stream = resolver.openOutputStream(uri, "wt") ?: resolver.openOutputStream(uri) ?: return false
+        stream.use { out ->
+            out.write(xmlBytes)
+            out.flush()
+        }
+        return true
+    }
+
+    private fun verifyWrittenKeyx(
+        context: Context,
+        uri: Uri,
+        expectedMaterial: ByteArray
+    ): Boolean {
+        val parsed = VaultKeyfileParser.parseUri(context, uri, DEFAULT_KEYX_FILENAME)
+        return if (parsed is VaultKeyfileParser.KeyfileParseResult.Success) {
+            try {
+                parsed.isKeyx && MessageDigest.isEqual(parsed.material, expectedMaterial)
+            } finally {
+                parsed.wipe()
+            }
+        } else {
             false
         }
     }

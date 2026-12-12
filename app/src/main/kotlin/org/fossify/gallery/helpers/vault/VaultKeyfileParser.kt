@@ -57,6 +57,10 @@ object VaultKeyfileParser {
             KeyfileParseResult.ParseError(e.message ?: "Unable to read keyfile")
         } catch (e: SecurityException) {
             KeyfileParseResult.ParseError(e.message ?: "Permission denied reading keyfile")
+        } catch (e: IllegalArgumentException) {
+            KeyfileParseResult.ParseError(e.message ?: "Invalid keyfile URI")
+        } catch (e: UnsupportedOperationException) {
+            KeyfileParseResult.ParseError(e.message ?: "Unsupported keyfile URI")
         }
     }
 
@@ -144,24 +148,39 @@ private fun parseKeyxXmlBytes(
     return VaultKeyfileParser.KeyfileParseResult.Success(keyBytes, byteLength, isKeyx = true)
 }
 
-private fun extractKeyxDataElement(xmlBytes: ByteArray): Element? {
-    val factory = DocumentBuilderFactory.newInstance().apply {
+private fun createSafeXmlFactory(): DocumentBuilderFactory {
+    // Android's Harmony/libcore DocumentBuilderFactoryImpl throws UnsupportedOperationException
+    // on XInclude/Xerces DTD setters; reject DOCTYPE/ENTITY explicitly and guard each optional setter.
+    return DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = false
-        isXIncludeAware = false
-        isExpandEntityReferences = false
-        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        setFeature("http://xml.org/sax/features/external-general-entities", false)
-        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        runCatching { isExpandEntityReferences = false }
+        runCatching { isXIncludeAware = false }
+        runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+        runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+        runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+    }
+}
+
+private fun extractKeyxDataElement(xmlBytes: ByteArray): Element? {
+    val rawText = String(xmlBytes, Charsets.UTF_8)
+    if (rawText.contains("<!DOCTYPE", ignoreCase = true) ||
+        rawText.contains("<!ENTITY", ignoreCase = true)
+    ) {
+        return null
     }
     val doc = try {
-        factory.newDocumentBuilder().parse(ByteArrayInputStream(xmlBytes))
+        createSafeXmlFactory().newDocumentBuilder().parse(ByteArrayInputStream(xmlBytes))
     } catch (_: SAXException) {
         null
     } catch (_: ParserConfigurationException) {
         null
     } catch (_: IOException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    } catch (_: IllegalArgumentException) {
         null
     }
     val root = doc?.documentElement?.takeIf { it.tagName == "KeyFile" }

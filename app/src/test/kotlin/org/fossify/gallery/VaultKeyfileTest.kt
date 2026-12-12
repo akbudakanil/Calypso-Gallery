@@ -217,4 +217,40 @@ class VaultKeyfileTest {
         assertTrue(screenOffBlock.contains("externalSafPickerActive = false"))
         assertTrue(screenOffBlock.contains("wipeRamKeysPreservingSession"))
     }
+
+    @Test
+    fun keyxParserRejectsDoctypeAndEntityPayloadsAndGuardsOptionalXmlFeatures() {
+        val valid = VaultKeyfileGenerator.generate()
+        try {
+            val xml = String(valid.xmlBytes, Charsets.UTF_8)
+            val withDoctype = xml.replace(
+                "<KeyFile>",
+                "<!DOCTYPE KeyFile [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><KeyFile>"
+            )
+            val doctypeRes = VaultKeyfileParser.parseStream(
+                ByteArrayInputStream(withDoctype.toByteArray(Charsets.UTF_8)),
+                "evil.keyx"
+            )
+            assertTrue(doctypeRes is VaultKeyfileParser.KeyfileParseResult.ParseError)
+
+            val withEntity = xml.replace("<KeyFile>", "<!ENTITY custom \"abc\"><KeyFile>")
+            val entityRes = VaultKeyfileParser.parseStream(
+                ByteArrayInputStream(withEntity.toByteArray(Charsets.UTF_8)),
+                "entity.keyx"
+            )
+            assertTrue(entityRes is VaultKeyfileParser.KeyfileParseResult.ParseError)
+        } finally {
+            valid.wipe()
+        }
+
+        val parserSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/vault/VaultKeyfileParser.kt"
+        ).readText()
+        assertTrue(parserSrc.contains("<!DOCTYPE"))
+        val factoryLines = parserSrc.lines().filter { line ->
+            line.contains("isXIncludeAware =") || line.contains("setFeature(")
+        }
+        assertTrue(factoryLines.isNotEmpty())
+        assertTrue(factoryLines.all { it.contains("runCatching") })
+    }
 }

@@ -47,6 +47,11 @@ object VaultKeyfilePickerHelper {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/octet-stream"
             putExtra(Intent.EXTRA_TITLE, VaultKeyfileGenerator.DEFAULT_KEYX_FILENAME)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
         }
         host.launchKeyfileSafIntent(intent) { uri ->
             if (uri == null) {
