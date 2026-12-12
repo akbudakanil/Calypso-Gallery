@@ -20,8 +20,11 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.UserNotAuthenticatedException
 import java.security.KeyStore
+import java.security.SecureRandom
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+
+private const val BIOMETRIC_SECRET_BYTES = 32
 
 /**
  * Extracted from [CryptoManager]. Feature group: CryptoManagerBiometrics.
@@ -113,6 +116,9 @@ internal fun CryptoManager.isBiometricKeyHardwareBacked(key: SecretKey): Boolean
 
 
 fun CryptoManager.canUnlockWithBiometrics(context: Context): Boolean {
+    if (VaultBootGate.isBiometricBlockedAfterReboot(context)) {
+        return false
+    }
     if (!context.config.isVaultBiometricEnabled ||
         context.config.vaultBiometricWrappedBundle.isEmpty() ||
         !isBiometricHardwareAvailable(context)
@@ -181,7 +187,7 @@ internal fun CryptoManager.generateBiometricKeyInternal(keyStore: KeyStore) {
             builder.setUserAuthenticationValidityDurationSeconds(-1)
         }
 
-        if (strongBox) {
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             builder.setIsStrongBoxBacked(true)
         }
         return builder.build()
@@ -211,16 +217,21 @@ fun CryptoManager.getBiometricEncryptCipher(context: Context): Cipher? {
 
 fun CryptoManager.completeBiometricSetup(context: Context, cipher: Cipher): Boolean {
     val masterKey = NativeVaultSession.exportVmkForBiometricWrapNative() ?: return false
+    val sBio = ByteArray(BIOMETRIC_SECRET_BYTES)
+    SecureRandom().nextBytes(sBio)
     var encrypted: ByteArray? = null
     var iv: ByteArray? = null
     var combined: ByteArray? = null
     return try {
-        encrypted = cipher.doFinal(masterKey)
+        encrypted = cipher.doFinal(sBio)
         iv = cipher.iv
         combined = ByteArray(iv.size + encrypted.size)
         System.arraycopy(iv, 0, combined, 0, iv.size)
         System.arraycopy(encrypted, 0, combined, iv.size, encrypted.size)
 
+        if (!VaultBootGate.createDoubleEnvelope(context, masterKey, sBio)) {
+            return false
+        }
         context.config.vaultBiometricWrappedBundle = Base64.getEncoder().encodeToString(combined)
         context.config.isVaultBiometricEnabled = true
         // The password was entered just before enrollment; start the reminder window here.
@@ -230,6 +241,7 @@ fun CryptoManager.completeBiometricSetup(context: Context, cipher: Cipher): Bool
         false
     } finally {
         masterKey.fill(0)
+        sBio.fill(0)
         encrypted?.fill(0)
         iv?.fill(0)
         combined?.fill(0)
@@ -238,7 +250,7 @@ fun CryptoManager.completeBiometricSetup(context: Context, cipher: Cipher): Bool
 
 
 fun CryptoManager.getBiometricDecryptCipherResult(context: Context): BiometricCipherResult {
-    if (!context.config.isVaultBiometricEnabled) {
+    if (!context.config.isVaultBiometricEnabled || VaultBootGate.isBiometricBlockedAfterReboot(context)) {
         return BiometricCipherResult.Unavailable
     }
     val wrappedB64 = context.config.vaultBiometricWrappedBundle
@@ -295,35 +307,48 @@ fun CryptoManager.getBiometricDecryptCipher(context: Context): Cipher? {
 }
 
 
+private fun decodeWrappedBiometricCiphertext(context: Context): ByteArray? {
+    val wrappedB64 = context.config.vaultBiometricWrappedBundle
+    if (wrappedB64.isEmpty()) return null
+    val combined = try {
+        Base64.getMimeDecoder().decode(wrappedB64)
+    } catch (_: Throwable) {
+        return null
+    }
+    return try {
+        if (combined.size <= GCM_IV_LENGTH) null else combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+    } finally {
+        combined.fill(0)
+    }
+}
+
+private fun unwrapVmkFromBiometricBundle(context: Context, bundle: ByteArray): ByteArray? {
+    if (bundle.size < BIOMETRIC_SECRET_BYTES) return null
+    if (context.config.vaultBiometricEnvelopeVersion != VaultBootGate.ENVELOPE_VERSION_DOUBLE) {
+        return bundle.copyOf(BIOMETRIC_SECRET_BYTES)
+    }
+    val sBio = bundle.copyOf(BIOMETRIC_SECRET_BYTES)
+    return try {
+        VaultBootGate.unwrapBootVmk(context, sBio)
+    } finally {
+        sBio.fill(0)
+    }
+}
+
 fun CryptoManager.completeBiometricUnlock(context: Context, cipher: Cipher): Boolean {
+    if (VaultBootGate.isBiometricBlockedAfterReboot(context)) return false
     if (!verifyVaultOnDisk(context)) return false
     val vaultRoot = locateVaultRootOnDisk(context) ?: findVaultRoot(context) ?: return false
     val headerFile = File(vaultRoot, VAULT_HEADER_FILE)
     if (!isValidVaultHeader(headerFile)) return false
     val headerBytes = runCatching { headerFile.readBytes() }.getOrNull() ?: return false
-
-    val wrappedB64 = context.config.vaultBiometricWrappedBundle
-    if (wrappedB64.isEmpty()) return false
-    val combined = try {
-        Base64.getMimeDecoder().decode(wrappedB64)
-    } catch (_: Throwable) {
-        return false
-    }
-    if (combined.size <= GCM_IV_LENGTH) {
-        combined.fill(0)
-        return false
-    }
-    val encrypted = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
-    combined.fill(0)
+    val encrypted = decodeWrappedBiometricCiphertext(context) ?: return false
 
     var bundle: ByteArray? = null
     var vmk: ByteArray? = null
     return try {
         bundle = cipher.doFinal(encrypted)
-        if (bundle.size < 32) {
-            return false
-        }
-        vmk = bundle.copyOf(32)
+        vmk = unwrapVmkFromBiometricBundle(context, bundle) ?: return false
         if (!NativeVaultSession.unlockVaultWithVmkNative(headerBytes, vmk)) {
             return false
         }
@@ -342,9 +367,20 @@ fun CryptoManager.completeBiometricUnlock(context: Context, cipher: Cipher): Boo
 }
 
 
+internal fun CryptoManager.onManualVaultUnlocked(context: Context) {
+    val vmk = NativeVaultSession.exportVmkForBiometricWrapNative() ?: return
+    try {
+        VaultBootGate.rebindBootEnvelopeOnManualUnlock(context, vmk)
+    } finally {
+        vmk.fill(0)
+    }
+}
+
+
 fun CryptoManager.clearBiometricKey(context: Context) {
     context.config.isVaultBiometricEnabled = false
     context.config.vaultBiometricWrappedBundle = ""
+    VaultBootGate.clearBootEnvelope(context)
     try {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
         keyStore.load(null)

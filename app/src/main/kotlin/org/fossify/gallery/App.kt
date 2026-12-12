@@ -29,6 +29,7 @@ import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.RandomOrderManager
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
 import org.fossify.gallery.helpers.SideloadCheck
+import org.fossify.gallery.helpers.VaultBootGate
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.media.IsolatedDecoderClient
 import org.fossify.gallery.helpers.media.ProcessIsolation
@@ -108,6 +109,7 @@ class App : FossifyApp() {
             return
         }
         super.onCreate()
+        runCatching { VaultBootGate.enforceBootPolicyIfNeeded(this) }
         IsolatedDecoderClient.init(this)
         // ADR 0003: durable operation journal must be available before any file operation starts.
         OperationJournal.init(this)

@@ -220,7 +220,7 @@ internal fun deviceMemoryCapabilities(context: Context): DeviceMemoryCapabilitie
         am.getMemoryInfo(info)
         info.totalMem / BYTES_PER_MIB
     }.getOrDefault(0L)
-    val is64Bit = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+    val is64Bit = Build.SUPPORTED_64_BIT_ABIS?.isNotEmpty() == true
     return DeviceMemoryCapabilities(totalRamMib = totalRamMib, is64Bit = is64Bit)
 }
 

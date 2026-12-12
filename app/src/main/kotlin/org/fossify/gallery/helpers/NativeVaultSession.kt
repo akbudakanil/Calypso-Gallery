@@ -34,9 +34,27 @@ internal object NativeVaultSession {
     ): ByteArray
 
     @JvmStatic
+    external fun createOrUpdateVaultHeaderWithKeyfileNative(
+        password: ByteArray,
+        keyfileMaterial: ByteArray?,
+        memoryKb: Int,
+        iterations: Int,
+        parallelism: Int,
+        protectionType: Int,
+        isNewVault: Boolean
+    ): ByteArray
+
+    @JvmStatic
     external fun unlockVaultHeaderNative(
         headerBytes: ByteArray,
         password: ByteArray
+    ): Boolean
+
+    @JvmStatic
+    external fun unlockVaultHeaderWithKeyfileNative(
+        headerBytes: ByteArray,
+        password: ByteArray,
+        keyfileMaterial: ByteArray?
     ): Boolean
 
     @JvmStatic
@@ -46,9 +64,27 @@ internal object NativeVaultSession {
     ): Boolean
 
     @JvmStatic
+    external fun verifyVaultSecretWithKeyfileNative(
+        headerBytes: ByteArray,
+        password: ByteArray,
+        keyfileMaterial: ByteArray?
+    ): Boolean
+
+    @JvmStatic
     external fun rewrapVaultHeaderNative(
         headerBytes: ByteArray,
         password: ByteArray,
+        newMemoryKb: Int,
+        newIterations: Int,
+        newParallelism: Int,
+        newProtectionType: Int
+    ): ByteArray?
+
+    @JvmStatic
+    external fun rewrapVaultHeaderWithKeyfileNative(
+        headerBytes: ByteArray,
+        password: ByteArray,
+        keyfileMaterial: ByteArray?,
         newMemoryKb: Int,
         newIterations: Int,
         newParallelism: Int,

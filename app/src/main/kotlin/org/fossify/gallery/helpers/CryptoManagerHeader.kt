@@ -139,7 +139,8 @@ private fun applyUnlockConfigFromHeader(
 internal fun CryptoManager.unlockFromHeaderFile(
     context: Context,
     headerFile: File,
-    secret: CharArray
+    secret: CharArray,
+    keyfileMaterial: ByteArray? = null
 ): Boolean {
     val parsed = readParsedVaultHeader(headerFile) ?: return false
     val headerBytes = runCatching { headerFile.readBytes() }.getOrNull()
@@ -151,10 +152,18 @@ internal fun CryptoManager.unlockFromHeaderFile(
     val unlocked = try {
         val kdfStartedAt = System.nanoTime()
         val ok = try {
-            NativeVaultSession.unlockVaultHeaderNative(headerBytes, secretBytes)
+            if (keyfileMaterial != null) {
+                NativeVaultSession.unlockVaultHeaderWithKeyfileNative(headerBytes, secretBytes, keyfileMaterial)
+            } else {
+                NativeVaultSession.unlockVaultHeaderNative(headerBytes, secretBytes)
+            }
         } catch (_: OutOfMemoryError) {
             trimGlideMemoryCache(context)
-            NativeVaultSession.unlockVaultHeaderNative(headerBytes, secretBytes)
+            if (keyfileMaterial != null) {
+                NativeVaultSession.unlockVaultHeaderWithKeyfileNative(headerBytes, secretBytes, keyfileMaterial)
+            } else {
+                NativeVaultSession.unlockVaultHeaderNative(headerBytes, secretBytes)
+            }
         }
         val measuredUnlockMs = ((System.nanoTime() - kdfStartedAt) / NS_PER_MS).toInt()
         if (ok && measuredUnlockMs > 0) {
@@ -174,6 +183,7 @@ internal fun CryptoManager.unlockFromHeaderFile(
     return try {
         if (unlocked) {
             applyUnlockConfigFromHeader(context, parsed, secret.size)
+            onManualVaultUnlocked(context)
         }
         unlocked
     } finally {

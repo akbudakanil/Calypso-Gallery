@@ -10,6 +10,7 @@ import org.fossify.commons.helpers.*
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.vault.VaultContainer.VAULT_HEADER_MAGIC
+import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 import java.io.*
 import android.os.Build
 
@@ -307,6 +308,7 @@ fun CryptoManager.selectVaultWithoutUnlock(context: Context, vaultRoot: File): B
     cfg.vaultBiometricWrappedBundle = ""
     cfg.encryptedFolders = HashSet()
     clearBiometricKey(context)
+    VaultKeyfileStorage.forgetRememberedUri(context)
     return true
 }
 
@@ -330,6 +332,7 @@ fun CryptoManager.prepareVaultLocationSwitch(context: Context, newVaultRoot: Fil
     vaultRecycleBinFolder = null
     vaultRecycleBinResolved = false
     clearBiometricKey(context)
+    VaultKeyfileStorage.forgetRememberedUri(context)
     val cfg = context.config
     cfg.vaultRootPath = newVaultRoot?.absolutePath ?: ""
     cfg.vaultWrappedKeyData = ""
@@ -521,6 +524,7 @@ fun CryptoManager.resetStaleVaultState(context: Context) {
     vaultRecycleBinFolder = null
     vaultRecycleBinResolved = false
     clearBiometricKey(context)
+    VaultKeyfileStorage.forgetRememberedUri(context)
     val cfg = context.config
     cfg.vaultRootPath = ""
     cfg.vaultWrappedKeyData = ""
@@ -551,7 +555,7 @@ fun CryptoManager.verifyVaultOnDisk(context: Context): Boolean {
         encryptedFolderCache.clear()
         folderNameCache.clear()
         vaultRecycleBinFolder = null
-    vaultRecycleBinResolved = false
+        vaultRecycleBinResolved = false
         return false
     }
     val exists = vaultExistsOnDisk(context)
@@ -607,6 +611,7 @@ fun CryptoManager.deleteExistingVault(context: Context) {
     encryptedFolderCache.clear()
 
     clearBiometricKey(context)
+    VaultKeyfileStorage.forgetRememberedUri(context)
     context.config.vaultRootPath = ""
     context.config.vaultWrappedKeyData = ""
     context.config.hiddenPasswordHash = ""

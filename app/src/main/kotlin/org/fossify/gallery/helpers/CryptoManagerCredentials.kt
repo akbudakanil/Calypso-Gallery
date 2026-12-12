@@ -29,7 +29,8 @@ fun CryptoManager.setupOrUpdateCredentials(
     context: Context,
     secret: CharArray,
     protectionType: Int,
-    customTargetDir: File? = null
+    customTargetDir: File? = null,
+    keyfileMaterial: ByteArray? = null
 ): String {
     vaultSetupInProgress = true
     try {
@@ -42,7 +43,7 @@ fun CryptoManager.setupOrUpdateCredentials(
         ) {
             resetStaleVaultState(context)
         }
-        return setupOrUpdateCredentialsInternal(context, secret, protectionType, customTargetDir)
+        return setupOrUpdateCredentialsInternal(context, secret, protectionType, customTargetDir, keyfileMaterial)
     } finally {
         vaultSetupInProgress = false
     }
@@ -67,33 +68,19 @@ internal fun CryptoManager.setupOrUpdateCredentialsInternal(
     context: Context,
     secret: CharArray,
     protectionType: Int,
-    customTargetDir: File? = null
+    customTargetDir: File? = null,
+    keyfileMaterial: ByteArray? = null
 ): String {
-    if (customTargetDir != null) {
-        if (resolveExistingVaultInDirectory(customTargetDir) != null) {
-            throw IllegalStateException("Vault already exists at target location! Unlock instead of overwriting.")
-        }
-        prepareVaultLocationSwitch(context, null)
-    } else if (hasExistingVault(context) && !isVaultUnlocked) {
-        throw IllegalStateException("Vault is locked! Cannot update credentials without unlocking first.")
-    }
+    validateSetupTarget(context, customTargetDir)
     // Kanonik kasa: VMK -> keyring -> KEK. Sifre degistirildiğinde Rust oturumundaki VMK/KEK korunur.
     val isNewVault = !isVaultUnlocked
     val secretBytes = NativeVaultSession.secretCharsToUtf8Bytes(secret)
     var parsedHeader: ParsedVaultHeader? = null
     var committed = false
     try {
-        val (argon2MemoryKb, argon2Iterations, argon2Parallelism) = resolveArgon2Params(context)
-        val headerBytes = try {
-            NativeVaultSession.createOrUpdateVaultHeaderNative(
-                secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType, isNewVault
-            )
-        } catch (_: OutOfMemoryError) {
-            trimGlideMemoryCache(context)
-            NativeVaultSession.createOrUpdateVaultHeaderNative(
-                secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType, isNewVault
-            )
-        }
+        val headerBytes = createVaultHeaderNativeWithRetry(
+            context, secretBytes, keyfileMaterial, protectionType, isNewVault
+        )
         parsedHeader = DataInputStream(ByteArrayInputStream(headerBytes)).use { parseVaultHeaderStream(it) }
             ?: throw IOException("Native vault header serialization failed")
 
@@ -124,52 +111,7 @@ internal fun CryptoManager.setupOrUpdateCredentialsInternal(
         secretBytes.fill(0)
         parsedHeader?.wipe()
     }
-    val marker = "argon2id_aes256_gcm"
-    context.config.hiddenPasswordHash = marker
-    context.config.hiddenProtectionType = protectionType
-    // The dot indicator only makes sense for short PINs; never persist PIN length on disk unless
-    // the user has explicitly turned on the per-digit dot setting.
-    VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess =
-        protectionType == PROTECTION_PIN && secret.size > VAULT_PIN_DOTS_MAX_LENGTH
-    if (protectionType != PROTECTION_PIN || secret.size > VAULT_PIN_DOTS_MAX_LENGTH) {
-        context.config.showVaultPinDots = false
-    } else if (context.config.showVaultPinDots) {
-        context.config.vaultPinLength = secret.size
-    } else {
-        context.config.vaultPinLength = 0
-    }
-    context.config.isHiddenPasswordProtectionOn = true
-
-    if (isNewVault) {
-        // A genuinely new vault gets a fresh VMK/KEK. Hidden virtual albums left over in Room DB
-        // from a previous vault store their names encrypted with the OLD key and point into the old
-        // vault, so they are unusable here and can no longer be decrypted (their names would show
-        // as random "FVSTR:…" strings). Drop them up front so the next syncVirtualAlbums() cannot
-        // re-export them into this vault's JSON/ folder as empty, unreadable albums. Switching to a
-        // different vault already does this via prepareVaultLocationSwitch; creating a brand-new
-        // one (especially at the default location) previously did not.
-        runCatching { VirtualAlbumSyncManager.evictHiddenVirtualAlbumsFromDbCache(context) }
-    }
-
-    try {
-        getOrCreateDefaultHiddenAlbum(context)
-    } catch (_: Exception) {
-    }
-
-    // Ensure any existing hidden virtual albums have their names encrypted in SQLite
-    ensureBackgroundThread {
-        try {
-            getOrCreateDefaultHiddenAlbum(context)
-            context.virtualAlbumsDB.getAllAlbums().filter { it.isHidden && !isEncryptedVaultString(it.name) }.forEach { album ->
-                val albumId = album.id ?: return@forEach
-                val encName = encryptStringForVault(context, album.name, "album")
-                context.virtualAlbumsDB.updateAlbumVisibilityAndName(albumId, true, encName)
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    return marker
+    return applyCredentialSetupConfig(context, secret.size, protectionType, isNewVault)
 }
 
 
@@ -249,7 +191,11 @@ fun CryptoManager.decryptStringFromVault(storedText: String, expectedPurpose: St
 }
 
 
-fun CryptoManager.unlockWithSecret(context: Context, secret: CharArray): Boolean {
+fun CryptoManager.unlockWithSecret(
+    context: Context,
+    secret: CharArray,
+    keyfileMaterial: ByteArray? = null
+): Boolean {
     val vaultRoot = locateVaultRootOnDisk(context)
     if (vaultRoot == null) {
         // The vault is gone: there is nothing to unlock. Drop every leftover credential instead
@@ -261,7 +207,7 @@ fun CryptoManager.unlockWithSecret(context: Context, secret: CharArray): Boolean
     val headerFile = File(vaultRoot, VAULT_HEADER_FILE)
     if (!isValidVaultHeader(headerFile)) return false
 
-    val unlocked = unlockFromHeaderFile(context, headerFile, secret)
+    val unlocked = unlockFromHeaderFile(context, headerFile, secret, keyfileMaterial)
     if (unlocked) {
         context.config.vaultRootPath = vaultRoot.absolutePath
         cachedVaultRoot = vaultRoot
@@ -283,14 +229,22 @@ fun CryptoManager.unlockWithSecret(context: Context, secret: String): Boolean {
  * in-memory unlocked keys. Used to reject a "new" password identical to the current one.
  * Runs the same (potentially slow) KDF, so callers must use a background thread.
  */
-fun CryptoManager.isCurrentVaultSecret(context: Context, secret: CharArray): Boolean {
+fun CryptoManager.isCurrentVaultSecret(
+    context: Context,
+    secret: CharArray,
+    keyfileMaterial: ByteArray? = null
+): Boolean {
     val vaultRoot = locateVaultRootOnDisk(context) ?: return false
     val headerFile = File(vaultRoot, VAULT_HEADER_FILE)
     if (!isValidVaultHeader(headerFile)) return false
     val headerBytes = runCatching { headerFile.readBytes() }.getOrNull() ?: return false
     val secretBytes = NativeVaultSession.secretCharsToUtf8Bytes(secret)
     return try {
-        NativeVaultSession.verifyVaultSecretNative(headerBytes, secretBytes)
+        if (keyfileMaterial != null) {
+            NativeVaultSession.verifyVaultSecretWithKeyfileNative(headerBytes, secretBytes, keyfileMaterial)
+        } else {
+            NativeVaultSession.verifyVaultSecretNative(headerBytes, secretBytes)
+        }
     } catch (_: Throwable) {
         false
     } finally {
@@ -302,7 +256,11 @@ fun CryptoManager.isCurrentVaultSecret(context: Context, secret: CharArray): Boo
  * Authenticates [secret] against the current `.vault` header under the existing KDF and
  * atomically re-wraps the same VMK/KEK under a newly derived PDK using current KDF settings.
  */
-fun CryptoManager.rewrapVaultHeaderWithCurrentKdf(context: Context, secret: CharArray): Boolean {
+fun CryptoManager.rewrapVaultHeaderWithCurrentKdf(
+    context: Context,
+    secret: CharArray,
+    keyfileMaterial: ByteArray? = null
+): Boolean {
     val vaultRoot = locateVaultRootOnDisk(context) ?: return false
     val headerFile = File(vaultRoot, VAULT_HEADER_FILE)
     if (!isValidVaultHeader(headerFile)) return false
@@ -315,19 +273,33 @@ fun CryptoManager.rewrapVaultHeaderWithCurrentKdf(context: Context, secret: Char
         val (argon2MemoryKb, argon2Iterations, argon2Parallelism) = resolveArgon2Params(context)
         val protectionType = getVaultProtectionType(context) ?: storedProtectionType
         val newHeaderBytes = try {
-            NativeVaultSession.rewrapVaultHeaderNative(
-                headerBytes, secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
-            )
+            if (keyfileMaterial != null) {
+                NativeVaultSession.rewrapVaultHeaderWithKeyfileNative(
+                    headerBytes, secretBytes, keyfileMaterial,
+                    argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
+                )
+            } else {
+                NativeVaultSession.rewrapVaultHeaderNative(
+                    headerBytes, secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
+                )
+            }
         } catch (_: OutOfMemoryError) {
             trimGlideMemoryCache(context)
-            NativeVaultSession.rewrapVaultHeaderNative(
-                headerBytes, secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
-            )
+            if (keyfileMaterial != null) {
+                NativeVaultSession.rewrapVaultHeaderWithKeyfileNative(
+                    headerBytes, secretBytes, keyfileMaterial,
+                    argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
+                )
+            } else {
+                NativeVaultSession.rewrapVaultHeaderNative(
+                    headerBytes, secretBytes, argon2MemoryKb, argon2Iterations, argon2Parallelism, protectionType
+                )
+            }
         }
         val persisted = newHeaderBytes != null &&
             persistRewrappedVaultHeader(context, vaultRoot, headerFile, newHeaderBytes)
         if (persisted) {
-            CliBridgeManager.syncRewrappedHeader(context, vaultRoot, headerBytes)
+            runCatching { CliBridgeManager.syncRewrappedHeader(context, vaultRoot, headerBytes) }
         }
         persisted
     } catch (_: OutOfMemoryError) {

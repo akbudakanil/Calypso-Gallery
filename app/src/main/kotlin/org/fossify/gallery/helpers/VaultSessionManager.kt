@@ -75,6 +75,19 @@ object VaultSessionManager {
     @Volatile
     private var restoreTemporarilyShowHidden = false
 
+    @Volatile
+    private var externalSafPickerActive = false
+
+    fun beginExternalSafPicker() {
+        externalSafPickerActive = true
+    }
+
+    fun endExternalSafPicker() {
+        externalSafPickerActive = false
+    }
+
+    fun isExternalSafPickerActive(): Boolean = externalSafPickerActive
+
     fun markPreserveVaultOnSwitch() {
         preserveVaultOnSwitch = true
     }
@@ -108,6 +121,7 @@ object VaultSessionManager {
 
     /** Called when the first activity of the app becomes visible. */
     fun onAppForegrounded(context: Context) {
+        externalSafPickerActive = false
         handler?.removeCallbacksAndMessages(null)
         val shouldLock = isInBackground &&
             isExpired() &&
@@ -122,6 +136,9 @@ object VaultSessionManager {
 
     /** Called when the last visible activity of the app stopped (not for rotation / theme changes). */
     fun onAppBackgrounded(context: Context) {
+        if (externalSafPickerActive) {
+            return
+        }
         armReauthIfNeeded(context)
         isInBackground = true
         lastActiveAt = elapsedNowMs()
@@ -138,6 +155,7 @@ object VaultSessionManager {
 
     /** Called when the device screen turns off while the app is running. */
     fun onScreenOff(context: Context) {
+        externalSafPickerActive = false
         armReauthIfNeeded(context)
         wipeRamKeysPreservingSession(context)
     }
@@ -285,6 +303,7 @@ object VaultSessionManager {
         lockScreenOpen = false
         lockScreenLaunching = false
         restoreTemporarilyShowHidden = false
+        externalSafPickerActive = false
     }
 
     /**
