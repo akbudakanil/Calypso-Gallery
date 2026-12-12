@@ -55,6 +55,35 @@ class AppPasswordLeakTest {
     }
 
     @Test
+    fun coldStartModePromptsOnlyOnProcessColdStart() {
+        val app = locate("src/main/kotlin/org/fossify/gallery/App.kt").readText()
+        val policy = app.substringAfter("fun isAppPasswordPromptRequired(context: Context): Boolean")
+            .substringBefore("private fun isAppPasswordLockExpired()")
+        assertTrue(
+            "Cold-start mode must prompt only while the process stamp is still at its cold value",
+            policy.contains("config.appLockMode != Config.APP_LOCK_MODE_EVERY_ENTRY") &&
+                policy.contains("return appBackgroundElapsedMs < 0L")
+        )
+        assertTrue(
+            "Cold-start mode must return before Commons' timeout manager is consulted",
+            policy.indexOf("return appBackgroundElapsedMs < 0L") <
+                policy.indexOf("appLockManager.isLocked()")
+        )
+        assertTrue(
+            "Every-entry mode must keep the manager/grace-window behaviour",
+            policy.contains("Config.APP_LOCK_MODE_EVERY_ENTRY") &&
+                policy.contains("appBackgroundElapsedMs > 0L") &&
+                policy.contains(">= config.unlockTimeoutDurationMs")
+        )
+
+        val simple = locate("src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt").readText()
+        assertTrue(
+            "Commons' mode-agnostic launch must be swallowed when the policy requires no prompt",
+            simple.contains("if (!App.isAppPasswordPromptRequired(this)) return")
+        )
+    }
+
+    @Test
     fun everyEntryModeLocksImmediatelyOnBackgroundAndScreenOff() {
         val app = locate("src/main/kotlin/org/fossify/gallery/App.kt").readText()
         val screenOffBranch = app.substringAfter("Intent.ACTION_SCREEN_OFF ->")

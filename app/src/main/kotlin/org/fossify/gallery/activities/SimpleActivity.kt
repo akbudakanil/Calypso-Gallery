@@ -439,6 +439,10 @@ open class SimpleActivity : BaseSimpleActivity() {
             // Commons still tries to open its own lock activity at the end of onResume; suppress it
             // so the user never sees a second prompt fade in over the first one.
             if (App.shouldSuppressAppUnlockLaunch()) return
+            // Commons' timeout manager is mode-agnostic and also expires on internal
+            // navigation; in cold-start mode only a process cold start may prompt, so
+            // swallow its launch whenever the app-password policy does not require one.
+            if (!App.isAppPasswordPromptRequired(this)) return
             val replacement = Intent(intent).setClass(this, AppUnlockActivity::class.java)
             super.startActivityForResult(replacement, requestCode, options)
             return

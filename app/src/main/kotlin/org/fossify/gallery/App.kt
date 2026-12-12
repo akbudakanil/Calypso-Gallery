@@ -86,6 +86,29 @@ class App : FossifyApp() {
         fun markAppLockGateClosed() {
             appLockGateLaunched = false
         }
+
+        /**
+         * The single whole-app password prompt policy.
+         * - Cold-start mode: prompt only for a process cold start (the stamp is still
+         *   -1) until the first unlock in this process. Background/screen-off returns
+         *   and in-app navigation never prompt. Commons' timeout manager is deliberately
+         *   not consulted here: its sliding last-unlock timestamp expires on internal
+         *   navigation (e.g. returning from Settings after dwelling there), which must
+         *   never raise the gate mid-session.
+         * - Every-entry mode: prompt when Commons locked the manager (background or
+         *   screen-off), on a cold start, or once the grace window has elapsed since
+         *   the last backgrounding.
+         */
+        fun isAppPasswordPromptRequired(context: Context): Boolean {
+            val config = context.config
+            if (!config.isAppPasswordProtectionOn) return false
+            if (config.appLockMode != Config.APP_LOCK_MODE_EVERY_ENTRY) {
+                return appBackgroundElapsedMs < 0L
+            }
+            val graceElapsed = appBackgroundElapsedMs > 0L &&
+                SystemClock.elapsedRealtime() - appBackgroundElapsedMs >= config.unlockTimeoutDurationMs
+            return context.appLockManager.isLocked() || appBackgroundElapsedMs < 0L || graceElapsed
+        }
     }
 
     /**
@@ -93,13 +116,7 @@ class App : FossifyApp() {
      * We keep Commons' 30s tolerance untouched; this only decides when the privacy curtain and
      * our zero-transition lock gate must be in place *before* any content can be drawn.
      */
-    private fun isAppPasswordLockExpired(): Boolean {
-        if (!config.isAppPasswordProtectionOn) return false
-        if (appLockManager.isLocked()) return true
-        if (appBackgroundElapsedMs == 0L) return false // just unlocked, grace window running
-        if (appBackgroundElapsedMs < 0L) return true // cold start while protected
-        return SystemClock.elapsedRealtime() - appBackgroundElapsedMs >= config.unlockTimeoutDurationMs
-    }
+    private fun isAppPasswordLockExpired(): Boolean = isAppPasswordPromptRequired(this)
 
     @SuppressLint("MissingSuperCall")
     override fun onCreate() {
