@@ -252,7 +252,14 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
                 if (remember && targetUri != null) {
                     VaultKeyfileStorage.persistRememberedUri(this, targetUri)
                 }
-                toast(R.string.vault_keyfile_updated_success)
+                // Removing the keyfile (no new selection) deserves a "removed" confirmation,
+                // not the generic "setting updated" message used for add/replace.
+                val successMessage = if (newSelection == null) {
+                    R.string.vault_keyfile_change_removed_note
+                } else {
+                    R.string.vault_keyfile_updated_success
+                }
+                toast(successMessage)
             } else {
                 toast(org.fossify.commons.R.string.an_error_occurred)
             }
