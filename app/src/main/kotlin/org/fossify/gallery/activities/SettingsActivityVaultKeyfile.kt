@@ -92,7 +92,9 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                         applyKeyfileHeaderRewrap(
                             verifiedSecret = verifiedSecret,
                             newSelection = picked,
-                            remember = action.rememberLocation,
+                            // Creation-select offers no remember toggle (no keyfile
+                            // exists yet); it can be enabled later in the manage modal.
+                            remember = false,
                             forgetExistingUri = false,
                             onFinished = onDone
                         )
@@ -107,7 +109,7 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                         applyKeyfileHeaderRewrap(
                             verifiedSecret = verifiedSecret,
                             newSelection = picked,
-                            remember = action.rememberLocation,
+                            remember = false,
                             forgetExistingUri = false,
                             onFinished = onDone
                         )

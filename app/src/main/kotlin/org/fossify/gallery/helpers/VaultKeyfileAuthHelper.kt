@@ -276,12 +276,14 @@ private object VaultKeyfileAuthModals {
                 when (action) {
                     is VaultKeyfileModalDialog.CreationSelectAction.CreateKeyx -> {
                         VaultKeyfilePickerHelper.launchCreateKeyxFlow(activity, { picked ->
-                            applyNewSetupSelection(helper, picked, action.rememberLocation, replaced = false)
+                            // No remember toggle before a keyfile exists; it is offered
+                            // afterwards in the creation-manage modal.
+                            applyNewSetupSelection(helper, picked, remember = false, replaced = false)
                         })
                     }
                     is VaultKeyfileModalDialog.CreationSelectAction.PickExisting -> {
                         VaultKeyfilePickerHelper.launchPickExistingFlow(activity, { picked ->
-                            applyNewSetupSelection(helper, picked, action.rememberLocation, replaced = false)
+                            applyNewSetupSelection(helper, picked, remember = false, replaced = false)
                         })
                     }
                     VaultKeyfileModalDialog.CreationSelectAction.Dismiss -> Unit

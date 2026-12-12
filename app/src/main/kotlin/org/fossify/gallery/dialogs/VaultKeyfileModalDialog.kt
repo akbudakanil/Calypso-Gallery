@@ -14,8 +14,11 @@ import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 object VaultKeyfileModalDialog {
 
     sealed class CreationSelectAction {
-        data class CreateKeyx(val rememberLocation: Boolean) : CreationSelectAction()
-        data class PickExisting(val rememberLocation: Boolean) : CreationSelectAction()
+        // No remember-location payload: this modal is only shown while no keyfile
+        // exists yet, so there is no location to remember. Remembering can be set
+        // afterwards in the manage modal (creation-manage / settings-manage).
+        object CreateKeyx : CreationSelectAction()
+        object PickExisting : CreationSelectAction()
         object Dismiss : CreationSelectAction()
     }
 
@@ -55,7 +58,6 @@ object VaultKeyfileModalDialog {
         onAction: (CreationSelectAction) -> Unit
     ) {
         val ctx = VaultKeyfileModalViewBuilder(activity)
-        var remembered = false
         val initialHideField = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
         var hideField = initialHideField
         val root = ctx.buildRoot(activity.getString(titleRes))
@@ -66,7 +68,7 @@ object VaultKeyfileModalDialog {
                 sub = activity.getString(R.string.vault_keyfile_create_sub)
             ) {
                 ctx.dismiss()
-                onAction(CreationSelectAction.CreateKeyx(remembered))
+                onAction(CreationSelectAction.CreateKeyx)
             }
         )
         root.addView(
@@ -75,17 +77,14 @@ object VaultKeyfileModalDialog {
                 sub = activity.getString(R.string.vault_keyfile_pick_sub)
             ) {
                 ctx.dismiss()
-                onAction(CreationSelectAction.PickExisting(remembered))
+                onAction(CreationSelectAction.PickExisting)
             }
         )
-        val (rememberView, _) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_remember_all),
-            initialChecked = false
-        ) { checked -> remembered = checked }
-        root.addView(rememberView)
-        // Only offered while no keyfile is present; managing an existing keyfile
-        // never renders this row. Deferred like the settings-manage modal: leaving
-        // via Cancel/back discards it, only Apply writes it.
+        // The only checkbox in this modal: "remember location" is intentionally NOT
+        // offered here (no keyfile exists yet, so there is nothing to remember);
+        // it appears only in the manage modals once a keyfile exists. Deferred like
+        // the settings-manage modal: leaving via Cancel/back discards it, only
+        // Apply writes it.
         val doneBtn = TextView(activity)
         val (hideFieldView, _) = ctx.buildRememberRow(
             label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
@@ -295,16 +294,6 @@ object VaultKeyfileModalDialog {
             )
         )
         val doneBtn = TextView(activity)
-        val (rememberView, _) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_remember_short),
-            initialChecked = isCurrentlyRemembered
-        ) { checked ->
-            pendingRemember = checked
-            val changed = pendingRemember != isCurrentlyRemembered
-            doneBtn.isEnabled = changed
-            doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
-        }
-        root.addView(rememberView)
         root.addView(
             ctx.buildActionButton(
                 title = activity.getString(R.string.vault_keyfile_replace_create_title),
@@ -323,6 +312,18 @@ object VaultKeyfileModalDialog {
                 onAction(SettingsManageAction.ReplacePick(pendingRemember))
             }
         )
+        // Same position as the creation-manage modal: below the replace actions it
+        // applies to, above the divider/remove group.
+        val (rememberView, _) = ctx.buildRememberRow(
+            label = activity.getString(R.string.vault_keyfile_remember_short),
+            initialChecked = isCurrentlyRemembered
+        ) { checked ->
+            pendingRemember = checked
+            val changed = pendingRemember != isCurrentlyRemembered
+            doneBtn.isEnabled = changed
+            doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
+        }
+        root.addView(rememberView)
         root.addView(VaultKeyfileModalFooters.buildDivider(ctx))
         root.addView(
             ctx.buildRemoveButton(
