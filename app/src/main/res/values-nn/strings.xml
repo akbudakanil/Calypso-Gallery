@@ -304,7 +304,7 @@
     <string name="faq_11_title">Kan eg på nokon måte gruppera minibilete av mediafiler?</string>
     <string name="faq_11_text">Sjølvsagt, berre bruk menyelementet \"Grupper etter\" når du er i minibiletevisninga. Du kan gruppera filer etter fleire kriterium, inkludert Dato teken. Viss du bruker funksjonen \"Syn innhaldet i alle mapper\", kan du gruppera dei etter mapper òg.</string>
     <string name="faq_12_title">Sortering etter Dato teken ser ikkje ut til å fungera skikkeleg, korleis kan eg retta det?</string>
-    <string name="faq_12_text">Det kjem truleg av at filene er kopierte frå ein annan stad. Du kan retta det ved å merkja filminibileta og velja \"Retta dato på opptak\".</string>
+    <string name="faq_12_text">Opptaksdatoen vert lesen frå EXIF-dataa til biletet. Filer kopierte frå andre stader kan mista han (nokre appar, t.d. chat-appar, fjernar EXIF); då fell sorteringa attende til endringsdatoen (kopidatoen) til fila. Calypso Gallery gjenopprettar opptaksdatoen automatisk etter kopiering, flytting og redigering i appen. Viss ei fil framleis vert sortert etter kopidatoen, manglar EXIF-opptaksdatoen og kan ikkje gjenopprettast av galleriet.</string>
     <string name="faq_13_title">Eg ser fargeband på bileta. Korleis kan eg forbetra kvaliteten?</string>
     <string name="faq_13_text">Den gjeldande løysinga for biletsyning fungerer fint i dei aller fleste tilfelle, men viss du vil ha endå betre biletkvalitet, kan du slå på \"Syn bilete i høgst mogleg kvalitet\" i appinnstillingane under delen \"Djupt zoombare bilete\".</string>
     <string name="faq_14_title">Eg har skjult ei fil/mappe. Korleis kan eg gjera henne synleg att?</string>

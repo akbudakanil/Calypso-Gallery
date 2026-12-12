@@ -277,7 +277,7 @@
     <string name="faq_11_title">Kan jeg på noen måte gruppere minibilder av mediafiler?</string>
     <string name="faq_11_text">Selvfølgelig, bare bruk menyelementet \"Grupper etter\" når du er i minibildevisningen. Du kan gruppere filer etter flere kriterier, inkludert Dato tatt. Hvis du bruker funksjonen \"Vis alle mappers innhold\", kan du også gruppere dem etter mapper.</string>
     <string name="faq_12_title">Sortering etter Dato tatt ser ikke ut til å fungere skikkelig, hvordan kan jeg fikse det?</string>
-    <string name="faq_12_text">Det skyldes sannsynligvis at filene er kopiert fra et annet sted. Du kan fikse det ved å merke minibildene og velge \"Korriger Dato tatt-verdi\".</string>
+    <string name="faq_12_text">Opptaksdatoen leses fra bildets EXIF-data. Filer som er kopiert fra andre steder kan miste den (noen apper, f.eks. chat-apper, fjerner EXIF); da faller sorteringen tilbake til filens endringsdato (kopidato). Calypso Gallery gjenoppretter opptaksdatoen automatisk etter kopiering, flytting og redigering i appen. Hvis en fil fortsatt sorteres etter kopidatoen, mangler EXIF-opptaksdatoen og kan ikke gjenopprettes av galleriet.</string>
     <string name="faq_13_title">Jeg ser fargebånd på bildene. Hvordan kan jeg forbedre kvaliteten?</string>
     <string name="faq_13_text">Den nåværende løsningen for bildevisning fungerer fint i de aller fleste tilfeller, men hvis du ønsker enda bedre bildekvalitet, kan du aktivere \"Vis bilder i høyest mulig kvalitet\" i appinnstillingene under delen \"Dyp zoombare bilder\".</string>
     <string name="faq_14_title">Jeg har skjult en fil/mappe. Hvordan kan jeg gjøre den synlig igjen?</string>

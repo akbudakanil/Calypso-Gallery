@@ -304,7 +304,7 @@
     <string name="faq_11_title">Media fayllarının miniatürlərini necəsə qruplaşdıra bilərəmmi?</string>
     <string name="faq_11_text">Əlbəttə, miniatürlər görünüşündə \"Qruplaşdırma\" menyu bəndindən istifadə edin. Faylları Çəkilmə tarixi daxil olmaqla bir neçə meyara görə qruplaşdıra bilərsiniz. \"Bütün qovluqların məzmununu göstər\" funksiyasından istifadə etsəniz, onları qovluqlara görə də qruplaşdıra bilərsiniz.</string>
     <string name="faq_12_title">Çəkilmə tarixinə görə sıralama düzgün işləmir, necə düzəldə bilərəm?</string>
-    <string name="faq_12_text">Bu, çox güman ki, faylların haradansa köçürülməsindən qaynaqlanır. Fayl miniatürlərini seçib \"Çəkilmə tarixi dəyərini düzəlt\" seçimini etməklə bunu düzəldə bilərsiniz.</string>
+    <string name="faq_12_text">Çəkilmə tarixi şəklin EXIF məlumatından oxunur. Başqa yerdən köçürülən fayllar bu tarixi itirə bilər (bəzi tətbiqlər, məsələn çat tətbiqləri, EXIF-i silir); bu halda sıralama faylın dəyişiklik (köçürmə) tarixinə düşür. Calypso Gallery tətbiq daxilində edilən köçürmə və redaktələrdən sonra çəkilmə tarixini avtomatik bərpa edir. Fayl hələ də köçürmə tarixinə görə sıralanırsa, EXIF çəkilmə tarixi yoxdur və qalereya onu bərpa edə bilməz.</string>
     <string name="faq_13_title">Şəkillərdə rəng zolaqlanması görürəm. Keyfiyyəti necə artıra bilərəm?</string>
     <string name="faq_13_text">Şəkillərin göstərilməsi üçün mövcud həll əksər hallarda yaxşı işləyir, lakin daha yüksək görüntü keyfiyyəti istəyirsinizsə, tətbiq parametrlərində \"Dərin yaxınlaşdırılan şəkillər\" bölməsində \"Şəkilləri mümkün olan ən yüksək keyfiyyətdə göstər\" seçimini aktivləşdirə bilərsiniz.</string>
     <string name="faq_14_title">Bir faylı/qovluğu gizlətmişəm. Onu necə yenidən görünən edə bilərəm?</string>
