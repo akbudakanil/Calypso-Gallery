@@ -572,9 +572,8 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
                 biometricBlock.contains("android:layout_height=\"56dp\"")
         )
         assertTrue(
-            "Hidden pill must keep a minimal reveal affordance in the layout",
-            layout.contains("android:id=\"@+id/vault_keyfile_factor_reveal\"") &&
-                layout.contains("android:text=\"@string/vault_keyfile_title\"")
+            "Hidden pill must leave no reveal affordance in the layout",
+            !layout.contains("vault_keyfile_factor_reveal")
         )
 
         val helper = locateAppFile(
@@ -586,24 +585,24 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
                 helper.contains("setBiometricButtonHeight(binding.vaultBiometricBtn, height)")
         )
         assertTrue(
-            "Hiding must be opt-in, session-expandable, and never hide a selected keyfile",
-            helper.contains("isFactorHiddenWhenNotSelected(activity)") &&
-                helper.contains("pillExpandedForSession") &&
-                helper.contains("selection != null || pillExpandedForSession") &&
-                helper.contains("vaultKeyfileFactorReveal.beVisibleIf(!showPill)")
+            "Opted-in hiding must remove the pill entirely, leaving no affordance behind",
+            helper.contains("val showPill = !VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)") &&
+                !helper.contains("pillExpandedForSession") &&
+                !helper.contains("vaultKeyfileFactorReveal")
         )
         assertTrue(
-            "A keyfile-protected vault must leave hide mode on create/unlock success",
+            "Removing the keyfile must clear the never-show preference",
             helper.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)")
         )
         val settingsKeyfile = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
         ).readText()
         assertTrue(
-            "Adding a keyfile in Settings must clear the hide preference",
-            settingsKeyfile.contains(
-                "VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)"
-            )
+            "Removing a keyfile in Settings must clear the hide preference, adding must not",
+            settingsKeyfile.contains("newSelection == null") &&
+                settingsKeyfile.contains(
+                    "VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)"
+                )
         )
 
         val storage = locateAppFile(
@@ -617,34 +616,27 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
     }
 
     @Test
-    fun vaultHideKeyfileSettingStaysVisibleAndDecidesAfterVerification() {
+    fun vaultHideKeyfileToggleLivesInKeyfileModalNotSettingsList() {
         val settingsLayout = locateAppFile("src/main/res/layout/activity_settings.xml").readText()
-        val hideFactorLayout = locateAppFile(
-            "src/main/res/layout/item_vault_keyfile_hide_factor.xml"
-        ).readText()
         val settingsVault = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
         ).readText()
         assertTrue(
-            "Settings must expose the opt-in hide toggle wired to VaultKeyfileStorage",
-            settingsLayout.contains("@layout/item_vault_keyfile_hide_factor") &&
-                hideFactorLayout.contains("settings_hide_vault_keyfile_factor") &&
-                hideFactorLayout.contains("@string/vault_keyfile_hide_when_not_selected") &&
-                settingsVault.contains("setupHideVaultKeyfileFactor()") &&
-                settingsVault.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(")
+            "Main settings list must not carry the hide toggle or its layout",
+            !settingsLayout.contains("item_vault_keyfile_hide_factor") &&
+                !settingsVault.contains("setupHideVaultKeyfileFactor") &&
+                !settingsVault.contains("settings_hide_vault_keyfile_factor")
         )
+        val modal = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/VaultKeyfileModalDialog.kt"
+        ).readText()
         assertTrue(
-            "Hide row must stay visible for every vault so its presence leaks nothing",
-            !settingsVault.contains("VaultKeyfileStorage.getRememberedUri(this) == null") &&
-                settingsVault.contains("settings_hide_vault_keyfile_factor_holder")
-        )
-        assertTrue(
-            "Enabling hide must be decided only after manual verification knows hasKeyfile",
-            settingsVault.contains("onAuthorizedWithKeyfile") &&
-                settingsVault.contains("allowBiometrics = false") &&
-                settingsVault.contains("vault_keyfile_hide_unavailable_body") &&
-                settingsVault.contains("vault_keyfile_hide_confirm_body") &&
-                settingsVault.contains("alignSingleActionEnd = true")
+            "Hide toggle must live in the keyfile modals next to remember",
+            modal.contains("vault_keyfile_hide_on_unlock") &&
+                modal.contains("vault_keyfile_hide_note") &&
+                modal.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, checked)") &&
+                !modal.contains("hideFieldBox.isEnabled = false") &&
+                modal.contains("data class CommitRemember(val rememberLocation: Boolean, val hideField: Boolean)")
         )
     }
 
