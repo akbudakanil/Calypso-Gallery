@@ -278,11 +278,12 @@ class VaultEncryptThumbnailsPreviewView @JvmOverloads constructor(
         canvas.drawRoundRect(workRect, searchBarH * HALF, searchBarH * HALF, fillPaint)
 
         val gridTop = searchTop + searchH + dp(SEARCH_GAP_DP)
-        // Same footer height as the left card so both "+" rows share the same centerY.
         val footerH = dp(FOOTER_H_DP)
         val gridGap = dp(GRID_GAP_DP)
         val tileW = (cRight - cLeft - gridGap) * HALF
-        val tileH = (cardH - padV - footerH - gridTop - gridGap) * HALF
+        // One padV of breathing room above the footer centers it in the strip below the grid,
+        // while the footer keeps the left card's centerY.
+        val tileH = (cardH - padV - footerH - padV - gridTop - gridGap) * HALF
 
         for (index in 0 until LIST_ITEMS) {
             val col = index % GRID_COLS
