@@ -887,6 +887,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Nøkkelfil</string>
     <string name="vault_keyfile_hide_on_unlock">Skjul nøkkelfilfeltet på passordskjermen</string>
+    <string name="vault_keyfile_apply">Bruk</string>
     <string name="vault_keyfile_hide_note">Å holde dette avskrudd avskrekker noen som prøver å åpne det krypterte hvelvet, fordi vedkommende ikke kan si om en nøkkelfil brukes. Hvis du slår dette på, vises ikke nøkkelfilfeltet på passordskjermen. Hvis du aksepterer at det avsløres at du ikke bruker en nøkkelfil, kan du aktivere dette for et enklere utseende.</string>
     <string name="vault_keyfile_setup_title">Nøkkelfilbeskyttelse</string>
     <string name="vault_keyfile_loss_warning_title">Advarsel om permanent datatap</string>

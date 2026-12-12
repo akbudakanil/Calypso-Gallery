@@ -635,7 +635,8 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "Hide toggle must appear only in the no-keyfile creation/add modal",
             modal.split("vault_keyfile_hide_on_unlock").size == 2 &&
                 modal.contains("vault_keyfile_hide_note") &&
-                modal.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, checked)") &&
+                modal.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, hideField)") &&
+                modal.contains("vault_keyfile_apply") &&
                 !modal.contains("CommitRemember(val rememberLocation: Boolean, val hideField: Boolean)")
         )
     }

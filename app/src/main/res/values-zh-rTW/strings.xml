@@ -864,6 +864,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">金鑰檔案</string>
     <string name="vault_keyfile_hide_on_unlock">在密碼輸入畫面隱藏金鑰檔案欄位</string>
+    <string name="vault_keyfile_apply">套用</string>
     <string name="vault_keyfile_hide_note">保持此選項關閉，可讓試圖開啟加密保險庫的人無法得知是否使用了金鑰檔案，進而產生嚇阻作用。若您開啟此選項，金鑰檔案欄位將不會出現在密碼輸入畫面。若您接受此舉會揭露您未使用金鑰檔案，您即可啟用此選項以獲得更簡潔的外觀。</string>
     <string name="vault_keyfile_setup_title">金鑰檔案保護</string>
     <string name="vault_keyfile_loss_warning_title">永久資料遺失警告</string>

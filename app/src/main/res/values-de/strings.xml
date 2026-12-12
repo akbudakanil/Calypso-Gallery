@@ -870,6 +870,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Schlüsseldatei</string>
     <string name="vault_keyfile_hide_on_unlock">Schlüsseldatei-Feld auf dem Passwortbildschirm ausblenden</string>
+    <string name="vault_keyfile_apply">Anwenden</string>
     <string name="vault_keyfile_hide_note">Wenn diese Option deaktiviert ist, schreckt das jemanden ab, der den Tresor zu öffnen versucht, weil er nicht erkennen kann, ob eine Schlüsseldatei verwendet wird. Wenn Sie diese Option aktivieren, erscheint das Schlüsseldatei-Feld nicht auf dem Passwortbildschirm. Wenn Sie akzeptieren, dass dadurch erkennbar wird, dass Sie keine Schlüsseldatei verwenden, können Sie diese Option für ein übersichtlicheres Erscheinungsbild aktivieren.</string>
     <string name="vault_keyfile_setup_title">Schlüsseldatei-Schutz</string>
     <string name="vault_keyfile_loss_warning_title">Warnung vor dauerhaftem Datenverlust</string>

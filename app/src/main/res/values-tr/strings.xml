@@ -875,6 +875,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Anahtar dosyası</string>
     <string name="vault_keyfile_hide_on_unlock">Parola girme ekranında anahtar dosyası alanını gizle</string>
+    <string name="vault_keyfile_apply">Uygula</string>
     <string name="vault_keyfile_hide_note">Bu seçeneğin kapalı olması, şifreli kasayı açmaya çalışan birisinin anahtar dosyası kullanılıp kullanılmadığını anlamasını engelleyerek caydırıcılık sağlar. Bu seçeneği açarsanız Parola girme alanında anahtar dosyası kutucuğu görünmez. Anahtar dosyası kullanmadığınızın ortaya çıkmasını kabul ediyorsanız daha sade bir görünüm için bu seçeneği aktifleştirebilirsiniz.</string>
     <string name="vault_keyfile_setup_title">Anahtar dosya koruması</string>
     <string name="vault_keyfile_loss_warning_title">Kalıcı Veri Kaybı Uyarısı</string>

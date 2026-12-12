@@ -873,6 +873,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Archivo de clave</string>
     <string name="vault_keyfile_hide_on_unlock">Ocultar el campo de archivo clave en la pantalla de contraseña</string>
+    <string name="vault_keyfile_apply">Aplicar</string>
     <string name="vault_keyfile_hide_note">Mantener esta opción desactivada disuade a quien intente abrir la bóveda cifrada, porque no podrá saber si se utiliza un archivo clave. Si activas esta opción, el campo de archivo clave no aparecerá en la pantalla de contraseña. Si aceptas que se revele que no usas un archivo clave, puedes activar esta opción para una apariencia más sencilla.</string>
     <string name="vault_keyfile_setup_title">Protección con archivo de clave</string>
     <string name="vault_keyfile_loss_warning_title">Aviso de pérdida permanente de datos</string>

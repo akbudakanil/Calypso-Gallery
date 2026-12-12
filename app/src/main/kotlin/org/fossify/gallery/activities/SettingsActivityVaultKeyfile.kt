@@ -83,7 +83,6 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
     VaultKeyfileModalDialog.showCreationSelectModal(
         activity = this,
         titleRes = R.string.vault_keyfile_add_title,
-        closeTextRes = org.fossify.commons.R.string.cancel
     ) { action ->
         when (action) {
             is VaultKeyfileModalDialog.CreationSelectAction.CreateKeyx -> {

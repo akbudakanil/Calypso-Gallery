@@ -959,6 +959,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Keyfile</string>
     <string name="vault_keyfile_hide_on_unlock">Hide keyfile field on password entry screen</string>
+    <string name="vault_keyfile_apply">Apply</string>
     <string name="vault_keyfile_hide_note">Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance.</string>
     <string name="vault_keyfile_setup_title">Keyfile protection</string>
     <string name="vault_keyfile_loss_warning_title">Permanent Data Loss Warning</string>
