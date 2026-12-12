@@ -196,7 +196,12 @@ class VaultKeyfileTest {
         ).readText()
         val configSrc = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/Config.kt").readText()
         assertFalse(storageSrc.contains("hasKeyfile"))
-        assertFalse(storageSrc.contains("putBoolean"))
+        assertTrue(
+            "Only the hide-when-not-selected display preference may use putBoolean; " +
+                "no keyfile-usage flag may be stored",
+            storageSrc.split("putBoolean").size == 2 &&
+                storageSrc.contains("putBoolean(PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED, hidden)")
+        )
         assertFalse(configSrc.contains("hasKeyfile"))
 
         val cliBridgeSrc = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/CliBridgeManager.kt").readText()
