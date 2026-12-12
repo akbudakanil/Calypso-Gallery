@@ -304,6 +304,66 @@ mod tests {
     }
 
     #[test]
+    fn jxl_probe_and_decode_work() {
+        // 3x3 sRGB lossless samples from the jxl-rs test corpus. First pixel is
+        // solid red; the alpha variant stores alpha=128, which finish_rgba
+        // premultiplies to [128, 0, 0, 128].
+        const SAMPLE_JXL_3X3: &[u8] = &[
+            0xFF, 0x0A, 0x10, 0x10, 0x10, 0x50, 0xB9, 0xB7, 0x8A, 0x22, 0x08, 0x04, 0x01, 0x00,
+            0xC8, 0x00, 0x4B, 0x18, 0x8B, 0x15, 0x52, 0x6C, 0x00, 0xFC, 0xE7, 0xED, 0x42, 0xD3,
+            0x04, 0x84, 0x17, 0x08, 0x82, 0x9D, 0xB3, 0x7D, 0x13, 0x1D, 0x60, 0xE8, 0x7E, 0x7D,
+            0xEC, 0x06, 0xE8, 0xD1, 0x73, 0x7C, 0xD6, 0xB7, 0xDE, 0xBF, 0x4B, 0xA8, 0xE0, 0x20,
+            0x37, 0xFD, 0x9F, 0xD1, 0xEF, 0x19, 0x4C, 0xA4, 0x52, 0x00,
+        ];
+        const SAMPLE_JXL_3X3_ALPHA: &[u8] = &[
+            0xFF, 0x0A, 0x10, 0x10, 0xB0, 0xA0, 0x72, 0x6F, 0x15, 0x45, 0x08, 0x10, 0x10, 0x00,
+            0xC8, 0x00, 0x4B, 0x18, 0x8B, 0x15, 0x0A, 0x25, 0x82, 0xEC, 0x76, 0x40, 0xF9, 0x96,
+            0x6D, 0xE9, 0x00, 0x43, 0xF9, 0xD7, 0x2F, 0xE6, 0x56, 0x40, 0x2A, 0x35, 0x1B, 0x3E,
+            0xED, 0x8F, 0x3E, 0xBF, 0x28, 0x4A, 0x29, 0x4E, 0x60, 0x9F, 0xFA, 0xBF, 0x8C, 0xFA,
+            0x25, 0x2F, 0x5E, 0x4B, 0x9C, 0x98, 0x08, 0x00, 0x00, 0x00,
+        ];
+        assert_eq!(
+            static_decoders::probe_bounds(FORMAT_JXL, SAMPLE_JXL_3X3).unwrap(),
+            (3, 3)
+        );
+        let decoded = static_decoders::decode_static_ex(
+            FORMAT_JXL,
+            SAMPLE_JXL_3X3,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!((decoded.width, decoded.height), (3, 3));
+        assert_eq!(&decoded.rgba[..4], &[255, 0, 0, 255]);
+
+        let decoded_alpha = static_decoders::decode_static_ex(
+            FORMAT_JXL,
+            SAMPLE_JXL_3X3_ALPHA,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!(&decoded_alpha.rgba[..4], &[128, 0, 0, 128]);
+
+        let truncated = &SAMPLE_JXL_3X3[..10];
+        assert!(matches!(
+            static_decoders::decode_static_ex(
+                FORMAT_JXL,
+                truncated,
+                0,
+                0,
+                pixel_ops::EXIF_NORMAL,
+                pixel_ops::SCALE_MODE_FIT_INSIDE,
+            ),
+            Err(MediaError::DecodeFailed)
+        ));
+    }
+
+    #[test]
     fn streaming_row_by_row_png_downscale_handles_over_32mp() {
         let width = 9000u32;
         let height = 4000u32;

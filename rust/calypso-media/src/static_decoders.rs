@@ -1,6 +1,6 @@
-use std::io::Cursor;
-
-use jxl_oxide::JxlImage;
+use jxl::api::{
+    Event, ExtraChannel, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer, JxlPixelFormat,
+};
 
 use crate::{
     gif_session, pixel_ops, png_webp_decoders, premultiply_rgba_in_place, try_alloc_zeroed,
@@ -131,13 +131,39 @@ pub(crate) fn finish_rgba(
     })
 }
 
-fn probe_jxl_bounds(data: &[u8]) -> Result<(u32, u32), MediaError> {
-    let image = JxlImage::builder()
-        .read(Cursor::new(data))
-        .map_err(|_| MediaError::DecodeFailed)?;
-    let (w, h) = (image.width(), image.height());
-    validate_jxl_source_dimensions(w, h)?;
+fn jxl_decoder() -> JxlDecoder {
+    let mut options = JxlDecoderOptions::default();
+    // Keep pixels in codestream order (the same semantics the previous
+    // jxl-oxide path had): orientation is applied downstream in finish_rgba
+    // from the caller's exif_orientation, so the decoder must not rotate.
+    options.adjust_orientation = false;
+    JxlDecoder::new(options)
+}
+
+fn jxl_dimensions(size: (usize, usize)) -> Result<(u32, u32), MediaError> {
+    let w = u32::try_from(size.0).map_err(|_| MediaError::TooLarge)?;
+    let h = u32::try_from(size.1).map_err(|_| MediaError::TooLarge)?;
     Ok((w, h))
+}
+
+fn probe_jxl_bounds(data: &[u8]) -> Result<(u32, u32), MediaError> {
+    let mut decoder = jxl_decoder();
+    let mut input: &[u8] = data;
+    loop {
+        match decoder.process(&mut input, None, None) {
+            Ok(Event::BasicInfo) => {
+                let info = decoder.basic_info().ok_or(MediaError::DecodeFailed)?;
+                let (w, h) = jxl_dimensions(info.size)?;
+                validate_jxl_source_dimensions(w, h)?;
+                return Ok((w, h));
+            }
+            Ok(Event::NeedMoreInput { .. }) | Ok(Event::Complete) => {
+                return Err(MediaError::DecodeFailed);
+            }
+            Ok(_) => {}
+            Err(_) => return Err(MediaError::DecodeFailed),
+        }
+    }
 }
 
 fn decode_jxl_static(
@@ -147,77 +173,61 @@ fn decode_jxl_static(
     exif_orientation: i32,
     scale_mode: i32,
 ) -> Result<DecodedStaticMeta, MediaError> {
-    let image = JxlImage::builder()
-        .read(Cursor::new(data))
-        .map_err(|_| MediaError::DecodeFailed)?;
-    let (src_w, src_h) = (image.width(), image.height());
-    validate_jxl_source_dimensions(src_w, src_h)?;
-
-    let render = image
-        .render_frame(0)
-        .map_err(|_| MediaError::DecodeFailed)?;
-    let fb = render.image_all_channels();
-    let fb_w = fb.width() as u32;
-    let fb_h = fb.height() as u32;
-    let channels = fb.channels();
-    if fb_w != src_w || fb_h != src_h || channels == 0 {
-        return Err(MediaError::DecodeFailed);
-    }
-
-    let pixel_count = (src_w as usize)
-        .checked_mul(src_h as usize)
-        .ok_or(MediaError::TooLarge)?;
-    let out_len = pixel_count.checked_mul(4).ok_or(MediaError::TooLarge)?;
-    let mut rgba = try_alloc_zeroed(out_len)?;
-    let samples = fb.buf();
-    let expected = pixel_count.checked_mul(channels).ok_or(MediaError::TooLarge)?;
-    if samples.len() < expected {
-        return Err(MediaError::DecodeFailed);
-    }
-
-    for (dst, src) in rgba.chunks_exact_mut(4).zip(samples.chunks_exact(channels)) {
-        match channels {
-            1 => {
-                let g = f32_to_u8(src[0]);
-                dst[0] = g;
-                dst[1] = g;
-                dst[2] = g;
-                dst[3] = 255;
+    let mut decoder = jxl_decoder();
+    let mut input: &[u8] = data;
+    let mut rgba: Option<Vec<u8>> = None;
+    let mut src_w = 0u32;
+    let mut src_h = 0u32;
+    let mut has_alpha = false;
+    let decoded = loop {
+        let event = match rgba.as_deref_mut() {
+            Some(buf) => {
+                let mut buffers =
+                    vec![JxlOutputBuffer::new(buf, src_h as usize, src_w as usize * 4)];
+                decoder.process(&mut input, Some(&mut buffers), None)
             }
-            2 => {
-                let g = f32_to_u8(src[0]);
-                dst[0] = g;
-                dst[1] = g;
-                dst[2] = g;
-                dst[3] = f32_to_u8(src[1]);
+            None => decoder.process(&mut input, None, None),
+        };
+        match event {
+            Ok(Event::BasicInfo) => {
+                let (w, h, extra_count, alpha) = {
+                    let info = decoder.basic_info().ok_or(MediaError::DecodeFailed)?;
+                    let (w, h) = jxl_dimensions(info.size)?;
+                    let alpha = info
+                        .extra_channels
+                        .iter()
+                        .any(|ec| ec.ec_type == ExtraChannel::Alpha);
+                    (w, h, info.extra_channels.len(), alpha)
+                };
+                validate_jxl_source_dimensions(w, h)?;
+                decoder
+                    .set_pixel_format(JxlPixelFormat::rgba8(extra_count))
+                    .map_err(|_| MediaError::DecodeFailed)?;
+                let pixel_count = (w as usize)
+                    .checked_mul(h as usize)
+                    .ok_or(MediaError::TooLarge)?;
+                let out_len = pixel_count.checked_mul(4).ok_or(MediaError::TooLarge)?;
+                rgba = Some(try_alloc_zeroed(out_len)?);
+                src_w = w;
+                src_h = h;
+                has_alpha = alpha;
             }
-            3 => {
-                dst[0] = f32_to_u8(src[0]);
-                dst[1] = f32_to_u8(src[1]);
-                dst[2] = f32_to_u8(src[2]);
-                dst[3] = 255;
+            Ok(Event::FrameComplete { .. }) => break rgba.ok_or(MediaError::DecodeFailed)?,
+            Ok(Event::FrameHeader) => {}
+            Ok(Event::NeedMoreInput { .. }) | Ok(Event::Complete) => {
+                return Err(MediaError::DecodeFailed);
             }
-            _ => {
-                dst[0] = f32_to_u8(src[0]);
-                dst[1] = f32_to_u8(src[1]);
-                dst[2] = f32_to_u8(src[2]);
-                dst[3] = f32_to_u8(src[3]);
-            }
+            Err(_) => return Err(MediaError::DecodeFailed),
         }
-    }
+    };
     finish_rgba(
-        rgba,
+        decoded,
         src_w,
         src_h,
         req_w,
         req_h,
         exif_orientation,
         scale_mode,
-        channels == 1 || channels == 3,
+        !has_alpha,
     )
-}
-
-#[inline]
-fn f32_to_u8(sample: f32) -> u8 {
-    (sample.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }

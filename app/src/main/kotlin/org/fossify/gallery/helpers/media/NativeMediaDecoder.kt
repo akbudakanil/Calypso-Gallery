@@ -44,7 +44,7 @@ internal sealed class RustStaticDirectOutcome {
 }
 
 /**
- * Pure-Rust isolated-process media decoder bridge (`png`, `image-webp`, `gif`, `jxl-oxide`).
+ * Pure-Rust isolated-process media decoder bridge (`png`, `image-webp`, `gif`, `jxl`).
  */
 internal object NativeMediaDecoder {
     private const val FORMAT_PNG = 2

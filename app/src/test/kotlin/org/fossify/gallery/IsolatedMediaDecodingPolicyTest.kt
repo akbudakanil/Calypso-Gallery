@@ -257,7 +257,7 @@ class IsolatedMediaDecodingPolicyTest {
         val cargoToml = locateRepoFile("rust/calypso-media/Cargo.toml").readText()
         val cargoLock = locateRepoFile("rust/calypso-media/Cargo.lock").readText()
 
-        for (requiredCrate in listOf("gif", "jxl-oxide", "jni-sys", "png", "image-webp")) {
+        for (requiredCrate in listOf("gif", "jxl", "jni-sys", "png", "image-webp")) {
             assertTrue("Cargo.toml must depend on $requiredCrate", cargoToml.contains(requiredCrate))
             assertTrue("Cargo.lock must lock $requiredCrate", cargoLock.contains("name = \"$requiredCrate\""))
         }

@@ -87,7 +87,7 @@ updates:
       prefix: "chore"
       include: "scope"
 
-  # Pure-Rust isolated media decoders: gif, png, image-webp, jxl-oxide, jni-sys
+  # Pure-Rust isolated media decoders: gif, png, image-webp, jxl, jni-sys
   - package-ecosystem: "cargo"
     directory: "/rust/calypso-media"
     schedule:

@@ -12,7 +12,7 @@ crate-type = ["cdylib"]
 gif = { version = "0.14.2", default-features = false, features = ["raii_no_panic", "std"] }
 image-webp = { version = "0.2.4", default-features = false }
 jni-sys = "0.4.1"
-jxl-oxide = { version = "0.12.6", default-features = false }
+jxl = "0.8.0"
 png = { version = "0.18.1", default-features = false }
 
 [profile.release]
