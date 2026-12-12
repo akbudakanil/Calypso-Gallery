@@ -192,11 +192,6 @@ class ThirdPartyLicensesActivity : SimpleActivity() {
             R.string.license_rust_zlib_rs_url,
         ),
         ThirdPartyLicenseItem(
-            R.string.license_rust_brotli_alloc_title,
-            R.string.license_rust_brotli_alloc_text,
-            R.string.license_rust_brotli_alloc_url,
-        ),
-        ThirdPartyLicenseItem(
             R.string.license_rust_media_support_title,
             R.string.license_rust_media_support_text,
             R.string.license_rust_media_support_url,
@@ -230,6 +225,11 @@ class ThirdPartyLicensesActivity : SimpleActivity() {
             R.string.license_fast_scroller_title,
             R.string.license_fast_scroller_text,
             R.string.license_fast_scroller_url,
+        ),
+        ThirdPartyLicenseItem(
+            R.string.license_androidx_additional_title,
+            R.string.license_androidx_additional_text,
+            R.string.license_androidx_additional_url,
         ),
         ThirdPartyLicenseItem(
             org.fossify.commons.R.string.exoplayer_title,
