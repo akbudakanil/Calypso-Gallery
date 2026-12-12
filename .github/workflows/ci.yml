@@ -31,6 +31,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
+      - name: Set up dav1d host build (meson/ninja/libclang)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build libclang-dev clang llvm
+          staging=third_party/CrabbyAvif/sys/dav1d-sys/dav1d
+          mkdir -p "$staging"
+          cp -r third_party/dav1d/include "$staging/include"
+          meson setup "$staging/build" third_party/dav1d --prefix /usr -Ddefault_library=static -Denable_tools=false -Denable_examples=false -Denable_docs=false -Denable_tests=false '-Dbitdepths=8,16' -Denable_asm=false
+          ninja -C "$staging/build"
       - name: Cargo test
         run: |
           cargo test --manifest-path rust/calypso-argon2/Cargo.toml --locked
@@ -42,6 +53,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -58,6 +71,11 @@ jobs:
             ndk_dir="$ANDROID_HOME/ndk/27.2.12479018"
           fi
           echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+
+      - name: Set up dav1d build tools (meson/ninja/libclang)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build libclang-dev clang llvm
 
       - name: Detekt
         run: ./gradlew detekt

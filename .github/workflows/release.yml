@@ -86,6 +86,8 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
       - name: Checkout Fossify release utilities
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -112,6 +114,16 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
+
+      - name: Set up dav1d build tools and host library (meson/ninja/libclang)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build libclang-dev clang llvm
+          staging=third_party/CrabbyAvif/sys/dav1d-sys/dav1d
+          mkdir -p "$staging"
+          cp -r third_party/dav1d/include "$staging/include"
+          meson setup "$staging/build" third_party/dav1d --prefix /usr -Ddefault_library=static -Denable_tools=false -Denable_examples=false -Denable_docs=false -Denable_tests=false '-Dbitdepths=8,16' -Denable_asm=false
+          ninja -C "$staging/build"
 
       - name: Set up Rust & Android NDK for native Argon2
         run: |
@@ -176,6 +188,7 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+          submodules: true
       - name: Checkout Fossify release utilities
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -196,6 +209,16 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
+
+      - name: Set up dav1d build tools and host library (meson/ninja/libclang)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build libclang-dev clang llvm
+          staging=third_party/CrabbyAvif/sys/dav1d-sys/dav1d
+          mkdir -p "$staging"
+          cp -r third_party/dav1d/include "$staging/include"
+          meson setup "$staging/build" third_party/dav1d --prefix /usr -Ddefault_library=static -Denable_tools=false -Denable_examples=false -Denable_docs=false -Denable_tests=false '-Dbitdepths=8,16' -Denable_asm=false
+          ninja -C "$staging/build"
 
       - name: Set up Rust & Android NDK for native Argon2
         run: |
