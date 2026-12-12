@@ -710,7 +710,6 @@
     <string name="license_rust_image_webp_title">image-webp (WebP ve animasyonlu WebP çözme)</string>
     <string name="license_rust_jxl_oxide_title">jxl (JPEG XL çözme)</string>
     <string name="license_rust_jni_sys_title">jni-sys (Rust JNI bağlayıcıları)</string>
-    <string name="license_androidsvg_title">AndroidSVG (SVG görüntüleme)</string>
     <string name="license_material_icons_title">Material Design Icons (arayüz ikonları)</string>
     <!-- fossify-commons UI overrides missing from the library's Turkish resources -->
     <string name="search_in_placeholder">%s içinde ara</string>

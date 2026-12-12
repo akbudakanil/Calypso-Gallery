@@ -9,12 +9,14 @@ pub(crate) const FORMAT_PNG: i32 = 2;
 pub(crate) const FORMAT_WEBP: i32 = 3;
 pub(crate) const FORMAT_GIF: i32 = 4;
 pub(crate) const FORMAT_JXL: i32 = 5;
+pub(crate) const FORMAT_SVG: i32 = 6;
 
 pub(crate) const MAX_SOURCE_DIMENSION: u32 = 65_536;
 pub(crate) const MAX_SOURCE_PIXELS: u64 = 300_000_000;
 pub(crate) const MAX_JXL_SOURCE_PIXELS: u64 = 33_554_432;
 pub(crate) const MAX_RUST_PNG_PIXELS: u64 = 33_554_432;
 pub(crate) const MAX_RUST_LOSSY_WEBP_PIXELS: u64 = 4_000_000;
+pub(crate) const MAX_SVG_DIMENSION: u32 = 2048;
 pub(crate) const MAX_OUTPUT_DIMENSION: u32 = 4096;
 pub(crate) const MAX_OUTPUT_PIXELS: u64 = 16_777_216;
 pub(crate) const MAX_GIF_DIMENSION: u32 = 2048;
@@ -354,6 +356,52 @@ mod tests {
             static_decoders::decode_static_ex(
                 FORMAT_JXL,
                 truncated,
+                0,
+                0,
+                pixel_ops::EXIF_NORMAL,
+                pixel_ops::SCALE_MODE_FIT_INSIDE,
+            ),
+            Err(MediaError::DecodeFailed)
+        ));
+    }
+
+    #[test]
+    fn svg_probe_and_decode_work_and_external_refs_are_ignored() {
+        const SAMPLE_SVG: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"><rect width=\"4\" height=\"4\" fill=\"#ff0000\"/></svg>";
+        assert_eq!(
+            static_decoders::probe_bounds(FORMAT_SVG, SAMPLE_SVG).unwrap(),
+            (4, 4)
+        );
+        let decoded = static_decoders::decode_static_ex(
+            FORMAT_SVG,
+            SAMPLE_SVG,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!((decoded.width, decoded.height), (4, 4));
+        assert_eq!(&decoded.rgba[..4], &[255, 0, 0, 255]);
+
+        // External image hrefs must never touch the filesystem: the image is
+        // dropped and the rest of the document still renders.
+        const SAMPLE_SVG_EXTERNAL: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"4\" height=\"4\"><rect width=\"4\" height=\"4\" fill=\"#ff0000\"/><image xlink:href=\"/etc/passwd\" width=\"4\" height=\"4\"/></svg>";
+        let decoded_external = static_decoders::decode_static_ex(
+            FORMAT_SVG,
+            SAMPLE_SVG_EXTERNAL,
+            0,
+            0,
+            pixel_ops::EXIF_NORMAL,
+            pixel_ops::SCALE_MODE_FIT_INSIDE,
+        )
+        .unwrap();
+        assert_eq!(&decoded_external.rgba[..4], &[255, 0, 0, 255]);
+
+        assert!(matches!(
+            static_decoders::decode_static_ex(
+                FORMAT_SVG,
+                b"not an svg document",
                 0,
                 0,
                 pixel_ops::EXIF_NORMAL,

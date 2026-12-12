@@ -798,7 +798,6 @@
     <string name="license_rust_image_webp_title">image-webp (WebP- og animert WebP-dekoding)</string>
     <string name="license_rust_jxl_oxide_title">jxl (JPEG XL-dekoding)</string>
     <string name="license_rust_jni_sys_title">jni-sys (Rust JNI-bindingar)</string>
-    <string name="license_androidsvg_title">AndroidSVG (SVG-attgjeving)</string>
     <string name="license_material_icons_title">Material Design Icons (grensesnittikon)</string>
     <string name="checking_password">Kontrollerer passord…</string>
     <string name="vault_same_password_title">Same passord</string>

@@ -6,6 +6,7 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ### Changed
 
 - **JPEG XL decoder migrated to `jxl-rs`** — replaced `jxl-oxide (0.12.6)` with the pure-Rust `jxl (0.8.0)` decoder (the same engine Chrome 155 and Firefox 158 ship) inside `calypso-media`, keeping the isolated-process boundary and the 32 MP source cap; sRGB images decode bit-identically, ICC-profiled images now get proper color conversion to sRGB, and preview-container files that `jxl-oxide` rejected now open.
+- **SVG rendering migrated to `resvg`** — replaced the unmaintained `androidsvg` library (last released in 2019) with the pure-Rust `resvg (0.51.0)` decoder inside the isolated media process; SVG stays disabled by default, external resources and text rendering remain blocked, and the third-party licenses screen now credits `resvg` instead of AndroidSVG.
 - **Refined encryption thumbnails notice preview** — simplified the **Show album thumbnails when encrypting** notice preview to a calm static comparison without pulsing animations or per-tile highlight borders, removed the redundant top-right ON/OFF toggle chips, improved album item-count alignment inside list rows and thumbnail tiles, and restored uniform 80×56 vector icon proportions.
 
 ### Fixed

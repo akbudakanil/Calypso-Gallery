@@ -52,8 +52,26 @@ Release builds use the application ID `com.calypso.gallery`; the Kotlin namespac
 - [docs/adr](docs/adr) — architecture decision records
 - [tools/calypso-cli/README.md](tools/calypso-cli/README.md) — command-line vault tooling
 
+## Media codecs
+
+All still-image decoding runs inside the `isolatedProcess="true"` `:media_decoder` / `:vault_decoder` services (see [ADR 0009](docs/adr/0009-isolated-media-decoding.md)); decrypted vault media is decoded only in the vault-isolated process, never in the main process that holds vault keys in RAM. Video decoding stays with the platform codec stack.
+
+| Format | Engine previously bundled or provided by Android OS | Runs in | Upstream |
+|---|---|---|---|
+| JPEG | Android OS Skia (`libjpeg-turbo`), via `BitmapFactory`/`ImageDecoder` | isolated OS codec | [google/skia](https://github.com/google/skia) · [libjpeg-turbo/libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) |
+| PNG / APNG | [`png` 0.18.1](https://github.com/image-rs/image-png) (Rust, `fdeflate`); interlaced files over 32 MP defer to the isolated OS decoder | isolated Rust / isolated OS | [image-rs/image-png](https://github.com/image-rs/image-png) |
+| WebP | [`image-webp` 0.2.5](https://github.com/image-rs/image-webp) (Rust, hybrid Option A: lossless always Rust, lossy up to 4 MP Rust, larger lossy defers to isolated OS `libwebp`; animated WebP is pure Rust) | isolated Rust / isolated OS | [image-rs/image-webp](https://github.com/image-rs/image-webp) |
+| GIF | [`gif` 0.14.2](https://github.com/image-rs/image-gif) (Rust) | isolated Rust | [image-rs/image-gif](https://github.com/image-rs/image-gif) |
+| AVIF | Android OS `ImageDecoder` (Mainline `dav1d`), Android 12+ (API 31+) only | isolated OS codec | [videolan/dav1d](https://github.com/videolan/dav1d) (OS-provided, not bundled) |
+| JPEG XL | [`jxl` 0.8.0](https://github.com/libjxl/jxl-rs) (Rust, `jxl-rs`) | isolated Rust | [libjxl/jxl-rs](https://github.com/libjxl/jxl-rs) |
+| HEIC / RAW / DNG | Android OS codecs (OEM-dependent) | isolated OS codec | — (OS-provided) |
+| SVG | [`resvg` 0.51.0](https://github.com/linebender/resvg) (Rust; text and external resources disabled), **disabled by default** | isolated Rust when explicitly enabled | [linebender/resvg](https://github.com/linebender/resvg) |
+| Video | [Media3 ExoPlayer 1.10.1](https://github.com/androidx/media) demuxers (pure Java) + Android `MediaCodec` | demuxing in-app, decoding in OS codec processes (`media.codec` / `mediaswcodec`) | [androidx/media](https://github.com/androidx/media) |
+
+Bundled Rust decoders live in [`rust/calypso-media/`](rust/calypso-media/Cargo.toml) (`gif`, `png`, `image-webp`, `jxl`, `resvg`, `jni-sys`); versions are pinned in its `Cargo.lock`.
+
 ## License and attribution
 
 Calypso Gallery is free and open source software licensed under the **GNU General Public License, version 3**. The full text is in [LICENSE](LICENSE) and bundled in the app under **About → Read the GNU GPL v3 license**. The complete corresponding source for every release is available in this repository and in the source archives attached to each release.
 
-The upstream Fossify Gallery source remains available at [FossifyOrg/Gallery](https://github.com/FossifyOrg/Gallery). Bundled third-party components include Tink Java (Apache-2.0), RustCrypto Argon2 / zeroize / jni (Apache-2.0 or MIT), pure-Rust media decoders (`gif`, `png`, `image-webp`, `jni-sys` — Apache-2.0 or MIT; `jxl` — BSD-3-Clause), AndroidSVG (Apache-2.0), and Material Design Icons (Apache-2.0); the complete in-app list is under **About → Third-party licenses**, and the raw Tink attribution is in [app/src/main/res/raw/tink_license.txt](app/src/main/res/raw/tink_license.txt).
+The upstream Fossify Gallery source remains available at [FossifyOrg/Gallery](https://github.com/FossifyOrg/Gallery). Bundled third-party components include Tink Java (Apache-2.0), RustCrypto Argon2 / zeroize / jni (Apache-2.0 or MIT), the media codecs listed above (Rust decoders under Apache-2.0/MIT or BSD-3-Clause as applicable), and Material Design Icons (Apache-2.0); the complete in-app list is under **About → Third-party licenses**, and the raw Tink attribution is in [app/src/main/res/raw/tink_license.txt](app/src/main/res/raw/tink_license.txt).

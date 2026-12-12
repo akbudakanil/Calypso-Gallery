@@ -1,11 +1,14 @@
 use jxl::api::{
     Event, ExtraChannel, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer, JxlPixelFormat,
 };
+use resvg::tiny_skia::{Pixmap, Transform};
+use resvg::usvg::{ImageHrefResolver, Options as SvgOptions, Resolvers, Tree as SvgTree};
 
 use crate::{
     gif_session, pixel_ops, png_webp_decoders, premultiply_rgba_in_place, try_alloc_zeroed,
-    validate_jxl_source_dimensions, DecodedRgba, MediaError, FORMAT_GIF, FORMAT_JXL, FORMAT_PNG,
-    FORMAT_WEBP, MAX_OUTPUT_DIMENSION, MAX_OUTPUT_PIXELS,
+    validate_jxl_source_dimensions, validate_source_dimensions, DecodedRgba, MediaError,
+    FORMAT_GIF, FORMAT_JXL, FORMAT_PNG, FORMAT_SVG, FORMAT_WEBP, MAX_OUTPUT_DIMENSION,
+    MAX_OUTPUT_PIXELS, MAX_SOURCE_DIMENSION, MAX_SVG_DIMENSION,
 };
 
 pub(crate) struct DecodedStaticMeta {
@@ -25,6 +28,7 @@ pub(crate) fn probe_bounds(format: i32, data: &[u8]) -> Result<(u32, u32), Media
         FORMAT_WEBP => png_webp_decoders::probe_webp_bounds(data),
         FORMAT_GIF => gif_session::probe_gif_bounds(data),
         FORMAT_JXL => probe_jxl_bounds(data),
+        FORMAT_SVG => probe_svg_bounds(data),
         _ => Err(MediaError::UnsupportedFormat),
     }
 }
@@ -84,6 +88,7 @@ pub(crate) fn decode_static_ex(
             scale_mode,
         ),
         FORMAT_JXL => decode_jxl_static(data, req_w, req_h, exif_orientation, scale_mode),
+        FORMAT_SVG => decode_svg_static(data, req_w, req_h, exif_orientation, scale_mode),
         _ => Err(MediaError::UnsupportedFormat),
     }
 }
@@ -234,5 +239,81 @@ fn decode_jxl_static(
         exif_orientation,
         scale_mode,
         !premultiply_alpha,
+    )
+}
+
+fn parse_svg(data: &[u8]) -> Result<SvgTree, MediaError> {
+    let options = SvgOptions::default();
+    // Data-URI embedded images are resolved in memory, but string hrefs must
+    // never touch the filesystem (the usvg default string resolver opens
+    // local paths, which would let a crafted SVG read arbitrary files
+    // reachable from this process). Text/font resolvers stay at their
+    // no-font defaults: the text feature is not compiled in, and the
+    // isolated process has no font access anyway.
+    let resolvers = Resolvers {
+        image_href: ImageHrefResolver {
+            resolve_data: ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    SvgTree::from_data(data, &options, &resolvers).map_err(|_| MediaError::DecodeFailed)
+}
+
+fn svg_intrinsic_dimensions(tree: &SvgTree) -> Result<(u32, u32, f32, f32), MediaError> {
+    let size = tree.size();
+    let (w_f, h_f) = (size.width(), size.height());
+    if !w_f.is_finite() || !h_f.is_finite() || w_f <= 0.0 || h_f <= 0.0 {
+        return Err(MediaError::DecodeFailed);
+    }
+    let w = (w_f.round() as u32).clamp(1, MAX_SOURCE_DIMENSION);
+    let h = (h_f.round() as u32).clamp(1, MAX_SOURCE_DIMENSION);
+    validate_source_dimensions(w, h)?;
+    Ok((w, h, w_f, h_f))
+}
+
+fn probe_svg_bounds(data: &[u8]) -> Result<(u32, u32), MediaError> {
+    let tree = parse_svg(data)?;
+    let (w, h, _, _) = svg_intrinsic_dimensions(&tree)?;
+    Ok((w, h))
+}
+
+fn decode_svg_static(
+    data: &[u8],
+    req_w: u32,
+    req_h: u32,
+    exif_orientation: i32,
+    scale_mode: i32,
+) -> Result<DecodedStaticMeta, MediaError> {
+    let tree = parse_svg(data)?;
+    let (src_w, src_h, src_w_f, src_h_f) = svg_intrinsic_dimensions(&tree)?;
+    let (eff_req_w, eff_req_h) = if pixel_ops::swaps_axes(exif_orientation) {
+        (req_h, req_w)
+    } else {
+        (req_w, req_h)
+    };
+    let (dst_w, dst_h) = pixel_ops::compute_target_dimensions_ex(
+        src_w,
+        src_h,
+        eff_req_w,
+        eff_req_h,
+        scale_mode,
+        MAX_SVG_DIMENSION,
+        MAX_OUTPUT_PIXELS,
+    )?;
+    let mut pixmap =
+        Pixmap::new(dst_w, dst_h).ok_or(MediaError::TooLarge)?;
+    // tiny-skia stores premultiplied RGBA, matching the downstream bitmap
+    // contract, so finish_rgba must not premultiply again (is_opaque=true).
+    let transform = Transform::from_scale(dst_w as f32 / src_w_f, dst_h as f32 / src_h_f);
+    resvg::render(&tree, transform, &mut pixmap.as_mut());
+    finish_rgba(
+        pixmap.take(),
+        dst_w,
+        dst_h,
+        req_w,
+        req_h,
+        exif_orientation,
+        scale_mode,
+        true,
     )
 }

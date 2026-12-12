@@ -14,6 +14,7 @@ image-webp = { version = "0.2.4", default-features = false }
 jni-sys = "0.4.1"
 jxl = "0.8.0"
 png = { version = "0.18.1", default-features = false }
+resvg = { version = "0.51.0", default-features = false }
 
 [profile.release]
 opt-level = 3

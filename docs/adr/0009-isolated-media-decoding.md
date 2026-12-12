@@ -184,6 +184,7 @@ flowchart LR
     - `glide:avif-integration` removed (Option 2); Android 12+ (`API 31+`) uses isolated `ImageDecoder`. No third-party C/C++ image `.so` remains. Adding pure-Rust `rav1d` + `mp4parse` to `rust/calypso-media/` (Option 3) for Android 8–11 (`API 26–30`) AVIF support and defense-in-depth is tracked in [TODO.md](file:///c:/Users/ben/Desktop/Calypso-Gallery/TODO.md).
     - HEIC, RAW/DNG, and embedded RAW previews are decoded in the isolated process via Android OS codecs (`BitmapFactory` / `ImageDecoder` / `media.swcodec`).
   - ~~Replacing the `androidphotofilters` (`libNativeImageProcessor.so`) C++ JNI filter library in `EditActivity` with pure Kotlin (`ColorMatrix` / LUT)~~ (**Completed:** pure-Kotlin filter engine moved under `helpers/filters/`).
+  - **Post-Phase-6 codec migrations (Completed, December 2026):** JPEG XL moved from `jxl-oxide` to `jxl (0.8.0)` (`jxl-rs`, the decoder Chrome 155 and Firefox 158 ship), and SVG rendering moved from the unmaintained `androidsvg-aar (1.4)` to pure-Rust `resvg (0.51.0)` inside `calypso-media` — both behind the existing `isolatedProcess="true"` boundary and caps (JXL `32 MP`, SVG `2048` px, SVG still default-off with external resources and text disabled).
 
 ---
 

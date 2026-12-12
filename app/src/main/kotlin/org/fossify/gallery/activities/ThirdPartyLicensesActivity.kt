@@ -237,9 +237,9 @@ class ThirdPartyLicensesActivity : SimpleActivity() {
             org.fossify.commons.R.string.exoplayer_url,
         ),
         ThirdPartyLicenseItem(
-            R.string.license_androidsvg_title,
-            R.string.license_androidsvg_text,
-            R.string.license_androidsvg_url,
+            R.string.license_rust_resvg_title,
+            R.string.license_rust_resvg_text,
+            R.string.license_rust_resvg_url,
         ),
         ThirdPartyLicenseItem(
             org.fossify.commons.R.string.gesture_views_title,

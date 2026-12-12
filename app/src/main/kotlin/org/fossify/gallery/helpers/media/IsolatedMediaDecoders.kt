@@ -363,9 +363,9 @@ private fun probeFormatBounds(format: IsolatedMediaFormat, bytes: ByteArray): Pa
         IsolatedMediaFormat.PNG,
         IsolatedMediaFormat.WEBP,
         IsolatedMediaFormat.JXL,
-        IsolatedMediaFormat.GIF -> NativeMediaDecoder.probeBounds(format, bytes)
+        IsolatedMediaFormat.GIF,
+        IsolatedMediaFormat.SVG -> NativeMediaDecoder.probeBounds(format, bytes)
         IsolatedMediaFormat.AVIF -> probeAvifBounds(bytes)
-        IsolatedMediaFormat.SVG -> probeSvgBounds(bytes)
         else -> probePlatformBounds(bytes)
     }
 }
@@ -379,15 +379,12 @@ private fun decodeBitmapForFormat(
 ): Bitmap? {
     return when (meta.format) {
         IsolatedMediaFormat.GIF,
-        IsolatedMediaFormat.JXL -> NativeMediaDecoder.decodeStatic(meta.format, bytes, targetW, targetH)
+        IsolatedMediaFormat.JXL,
+        // SVG reaches this branch only after the FLAG_ALLOW_SVG gate in
+        // isFormatAllowed (probe and decode paths above), and is rendered by
+        // pure-Rust resvg inside calypso-media.
+        IsolatedMediaFormat.SVG -> NativeMediaDecoder.decodeStatic(meta.format, bytes, targetW, targetH)
         IsolatedMediaFormat.AVIF -> decodeAvif(bytes, targetW, targetH)
-        IsolatedMediaFormat.SVG -> {
-            if ((flags and IsolatedDecodeRequest.FLAG_ALLOW_SVG) != 0) {
-                decodeSvg(bytes, targetW, targetH)
-            } else {
-                null
-            }
-        }
         IsolatedMediaFormat.RAW -> decodeRaw(bytes, meta.width, meta.height, targetW, targetH, flags)
         else -> decodePlatform(bytes, meta.width, meta.height, targetW, targetH)
     }

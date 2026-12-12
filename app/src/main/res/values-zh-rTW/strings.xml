@@ -719,7 +719,6 @@
     <string name="license_rust_image_webp_title">image-webp（WebP 與動態 WebP 解碼）</string>
     <string name="license_rust_jxl_oxide_title">jxl（JPEG XL 解碼）</string>
     <string name="license_rust_jni_sys_title">jni-sys（Rust JNI 繫結）</string>
-    <string name="license_androidsvg_title">AndroidSVG（SVG 算繪）</string>
     <string name="license_material_icons_title">Material Design Icons（介面圖示）</string>
     <string name="checking_password">正在檢查密碼…</string>
     <string name="vault_same_password_title">密碼相同</string>
