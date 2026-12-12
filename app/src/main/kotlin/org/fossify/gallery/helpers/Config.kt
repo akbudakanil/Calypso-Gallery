@@ -593,6 +593,11 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_SVG_FILES, false)
         set(showSvgFiles) = prefs.edit().putBoolean(SHOW_SVG_FILES, showSvgFiles).apply()
 
+    var hideUnsupportedAvifFiles: Boolean
+        get() = prefs.getBoolean(HIDE_UNSUPPORTED_AVIF_FILES, false)
+        set(hideUnsupportedAvifFiles) =
+            prefs.edit().putBoolean(HIDE_UNSUPPORTED_AVIF_FILES, hideUnsupportedAvifFiles).apply()
+
     var filterMedia: Int
         get() {
             val stored = prefs.getInt(FILTER_MEDIA, getDefaultFileFilter())

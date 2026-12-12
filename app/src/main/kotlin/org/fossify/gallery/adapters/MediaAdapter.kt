@@ -153,6 +153,7 @@ import org.fossify.gallery.helpers.isVaultMediaPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
 import org.fossify.gallery.helpers.showSkippedIdenticalToast
+import org.fossify.gallery.helpers.media.UnsupportedMediaPolicy
 import org.fossify.gallery.helpers.operations.BatchOperationInfo
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.JournalItem
@@ -1616,6 +1617,9 @@ class MediaAdapter(
                     }
                 )
                 fileType?.beVisible()
+            } else if (UnsupportedMediaPolicy.isUnsupportedAvifMedium(medium)) {
+                fileType?.setText(R.string.avif)
+                fileType?.beVisible()
             } else {
                 fileType?.beGone()
             }
@@ -1694,7 +1698,10 @@ class MediaAdapter(
                         mediumThumbnail.setTag(R.id.medium_thumbnail, null)
                     }
                     mediumThumbnail.scaleType = ImageView.ScaleType.CENTER
-                    mediumThumbnail.setImageDrawable(AppCompatResources.getDrawable(activity, R.drawable.ic_vector_warning_colored))
+                    val errorDrawableRes = UnsupportedMediaPolicy.thumbnailErrorDrawableRes(
+                        UnsupportedMediaPolicy.isUnsupportedAvifMedium(medium),
+                    )
+                    mediumThumbnail.setImageDrawable(AppCompatResources.getDrawable(activity, errorDrawableRes))
                 }
             )
         }

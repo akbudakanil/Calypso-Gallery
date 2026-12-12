@@ -853,6 +853,8 @@
     <string name="media_security">Mediesikkerhet</string>
     <string name="show_svg_files">Vis SVG-filer</string>
     <string name="show_svg_files_warning">SVG er et dokumentformat, så det er av som standard. Når det er aktivert, vises SVG-filer statisk i en isolert prosess med en minnesikker motor: tekst, skript og eksterne bilder lastes ikke inn. Aktiver dette bare hvis du trenger å vise SVG-filer.</string>
+    <string name="hide_unsupported_avif_files">Skjul AVIF-bilder som ikke støttes</string>
+    <string name="avif_unsupported_android_12_required">Dette AVIF-bildet kan ikke vises.\nAVIF-støtte krever Android 12 eller nyere.</string>
     <string name="enable_svg_files">Aktiver</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

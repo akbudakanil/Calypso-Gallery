@@ -1108,6 +1108,22 @@
                             android:layout_height="wrap_content"
                             android:text="@string/allow_one_to_one_zoom" />
                     </RelativeLayout>
+
+                    <!-- No android:id here on purpose: ActivitySettingsBinding is at the
+                         javac constructor-parameter limit for generated view fields.
+                         Located by tag in SettingsActivityMediaSecurity instead. -->
+                    <RelativeLayout
+                        android:tag="settings_hide_unsupported_avif_files_holder"
+                        style="@style/CalypsoCardRowStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <org.fossify.commons.views.MyMaterialSwitch
+                            style="@style/SettingsSwitchStyle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/hide_unsupported_avif_files" />
+                    </RelativeLayout>
                 </LinearLayout>
 
                 <TextView

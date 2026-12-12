@@ -880,6 +880,8 @@
     <string name="media_security">Seguridad multimedia</string>
     <string name="show_svg_files">Mostrar archivos SVG</string>
     <string name="show_svg_files_warning">SVG es un formato de documento, por lo que está desactivado de forma predeterminada. Cuando está activado, los archivos SVG se renderizan de forma estática en un proceso aislado con un motor con seguridad de memoria: no se cargan texto, scripts ni imágenes externas. Actívalo solo si necesitas ver archivos SVG.</string>
+    <string name="hide_unsupported_avif_files">Ocultar imágenes AVIF no compatibles</string>
+    <string name="avif_unsupported_android_12_required">Esta imagen AVIF no se puede mostrar.\nLa compatibilidad con AVIF requiere Android 12 o superior.</string>
     <string name="enable_svg_files">Activar</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

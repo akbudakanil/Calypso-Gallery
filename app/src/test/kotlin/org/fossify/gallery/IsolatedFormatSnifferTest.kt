@@ -5,6 +5,7 @@ import org.fossify.gallery.helpers.media.IsolatedFormatSniffer
 import org.fossify.gallery.helpers.media.IsolatedHdrTransport
 import org.fossify.gallery.helpers.media.IsolatedMediaFormat
 import org.fossify.gallery.helpers.media.IsolatedPixelTransport
+import org.fossify.gallery.helpers.media.UnsupportedMediaPolicy
 import org.fossify.gallery.helpers.media.isFormatAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -135,10 +136,27 @@ class IsolatedFormatSnifferTest {
             IsolatedMediaFormat.RAW,
         )) {
             assertTrue(
-                "Non-SVG format $format must remain allowed with FLAG_NONE",
-                isFormatAllowed(format, IsolatedDecodeRequest.FLAG_NONE),
+                "Non-SVG format $format must remain allowed with FLAG_NONE on API 31+",
+                isFormatAllowed(format, IsolatedDecodeRequest.FLAG_NONE, 31),
             )
         }
+    }
+
+    @Test
+    fun avifIsBlockedBelowApi31AndAllowedFromApi31() {
+        assertFalse(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 30))
+        assertFalse(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 26))
+        assertTrue(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 31))
+
+        assertTrue(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.AVIF", 30))
+        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.avif", 31))
+        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.jpg", 30))
+        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName(null, 30))
+
+        assertTrue(
+            UnsupportedMediaPolicy.thumbnailErrorDrawableRes(true) !=
+                UnsupportedMediaPolicy.thumbnailErrorDrawableRes(false),
+        )
     }
 
     @Test

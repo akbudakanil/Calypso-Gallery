@@ -58,8 +58,15 @@ object IsolatedMediaDecoders {
     }
 }
 
-internal fun isFormatAllowed(format: IsolatedMediaFormat, flags: Int): Boolean {
-    return format != IsolatedMediaFormat.SVG || (flags and IsolatedDecodeRequest.FLAG_ALLOW_SVG) != 0
+internal fun isFormatAllowed(
+    format: IsolatedMediaFormat,
+    flags: Int,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+): Boolean {
+    if (format == IsolatedMediaFormat.SVG && (flags and IsolatedDecodeRequest.FLAG_ALLOW_SVG) == 0) {
+        return false
+    }
+    return !UnsupportedMediaPolicy.isUnsupportedAvif(format, sdkInt)
 }
 
 private fun probeBoundsBytes(bytes: ByteArray, request: IsolatedDecodeRequest): IsolatedBoundsResult {

@@ -909,6 +909,8 @@
     <string name="media_security">Media təhlükəsizliyi</string>
     <string name="show_svg_files">SVG fayllarını göstər</string>
     <string name="show_svg_files_warning">SVG sənəd formatıdır, ona görə default olaraq söndürülüdür. Aktivləşdirildikdə SVG faylları təhlükəsiz yaddaş mühərriki ilə təcrid olunmuş prosesdə statik şəkildə göstərilir: mətnlər, skriptlər və xarici şəkillər yüklənmir. Yalnız SVG fayllarına baxmanız lazımsa aktivləşdirin.</string>
+    <string name="hide_unsupported_avif_files">Dəstəklənməyən AVIF şəkillərini gizlət</string>
+    <string name="avif_unsupported_android_12_required">Bu AVIF təsviri göstərilə bilmir.\nAVIF dəstəyi Android 12 və ya daha yüksək versiya tələb edir.</string>
     <string name="enable_svg_files">Aktivləşdir</string>
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
     <plurals name="nomedia_blocked_title">

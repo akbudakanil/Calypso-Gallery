@@ -372,6 +372,7 @@ class SettingsActivity : SimpleActivity() {
             setupShowHighestQuality()
             setupAllowOneToOneZoom()
             setupShowSvgFiles()
+            setupHideUnsupportedAvifFiles()
             setupAllowInstantChange()
             setupShowExtendedDetails()
             setupHideExtendedDetails()

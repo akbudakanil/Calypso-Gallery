@@ -926,6 +926,8 @@
     <string name="show_svg_files">Show SVG files</string>
     <string name="show_svg_files_warning">SVG is a document format, so it stays off by default. When enabled, SVG files are rendered statically in an isolated process with a memory-safe engine: text, scripts and external images are not loaded. Only enable this if you need to view SVG files.</string>
     <string name="avif" translatable="false">AVIF</string>
+    <string name="hide_unsupported_avif_files">Hide unsupported AVIF images</string>
+    <string name="avif_unsupported_android_12_required">This AVIF image cannot be displayed.\nAVIF support requires Android 12 or later.</string>
     <string name="enable_svg_files">Enable</string>
 
     <!-- Android 11+ .nomedia restriction explanation (this revision) -->
