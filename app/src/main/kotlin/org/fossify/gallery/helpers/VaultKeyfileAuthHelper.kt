@@ -32,6 +32,7 @@ private const val RIPPLE_ALPHA = 0x1F
 private const val TRANSLUCENT_ALPHA_LIGHT = 232
 private const val TRANSLUCENT_ALPHA_DARK = 208
 private const val TRANSLUCENT_BORDER_BLEND = 0.08f
+private const val SWITCH_OFF_TRACK_BLEND = 0.38f
 private const val LIGHT_LUMINANCE_THRESHOLD = 0.5
 
 /**
@@ -474,6 +475,20 @@ private fun styleUnlockKeyfilePill(
     val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.text, RIPPLE_ALPHA))
     binding.vaultKeyfileFactorPill.background = RippleDrawable(ripple, content, mask)
     binding.vaultKeyfileFactorIcon.imageTintList = ColorStateList.valueOf(palette.primary)
+    // The dialog theme's default switch tints don't follow the active palette (dark/blue
+    // defaults clash in light themes), so drive track/thumb from the palette like the
+    // settings switches: primary track + onPrimary thumb when on, light blended track
+    // + text thumb when off.
+    val uncheckedTrack = ColorUtils.blendARGB(palette.surface, palette.secondary, SWITCH_OFF_TRACK_BLEND)
+    val checkedStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked))
+    binding.vaultKeyfileFactorSwitch.trackTintList = ColorStateList(
+        checkedStates,
+        intArrayOf(palette.primary, uncheckedTrack)
+    )
+    binding.vaultKeyfileFactorSwitch.thumbTintList = ColorStateList(
+        checkedStates,
+        intArrayOf(palette.onPrimary, palette.text)
+    )
     binding.vaultKeyfileFactorTitle.setTextColor(palette.text)
     binding.vaultKeyfileUnreachableLabel.setTextColor(SettingsCardUi.dangerColor(palette))
 }
