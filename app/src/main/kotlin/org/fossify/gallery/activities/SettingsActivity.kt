@@ -85,6 +85,7 @@ class SettingsActivity : SimpleActivity() {
             R.id.settings_sync_vault_holder,
             R.id.settings_empty_vault_holder,
             R.id.settings_archive_vault_holder,
+            R.id.settings_vault_keyfile_holder,
             R.id.settings_empty_recycle_bin_holder,
             R.id.settings_clear_cache_holder,
             R.id.settings_export_favorites_holder,

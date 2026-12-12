@@ -10,6 +10,7 @@
         style="@style/SettingsTextLabelStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
         android:layout_marginEnd="28dp"
         android:text="@string/vault_keyfile_title" />
 </RelativeLayout>
