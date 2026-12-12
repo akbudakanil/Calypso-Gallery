@@ -267,3 +267,13 @@ Three fork-only ADR 0012 Phase 3 keys (`vault_keyfile_hide_on_unlock`, `vault_ke
 | `vault_keyfile_apply` | Apply | Uygula | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |
 
 Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile hide-on-unlock toggle (this revision)` 3-row comparison table pairing every English source entry with its localized counterpart.
+
+### Vault keyfile removal confirmation wording (this revision)
+
+One existing fork-only ADR 0012 Phase 3 key (`vault_keyfile_remove_confirm_body`) was updated across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales): the removal confirmation now states that the keyfile itself is not deleted — the app only removes the association, because it has read-only access to picked files. Removing a keyfile never deletes the file on disk, for any file type.
+
+| Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
+|---|---|---|---|
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick). | Kasa artık yalnızca parola/PIN ile açılacak. Bu değişiklikten sonra anahtar dosyası gerekmez. Anahtar dosyasının kendisi silinmez; uygulama yalnızca ilişkiyi kaldırır (seçtiğiniz dosyalara salt okunur erişimi vardır). | Confirmation dialog body before removing keyfile; clarifies the keyfile file itself is not deleted (the app only removes the association and has read-only access to picked files) |
+
+Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile removal confirmation wording (this revision)` 1-row comparison table pairing the English source entry with its localized counterpart.

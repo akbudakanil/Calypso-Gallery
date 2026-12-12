@@ -898,7 +898,7 @@
     <string name="vault_keyfile_manage_title">キーファイルの管理</string>
     <string name="vault_keyfile_verified_with_current">現在のキーファイルで確認済み</string>
     <string name="vault_keyfile_remove_confirm_title">キーファイルを削除しますか？</string>
-    <string name="vault_keyfile_remove_confirm_body">保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。</string>
+    <string name="vault_keyfile_remove_confirm_body">保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。 キーファイル自体は削除されません。アプリは関連付けを解除するだけです（選択したファイルへの読み取り専用アクセスのみを持ちます）。</string>
     <string name="vault_keyfile_remove_confirm_action">削除</string>
     <string name="vault_keyfile_updated_success">保管庫のキーファイル設定を更新しました</string>
     <string name="vault_keyfile_forget_location_done">保存されたキーファイルの場所を消去しました</string>

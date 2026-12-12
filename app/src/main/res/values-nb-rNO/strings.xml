@@ -918,7 +918,7 @@
     <string name="vault_keyfile_manage_title">Håndtering av nøkkelfil</string>
     <string name="vault_keyfile_verified_with_current">Bekreftet med gjeldende nøkkelfil</string>
     <string name="vault_keyfile_remove_confirm_title">Fjerne nøkkelfil?</string>
-    <string name="vault_keyfile_remove_confirm_body">Hvelvet vil nå bare åpnes med passord/PIN. Etter denne endringen er nøkkelfilen ikke lenger nødvendig.</string>
+    <string name="vault_keyfile_remove_confirm_body">Hvelvet vil nå bare åpnes med passord/PIN. Etter denne endringen er nøkkelfilen ikke lenger nødvendig. Nøkkelfilen i seg selv slettes ikke; appen fjerner bare tilknytningen (den har bare leseaksess til filer du velger).</string>
     <string name="vault_keyfile_remove_confirm_action">Fjern</string>
     <string name="vault_keyfile_updated_success">Nøkkelfilinnstilling for hvelv oppdatert</string>
     <string name="vault_keyfile_forget_location_done">Lagret nøkkelfilplassering glemt</string>

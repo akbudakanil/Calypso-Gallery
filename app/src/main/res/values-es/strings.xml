@@ -904,7 +904,7 @@
     <string name="vault_keyfile_manage_title">Gestión del archivo de clave</string>
     <string name="vault_keyfile_verified_with_current">Verificado con el archivo de clave actual</string>
     <string name="vault_keyfile_remove_confirm_title">¿Quitar el archivo de clave?</string>
-    <string name="vault_keyfile_remove_confirm_body">Ahora la bóveda se abrirá solo con contraseña/PIN. Después de este cambio, ya no hará falta el archivo de clave.</string>
+    <string name="vault_keyfile_remove_confirm_body">Ahora la bóveda se abrirá solo con contraseña/PIN. Después de este cambio, ya no hará falta el archivo de clave. El archivo de clave en sí no se elimina; la app solo elimina la asociación (solo tiene acceso de lectura a los archivos que eliges).</string>
     <string name="vault_keyfile_remove_confirm_action">Quitar</string>
     <string name="vault_keyfile_updated_success">Ajuste del archivo de clave de la bóveda actualizado</string>
     <string name="vault_keyfile_forget_location_done">Ubicación guardada del archivo de clave olvidada</string>

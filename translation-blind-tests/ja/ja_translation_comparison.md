@@ -1457,7 +1457,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_manage_title` | Keyfile management | キーファイルの管理 | Screen/dialog title for managing an existing keyfile |
 | `vault_keyfile_verified_with_current` | Verified with current keyfile | 現在のキーファイルで確認済み | Status confirming current keyfile verification succeeded |
 | `vault_keyfile_remove_confirm_title` | Remove keyfile? | キーファイルを削除しますか？ | Confirmation dialog title before removing keyfile |
-| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | 保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。 | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick). | 保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。 キーファイル自体は削除されません。アプリは関連付けを解除するだけです（選択したファイルへの読み取り専用アクセスのみを持ちます）。 | Confirmation dialog body before removing keyfile |
 | `vault_keyfile_remove_confirm_action` | Remove | 削除 | Positive confirmation button for removing keyfile |
 | `vault_keyfile_updated_success` | Vault keyfile setting updated | 保管庫のキーファイル設定を更新しました | Toast/snackbar shown after updating vault keyfile setting |
 | `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | 保存されたキーファイルの場所を消去しました | Confirmation message after clearing remembered keyfile URI |
@@ -1482,3 +1482,11 @@ Added 3 new fork-only ADR 0012 Phase 3 keys in `values-ja/strings.xml` (Japanese
 | `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | パスワード入力画面でキーファイル欄を非表示 | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
 | `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | このオプションをオフにしておくと、暗号化された保管庫を開こうとする者がキーファイルを使用しているかどうかを判断できなくなり、抑止効果があります。このオプションをオンにすると、パスワード入力画面にキーファイル欄が表示されなくなります。キーファイルを使用していないことが明らかになることを受け入れる場合は、よりシンプルな外観のためにこのオプションを有効にできます。 | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
 | `vault_keyfile_apply` | Apply | 適用 | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |
+
+## Vault keyfile removal confirmation wording (this revision)
+
+Updated 1 existing fork-only ADR 0012 Phase 3 key in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was updated alongside the English source in the same commit. The existing Section 2 / 47-row table row for this key carries the same updated wording.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick). | 保管庫はパスワード/PIN のみで開くようになります。この変更後はキーファイルが不要になります。 キーファイル自体は削除されません。アプリは関連付けを解除するだけです（選択したファイルへの読み取り専用アクセスのみを持ちます）。 | Confirmation dialog body before removing keyfile; clarifies the keyfile file itself is not deleted (the app only removes the association and has read-only access to picked files) |

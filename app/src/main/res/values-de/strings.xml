@@ -901,7 +901,7 @@
     <string name="vault_keyfile_manage_title">Schlüsseldatei-Verwaltung</string>
     <string name="vault_keyfile_verified_with_current">Mit aktueller Schlüsseldatei verifiziert</string>
     <string name="vault_keyfile_remove_confirm_title">Schlüsseldatei entfernen?</string>
-    <string name="vault_keyfile_remove_confirm_body">Der Tresor öffnet sich nun nur noch mit Passwort/PIN. Nach dieser Änderung ist die Schlüsseldatei nicht mehr erforderlich.</string>
+    <string name="vault_keyfile_remove_confirm_body">Der Tresor öffnet sich nun nur noch mit Passwort/PIN. Nach dieser Änderung ist die Schlüsseldatei nicht mehr erforderlich. Die Schlüsseldatei selbst wird nicht gelöscht; die App entfernt nur die Verknüpfung (sie hat nur Lesezugriff auf die von Ihnen gewählten Dateien).</string>
     <string name="vault_keyfile_remove_confirm_action">Entfernen</string>
     <string name="vault_keyfile_updated_success">Schlüsseldatei-Einstellung des Tresors aktualisiert</string>
     <string name="vault_keyfile_forget_location_done">Gespeicherter Speicherort der Schlüsseldatei vergessen</string>

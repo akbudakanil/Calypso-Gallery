@@ -974,7 +974,7 @@
     <string name="vault_keyfile_manage_title">Açar faylının idarə edilməsi</string>
     <string name="vault_keyfile_verified_with_current">Cari açar faylı ilə doğrulandı</string>
     <string name="vault_keyfile_remove_confirm_title">Açar faylı silinsin?</string>
-    <string name="vault_keyfile_remove_confirm_body">Seyf artıq yalnız parol/PIN ilə açılacaq. Bu dəyişiklikdən sonra açar faylı tələb olunmur.</string>
+    <string name="vault_keyfile_remove_confirm_body">Seyf artıq yalnız parol/PIN ilə açılacaq. Bu dəyişiklikdən sonra açar faylı tələb olunmur. Açar faylının özü silinmir; proqram yalnız əlaqəni aradan qaldırır (seçdiyiniz fayllara yalnız oxumaq icazəsi var).</string>
     <string name="vault_keyfile_remove_confirm_action">Sil</string>
     <string name="vault_keyfile_updated_success">Seyfin açar faylı ayarı yeniləndi</string>
     <string name="vault_keyfile_forget_location_done">Yadda saxlanılmış açar faylı yeri unuduldu</string>

@@ -976,7 +976,7 @@
     <string name="vault_keyfile_manage_title">Handsaming av nøkkelfil</string>
     <string name="vault_keyfile_verified_with_current">Stadfest med gjeldande nøkkelfil</string>
     <string name="vault_keyfile_remove_confirm_title">Fjerne nøkkelfil?</string>
-    <string name="vault_keyfile_remove_confirm_body">Kvelvet blir no berre opna med passord/PIN. Etter denne endringa er ikkje nøkkelfila lenger nødvendig.</string>
+    <string name="vault_keyfile_remove_confirm_body">Kvelvet blir no berre opna med passord/PIN. Etter denne endringa er ikkje nøkkelfila lenger nødvendig. Nøkkelfila sjølv blir ikkje sletta; appen fjernar berre tilknytinga (han har berre lesetilgang til filer du vel).</string>
     <string name="vault_keyfile_remove_confirm_action">Fjern</string>
     <string name="vault_keyfile_updated_success">Nøkkelfilinnstilling for kvelv oppdatert</string>
     <string name="vault_keyfile_forget_location_done">Gløymde lagra nøkkelfilplassering</string>

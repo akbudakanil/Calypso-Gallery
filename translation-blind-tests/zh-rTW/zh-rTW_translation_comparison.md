@@ -1464,7 +1464,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_manage_title` | Keyfile management | 金鑰檔案管理 | Screen/dialog title for managing an existing keyfile |
 | `vault_keyfile_verified_with_current` | Verified with current keyfile | 已使用目前的金鑰檔案驗證 | Status confirming current keyfile verification succeeded |
 | `vault_keyfile_remove_confirm_title` | Remove keyfile? | 移除金鑰檔案？ | Confirmation dialog title before removing keyfile |
-| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. | 保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 | Confirmation dialog body before removing keyfile |
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick). | 保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 金鑰檔案本身不會被刪除；此應用程式僅移除關聯（對您選擇的檔案僅有唯讀權限）。 | Confirmation dialog body before removing keyfile |
 | `vault_keyfile_remove_confirm_action` | Remove | 移除 | Positive confirmation button for removing keyfile |
 | `vault_keyfile_updated_success` | Vault keyfile setting updated | 已更新保險箱金鑰檔案設定 | Toast/snackbar shown after updating vault keyfile setting |
 | `vault_keyfile_forget_location_done` | Saved keyfile location forgotten | 已清除儲存的金鑰檔案位置 | Confirmation message after clearing remembered keyfile URI |
@@ -1489,3 +1489,11 @@ Added 3 new fork-only ADR 0012 Phase 3 keys in `values-zh-rTW/strings.xml` (Trad
 | `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | 在密碼輸入畫面隱藏金鑰檔案欄位 | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
 | `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | 保持此選項關閉，可讓試圖開啟加密保險庫的人無法得知是否使用了金鑰檔案，進而產生嚇阻作用。若您開啟此選項，金鑰檔案欄位將不會出現在密碼輸入畫面。若您接受此舉會揭露您未使用金鑰檔案，您即可啟用此選項以獲得更簡潔的外觀。 | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
 | `vault_keyfile_apply` | Apply | 套用 | Footer Apply button label in the keyfile creation/add modal applying the deferred hide preference |
+
+## Vault keyfile removal confirmation wording (this revision)
+
+Updated 1 existing fork-only ADR 0012 Phase 3 key in `values-zh-rTW/strings.xml` (Traditional Chinese (Taiwan)). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was updated alongside the English source in the same commit. The existing Section 2 / 47-row table row for this key carries the same updated wording.
+
+| Key (`name`) | English (`values/strings.xml`) | Traditional Chinese (Taiwan) (`values-zh-rTW/strings.xml`) | Notes |
+|---|---|---|---|
+| `vault_keyfile_remove_confirm_body` | The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick). | 保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 金鑰檔案本身不會被刪除；此應用程式僅移除關聯（對您選擇的檔案僅有唯讀權限）。 | Confirmation dialog body before removing keyfile; clarifies the keyfile file itself is not deleted (the app only removes the association and has read-only access to picked files) |

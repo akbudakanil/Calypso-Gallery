@@ -895,7 +895,7 @@
     <string name="vault_keyfile_manage_title">金鑰檔案管理</string>
     <string name="vault_keyfile_verified_with_current">已使用目前的金鑰檔案驗證</string>
     <string name="vault_keyfile_remove_confirm_title">移除金鑰檔案？</string>
-    <string name="vault_keyfile_remove_confirm_body">保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。</string>
+    <string name="vault_keyfile_remove_confirm_body">保險箱現在將僅使用密碼/PIN 開啟。此變更後不再需要金鑰檔案。 金鑰檔案本身不會被刪除；此應用程式僅移除關聯（對您選擇的檔案僅有唯讀權限）。</string>
     <string name="vault_keyfile_remove_confirm_action">移除</string>
     <string name="vault_keyfile_updated_success">已更新保險箱金鑰檔案設定</string>
     <string name="vault_keyfile_forget_location_done">已清除儲存的金鑰檔案位置</string>

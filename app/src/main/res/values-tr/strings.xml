@@ -906,7 +906,7 @@
     <string name="vault_keyfile_manage_title">Anahtar dosyası yönetimi</string>
     <string name="vault_keyfile_verified_with_current">Mevcut anahtar dosya ile doğrulandı</string>
     <string name="vault_keyfile_remove_confirm_title">Anahtar dosyası kaldırılsın mı?</string>
-    <string name="vault_keyfile_remove_confirm_body">Kasa artık yalnızca parola/PIN ile açılacak. Bu değişiklikten sonra anahtar dosyası gerekmez.</string>
+    <string name="vault_keyfile_remove_confirm_body">Kasa artık yalnızca parola/PIN ile açılacak. Bu değişiklikten sonra anahtar dosyası gerekmez. Anahtar dosyasının kendisi silinmez; uygulama yalnızca ilişkiyi kaldırır (seçtiğiniz dosyalara salt okunur erişimi vardır).</string>
     <string name="vault_keyfile_remove_confirm_action">Kaldır</string>
     <string name="vault_keyfile_updated_success">Kasa anahtar dosyası ayarı güncellendi</string>
     <string name="vault_keyfile_forget_location_done">Kaydedilen anahtar dosyası konumu unutuldu</string>

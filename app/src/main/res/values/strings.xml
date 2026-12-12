@@ -990,7 +990,7 @@
     <string name="vault_keyfile_manage_title">Keyfile management</string>
     <string name="vault_keyfile_verified_with_current">Verified with current keyfile</string>
     <string name="vault_keyfile_remove_confirm_title">Remove keyfile?</string>
-    <string name="vault_keyfile_remove_confirm_body">The vault will now open with password/PIN only. After this change, the keyfile is no longer required.</string>
+    <string name="vault_keyfile_remove_confirm_body">The vault will now open with password/PIN only. After this change, the keyfile is no longer required. The keyfile itself is not deleted; the app only removes the association (it has read-only access to files you pick).</string>
     <string name="vault_keyfile_remove_confirm_action">Remove</string>
     <string name="vault_keyfile_updated_success">Vault keyfile setting updated</string>
     <string name="vault_keyfile_forget_location_done">Saved keyfile location forgotten</string>
