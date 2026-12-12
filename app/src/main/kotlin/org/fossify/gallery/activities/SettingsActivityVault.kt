@@ -166,18 +166,16 @@ internal fun SettingsActivity.setupVaultSettings() {
     )
 
     // 4e) Anahtar dosyası alanını seçim yokken gizleme: yalnızca görünüme ilişkin,
-    // varsayılan kapalı bir tercih. Açıkken bile kilit ekranında küçük bir göster
-    // bağlantısı kaldığı için kasa kilitlenemez (bkz. VaultKeyfileAuthHelper).
-    // A remembered keyfile location means the pill is auto-selected (and thus always
-    // shown) on unlock, so the toggle would have no effect and the row disappears.
+    // varsayılan kapalı bir tercih. Satır her kasada her zaman görünür; görünürlüğü
+    // kasada anahtar dosyası olup olmadığını ele vermez. Uygulanabilirlik ancak
+    // parola doğrulamasından sonra bilinir ve o anda bilgi notuyla sunulur (aşağıda).
+    // Açıkken bile kilit ekranında küçük bir göster bağlantısı kaldığı için kasa
+    // kilitlenemez (bkz. VaultKeyfileAuthHelper).
     // Row lives in an included layout (findViewById), like the other late vault rows,
     // so it does not add a field to the already parameter-saturated settings binding.
     binding.settingsVaultCard
         .findViewById<View>(R.id.settings_hide_vault_keyfile_factor_holder)
-        ?.beVisibleIf(
-            hasStoragePermission && vaultExists &&
-                VaultKeyfileStorage.getRememberedUri(this) == null
-        )
+        ?.beVisibleIf(hasStoragePermission && vaultExists)
 
     // 4c) Nokta göstergesi: PIN kullanan kasalarda gösterilir; PIN uzunluğu ayar kapalıyken
     // diske yazılmadığı için uzun PIN tespit edildiğinde yalnızca süreç içi RAM bayrağı ile gizlenir.
@@ -236,11 +234,13 @@ internal fun SettingsActivity.setupVaultSettings() {
 internal fun SettingsActivity.requireVaultPassword(
     allowBiometrics: Boolean = true,
     verifyOnly: Boolean = false,
+    onAuthorizedWithKeyfile: ((hasKeyfile: Boolean) -> Unit)? = null,
     onAuthorized: () -> Unit
 ) {
     if (!doesVaultExist()) return
     val currentType = CryptoManager.getVaultProtectionType(this)
         ?: if (config.hiddenProtectionType == PROTECTION_PASSWORD) PROTECTION_PASSWORD else PROTECTION_PIN
+    var verifiedWithKeyfile = false
     VaultSecurityDialog(
         activity = this,
         requiredHash = config.hiddenPasswordHash,
@@ -248,8 +248,14 @@ internal fun SettingsActivity.requireVaultPassword(
         minimalist = false,
         allowBiometrics = allowBiometrics,
         verifyOnly = verifyOnly,
+        onAuthCompleted = { _, _, _, hasResultKeyfile ->
+            verifiedWithKeyfile = hasResultKeyfile
+        },
     ) { _, _, success ->
-        if (success) onAuthorized()
+        if (success) {
+            onAuthorized()
+            onAuthorizedWithKeyfile?.invoke(verifiedWithKeyfile)
+        }
     }
 }
 
@@ -270,10 +276,45 @@ private fun SettingsActivity.setupHideVaultKeyfileFactor() {
         .findViewById<MyMaterialSwitch>(R.id.settings_hide_vault_keyfile_factor) ?: return
     toggle.isChecked = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(this)
     holder.setOnClickListener {
-        requireVaultPassword(verifyOnly = true) {
-            toggle.toggle()
-            VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, toggle.isChecked)
+        if (toggle.isChecked) {
+            // Disabling is always safe; biometrics may verify it.
+            requireVaultPassword(verifyOnly = true) {
+                toggle.isChecked = false
+                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
+            }
+            return@setOnClickListener
         }
+        // Enabling needs manual credential entry: a biometric success never uses a
+        // keyfile, so it cannot prove whether this vault is keyfile-protected.
+        requireVaultPassword(
+            allowBiometrics = false,
+            verifyOnly = true,
+            onAuthorizedWithKeyfile = { hasKeyfile ->
+                if (hasKeyfile) {
+                    VaultNoticeDialog(
+                        activity = this,
+                        title = getString(R.string.vault_keyfile_title),
+                        message = getString(R.string.vault_keyfile_hide_unavailable_body),
+                        positiveText = getString(org.fossify.commons.R.string.ok),
+                        alignSingleActionEnd = true,
+                        onPositive = {},
+                    )
+                } else {
+                    VaultNoticeDialog(
+                        activity = this,
+                        title = getString(R.string.vault_keyfile_title),
+                        message = getString(R.string.vault_keyfile_hide_confirm_body),
+                        positiveText = getString(R.string.vault_keyfile_hide_action),
+                        negativeText = getString(org.fossify.commons.R.string.cancel),
+                        filledPositiveButton = true,
+                        onPositive = {
+                            toggle.isChecked = true
+                            VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, true)
+                        },
+                    )
+                }
+            },
+        ) {}
     }
 }
 

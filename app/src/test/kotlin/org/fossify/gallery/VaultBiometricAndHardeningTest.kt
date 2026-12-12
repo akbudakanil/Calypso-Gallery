@@ -614,7 +614,10 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             storage.contains("PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED") &&
                 storage.contains("getBoolean(PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED, false)")
         )
+    }
 
+    @Test
+    fun vaultHideKeyfileSettingStaysVisibleAndDecidesAfterVerification() {
         val settingsLayout = locateAppFile("src/main/res/layout/activity_settings.xml").readText()
         val hideFactorLayout = locateAppFile(
             "src/main/res/layout/item_vault_keyfile_hide_factor.xml"
@@ -628,8 +631,20 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
                 hideFactorLayout.contains("settings_hide_vault_keyfile_factor") &&
                 hideFactorLayout.contains("@string/vault_keyfile_hide_when_not_selected") &&
                 settingsVault.contains("setupHideVaultKeyfileFactor()") &&
-                settingsVault.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(") &&
-                settingsVault.contains("VaultKeyfileStorage.getRememberedUri(this) == null")
+                settingsVault.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(")
+        )
+        assertTrue(
+            "Hide row must stay visible for every vault so its presence leaks nothing",
+            !settingsVault.contains("VaultKeyfileStorage.getRememberedUri(this) == null") &&
+                settingsVault.contains("settings_hide_vault_keyfile_factor_holder")
+        )
+        assertTrue(
+            "Enabling hide must be decided only after manual verification knows hasKeyfile",
+            settingsVault.contains("onAuthorizedWithKeyfile") &&
+                settingsVault.contains("allowBiometrics = false") &&
+                settingsVault.contains("vault_keyfile_hide_unavailable_body") &&
+                settingsVault.contains("vault_keyfile_hide_confirm_body") &&
+                settingsVault.contains("alignSingleActionEnd = true")
         )
     }
 
