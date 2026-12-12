@@ -943,7 +943,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Açar faylı</string>
     <string name="vault_keyfile_hide_on_unlock">Parol daxil etmə ekranında açar fayl sahəsini gizlət</string>
-    <string name="vault_keyfile_hide_note">Bu seçim açıq olduqda açar fayl sahəsi kilid açma ekranında heç görünmür; açar fayl yalnız yadda saxlanılan yerdən gələ bilər. Kilid ekranını görən biri açar fayl istifadə etdiyinizi anlaya bilər.</string>
+    <string name="vault_keyfile_hide_note">Bu seçimin bağlı olması, şifreli seyfi açmağa çalışan birinin açar faylının istifadə edilib-edilmədiyini anlamasının qarşısını alaraq çəkindirir. Bu seçimi açsanız, açar fayl sahəsi parol daxil etmə sahəsində görünməyəcək. Açar fayl istifadə etmədiyinizin ortaya çıxmasını qəbul edirsinizsə, daha sadə görünüş üçün bu seçimi aktivləşdirə bilərsiniz.</string>
     <string name="vault_keyfile_setup_title">Açar faylı qoruması</string>
     <string name="vault_keyfile_loss_warning_title">Daimi Məlumat İtkisi Xəbərdarlığı</string>
     <string name="vault_keyfile_loss_warning_body">Açar faylı silinərsə, itərsə və ya dəyişdirilərsə, seyf parolunuzu bilsəniz belə fayllarınıza bir daha daxil ola bilməyəcəksiniz. Faylın ehtiyat nüsxəsini mütləq saxlayın.</string>

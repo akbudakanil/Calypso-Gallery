@@ -134,7 +134,6 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
     ) { action ->
         when (action) {
             is VaultKeyfileModalDialog.SettingsManageAction.CommitRemember -> {
-                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, action.hideField)
                 if (action.rememberLocation) {
                     currentKeyfile.uri?.let { VaultKeyfileStorage.persistRememberedUri(this, it) }
                     toast(R.string.vault_keyfile_updated_success)
@@ -241,9 +240,9 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
         }
         runOnUiThread {
             if (ok) {
-                // Removing the keyfile ends keyfile protection, so the
-                // never-show-the-field preference no longer applies.
-                if (newSelection == null) {
+                // Adding a keyfile makes the vault keyfile-protected, so the
+                // never-show-the-field preference (only offered without one) ends.
+                if (newSelection != null) {
                     VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
                 }
                 if (forgetExistingUri) {

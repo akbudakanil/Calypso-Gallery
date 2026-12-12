@@ -112,9 +112,9 @@ class VaultKeyfileAuthHelper(
 
     /**
      * Refreshes the unlock pill's file-name line and its visibility. When the user
-     * opted in via [VaultKeyfileStorage.isFactorHiddenWhenNotSelected] (only possible
-     * while a keyfile is present, from the keyfile modals), the pill never appears on
-     * the unlock screen at all; a remembered keyfile still loads invisibly behind it.
+     * opted in via [VaultKeyfileStorage.isFactorHiddenWhenNotSelected] (only offered
+     * while no keyfile is present, in the keyfile creation/add modal), the pill never
+     * appears on the password entry screen at all.
      */
     internal fun refreshUnlockKeyfilePillState() {
         val palette = AppearanceManager.resolve(activity, activity.config)
@@ -174,13 +174,18 @@ class VaultKeyfileAuthHelper(
             if (!removedInChangeMode && pendingRememberOnSuccess) {
                 activeSelection?.uri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
             }
-            // Removing the keyfile in change-password mode ends keyfile protection,
-            // so the never-show-the-field preference no longer applies.
-            if (removedInChangeMode) {
+            // A vault that ends up keyfile-protected must leave the never-show mode:
+            // the preference is only offered while no keyfile is present.
+            if (!removedInChangeMode && activeSelection != null) {
                 VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
             }
         } else if (binding.vaultKeyfileFactorSwitch.isChecked) {
             pendingRememberUri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
+            // A successful unlock with a keyfile proves this vault requires one, so
+            // the hide preference no longer applies to it.
+            if (activeSelection != null) {
+                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
+            }
         }
     }
 

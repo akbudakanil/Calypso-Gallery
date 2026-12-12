@@ -1,6 +1,5 @@
 package org.fossify.gallery.dialogs
 
-import android.widget.CheckBox
 import android.widget.TextView
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.gallery.R
@@ -42,7 +41,7 @@ object VaultKeyfileModalDialog {
     }
 
     sealed class SettingsManageAction {
-        data class CommitRemember(val rememberLocation: Boolean, val hideField: Boolean) : SettingsManageAction()
+        data class CommitRemember(val rememberLocation: Boolean) : SettingsManageAction()
         data class ReplaceCreate(val rememberLocation: Boolean) : SettingsManageAction()
         data class ReplacePick(val rememberLocation: Boolean) : SettingsManageAction()
         object Remove : SettingsManageAction()
@@ -82,6 +81,16 @@ object VaultKeyfileModalDialog {
             initialChecked = false
         ) { checked -> remembered = checked }
         root.addView(rememberView)
+        // Only shown here, while no keyfile is selected: managing an existing
+        // keyfile never renders this row. Applied immediately as a display preference.
+        val (hideFieldView, _) = ctx.buildRememberRow(
+            label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
+            initialChecked = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity),
+            noteRes = R.string.vault_keyfile_hide_note
+        ) { checked ->
+            VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, checked)
+        }
+        root.addView(hideFieldView)
         root.addView(
             VaultKeyfileModalFooters.buildSinglePlainFooter(ctx, activity.getString(closeTextRes)) {
                 ctx.dismiss()
@@ -99,7 +108,6 @@ object VaultKeyfileModalDialog {
     ) {
         val ctx = VaultKeyfileModalViewBuilder(activity)
         var remembered = currentRemembered
-        var hideFieldBox: CheckBox? = null
         val root = ctx.buildRoot(activity.getString(R.string.vault_keyfile_setup_title))
         root.addView(
             ctx.buildCurrentInfoBox(
@@ -126,30 +134,14 @@ object VaultKeyfileModalDialog {
                 onAction(CreationManageAction.ReplacePick(remembered))
             }
         )
-        val (rememberView, rememberBox) = ctx.buildRememberRow(
+        val (rememberView, _) = ctx.buildRememberRow(
             label = activity.getString(R.string.vault_keyfile_remember_all),
             initialChecked = currentRemembered
         ) { checked ->
             remembered = checked
             onAction(CreationManageAction.RememberChanged(checked))
-            // Without a remembered location the invisible field could never be filled.
-            if (!checked && hideFieldBox?.isChecked == true) {
-                hideFieldBox?.apply { isChecked = false }
-            }
         }
         root.addView(rememberView)
-        val (hideFieldView, hideBox) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
-            initialChecked = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity),
-            noteRes = R.string.vault_keyfile_hide_note
-        ) { checked ->
-            VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, checked)
-            if (checked && !rememberBox.isChecked) {
-                rememberBox.isChecked = true
-            }
-        }
-        hideFieldBox = hideBox
-        root.addView(hideFieldView)
         root.addView(VaultKeyfileModalFooters.buildDivider(ctx))
         root.addView(
             ctx.buildRemoveButton(
@@ -276,9 +268,6 @@ object VaultKeyfileModalDialog {
     ) {
         val ctx = VaultKeyfileModalViewBuilder(activity)
         var pendingRemember = isCurrentlyRemembered
-        val initialHideField = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
-        var pendingHideField = initialHideField
-        var hideFieldBox: CheckBox? = null
         val root = ctx.buildRoot(activity.getString(R.string.vault_keyfile_manage_title))
         root.addView(
             ctx.buildCurrentInfoBox(
@@ -288,35 +277,16 @@ object VaultKeyfileModalDialog {
             )
         )
         val doneBtn = TextView(activity)
-        fun refreshDoneState() {
-            val changed = pendingRemember != isCurrentlyRemembered || pendingHideField != initialHideField
-            doneBtn.isEnabled = changed
-            doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
-        }
-        val (rememberView, rememberBox) = ctx.buildRememberRow(
+        val (rememberView, _) = ctx.buildRememberRow(
             label = activity.getString(R.string.vault_keyfile_remember_short),
             initialChecked = isCurrentlyRemembered
         ) { checked ->
             pendingRemember = checked
-            if (!checked && hideFieldBox?.isChecked == true) {
-                hideFieldBox?.apply { isChecked = false }
-            }
-            refreshDoneState()
+            val changed = pendingRemember != isCurrentlyRemembered
+            doneBtn.isEnabled = changed
+            doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
         }
         root.addView(rememberView)
-        val (hideFieldView, hideBox) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
-            initialChecked = initialHideField,
-            noteRes = R.string.vault_keyfile_hide_note
-        ) { checked ->
-            pendingHideField = checked
-            if (checked && !rememberBox.isChecked) {
-                rememberBox.isChecked = true
-            }
-            refreshDoneState()
-        }
-        hideFieldBox = hideBox
-        root.addView(hideFieldView)
         root.addView(
             ctx.buildActionButton(
                 title = activity.getString(R.string.vault_keyfile_replace_create_title),
@@ -357,7 +327,7 @@ object VaultKeyfileModalDialog {
                 },
                 onDone = {
                     ctx.dismiss()
-                    onAction(SettingsManageAction.CommitRemember(pendingRemember, pendingHideField))
+                    onAction(SettingsManageAction.CommitRemember(pendingRemember))
                 }
             )
         )

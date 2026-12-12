@@ -945,7 +945,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Nøkkelfil</string>
     <string name="vault_keyfile_hide_on_unlock">Gøym nøkkelfilfeltet på passordskjermen</string>
-    <string name="vault_keyfile_hide_note">Når dette er på, vert nøkkelfilfeltet aldri vist på opplåsingsskjermen; nøkkelfila kan då berre kome frå ein hugsa plassering. Alle som ser opplåsingsskjermen kan sjå at du brukar ei nøkkelfil.</string>
+    <string name="vault_keyfile_hide_note">Å halde dette avskrudd skremmer nokon som prøver å opne det krypterte kvelvet, fordi vedkomande ikkje kan seie om ei nøkkelfil vert brukt. Dersom du slår dette på, vert nøkkelfilfeltet ikkje vist på passordskjermen. Dersom du godtek at det vert avslørt at du ikkje brukar ei nøkkelfil, kan du aktivere dette for eit enklare utsjånad.</string>
     <string name="vault_keyfile_setup_title">Nøkkelfilvern</string>
     <string name="vault_keyfile_loss_warning_title">Åtvaring om permanent datatap</string>
     <string name="vault_keyfile_loss_warning_body">Dersom nøkkelfila blir sletta, mista eller endra, vil du aldri kunne få tilgang til filene dine att, sjølv om du kan passordet til kvelvet. Sørg for å ta tryggingskopi av fila.</string>

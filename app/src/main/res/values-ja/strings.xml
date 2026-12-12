@@ -867,7 +867,7 @@
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">キーファイル</string>
     <string name="vault_keyfile_hide_on_unlock">パスワード入力画面でキーファイル欄を非表示</string>
-    <string name="vault_keyfile_hide_note">このオプションが有効な場合、キーファイル欄はロック解除画面に決して表示されません。キーファイルは記憶された場所からしか読み込めません。ロック解除画面を見た人は、あなたがキーファイルを使用していることが分かります。</string>
+    <string name="vault_keyfile_hide_note">このオプションをオフにしておくと、暗号化された保管庫を開こうとする者がキーファイルを使用しているかどうかを判断できなくなり、抑止効果があります。このオプションをオンにすると、パスワード入力画面にキーファイル欄が表示されなくなります。キーファイルを使用していないことが明らかになることを受け入れる場合は、よりシンプルな外観のためにこのオプションを有効にできます。</string>
     <string name="vault_keyfile_setup_title">キーファイル保護</string>
     <string name="vault_keyfile_loss_warning_title">永久的なデータ損失の警告</string>
     <string name="vault_keyfile_loss_warning_body">キーファイルを削除、紛失、または変更すると、保管庫のパスワードを知っていてもファイルに二度とアクセスできなくなります。必ずファイルをバックアップしてください。</string>
