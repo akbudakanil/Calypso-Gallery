@@ -1553,3 +1553,11 @@ Two fork-only keys (`hide_unsupported_avif_files`, `avif_unsupported_android_12_
 | :--- | :--- | :--- | :--- |
 | `hide_unsupported_avif_files` | Hide unsupported AVIF images | 隱藏不支援的 AVIF 圖片 | Settings switch (shown only below Android 12) filtering AVIF items that cannot be displayed on this Android version out of the library; files on disk are untouched |
 | `avif_unsupported_android_12_required` | This AVIF image cannot be displayed.\nAVIF support requires Android 12 or later. | 此 AVIF 圖片無法顯示。\nAVIF 支援需要 Android 12 或更新版本。 | Viewer error text shown instead of the generic load-error message when an AVIF image is opened below Android 12; the file itself remains untouched |
+
+## Share metadata info (this revision)
+
+One fork-only key (`share_metadata_info_message`) was added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) for the info icon in the 'Clear metadata before sharing' settings dialog. English source: `values/strings.xml`.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `share_metadata_info_message` | When this setting is on, Calypso shares a cleaned copy of the file and leaves your original untouched. The cleaned copy is written by rewriting the image container (or remuxing the video) without the selected metadata, keeping the pixels, dimensions, orientation and color profile. This works for JPG/JPEG, PNG and WebP images and MP4/MOV videos, in both Location only and All metadata modes. Other formats (GIF, HEIC, AVIF, JPEG XL, SVG, RAW and others) cannot be rewritten safely, so they are shared exactly as they are. The temporary cleaned copy is deleted automatically once sharing is done. | 啟用此設定後，Calypso 會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「所有中繼資料」兩種模式下的 JPG/JPEG、PNG、WebP 圖片，以及 MP4/MOV 影片。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。 | Info-icon dialog for the Clear metadata before sharing setting: explains the cleaned-copy mechanism (original untouched, temp copy deleted after sharing) and that JPG/JPEG, PNG, WebP and MP4/MOV are supported in both modes while other formats share as-is |

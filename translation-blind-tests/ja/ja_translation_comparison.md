@@ -1546,3 +1546,11 @@ Two fork-only keys (`hide_unsupported_avif_files`, `avif_unsupported_android_12_
 | :--- | :--- | :--- | :--- |
 | `hide_unsupported_avif_files` | Hide unsupported AVIF images | サポートされていない AVIF 画像を非表示にする | Settings switch (shown only below Android 12) filtering AVIF items that cannot be displayed on this Android version out of the library; files on disk are untouched |
 | `avif_unsupported_android_12_required` | This AVIF image cannot be displayed.\nAVIF support requires Android 12 or later. | この AVIF 画像は表示できません。\nAVIF のサポートには Android 12 以降が必要です。 | Viewer error text shown instead of the generic load-error message when an AVIF image is opened below Android 12; the file itself remains untouched |
+
+## Share metadata info (this revision)
+
+One fork-only key (`share_metadata_info_message`) was added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) for the info icon in the 'Clear metadata before sharing' settings dialog. English source: `values/strings.xml`.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `share_metadata_info_message` | When this setting is on, Calypso shares a cleaned copy of the file and leaves your original untouched. The cleaned copy is written by rewriting the image container (or remuxing the video) without the selected metadata, keeping the pixels, dimensions, orientation and color profile. This works for JPG/JPEG, PNG and WebP images and MP4/MOV videos, in both Location only and All metadata modes. Other formats (GIF, HEIC, AVIF, JPEG XL, SVG, RAW and others) cannot be rewritten safely, so they are shared exactly as they are. The temporary cleaned copy is deleted automatically once sharing is done. | この設定がオンの場合、Calypsoはファイルのクリーンなコピーを共有し、元のファイルは変更されません。クリーンなコピーは、選択したメタデータなしで画像コンテナを書き直す（または動画をリミックスする）ことで作成され、ピクセル、寸法、向き、カラープロファイルは保持されます。これは「位置のみ」モードと「すべてのメタデータ」モードの両方で、JPG/JPEG、PNG、WebP画像、およびMP4/MOV動画に適用されます。その他の形式（GIF、HEIC、AVIF、JPEG XL、SVG、RAWなど）は安全に書き直すことができないため、そのまま共有されます。一時的なクリーンアップコピーは共有が完了すると自動的に削除されます。 | Info-icon dialog for the Clear metadata before sharing setting: explains the cleaned-copy mechanism (original untouched, temp copy deleted after sharing) and that JPG/JPEG, PNG, WebP and MP4/MOV are supported in both modes while other formats share as-is |
