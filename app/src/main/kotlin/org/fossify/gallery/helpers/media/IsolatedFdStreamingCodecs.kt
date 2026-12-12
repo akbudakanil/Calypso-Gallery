@@ -6,12 +6,14 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import android.system.Os
 import android.system.OsConstants
 import androidx.exifinterface.media.ExifInterface
 import java.util.concurrent.Callable
 import kotlin.math.abs
 
+private const val TAG = "IsolatedMediaDecoder"
 private const val FD_HEADER_SNIFF_BYTES = 512
 private const val PREVIEW_ASPECT_TOLERANCE = 0.15
 
@@ -178,7 +180,7 @@ internal object IsolatedFdStreamingCodecs {
     }
 
     private fun probeVerifiedBounds(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): IsolatedBoundsResult {
-        val dims = PfdStreamHelpers.probePlatformBoundsFromPfd(pfd)
+        val dims = PfdStreamHelpers.probeBoundsWithFallback(pfd, format)
             ?: return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         if (!IsolatedFormatSniffer.isValidSourceDimensions(dims.first, dims.second)) {
             return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
@@ -197,7 +199,7 @@ internal object IsolatedFdStreamingCodecs {
         format: IsolatedMediaFormat,
         request: IsolatedDecodeRequest,
     ): IsolatedDecodeResult {
-        val dims = PfdStreamHelpers.probePlatformBoundsFromPfd(pfd)
+        val dims = PfdStreamHelpers.probeBoundsWithFallback(pfd, format)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         val exif = PfdStreamHelpers.readExifFromPfd(pfd, format)
         val exifOrientation = readExifOrientation(exif)
@@ -359,7 +361,7 @@ private object PfdStreamHelpers {
         fillMinSide: Boolean = false,
     ): Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return runCatching {
+        return try {
             val source = ImageDecoder.createSource(
                 Callable {
                     val dup = ParcelFileDescriptor.dup(pfd.fileDescriptor)
@@ -382,7 +384,10 @@ private object PfdStreamHelpers {
                     }
                 }
             }
-        }.getOrNull()
+        } catch (e: Throwable) {
+            Log.e(TAG, "ImageDecoder PFD decode failed", e)
+            null
+        }
     }
 
     fun readHeaderAtStart(pfd: ParcelFileDescriptor): ByteArray? {
@@ -405,6 +410,29 @@ private object PfdStreamHelpers {
         return runCatching {
             ExifInterface(pfd.fileDescriptor).also { rewindPfd(pfd) }
         }.getOrNull()
+    }
+
+    /**
+     * BitmapFactory has no AVIF codec on any API level (AVIF bounds/decode go
+     * through ImageDecoder only), so an AVIF bounds probe via BitmapFactory
+     * always returns null and previously short-circuited the whole FD decode
+     * with STATUS_DECODE_FAILED before ImageDecoder was ever tried. Fall back
+     * to a bounded ImageDecoder decode to obtain the dimensions, mirroring
+     * the bytes-path probeAvifBounds fallback.
+     */
+    fun probeBoundsWithFallback(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): Pair<Int, Int>? {
+        probePlatformBoundsFromPfd(pfd)?.let { return it }
+        if (format != IsolatedMediaFormat.AVIF) return null
+        val decoded = decodeImageDecoderFromPfd(
+            pfd,
+            IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
+            IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
+        ) ?: return null
+        return try {
+            decoded.width to decoded.height
+        } finally {
+            decoded.recycle()
+        }
     }
 
     fun probePlatformBoundsFromPfd(pfd: ParcelFileDescriptor): Pair<Int, Int>? {
