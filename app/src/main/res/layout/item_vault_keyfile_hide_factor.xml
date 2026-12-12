@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_hide_vault_keyfile_factor_holder"
+    style="@style/CalypsoCardRowStyle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <org.fossify.commons.views.MyMaterialSwitch
+        android:id="@+id/settings_hide_vault_keyfile_factor"
+        style="@style/SettingsSwitchStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/vault_keyfile_hide_when_not_selected" />
+</RelativeLayout>

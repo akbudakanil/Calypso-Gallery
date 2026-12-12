@@ -240,6 +240,11 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
         }
         runOnUiThread {
             if (ok) {
+                // Adding/replacing a keyfile makes the vault keyfile-protected, so the
+                // hide-until-selected display preference stops applying from now on.
+                if (newSelection != null) {
+                    VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
+                }
                 if (forgetExistingUri) {
                     VaultKeyfileStorage.forgetRememberedUri(this)
                 }

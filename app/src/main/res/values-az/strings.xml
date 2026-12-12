@@ -942,6 +942,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Açar faylı</string>
+    <string name="vault_keyfile_hide_when_not_selected">Açar fayl sahəsini yalnız fayl seçildikdə göstər</string>
     <string name="vault_keyfile_setup_title">Açar faylı qoruması</string>
     <string name="vault_keyfile_loss_warning_title">Daimi Məlumat İtkisi Xəbərdarlığı</string>
     <string name="vault_keyfile_loss_warning_body">Açar faylı silinərsə, itərsə və ya dəyişdirilərsə, seyf parolunuzu bilsəniz belə fayllarınıza bir daha daxil ola bilməyəcəksiniz. Faylın ehtiyat nüsxəsini mütləq saxlayın.</string>

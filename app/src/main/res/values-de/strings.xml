@@ -869,6 +869,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Schlüsseldatei</string>
+    <string name="vault_keyfile_hide_when_not_selected">Schlüsseldatei-Feld nur anzeigen, wenn eine Datei ausgewählt ist</string>
     <string name="vault_keyfile_setup_title">Schlüsseldatei-Schutz</string>
     <string name="vault_keyfile_loss_warning_title">Warnung vor dauerhaftem Datenverlust</string>
     <string name="vault_keyfile_loss_warning_body">Wenn die Schlüsseldatei gelöscht, verloren oder verändert wird, kannst du nie wieder auf deine Dateien zugreifen, selbst wenn du dein Tresor-Passwort kennst. Sichere die Datei unbedingt.</string>

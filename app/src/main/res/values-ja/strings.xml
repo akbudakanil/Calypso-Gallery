@@ -866,6 +866,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">キーファイル</string>
+    <string name="vault_keyfile_hide_when_not_selected">キーファイルを選択した場合のみキーファイル欄を表示する</string>
     <string name="vault_keyfile_setup_title">キーファイル保護</string>
     <string name="vault_keyfile_loss_warning_title">永久的なデータ損失の警告</string>
     <string name="vault_keyfile_loss_warning_body">キーファイルを削除、紛失、または変更すると、保管庫のパスワードを知っていてもファイルに二度とアクセスできなくなります。必ずファイルをバックアップしてください。</string>

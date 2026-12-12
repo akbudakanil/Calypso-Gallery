@@ -872,6 +872,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Archivo de clave</string>
+    <string name="vault_keyfile_hide_when_not_selected">Mostrar el campo de archivo clave solo cuando se selecciona un archivo</string>
     <string name="vault_keyfile_setup_title">Protección con archivo de clave</string>
     <string name="vault_keyfile_loss_warning_title">Aviso de pérdida permanente de datos</string>
     <string name="vault_keyfile_loss_warning_body">Si el archivo de clave se elimina, se pierde o se modifica, no podrás volver a acceder a tus archivos aunque conozcas la contraseña de la bóveda. Asegúrate de hacer una copia de seguridad del archivo.</string>

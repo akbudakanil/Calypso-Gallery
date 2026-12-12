@@ -12,6 +12,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.Config
 
 private const val PREF_REMEMBERED_KEYFILE_URI = "vault_remembered_keyfile_uri"
+private const val PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED = "vault_hide_keyfile_factor_when_not_selected"
 private const val PRIMARY_DOC_PREFIX = "primary:"
 
 internal var Config.rememberedKeyfileUri: String
@@ -22,9 +23,22 @@ internal var Config.rememberedKeyfileUri: String
  * Optional keyfile URI location persistence (ADR 0012 D2 & O3-B).
  *
  * Strictly stores only the opt-in SAF URI string when remembered. Never stores any
- * boolean flag indicating keyfile usage or any key material on disk.
+ * boolean flag indicating keyfile usage or any key material on disk. The
+ * hide-when-not-selected flag below is a device-local display preference only: it
+ * records no key material and is deliberately excluded from settings export, like
+ * the remembered URI, so it cannot leak through a backup file.
  */
 object VaultKeyfileStorage {
+    /** Whether the unlock keyfile pill is collapsed until a keyfile is selected. Off by default. */
+    fun isFactorHiddenWhenNotSelected(context: Context): Boolean =
+        context.getSharedPrefs().getBoolean(PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED, false)
+
+    fun setFactorHiddenWhenNotSelected(context: Context, hidden: Boolean) {
+        context.getSharedPrefs().edit {
+            putBoolean(PREF_HIDE_KEYFILE_FACTOR_WHEN_NOT_SELECTED, hidden)
+        }
+    }
+
     fun getRememberedUri(context: Context): Uri? {
         val raw = context.config.rememberedKeyfileUri.trim()
         if (raw.isEmpty()) return null

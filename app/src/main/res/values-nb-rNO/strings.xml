@@ -886,6 +886,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Nøkkelfil</string>
+    <string name="vault_keyfile_hide_when_not_selected">Vis nøkkelfilfeltet bare når en fil er valgt</string>
     <string name="vault_keyfile_setup_title">Nøkkelfilbeskyttelse</string>
     <string name="vault_keyfile_loss_warning_title">Advarsel om permanent datatap</string>
     <string name="vault_keyfile_loss_warning_body">Hvis nøkkelfilen slettes, mistes eller endres, vil du aldri kunne få tilgang til filene dine igjen, selv om du kjenner passordet til hvelvet. Sørg for å sikkerhetskopiere filen.</string>

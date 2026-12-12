@@ -863,6 +863,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">金鑰檔案</string>
+    <string name="vault_keyfile_hide_when_not_selected">僅在選取檔案時顯示金鑰檔案欄位</string>
     <string name="vault_keyfile_setup_title">金鑰檔案保護</string>
     <string name="vault_keyfile_loss_warning_title">永久資料遺失警告</string>
     <string name="vault_keyfile_loss_warning_body">如果金鑰檔案被刪除、遺失或修改，即使您知道保險箱密碼，也將永遠無法再次存取您的檔案。請務必備份該檔案。</string>

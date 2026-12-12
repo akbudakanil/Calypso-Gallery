@@ -10,10 +10,12 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.view.View
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
+import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogVaultSecurityBinding
@@ -23,6 +25,7 @@ import org.fossify.gallery.helpers.VaultKeyfilePickerHelper.KeyfileSelection
 import org.fossify.gallery.helpers.vault.VaultKeyfileParser
 import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 
+private const val UNLOCK_ACTION_HEIGHT_DP = 56f
 private const val CARD_CORNER_DP = 10f
 private const val PILL_CORNER_DP = 24f
 private const val RIPPLE_ALPHA = 0x1F
@@ -53,9 +56,17 @@ class VaultKeyfileAuthHelper(
     internal var destroyed: Boolean = false
     internal var manualSelectionTouched: Boolean = false
 
+    /**
+     * Session-local escape hatch for the hide-when-not-selected preference: tapping the
+     * minimal reveal affordance expands the pill for this unlock attempt only, so a
+     * hidden pill can never lock out a vault that turns out to require a keyfile.
+     */
+    internal var pillExpandedForSession: Boolean = false
+
     fun setup(translucentSurfaces: Boolean = false) {
         if (isSetupMode) {
             binding.vaultKeyfileFactorPill.beGone()
+            binding.vaultKeyfileFactorReveal.beGone()
             binding.vaultKeyfileUnreachableLabel.beGone()
             binding.vaultKeyfileCard.beVisible()
             styleSetupKeyfileCard(activity, binding)
@@ -69,10 +80,25 @@ class VaultKeyfileAuthHelper(
             }
         } else {
             binding.vaultKeyfileCard.beGone()
-            binding.vaultKeyfileFactorPill.beVisible()
+            binding.vaultKeyfileFactorReveal.beGone()
             binding.vaultKeyfileUnreachableLabel.beGone()
-            styleUnlockKeyfilePill(activity, binding, activeSelection, translucentSurfaces)
+            styleUnlockKeyfilePill(activity, binding, translucentSurfaces)
+            // Keep the biometric button exactly as tall as the keyfile pill: the pill
+            // grows by one line when a file name is shown, so a fixed biometric height
+            // would look thinner whenever a keyfile is selected or remembered.
+            binding.vaultKeyfileFactorPill.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                val height = bottom - top
+                if (height > 0) {
+                    setBiometricButtonHeight(binding.vaultBiometricBtn, height)
+                }
+            }
+            refreshUnlockKeyfilePillState()
             binding.vaultKeyfileFactorPill.setOnClickListener {
+                VaultKeyfileAuthModals.openUnlockSelectModal(activity, binding, this)
+            }
+            binding.vaultKeyfileFactorReveal.setOnClickListener {
+                pillExpandedForSession = true
+                refreshUnlockKeyfilePillState()
                 VaultKeyfileAuthModals.openUnlockSelectModal(activity, binding, this)
             }
             binding.vaultKeyfileFactorSwitch.setOnCheckedChangeListener { _, isChecked ->
@@ -82,7 +108,7 @@ class VaultKeyfileAuthHelper(
                         activity, binding, this, revertSwitchOnCancel = true
                     )
                 } else {
-                    refreshUnlockKeyfilePillState(activity, binding, activeSelection)
+                    refreshUnlockKeyfilePillState()
                 }
             }
             VaultKeyfileAuthModals.preloadRememberedKeyfile(this)
@@ -93,13 +119,47 @@ class VaultKeyfileAuthHelper(
         if (isSetupMode) {
             styleSetupKeyfileCard(activity, binding)
         } else {
-            styleUnlockKeyfilePill(activity, binding, activeSelection, translucentSurfaces)
+            styleUnlockKeyfilePill(activity, binding, translucentSurfaces)
+            refreshUnlockKeyfilePillState()
+        }
+    }
+
+    /**
+     * Refreshes the unlock pill's file-name line and its visibility. The pill is hidden
+     * (replaced by the minimal reveal affordance) only when the user opted in via
+     * [VaultKeyfileStorage.isFactorHiddenWhenNotSelected], no keyfile is selected, the
+     * reveal was not tapped in this session, and no remembered keyfile is pending.
+     */
+    internal fun refreshUnlockKeyfilePillState() {
+        val palette = AppearanceManager.resolve(activity, activity.config)
+        val selection = activeSelection
+        if (selection == null) {
+            binding.vaultKeyfileFactorSub.beGone()
+            binding.vaultKeyfileFactorSub.text = ""
+        } else {
+            binding.vaultKeyfileFactorSub.beVisible()
+            binding.vaultKeyfileFactorSub.text = selection.displayName
+            binding.vaultKeyfileFactorSub.setTextColor(
+                if (binding.vaultKeyfileFactorSwitch.isChecked) palette.text else palette.secondary
+            )
+        }
+        val showPill = selection != null || pillExpandedForSession ||
+            !VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
+        binding.vaultKeyfileFactorPill.beVisibleIf(showPill)
+        binding.vaultKeyfileFactorReveal.beVisibleIf(!showPill)
+        if (!showPill) {
+            val density = activity.resources.displayMetrics.density
+            setBiometricButtonHeight(
+                binding.vaultBiometricBtn,
+                (UNLOCK_ACTION_HEIGHT_DP * density).toInt()
+            )
         }
     }
 
     fun setEnabled(enabled: Boolean) {
         binding.vaultKeyfileCard.isEnabled = enabled
         binding.vaultKeyfileFactorPill.isEnabled = enabled
+        binding.vaultKeyfileFactorReveal.isEnabled = enabled
         binding.vaultKeyfileFactorSwitch.isEnabled = enabled
     }
 
@@ -131,8 +191,18 @@ class VaultKeyfileAuthHelper(
             if (!removedInChangeMode && pendingRememberOnSuccess) {
                 activeSelection?.uri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
             }
+            // A vault that ends up keyfile-protected must never stay in the
+            // hide-until-selected display mode; the pill shows unconditionally again.
+            if (!removedInChangeMode && activeSelection != null) {
+                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
+            }
         } else if (binding.vaultKeyfileFactorSwitch.isChecked) {
             pendingRememberUri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
+            // A successful unlock with a keyfile proves this vault requires one, so
+            // the hide preference no longer applies to it.
+            if (activeSelection != null) {
+                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
+            }
         }
     }
 
@@ -167,13 +237,16 @@ private object VaultKeyfileAuthModals {
                         helper.pendingRememberUri = null
                         helper.binding.vaultKeyfileUnreachableLabel.beGone()
                         setSwitchCheckedSilently(helper, true)
-                        refreshUnlockKeyfilePillState(activity, helper.binding, helper.activeSelection)
+                        helper.refreshUnlockKeyfilePillState()
                     }
                     VaultKeyfileParser.KeyfileParseResult.EmptyFile,
                     is VaultKeyfileParser.KeyfileParseResult.ParseError -> {
                         setSwitchCheckedSilently(helper, false)
+                        // Keep the pill visible so the unreachable notice has context and
+                        // another keyfile can be picked without hunting for the reveal.
+                        helper.pillExpandedForSession = true
                         helper.binding.vaultKeyfileUnreachableLabel.beVisible()
-                        refreshUnlockKeyfilePillState(activity, helper.binding, helper.activeSelection)
+                        helper.refreshUnlockKeyfilePillState()
                     }
                 }
             }
@@ -311,7 +384,7 @@ private object VaultKeyfileAuthModals {
             if (revertSwitchOnCancel) {
                 setSwitchCheckedSilently(helper, false)
             }
-            refreshUnlockKeyfilePillState(activity, binding, helper.activeSelection)
+            helper.refreshUnlockKeyfilePillState()
         }
         VaultKeyfileModalDialog.showUnlockSelectModal(activity) { action ->
             when (action) {
@@ -329,7 +402,7 @@ private object VaultKeyfileAuthModals {
                             helper.pendingRememberUri = if (action.rememberLocation) picked.uri else null
                             binding.vaultKeyfileUnreachableLabel.beGone()
                             setSwitchCheckedSilently(helper, true)
-                            refreshUnlockKeyfilePillState(activity, binding, helper.activeSelection)
+                            helper.refreshUnlockKeyfilePillState()
                         },
                         onCancelled = cancelAction
                     )
@@ -376,10 +449,17 @@ private fun refreshKeyfileCardLabel(
     }
 }
 
+private fun setBiometricButtonHeight(button: View, heightPx: Int) {
+    val params = button.layoutParams ?: return
+    if (params.height != heightPx) {
+        params.height = heightPx
+        button.layoutParams = params
+    }
+}
+
 private fun styleUnlockKeyfilePill(
     activity: BaseSimpleActivity,
     binding: DialogVaultSecurityBinding,
-    selection: KeyfileSelection?,
     translucentSurfaces: Boolean
 ) {
     val palette = AppearanceManager.resolve(activity, activity.config)
@@ -415,24 +495,6 @@ private fun styleUnlockKeyfilePill(
     binding.vaultKeyfileFactorPill.background = RippleDrawable(ripple, content, mask)
     binding.vaultKeyfileFactorIcon.imageTintList = ColorStateList.valueOf(palette.primary)
     binding.vaultKeyfileFactorTitle.setTextColor(palette.text)
+    binding.vaultKeyfileFactorReveal.setTextColor(palette.secondary)
     binding.vaultKeyfileUnreachableLabel.setTextColor(SettingsCardUi.dangerColor(palette))
-    refreshUnlockKeyfilePillState(activity, binding, selection)
-}
-
-private fun refreshUnlockKeyfilePillState(
-    activity: BaseSimpleActivity,
-    binding: DialogVaultSecurityBinding,
-    selection: KeyfileSelection?
-) {
-    val palette = AppearanceManager.resolve(activity, activity.config)
-    if (selection == null) {
-        binding.vaultKeyfileFactorSub.beGone()
-        binding.vaultKeyfileFactorSub.text = ""
-    } else {
-        binding.vaultKeyfileFactorSub.beVisible()
-        binding.vaultKeyfileFactorSub.text = selection.displayName
-        binding.vaultKeyfileFactorSub.setTextColor(
-            if (binding.vaultKeyfileFactorSwitch.isChecked) palette.text else palette.secondary
-        )
-    }
 }

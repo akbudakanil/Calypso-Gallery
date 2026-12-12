@@ -417,7 +417,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingTop="6dp"
@@ -464,6 +464,25 @@
             android:layout_height="wrap_content" />
     </LinearLayout>
 
+    <!-- Minimal reveal affordance shown only when the keyfile factor pill is hidden by
+         preference and no keyfile is selected. Tapping it expands the pill for this
+         unlock attempt and opens the keyfile picker, so hiding can never lock the
+         vault out. -->
+    <org.fossify.commons.views.MyTextView
+        android:id="@+id/vault_keyfile_factor_reveal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:padding="12dp"
+        android:text="@string/vault_keyfile_title"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <org.fossify.commons.views.MyTextView
         android:id="@+id/vault_keyfile_unreachable_label"
         android:layout_width="match_parent"
@@ -477,7 +496,7 @@
     <org.fossify.commons.views.MyTextView
         android:id="@+id/vault_biometric_btn"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="56dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="10dp"
         android:drawablePadding="10dp"

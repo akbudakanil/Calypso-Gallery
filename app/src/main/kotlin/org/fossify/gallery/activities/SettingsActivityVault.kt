@@ -52,6 +52,7 @@ import org.fossify.gallery.helpers.isConfiguredCustomVaultPath
 import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.probeBiometricKey
 import org.fossify.gallery.helpers.resetPasswordReminderState
+import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
 import org.fossify.gallery.helpers.verifyVaultOnDisk
 
 internal fun SettingsActivity.doesVaultExist(): Boolean {
@@ -164,6 +165,20 @@ internal fun SettingsActivity.setupVaultSettings() {
             CryptoManager.getVaultProtectionType(this) == PROTECTION_PIN
     )
 
+    // 4e) Anahtar dosyası alanını seçim yokken gizleme: yalnızca görünüme ilişkin,
+    // varsayılan kapalı bir tercih. Açıkken bile kilit ekranında küçük bir göster
+    // bağlantısı kaldığı için kasa kilitlenemez (bkz. VaultKeyfileAuthHelper).
+    // A remembered keyfile location means the pill is auto-selected (and thus always
+    // shown) on unlock, so the toggle would have no effect and the row disappears.
+    // Row lives in an included layout (findViewById), like the other late vault rows,
+    // so it does not add a field to the already parameter-saturated settings binding.
+    binding.settingsVaultCard
+        .findViewById<View>(R.id.settings_hide_vault_keyfile_factor_holder)
+        ?.beVisibleIf(
+            hasStoragePermission && vaultExists &&
+                VaultKeyfileStorage.getRememberedUri(this) == null
+        )
+
     // 4c) Nokta göstergesi: PIN kullanan kasalarda gösterilir; PIN uzunluğu ayar kapalıyken
     // diske yazılmadığı için uzun PIN tespit edildiğinde yalnızca süreç içi RAM bayrağı ile gizlenir.
     val pinDotsApplicable = vaultExists &&
@@ -205,6 +220,7 @@ internal fun SettingsActivity.setupVaultSettings() {
     setupUnarchiveVault()
     setupBlockVaultScreenshots()
     setupHideVaultKeyPresses()
+    setupHideVaultKeyfileFactor()
     setupShowVaultPinDots()
     setupShowVaultEncryptThumbnails()
     setupEmptyVault()
@@ -243,6 +259,20 @@ private fun SettingsActivity.setupBlockVaultScreenshots() {
         requireVaultPassword(verifyOnly = true) {
             binding.settingsBlockVaultScreenshots.toggle()
             config.blockVaultScreenshots = binding.settingsBlockVaultScreenshots.isChecked
+        }
+    }
+}
+
+private fun SettingsActivity.setupHideVaultKeyfileFactor() {
+    val holder = binding.settingsVaultCard
+        .findViewById<View>(R.id.settings_hide_vault_keyfile_factor_holder) ?: return
+    val toggle = binding.settingsVaultCard
+        .findViewById<MyMaterialSwitch>(R.id.settings_hide_vault_keyfile_factor) ?: return
+    toggle.isChecked = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(this)
+    holder.setOnClickListener {
+        requireVaultPassword(verifyOnly = true) {
+            toggle.toggle()
+            VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, toggle.isChecked)
         }
     }
 }

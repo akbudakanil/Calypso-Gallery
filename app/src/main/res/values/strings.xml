@@ -958,6 +958,7 @@
 
     <!-- Vault keyfile protection (ADR 0012 Phase 3) -->
     <string name="vault_keyfile_title">Keyfile</string>
+    <string name="vault_keyfile_hide_when_not_selected">Hide keyfile field unless a file is selected</string>
     <string name="vault_keyfile_setup_title">Keyfile protection</string>
     <string name="vault_keyfile_loss_warning_title">Permanent Data Loss Warning</string>
     <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file.</string>
