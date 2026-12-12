@@ -1488,3 +1488,12 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_done` | Done | Ferdig | Completion button label in keyfile setup/management |
 | `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | Vis eller skjul tryggingsmerknad | Content description for security-note expand/collapse button |
 | `vault_keyfile_change_footer_note` | Applied when new password is confirmed | Blir brukt når nytt passord blir stadfest | Footer note in password-change keyfile panel |
+
+## Vault keyfile hide-on-unlock toggle (this revision)
+
+Added 2 new fork-only ADR 0012 Phase 3 keys in `values-nn/strings.xml` (Norwegian Nynorsk). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
+
+| Key (`name`) | English (`values/strings.xml`) | Norwegian Nynorsk (`values-nn/strings.xml`) | Notes |
+|---|---|---|---|
+| `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | Gøym nøkkelfilfeltet på passordskjermen | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
+| `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | Å halde dette avskrudd skremmer nokon som prøver å opne det krypterte kvelvet, fordi vedkomande ikkje kan seie om ei nøkkelfil vert brukt. Dersom du slår dette på, vert nøkkelfilfeltet ikkje vist på passordskjermen. Dersom du godtek at det vert avslørt at du ikkje brukar ei nøkkelfil, kan du aktivere dette for eit enklare utsjånad. | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |

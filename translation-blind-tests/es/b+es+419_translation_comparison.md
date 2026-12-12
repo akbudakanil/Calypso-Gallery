@@ -1469,3 +1469,12 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_done` | Done | Listo | Completion button label in keyfile setup/management |
 | `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | Mostrar u ocultar nota de seguridad | Content description for security-note expand/collapse button |
 | `vault_keyfile_change_footer_note` | Applied when new password is confirmed | Se aplica al confirmar la nueva contraseña | Footer note in password-change keyfile panel |
+
+## Vault keyfile hide-on-unlock toggle (this revision)
+
+Added 2 new fork-only ADR 0012 Phase 3 keys in `values-b+es+419/strings.xml` (Spanish (Latin America)). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
+
+| Key (`name`) | English (`values/strings.xml`) | Spanish (Latin America) (`values-b+es+419/strings.xml`) | Notes |
+|---|---|---|---|
+| `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | Ocultar el campo de archivo clave en la pantalla de contraseña | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
+| `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | Mantener esta opción desactivada disuade a quien intente abrir la bóveda cifrada, porque no podrá saber si se utiliza un archivo clave. Si activas esta opción, el campo de archivo clave no aparecerá en la pantalla de contraseña. Si aceptas que se revele que no usas un archivo clave, puedes activar esta opción para una apariencia más sencilla. | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |

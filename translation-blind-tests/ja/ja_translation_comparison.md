@@ -1472,3 +1472,12 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_done` | Done | 完了 | Completion button label in keyfile setup/management |
 | `vault_keyfile_remember_note_toggle_desc` | Show or hide security note | セキュリティメモを表示または非表示 | Content description for security-note expand/collapse button |
 | `vault_keyfile_change_footer_note` | Applied when new password is confirmed | 新しいパスワードの確定時に適用されます | Footer note in password-change keyfile panel |
+
+## Vault keyfile hide-on-unlock toggle (this revision)
+
+Added 2 new fork-only ADR 0012 Phase 3 keys in `values-ja/strings.xml` (Japanese). English source: `values/strings.xml`. Turkish (`values-tr/strings.xml`) was added alongside the English source in the same commits.
+
+| Key (`name`) | English (`values/strings.xml`) | Japanese (`values-ja/strings.xml`) | Notes |
+|---|---|---|---|
+| `vault_keyfile_hide_on_unlock` | Hide keyfile field on password entry screen | パスワード入力画面でキーファイル欄を非表示 | Toggle label in the keyfile creation/add modal (shown only while no keyfile is present) hiding the keyfile field on the password entry screen |
+| `vault_keyfile_hide_note` | Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance. | このオプションをオフにしておくと、暗号化された保管庫を開こうとする者がキーファイルを使用しているかどうかを判断できなくなり、抑止効果があります。このオプションをオンにすると、パスワード入力画面にキーファイル欄が表示されなくなります。キーファイルを使用していないことが明らかになることを受け入れる場合は、よりシンプルな外観のためにこのオプションを有効にできます。 | Security note under the hide-keyfile toggle explaining that keeping it off deters anyone trying to open the vault from telling whether a keyfile is used |
