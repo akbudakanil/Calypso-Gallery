@@ -804,6 +804,7 @@
     <string name="share_metadata_off">Kapalı</string>
     <string name="share_metadata_location_only">Sadece konum</string>
     <string name="share_metadata_all">Tüm meta veri</string>
+    <string name="share_metadata_info_message">Bu ayar açıkken Calypso, dosyanın temizlenmiş bir kopyasını paylaşır ve orijinalinize dokunmaz. Temizlenmiş kopya; seçilen metaveriler olmadan, görselin konteyneri yeniden yazılarak (veya video yeniden mux edilerek) oluşturulur ve pikseller, boyutlar, yön ve renk profili korunur. Bu, hem Sadece konum hem Tüm metaveriler kiplerinde JPG/JPEG, PNG ve WebP görselleri ile MP4/MOV videoları için çalışır. Diğer formatlar (GIF, HEIC, AVIF, JPEG XL, SVG, RAW ve diğerleri) güvenle yeniden yazılamadığı için aynen paylaşılır. Geçici temiz kopya, paylaşım bittiğinde otomatik olarak silinir.</string>
     <string name="share_metadata_failed">Paylaşım iptal edildi: temiz kopya oluşturulamadı.</string>
     <!-- Hedeflenen kasa açılış süresi kadranının üstünde gösterilen güvenlik seviyesi. -->
     <string name="brute_force_level_fast">Hızlı açılış</string>

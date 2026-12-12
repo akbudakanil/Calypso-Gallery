@@ -8,6 +8,7 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.isExternalStorageManager
 import org.fossify.commons.extensions.setupDialogStuff
@@ -20,6 +21,7 @@ import org.fossify.commons.models.RadioItem
 import org.fossify.commons.views.MyMaterialSwitch
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogExportVaultBinding
+import org.fossify.gallery.databinding.DialogShareMetadataModeBinding
 import org.fossify.gallery.dialogs.BruteForceDialog
 import org.fossify.gallery.dialogs.DeleteSecretsDialog
 import org.fossify.gallery.dialogs.GrantAllFilesDialog
@@ -32,6 +34,7 @@ import org.fossify.gallery.extensions.promptExportEncryptedVault
 import org.fossify.gallery.extensions.promptSyncVaultFromExternal
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.extensions.promptVaultSetupChoice
+import org.fossify.gallery.extensions.secureVaultWindow
 import org.fossify.gallery.extensions.showVaultPasswordSavedDialog
 import org.fossify.gallery.helpers.BiometricKeyProbe
 import org.fossify.gallery.helpers.Config
@@ -374,19 +377,45 @@ internal fun SettingsActivity.setupShareMetadata() {
     refreshSummary()
 
     binding.settingsShareMetadataHolder.setOnClickListener {
-        RadioGroupDialog(
-            activity = this,
-            items = arrayListOf(
-                RadioItem(SHARE_METADATA_MODE_OFF, getString(R.string.share_metadata_off)),
-                RadioItem(SHARE_METADATA_MODE_LOCATION, getString(R.string.share_metadata_location_only)),
-                RadioItem(SHARE_METADATA_MODE_ALL, getString(R.string.share_metadata_all))
-            ),
-            checkedItemId = config.shareMetadataMode,
-            titleId = R.string.settings_share_metadata_title,
-        ) {
-            config.shareMetadataMode = it as Int
-            refreshSummary()
+        // Title + info icon live inside the content view (mirrors the skipped-files settings
+        // dialog): setupDialogStuff() would replace a custom dialog title, hiding the icon.
+        val dialogBinding = DialogShareMetadataModeBinding.inflate(layoutInflater)
+        when (config.shareMetadataMode) {
+            SHARE_METADATA_MODE_OFF -> dialogBinding.shareMetadataModeOff.isChecked = true
+            SHARE_METADATA_MODE_ALL -> dialogBinding.shareMetadataModeAll.isChecked = true
+            else -> dialogBinding.shareMetadataModeLocation.isChecked = true
         }
+        dialogBinding.dialogShareMetadataModeTitle.apply {
+            text = getString(R.string.settings_share_metadata_title)
+            setTextColor(getProperTextColor())
+        }
+        bindSettingInfoIcon(
+            iconView = dialogBinding.dialogShareMetadataModeInfo,
+            titleResId = R.string.settings_share_metadata_title,
+            messageResId = R.string.share_metadata_info_message
+        )
+
+        getAlertDialogBuilder()
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .apply {
+                setupDialogStuff(dialogBinding.root, this, 0) { alertDialog ->
+                    alertDialog.secureVaultWindow()
+                    fun selectMode(mode: Int) {
+                        config.shareMetadataMode = mode
+                        refreshSummary()
+                        alertDialog.dismiss()
+                    }
+                    dialogBinding.shareMetadataModeOff.setOnClickListener {
+                        selectMode(SHARE_METADATA_MODE_OFF)
+                    }
+                    dialogBinding.shareMetadataModeLocation.setOnClickListener {
+                        selectMode(SHARE_METADATA_MODE_LOCATION)
+                    }
+                    dialogBinding.shareMetadataModeAll.setOnClickListener {
+                        selectMode(SHARE_METADATA_MODE_ALL)
+                    }
+                }
+            }
     }
 }
 
