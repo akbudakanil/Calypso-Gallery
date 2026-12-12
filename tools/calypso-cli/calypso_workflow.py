@@ -15,17 +15,23 @@ from calypso_i18n import (
     CLI_WRITING_SENTINEL,
     DEFAULT_SECRET_ALBUM_NAME,
     INPUT_FOLDER_NAME,
+    LOCAL_BRIDGE_DIR_NAME,
+    OUTPUT_FOLDER_NAME,
     VAULT_DEFAULT_ALBUM_NAME,
     VAULT_DIR_NAME,
+    VAULT_DIR_NAMES,
     VAULT_HEADER_FILE_NAME,
     t,
 )
 from calypso_crypto import (
     VaultAlbumCache,
     VaultKeys,
+    get_or_create_vault_album,
     scan_existing_vault_albums,
     unlock_vault_header,
+    unwrap_vault_keys,
 )
+from calypso_keyfile import parse_keyx_file, zeroize_buffer
 from calypso_media import (
     HorizontalProgressBar,
     append_pending_sync_entries,
@@ -36,6 +42,51 @@ from calypso_media import (
 def _load_cv():
     import calypso_vault as _cv
     return _cv
+
+
+def _load_keyfile_material(raw_path) -> bytearray:
+    """Loads and normalizes one keyfile, warning on cloud-synced locations.
+
+    The keyfile path is used only for this unlock attempt and is never
+    persisted to disk (ADR 0012 D2/O7-A) — unlike the vault path, which the
+    CLI remembers. Exits the process with an error if the file is unusable.
+    """
+    keyfile_path = Path(raw_path).expanduser()
+    if _load_cv().is_cloud_synced_path(keyfile_path):
+        print(t("cloud_sync_warning", path=keyfile_path))
+    try:
+        return parse_keyx_file(keyfile_path)
+    except (OSError, ValueError) as e:
+        print(t("keyfile_unreadable", err=e), file=sys.stderr)
+        sys.exit(1)
+
+
+def _resolve_keyfile_material(args, prompt: bool = False) -> bytearray | None:
+    """Returns this attempt's keyfile material, or None for password-only unlock.
+
+    Priority: explicit ``-f``/``--keyfile`` argument, then (only when the
+    secret itself will be prompted interactively on a TTY) an optional
+    prompt where Enter skips the keyfile. Scripted runs that already supplied
+    ``-s``/``--pattern`` are never prompted for; without ``-f`` they stay
+    password-only and rely on the failure hint instead.
+    """
+    raw_keyfile = getattr(args, "keyfile", None)
+    if raw_keyfile:
+        material = _load_keyfile_material(raw_keyfile)
+        print(t("keyfile_selected_note"))
+        return material
+
+    if prompt and sys.stdin.isatty():
+        try:
+            entered = input(t("keyfile_path_prompt")).strip().strip("'\"")
+        except (KeyboardInterrupt, EOFError):
+            print(t("op_cancelled"))
+            sys.exit(1)
+        if entered:
+            material = _load_keyfile_material(entered)
+            print(t("keyfile_selected_note"))
+            return material
+    return None
 
 
 def unlock_master_key_with_path(
@@ -49,8 +100,9 @@ def unlock_master_key_with_path(
     vault_data: bytes | None = None
     vault_path: Path | None = None
 
-    if argsvault:
-        candidate = Path(argsvault).expanduser().resolve()
+    vault_arg = getattr(args, "vault", None)
+    if vault_arg:
+        candidate = Path(vault_arg).expanduser().resolve()
         if candidate.is_dir() and (candidate / VAULT_HEADER_FILE_NAME).is_file():
             candidate = candidate / VAULT_HEADER_FILE_NAME
         if not candidate.is_file():
@@ -61,7 +113,7 @@ def unlock_master_key_with_path(
     else:
         if extra_vault_paths:
             for cand in extra_vault_paths:
-                if is_valid_vault_file(cand):
+                if _load_cv().is_valid_vault_file(cand):
                     vault_path = cand
                     break
         if not vault_path:
@@ -72,7 +124,7 @@ def unlock_master_key_with_path(
         if not vault_path:
             candidates = _load_cv().find_vault_files()
             if len(candidates) > 1:
-                active = [c for c in candidates if _bridge_is_active(c)]
+                active = [c for c in candidates if _load_cv()._bridge_is_active(c)]
                 if len(active) == 1:
                     candidates = active
                 else:
@@ -91,47 +143,63 @@ def unlock_master_key_with_path(
 
     _load_cv().remember_vault_path(vault_path)
 
-    cli_secret = args.secret
-    if not cli_secret and args.pattern:
+    cli_secret = getattr(args, "secret", None)
+    if cli_secret is None and getattr(args, "pattern", None):
         cli_secret = args.pattern.strip()
 
-    if cli_secret:
-        print(t("unwrapping_vault"))
-        try:
-            vault_keys = unwrap_vault_keys(vault_data, cli_secret)
-            print(t("vault_unlocked"))
-            return vault_keys, vault_path
-        except Exception as e:
-            print(t("vault_unlock_err", err=e), file=sys.stderr)
-            sys.exit(1)
+    # Keyfile (ADR 0012 O7-A/D2): resolved for this attempt only, never
+    # persisted. The finally below zeroizes it on success, failure, and exit;
+    # the retry loop may reuse it across attempts until then. The prompt is
+    # offered only when the secret will be prompted interactively (no -s).
+    keyfile_material = _resolve_keyfile_material(args, prompt=cli_secret is None)
+    has_keyfile = keyfile_material is not None
+    try:
 
-    max_attempts = None if sys.stdin.isatty() else 5
-    attempt = 0
-    while True:
-        attempt += 1
-        try:
-            secret = getpass.getpass(t("enter_secret"))
-        except (KeyboardInterrupt, EOFError):
-            print(t("op_cancelled"))
-            sys.exit(1)
-
-        if not secret:
-            print(t("secret_empty"), file=sys.stderr)
-            if max_attempts is not None and attempt >= max_attempts:
+        # An explicitly supplied empty secret (e.g. -s "") is a real attempt:
+        # it is valid only together with a keyfile (keyfile-only vault, D1).
+        if cli_secret is not None:
+            print(t("unwrapping_vault"))
+            try:
+                vault_keys = unwrap_vault_keys(vault_data, cli_secret, keyfile_material)
+                print(t("vault_unlocked"))
+                return vault_keys, vault_path
+            except Exception as e:
+                print(t("vault_unlock_err", err=e), file=sys.stderr)
+                if not has_keyfile:
+                    print(t("keyfile_may_be_required"), file=sys.stderr)
                 sys.exit(1)
-            print(t("vault_retry"), file=sys.stderr)
-            continue
 
-        print(t("unwrapping_vault"))
-        try:
-            vault_keys = unwrap_vault_keys(vault_data, secret)
-            print(t("vault_unlocked"))
-            return vault_keys, vault_path
-        except Exception as e:
-            print(t("vault_unlock_err", err=e), file=sys.stderr)
-            if max_attempts is not None and attempt >= max_attempts:
+        max_attempts = None if sys.stdin.isatty() else 5
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                secret = getpass.getpass(t("enter_secret"))
+            except (KeyboardInterrupt, EOFError):
+                print(t("op_cancelled"))
                 sys.exit(1)
-            print(t("vault_retry"), file=sys.stderr)
+
+            if not secret and not has_keyfile:
+                print(t("secret_empty"), file=sys.stderr)
+                if max_attempts is not None and attempt >= max_attempts:
+                    sys.exit(1)
+                print(t("vault_retry"), file=sys.stderr)
+                continue
+
+            print(t("unwrapping_vault"))
+            try:
+                vault_keys = unwrap_vault_keys(vault_data, secret, keyfile_material)
+                print(t("vault_unlocked"))
+                return vault_keys, vault_path
+            except Exception as e:
+                print(t("vault_unlock_err", err=e), file=sys.stderr)
+                if not has_keyfile:
+                    print(t("keyfile_may_be_required"), file=sys.stderr)
+                if max_attempts is not None and attempt >= max_attempts:
+                    sys.exit(1)
+                print(t("vault_retry"), file=sys.stderr)
+    finally:
+        zeroize_buffer(keyfile_material)
 
 def unlock_master_key(
     args,
@@ -279,7 +347,7 @@ def run_encrypt_mode(args, desktop: Path):
     if platform_kind in ("windows", "macos"):
         print(t("non_ram_os_notice", os_name=_load_cv().get_platform_display_name()))
 
-    input_path = Path(args.input).expanduser().resolve() if args.input else get_desktop_folder(desktop, "enc_in")
+    input_path = Path(args.input).expanduser().resolve() if args.input else _load_cv().get_desktop_folder(desktop, "enc_in")
     if args.input:
         if not input_path.exists():
             print(t("enc_input_not_found", path=input_path), file=sys.stderr)
@@ -320,7 +388,7 @@ def run_encrypt_mode(args, desktop: Path):
             items_to_encrypt.append((p, album_name))
 
     if not items_to_encrypt:
-        display_out = Path(args.output).expanduser().resolve() if args.output else get_desktop_folder(desktop, "enc_out")
+        display_out = Path(args.output).expanduser().resolve() if args.output else _load_cv().get_desktop_folder(desktop, "enc_out")
         print("\n" + "=" * 65)
         print(t("enc_title"))
         print("=" * 65)

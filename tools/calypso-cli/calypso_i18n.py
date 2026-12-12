@@ -25,6 +25,8 @@ VAULT_STR_PREFIX = b"FVSTR:"           # Kotlin VaultContainer.VAULT_STR_PREFIX
 # HKDF-SHA256 domain separation (RFC 5869 / Tink Hkdf.computeHkdf). DO NOT CHANGE.
 DOMAIN_HEADER_KEY = "CalypsoGallery:Header:AES256GCM"
 DOMAIN_METADATA_KEY = "CalypsoGallery:Metadata:AESGCM"
+# ADR 0012 O4-A composite KDF domain (Rust: argon2_kdf::COMPOSITE_KDF_DOMAIN).
+COMPOSITE_KDF_DOMAIN = b"CalypsoGallery:CompositeKdf:v1"
 
 # Tink AES256_GCM_HKDF streaming parameters (frozen for Android interop).
 SEGMENT_SIZE = 262_144                              # Kotlin TinkStreamSpec.CIPHERTEXT_SEGMENT_SIZE
@@ -74,6 +76,7 @@ SUPPORTED_MEDIA_EXTENSIONS = PHOTO_EXTS | GIF_EXTS | SVG_EXTS | RAW_EXTS | VIDEO
 # ==================== MESSAGES (ENGLISH ONLY) ====================
 
 INPUT_FOLDER_NAME = "To_Encrypt"
+OUTPUT_FOLDER_NAME = "Encrypted_Output"
 
 MESSAGES = {
     "op_cancelled": "\nOperation cancelled.",
@@ -90,6 +93,10 @@ MESSAGES = {
     "vault_unlocked": "\033[1;32m[✓] Vault unlocked successfully! Master Key loaded into memory.\033[0m\n",
     "vault_unlock_err": "\033[1;31m[ERROR]\033[0m Could not unlock vault: {err}",
     "vault_retry": "\033[1;33m[i] Please try again (Ctrl+C to cancel).\033[0m\n",
+    "keyfile_path_prompt": "\033[1;33m[?] Keyfile path (optional, press Enter to skip): \033[0m",
+    "keyfile_unreadable": "\033[1;31m[ERROR]\033[0m Could not read keyfile: {err}",
+    "keyfile_may_be_required": "\033[1;33m[i]\033[0m If this vault is protected by a keyfile, retry with -f/--keyfile <path>.\n",
+    "keyfile_selected_note": "\033[1;32m[✓]\033[0m Keyfile selected for this unlock attempt (its path is not saved).",
     "enc_title": "\033[1;36m      Calypso Gallery - Offline Vault Encryptor\033[0m",
     "non_ram_os_notice": "\033[1;33m[i] Standard OS Mode ({os_name}):\033[0m Running on a disk-backed OS (not RAM-only Tails/Live Boot). Swap, thumbnails, and filesystem logs are not cleared; best suited for encrypting media already on this PC.",
     "cloud_sync_warning": "\033[1;31m[WARNING]\033[0m Cloud-synced folder detected ({path})! Plaintext media or vault here may upload to OneDrive/iCloud/Dropbox. Prefer a non-synced local folder or USB drive (-i / -o).",

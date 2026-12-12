@@ -48,6 +48,13 @@ from io import BytesIO
 from calypso_i18n import *  # noqa: F401,F403
 from calypso_crypto import *  # noqa: F401,F403
 from calypso_crypto import _hkdf_sha256, _tink_stream_primitive, _KeepOpenBytesIO, _create_unique_vault_hex_dir
+from calypso_keyfile import (
+    derive_composite_secret,
+    load_keyfile_material,
+    parse_keyx_bytes,
+    parse_keyx_file,
+    zeroize_buffer,
+)
 from calypso_media import *  # noqa: F401,F403
 
 def get_platform_kind() -> str:
@@ -472,6 +479,7 @@ Desktop Usage:
     parser.add_argument("-i", "--input", help="Input folder/file")
     parser.add_argument("-o", "--output", help="Output folder (or target Secrets vault directory)")
     parser.add_argument("-s", "--secret", help="Vault password or PIN (Prompted securely if omitted)")
+    parser.add_argument("-f", "--keyfile", help="Path to keyfile (.keyx or any file) for keyfile-protected vaults; never saved")
     parser.add_argument("--pattern", help="Grid pattern indices if 3x3 pattern is used (e.g. '0,1,2,5')")
     parser.add_argument("--delete-source", action="store_true", help="Securely wipe and delete original files after encryption")
 

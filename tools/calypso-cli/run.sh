@@ -199,12 +199,16 @@ if command -v bwrap >/dev/null 2>&1; then
         [ -e "$extdir" ] && BWRAP_ARGS+=(--bind "$extdir" "$extdir")
     done
 
-    # Bind any custom -i / -o / -v / -k paths passed on CLI so custom paths still work
+    # Bind any custom -i / -o / -v / -k / -f paths passed on CLI so custom paths still work
     _bind_cli_path() {
         local kind="$1"
         local val="$2"
         local abs_p
         case "$kind" in
+            keyfile)
+                abs_p="$(readlink -f "$val" 2>/dev/null || echo "$val")"
+                [ -f "$abs_p" ] && BWRAP_ARGS+=(--ro-bind "$abs_p" "$abs_p")
+                ;;
             vault)
                 abs_p="$(readlink -f "$val" 2>/dev/null || echo "$val")"
                 if [ -f "$abs_p" ]; then
@@ -233,6 +237,11 @@ if command -v bwrap >/dev/null 2>&1; then
                 prev=""
                 continue
                 ;;
+            -f|--keyfile)
+                _bind_cli_path keyfile "$arg"
+                prev=""
+                continue
+                ;;
             -i|--input)
                 _bind_cli_path input "$arg"
                 prev=""
@@ -248,17 +257,21 @@ if command -v bwrap >/dev/null 2>&1; then
             --vault=*)
                 _bind_cli_path vault "${arg#*=}"
                 ;;
+            --keyfile=*)
+                _bind_cli_path keyfile "${arg#*=}"
+                ;;
             --input=*)
                 _bind_cli_path input "${arg#*=}"
                 ;;
             --output=*)
                 _bind_cli_path output "${arg#*=}"
                 ;;
-            -v|-k|--vault|-i|--input|-o|--output)
+            -v|-k|--vault|-f|--keyfile|-i|--input|-o|--output)
                 prev="$arg"
                 ;;
         esac
     done
+fi
 
 # ---- Automatic phone bridge sync (Linux only) ---------------------------------
 BRIDGE_TEMP=""

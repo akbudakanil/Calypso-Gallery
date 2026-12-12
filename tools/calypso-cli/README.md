@@ -114,6 +114,7 @@ In normal use **no parameters are needed** — the launcher handles the bridge. 
 | Parameter | Meaning |
 |---|---|
 | `-v`, `-k`, `--vault` | Path to a `vault` header file. Skips discovery and vault selection. |
+| `-f`, `--keyfile` | Path to a `.keyx` or arbitrary keyfile for keyfile-protected vaults (ADR 0012 O7-A). The path is never saved; omit it and press Enter at the interactive prompt to skip. |
 | `-i`, `--input` | Input folder (default `~/Desktop/To_Encrypt`). |
 | `-s`, `--secret` | Password on the command line. **Not recommended** — stays in shell history. |
 | `--pattern` | 3×3 grid pattern indices (e.g. `0,1,2,5`). |

@@ -13,17 +13,27 @@ from io import BytesIO
 
 try:
     from PIL import Image
+
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
 
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:  # check_dependencies() in calypso_crypto reports this
+    AESGCM = None
+
 from calypso_i18n import (
+    ACTIVE_KEY_ID,
     CONTAINER_MAGIC,
     CONTAINER_VERSION,
     DEFAULT_ALBUM_RAW_NAMES,
+    GCM_TAG_SIZE,
     GIF_EXTS,
     PHOTO_EXTS,
     RAW_EXTS,
+    SEGMENT_SIZE,
+    SUPPORTED_MEDIA_EXTENSIONS,
     SVG_EXTS,
     TYPE_GIFS,
     TYPE_IMAGES,
@@ -39,6 +49,7 @@ from calypso_crypto import (
     _KeepOpenBytesIO,
     _tink_stream_primitive,
     derive_header_key,
+    expected_ciphertext_size,
     get_or_create_vault_album,
 )
 

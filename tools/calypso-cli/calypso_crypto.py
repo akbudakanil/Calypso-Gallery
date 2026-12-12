@@ -15,16 +15,19 @@ from calypso_i18n import (
     CONTAINER_MAGIC,
     CONTAINER_VERSION,
     DEFAULT_ALBUM_RAW_NAMES,
+    DEFAULT_SECRET_ALBUM_NAME,
     DOMAIN_HEADER_KEY,
     DOMAIN_METADATA_KEY,
     FOLDER_META_MAGIC,
     GCM_TAG_SIZE,
     HKDF_EMPTY_SALT,
     SEGMENT_SIZE,
+    STREAM_HEADER_LENGTH,
     VAULT_DEFAULT_ALBUM_NAME,
     VAULT_HEADER_MAGIC,
     VAULT_RECYCLE_BIN_NAME,
 )
+from calypso_keyfile import derive_composite_secret, zeroize_buffer
 
 HAS_CRYPTO = True
 HAS_TINK = True
@@ -46,6 +49,8 @@ def check_dependencies():
     if not HAS_CRYPTO or not HAS_TINK:
         print("[ERROR] Required Python packages are missing or incompatible!", file=sys.stderr)
         print("Tink requires Python 3.10-3.13 (not 3.14+). Use a matching interpreter.", file=sys.stderr)
+        from calypso_vault import get_platform_kind
+
         kind = get_platform_kind()
         if kind == "linux":
             print("On Debian-based Linux (e.g., Debian, Ubuntu, Tails), run in terminal:", file=sys.stderr)
@@ -76,6 +81,7 @@ def install_network_audit_hook():
 
     sys.addaudithook(_audit_hook)
 
+@dataclass
 class VaultKeys:
     """The two keys held by a canonical vault keyring."""
     vmk: bytes  # Vault Master Key - protects folder .meta files
@@ -163,7 +169,7 @@ class _KeepOpenBytesIO(BytesIO):
         self.flush()
 
 
-def unwrap_vault_keys(data: bytes, secret: str) -> VaultKeys:
+def unwrap_vault_keys(data: bytes, secret: str, keyfile_material=None) -> VaultKeys:
     """
     Unwraps a canonical v1 vault header.
 
@@ -173,7 +179,18 @@ def unwrap_vault_keys(data: bytes, secret: str) -> VaultKeys:
 
     PDK = Argon2id(secret, salt, ...) unwraps the VMK; the VMK unwraps the keyring,
     which is packKeyringV4 = u16 keyId | 32-byte KEK.
+
+    When ``keyfile_material`` (exactly 32 bytes, ADR 0012 O4-A) is supplied,
+    the Argon2id input is the composite secret derived by
+    :func:`derive_composite_secret` instead of the raw secret; a keyfile-only
+    vault (empty secret, D1 as amended) therefore verifies with ``secret=""``.
+    ``keyfile_material`` is caller-owned: this function works on an internal
+    copy and zeroizes that copy plus every intermediate buffer, but leaves the
+    caller's buffer untouched so retry loops can reuse it (the caller zeroizes
+    it when the unlock flow is done).
     """
+    if keyfile_material is not None and len(keyfile_material) != 32:
+        raise ValueError("keyfile material must be exactly 32 bytes")
     if len(data) < 32:
         raise ValueError("vault header is too small or invalid.")
 
@@ -191,7 +208,11 @@ def unwrap_vault_keys(data: bytes, secret: str) -> VaultKeys:
     if magic != VAULT_HEADER_MAGIC:
         raise ValueError(f"Invalid vault header! Expected: {VAULT_HEADER_MAGIC.decode()}, found: {magic!r}")
 
-    take(1)  # version byte - canonical v1 keyring layout
+    version = take(1)[0]  # version byte - canonical v1 keyring layout (ADR 0012 O3-B)
+    if version != 1:
+        raise ValueError(
+            f"Unsupported vault header version: expected 1, found {version}."
+        )
     if take(1)[0] != 1:
         raise ValueError("Unsupported KDF algorithm (only Argon2id is supported).")
 
@@ -218,21 +239,41 @@ def unwrap_vault_keys(data: bytes, secret: str) -> VaultKeys:
         raise ValueError("Corrupted wrapped keyring data.")
     wrapped_keyring = take(keyring_len)
 
-    pdk = hash_secret_raw(
-        secret=secret.encode("utf-8"),
-        salt=salt,
-        time_cost=iterations,
-        memory_cost=memory_kb,
-        parallelism=parallelism,
-        hash_len=32,
-        type=Type.ID,
-    )
+    # Internal copies only: every buffer owned by this function is zeroized
+    # in the finally below; the caller's keyfile_material is left untouched.
+    material_copy = bytearray(keyfile_material) if keyfile_material is not None else None
+    composite: bytearray | None = None
+    argon2_input: bytearray | None = None
+    pdk_buffer: bytearray | None = None
     try:
-        vmk = AESGCM(pdk).decrypt(iv_pdk, wrapped_vmk, b"")[:32]
-    except Exception:
-        raise ValueError("Incorrect password/PIN or corrupted file!")
+        if material_copy is not None:
+            composite = derive_composite_secret(secret, material_copy)
+            argon2_input = composite
+        else:
+            argon2_input = bytearray(
+                secret.encode("utf-8") if isinstance(secret, str) else bytes(secret)
+            )
+        pdk_buffer = bytearray(
+            hash_secret_raw(
+                secret=bytes(argon2_input),
+                salt=salt,
+                time_cost=iterations,
+                memory_cost=memory_kb,
+                parallelism=parallelism,
+                hash_len=32,
+                type=Type.ID,
+            )
+        )
+        try:
+            vmk = AESGCM(bytes(pdk_buffer)).decrypt(iv_pdk, wrapped_vmk, b"")[:32]
+        except Exception:
+            raise ValueError("Incorrect password/PIN or keyfile, or corrupted file!")
     finally:
-        pdk = bytearray(len(pdk))
+        zeroize_buffer(material_copy)
+        zeroize_buffer(composite)
+        if argon2_input is not composite:
+            zeroize_buffer(argon2_input)
+        zeroize_buffer(pdk_buffer)
 
     if len(vmk) < 32:
         raise ValueError("Wrapped VMK is too short.")
@@ -240,21 +281,21 @@ def unwrap_vault_keys(data: bytes, secret: str) -> VaultKeys:
     try:
         keyring = AESGCM(vmk).decrypt(iv_vmk, wrapped_keyring, b"")
     except Exception:
-        raise ValueError("Incorrect password/PIN or corrupted keyring!")
+        raise ValueError("Incorrect password/PIN or keyfile, or corrupted keyring!")
     if len(keyring) < 2 + 32:
         raise ValueError("Corrupted keyring: expected keyId + 32-byte KEK.")
 
     return VaultKeys(vmk=vmk[:32], kek=keyring[2:34])
 
 
-def unlock_vault_header(vault_path: Path, secret: str) -> bytes:
+def unlock_vault_header(vault_path: Path, secret: str, keyfile_material=None) -> bytes:
     """Unwraps a vault header and returns the KEK (the file-header key)."""
-    return unlock_vault_header_bytes(vault_path.read_bytes(), secret)
+    return unlock_vault_header_bytes(vault_path.read_bytes(), secret, keyfile_material)
 
 
-def unlock_vault_header_bytes(data: bytes, secret: str) -> bytes:
+def unlock_vault_header_bytes(data: bytes, secret: str, keyfile_material=None) -> bytes:
     """Unwraps raw vault header bytes and returns the KEK used for file headers."""
-    return unwrap_vault_keys(data, secret).kek
+    return unwrap_vault_keys(data, secret, keyfile_material).kek
 
 def is_default_album_raw_name(raw_name: str | None) -> bool:
     """Returns True if raw_name identifies the built-in Default Secret Album."""
