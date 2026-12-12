@@ -349,13 +349,13 @@
     <string name="vault_biometric_unavailable_security_update">生体認証を使用するには、先にセキュリティ更新プログラムを適用する必要があります。</string>
     <string name="vault_biometric_unavailable_no_secure_key">このデバイスではハードウェア保護キー（TEE/StrongBox）を作成できませんでした。セキュリティ上の理由により、保管庫の生体認証アクセスは無効です。</string>
     <string name="vault_biometric_unavailable_generic">このデバイスでは保管庫の生体認証アクセスは利用できません。システム設定で指紋または強力な顔認証を登録するか、PIN またはパスワードを使用してください。</string>
-    <string name="vault_password_reminder">パスワードを定期的に通知する</string>
+    <string name="vault_password_reminder">認証情報の入力を定期的にリマインドして</string>
     <string name="vault_password_reminder_disabled">オフ</string>
     <string name="vault_password_reminder_weeks">%d 週間</string>
     <string name="vault_password_reminder_months">%d か月</string>
     <string name="vault_password_reminder_dialog_title">通知間隔</string>
-    <string name="vault_password_reminder_dialog_message">この期間中にパスワードで暗号化保管庫を開けなかった場合、パスワードを通知します。</string>
-    <string name="vault_password_reminder_setup_note">パスワードを忘れないために定期的に通知します。設定 → 暗号化された保管庫 → パスワードを定期的に通知する から無効にできます。</string>
+    <string name="vault_password_reminder_dialog_message">この期間中、認証情報を入力して暗号化保管庫を開かない場合、リマインドします。</string>
+    <string name="vault_password_reminder_setup_note">認証情報を忘れないよう、定期的にリマインドを送信します。設定 → 暗号化保管庫 → 認証情報の入力を定期的にリマインドして、でオフにできます。</string>
     <string name="vault_biometric_setup_password_note">生体認証でログインする場合でも、パスワードを覚えている必要があることに注意してください。</string>
     <string name="vault_password_saved_title">パスワードを保存しましたか？</string>
     <string name="vault_password_saved_message">パスワードを忘れると、暗号化保管庫へのアクセスを完全に失います。継絊する前にパスワードをどこかに保存したことを確認してください。パスワードマネージャーの使用をお勧めします。</string>
@@ -365,15 +365,15 @@
     <string name="vault_pull_tutorial_message">ホーム画面のリストの一番上にいるときに、&lt;b&gt;上から下へ引っ張って&lt;/b&gt;ロックアイコンが安定するまで押さえたままにし、離してください。</string>
     <string name="vault_pull_tutorial_note">プライバシーのため、保管庫はホーム画面に別のフォルダーやアイコンとして表示されることはなく、このジェスチャーでのみ開きます。</string>
     <string name="vault_pull_tutorial_confirm">了解しました</string>
-    <string name="vault_password_reminder_due_title">保管庫のパスワードをまだ覚えていますか？</string>
-    <string name="vault_password_reminder_due_message">この期間中にパスワードで暗号化保管庫を開けていません。パスワードは保管庫を復旧する唯一の方法です。</string>
-    <string name="vault_password_reminder_verify_title">パスワードを確認</string>
-    <string name="vault_password_reminder_verify_message">これは保管庫の開锡8ではありません。パスワードをまだ知っているかどうかを確認するだけです。</string>
-    <string name="vault_password_reminder_verified">パスワードを確認しました</string>
+    <string name="vault_password_reminder_due_title">保管庫の認証情報をまだ覚えていますか？</string>
+    <string name="vault_password_reminder_due_message">この期間中、認証情報を入力して暗号化保管庫を開いていません。認証情報が保管庫を復旧する唯一の方法です。</string>
+    <string name="vault_password_reminder_verify_title">認証情報を確認してください</string>
+    <string name="vault_password_reminder_verify_message">これは保管庫のロック解除ではありません。認証情報をまだ覚えているか確認したいだけです。</string>
+    <string name="vault_password_reminder_verified">認証情報を確認しました</string>
     <string name="vault_password_reminder_not_now">今はしない</string>
-    <string name="vault_password_reminder_forgot_title">パスワードを覚えていませんか？</string>
+    <string name="vault_password_reminder_forgot_title">認証情報を覚えていませんか？</string>
     <string name="vault_password_reminder_forgot_steps">1. 生体認証で開きます。\n2. 暗号化データをコピーします。\n3. 設定 → 暗号化保管庫をアーカイブし、新しい保管庫を作成します。\n\n生体認証も使えない場合は、アーカイブ、コピー、または %1$s のフォルダーを削除してください。</string>
-    <string name="vault_password_reminder_verify_action">パスワードを確認する</string>
+    <string name="vault_password_reminder_verify_action">認証情報を確認</string>
     <string name="vault_password_reminder_forgot_action">覚えていない</string>
     <string name="vault_password_reminder_open_settings">設定を開く</string>
     <string name="select_hidden_album">暗号化アルバムを選択</string>
@@ -831,7 +831,7 @@
     <string name="faq_cli_tool_title">デスクトップ CLI ツールはどのように動作し、なぜ使うべきですか？</string>
     <string name="faq_cli_tool_text">デスクトップ CLI ツール（calypso-cli）を使うと、PC 上にあるファイルやスマートフォンの代わりに PC でダウンロードしたファイルを、スマートフォンのストレージに平文（未暗号化）として一切書き込むことなく PC 上で直接暗号化し、スマートフォンの暗号化保管庫へ転送できます。\n\nなぜ重要か：スマートフォン上で未暗号化ファイルを直接暗号化する場合、処理後に元の平文コピーはストレージから安全に削除されることが期待されますが、フラッシュストレージ（UFS/eMMC のウェアレベリングなど）のハードウェア特性上、一度書き込まれた平文データの完全な物理消去は確実には保証できません。CLI ツールを使えば、最初から暗号化された状態でのみメディアがスマートフォンに入ります。\n\n対応プラットフォームと手順（Windows、Linux、macOS）：\n1. スマートフォンで 設定 → CLI ブリッジを準備 を開き、有効な保管庫用に Calypso Gallery/CLI 配下にブリッジフォルダーを作成します。\n2. PC で写真や動画を To_Encrypt フォルダーに配置します（サブフォルダーは暗号化アルバムになります）。Windows と Linux では run.bat / run.sh を実行するとブリッジへ自動転送され、macOS では OpenMTP などでブリッジフォルダーをコピーします。CLI は暗号化された .bin ファイルと pending_sync リストをブリッジフォルダーにのみ書き込み、保管庫へ直接書き込むことはありません。\n3. スマートフォンで 設定 → CLI から暗号化メディアをインポート をタップすると、待機中のファイルが有効な保管庫へ統合され、インポートが完全に成功した後にブリッジが消去されます。</string>
     <string name="faq_keyfile_security_title">キーファイルはどのように保管庫をより安全にできますか？</string>
-    <string name="faq_keyfile_security_text">キーファイルはオプションの第2要素を追加します。ロック解除には今まで通りパスワードまたは PIN が必要で、さらにファイルも必要になります。アプリはパスワードとファイルの内容を組み合わせます。どちらかが間違っている場合や欠けている場合は、保管庫は閉じたままになります。ファイル自体が保管庫内に保存されたり、どこかにアップロードされたりすることは決してありません。\n\nキーファイルの作成: ランダムな256ビットキーを持つ生成された .keyx ファイルが推奨されます。既存のファイルを選ぶこともできます。写真やドキュメントも利用できますが、予測可能なファイルは保護が弱く、編集すると無効になります。ファイルの名前を変更しても問題ありません。内容を変更すると問題があります。\n\n最も強固な構成: キーファイルはこのデバイスの外、たとえば外付けドライブや USB メモリに保管し、ロック解除のときだけ接続してください。誰かがスマートフォンとパスワードを入手しても、ファイルなしでは保管庫を開けません。\n• 少なくとも1つのバックアップを別で安全な場所に保管してください。アカウントに一意で強固なパスワードと二要素認証を設定している場合は、非公開のクラウドコピーでも問題ありません。\n• キーファイルを編集したり再保存したりしないでください。1バイト変えるだけでも使えなくなります。キーファイルを失ったり変更したりすると、パスワードを知っていても保管庫は復元できません。\n• 生体認証でのロック解除ではキーファイルを求められません。ファイルが常時必要なら生体認証をオフにしてください。\n• アプリは「キーファイルの場所を記憶する」を有効にした場合にのみキーファイルの場所を記憶します。\n• アプリは保管庫がキーファイルを使用するかどうかを記録しません。そのためキーファイルのオプションがロック解除画面に表示されます。\n• キーファイルは後から設定で追加、交換、削除できます。まず現在のパスワードとキーファイルで認証する必要があります。</string>
+    <string name="faq_keyfile_security_text">キーファイルはオプションの第2要素を追加します。ロック解除にはファイルが必要で、パスワードを設定している場合はパスワードまたは PIN も必要です。キーファイルを使用する場合、パスワードは空でもよく、その場合は保管庫はキーファイルのみで保護されます。アプリはパスワードとファイルの内容を組み合わせるため、ファイルが間違っている場合や欠けている場合（パスワードを設定している場合はパスワードが間違っている場合も）、保管庫は閉じたままになります。キーファイルを後で削除するには、パスワードが少なくとも4文字必要です。 ファイル自体が保管庫内に保存されたり、どこかにアップロードされたりすることは決してありません。\n\nキーファイルの作成: ランダムな256ビットキーを持つ生成された .keyx ファイルが推奨されます。既存のファイルを選ぶこともできます。写真やドキュメントも利用できますが、予測可能なファイルは保護が弱く、編集すると無効になります。ファイルの名前を変更しても問題ありません。内容を変更すると問題があります。\n\n最も強固な構成: キーファイルはこのデバイスの外、たとえば外付けドライブや USB メモリに保管し、ロック解除のときだけ接続してください。誰かがスマートフォンとパスワードを入手しても、ファイルなしでは保管庫を開けません。\n• 少なくとも1つのバックアップを別で安全な場所に保管してください。アカウントに一意で強固なパスワードと二要素認証を設定している場合は、非公開のクラウドコピーでも問題ありません。\n• キーファイルを編集したり再保存したりしないでください。1バイト変えるだけでも使えなくなります。キーファイルを失ったり変更したりすると、パスワードを知っていても保管庫は復元できません。\n• 生体認証でのロック解除ではキーファイルを求められません。ファイルが常時必要なら生体認証をオフにしてください。\n• アプリは「キーファイルの場所を記憶する」を有効にした場合にのみキーファイルの場所を記憶します。\n• アプリは保管庫がキーファイルを使用するかどうかを記録しません。そのためキーファイルのオプションがロック解除画面に表示されます。\n• キーファイルは後から設定で追加、交換、削除できます。まず現在の認証情報とキーファイルで認証する必要があります。キーファイルの削除には少なくとも4文字のパスワードが必要ですが、交換には不要です。</string>
 
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">メディアのセキュリティ</string>
@@ -912,6 +912,10 @@
     <string name="vault_keyfile_empty_file_body">ファイルが空（0 バイト）です。キーファイルとして使用できません。</string>
     <string name="vault_keyfile_parse_error_body">ファイルを読み込めないか、無効なキーファイルです。別のファイルを選択してください。</string>
     <string name="vault_keyfile_change_removed_note">キーファイルを削除しました。保管庫はパスワードのみで開くようになります。</string>
+    <string name="vault_keyfile_only_warning_title">パスワードなしで続行</string>
+    <string name="vault_keyfile_only_warning_body">パスワードなしで続行しています。保管庫はキーファイルのみで保護されます。キーファイルが失われたり変更されたりすると、保管庫は復旧できません。パスワードなしで続行しますか？</string>
+    <string name="vault_keyfile_remove_requires_password_title">キーファイルを削除できません</string>
+    <string name="vault_keyfile_remove_requires_password_body">キーファイルを削除するには、少なくとも4文字のパスワードが必要です。パスワードを更新してからキーファイルを削除してください。</string>
     <string name="vault_keyfile_done">完了</string>
     <string name="vault_keyfile_remember_note_toggle_desc">セキュリティメモを表示または非表示</string>
     <string name="vault_keyfile_change_footer_note">新しいパスワードの確定時に適用されます</string>

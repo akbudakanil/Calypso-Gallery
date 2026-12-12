@@ -60,6 +60,17 @@ class VaultAuthInputHelper(
     /** Notified whenever the entered PIN changes (used by the strength meter in setup mode). */
     var onPinChanged: ((CharArray) -> Unit)? = null
 
+    /**
+     * True while a keyfile is included in the current attempt (ADR 0012 D1 revised):
+     * the minimum-length gate is lifted, so an empty or 1-3 character secret may be
+     * submitted and the composite KDF decides. Evaluated at submit time because the
+     * keyfile switch/selection can change after this helper is wired up.
+     */
+    var shortSecretAllowed: () -> Boolean = { false }
+
+    /** Overrides the generic too-short message (e.g. keyfile removal in change mode). */
+    var shortSecretBlockedMessageRes: (() -> Int?)? = null
+
     fun setInputsEnabled(enabled: Boolean) {
         val pinButtons = listOf(
             binding.pin0, binding.pin1, binding.pin2, binding.pin3, binding.pin4,
@@ -313,8 +324,9 @@ class VaultAuthInputHelper(
         }
 
         binding.pinOk.setOnClickListener {
-            if (pinLength < MIN_PIN_LENGTH) {
-                activity.toast(org.fossify.commons.R.string.pin_must_be_4_digits_long)
+            if (!VaultCredentialPolicy.isSecretLengthAllowed(pinLength, shortSecretAllowed(), MIN_PIN_LENGTH)) {
+                val blockedRes = shortSecretBlockedMessageRes?.invoke()
+                activity.toast(blockedRes ?: org.fossify.commons.R.string.pin_must_be_4_digits_long)
             } else {
                 val chars = currentPin.copyOf(pinLength)
                 try {
@@ -351,8 +363,9 @@ class VaultAuthInputHelper(
         if (!binding.vaultPasswordInput.isEnabled) return
         val editable = binding.vaultPasswordInput.text ?: return
         val len = editable.length
-        if (len < MIN_PASSWORD_LENGTH) {
-            activity.toast(R.string.password_must_be_at_least_4_characters)
+        if (!VaultCredentialPolicy.isSecretLengthAllowed(len, shortSecretAllowed())) {
+            val blockedRes = shortSecretBlockedMessageRes?.invoke()
+            activity.toast(blockedRes ?: R.string.password_must_be_at_least_4_characters)
             return
         }
         val chars = CharArray(len) { editable[it] }
@@ -692,7 +705,6 @@ class VaultAuthInputHelper(
         private const val PIN_BUTTON_RIPPLE_RADIUS_DP = 12f
         private const val INITIAL_PIN_CAPACITY = 16
         private const val MIN_PIN_LENGTH = 4
-        private const val MIN_PASSWORD_LENGTH = 4
 
         /**
          * Returns true only when the fixed-slot PIN capsule should be shown. Setup and

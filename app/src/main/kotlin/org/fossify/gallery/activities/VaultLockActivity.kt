@@ -136,6 +136,9 @@ class VaultLockActivity : SimpleActivity() {
             isSetupMode = false,
             isChangePasswordMode = false
         ).also { it.setup(translucentSurfaces = true) }
+        // ADR 0012 D1 revised: a keyfile-only vault submits normally when the keyfile
+        // switch is on; the 4-character floor only gates attempts without a keyfile.
+        inputHelper.shortSecretAllowed = { keyfileHelper.activeKeyfileMaterial() != null }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

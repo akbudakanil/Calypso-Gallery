@@ -14,6 +14,7 @@ import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
+import org.fossify.gallery.helpers.VaultCredentialPolicy
 import org.fossify.gallery.helpers.VaultKeyfilePickerHelper
 import org.fossify.gallery.helpers.VaultKeyfilePickerHelper.KeyfileSelection
 import org.fossify.gallery.helpers.VaultSessionManager
@@ -198,6 +199,21 @@ private fun SettingsActivity.confirmRemoveKeyfile(
     verifiedSecret: CharArray,
     onDone: () -> Unit
 ) {
+    // ADR 0012 D1 revised last-factor guard: removing the keyfile from a vault whose
+    // secret is shorter than 4 characters would leave it password-only below the floor.
+    // This guard applies to removal only; replacing the keyfile stays unrestricted.
+    if (!VaultCredentialPolicy.canRemoveKeyfile(verifiedSecret.size)) {
+        VaultNoticeDialog(
+            activity = this,
+            title = getString(R.string.vault_keyfile_remove_requires_password_title),
+            message = getString(R.string.vault_keyfile_remove_requires_password_body),
+            positiveText = getString(org.fossify.commons.R.string.ok),
+            cancelable = true,
+            onPositive = onDone,
+            onCancel = onDone
+        )
+        return
+    }
     VaultNoticeDialog(
         activity = this,
         title = getString(R.string.vault_keyfile_remove_confirm_title),

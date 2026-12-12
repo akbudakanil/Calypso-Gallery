@@ -32,6 +32,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
+import org.fossify.gallery.helpers.VaultCredentialPolicy
 import org.fossify.gallery.helpers.VAULT_PIN_DOTS_MAX_LENGTH
 import org.fossify.gallery.helpers.VaultAuthInputHelper
 import org.fossify.gallery.helpers.VaultKeyfileAuthHelper
@@ -194,6 +195,18 @@ class VaultSecurityDialog(
             }
         }
         binding.vaultPasswordInputLayout.hint = activity.getString(R.string.enter_password)
+
+        // ADR 0012 D1 revised: while a keyfile is included in this attempt the 4-character
+        // floor is lifted (empty = keyfile-only). In change mode, a removal intent keeps
+        // the floor and must explain why with the removal-specific message instead.
+        inputHelper.shortSecretAllowed = { keyfileHelper.activeKeyfileMaterial() != null }
+        inputHelper.shortSecretBlockedMessageRes = {
+            if (keyfileHelper.wasRemovedInChangeMode()) {
+                R.string.vault_keyfile_remove_requires_password_body
+            } else {
+                null
+            }
+        }
 
         inputHelper.setupPinInput(::handleSecretSubmission)
         inputHelper.setupPasswordInput(::handleSecretSubmission)
@@ -367,7 +380,9 @@ class VaultSecurityDialog(
             binding.vaultStatusLabel.beGone()
             return
         }
-        val hasFirstStep = firstStepSecret?.isNotEmpty() == true
+        // An empty first step is a real step (keyfile-only, ADR 0012 D1 revised), so
+        // "repeat" labelling keys off nullness, not length.
+        val hasFirstStep = firstStepSecret != null
         // During creation the target time is relevant from the very first entry, not just the repeat.
         if (isSetupMode) {
             binding.vaultBruteForceHolder.beVisible()
@@ -486,17 +501,31 @@ class VaultSecurityDialog(
         }
     }
 
-    /** Warns about a weak first entry, then stores it and asks for confirmation. */
+    /**
+     * Warns about a weak (or entirely absent) first entry, then stores it and asks for
+     * confirmation. With a keyfile included (ADR 0012 D1 revised) an empty secret gets
+     * the dedicated no-password warning instead of the weak warning; every non-empty
+     * weak secret (including 1-3 characters) keeps the existing weak behaviour.
+     */
     private fun handleWeakFirstEntry(secret: CharArray) {
-        val weak = isSetupMode &&
+        val hasKeyfile = keyfileHelper.activeKeyfileMaterial() != null
+        val isWeak = isSetupMode &&
             VaultPasswordStrength.evaluate(secret, currentType == PROTECTION_PIN).level.isWeak
+        val weak = VaultCredentialPolicy.shouldShowWeakSecretWarning(secret.size, hasKeyfile, isWeak)
         val acceptFirstEntry: (CharArray) -> Unit = { candidate ->
             clearFirstStepSecret()
             firstStepSecret = candidate.copyOf()
             inputHelper.clearInputs()
             updateStatusLabel()
         }
-        if (weak) {
+        val warning = when {
+            secret.isEmpty() && hasKeyfile ->
+                R.string.vault_keyfile_only_warning_title to R.string.vault_keyfile_only_warning_body
+            weak -> R.string.weak_password_warning_title to R.string.weak_password_warning_message
+            else -> null
+        }
+        if (warning != null) {
+            val (warningTitleRes, warningMessageRes) = warning
             val pending = secret.copyOf()
             weakWarningInFlight = true
             val dismissWeakWarning = {
@@ -507,8 +536,8 @@ class VaultSecurityDialog(
             }
             VaultNoticeDialog(
                 activity = activity,
-                title = activity.getString(R.string.weak_password_warning_title),
-                message = activity.getString(R.string.weak_password_warning_message),
+                title = activity.getString(warningTitleRes),
+                message = activity.getString(warningMessageRes),
                 positiveText = activity.getString(R.string.weak_password_warning_continue),
                 negativeText = activity.getString(org.fossify.commons.R.string.cancel),
                 cancelable = true,
@@ -530,7 +559,9 @@ class VaultSecurityDialog(
 
     private fun handleSetupSubmission(secret: CharArray) {
         val savedFirst = firstStepSecret
-        if (savedFirst == null || savedFirst.isEmpty()) {
+        // Null means "no first entry yet". An empty array is a completed first entry
+        // (keyfile-only secret) and must advance to the confirmation step below.
+        if (savedFirst == null) {
             if (isChangePasswordMode) {
                 // Reject a "new" password that is identical to the current one. This runs the
                 // real KDF, so it must stay off the UI thread.

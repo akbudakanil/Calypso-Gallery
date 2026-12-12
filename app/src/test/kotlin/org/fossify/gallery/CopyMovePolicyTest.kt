@@ -251,7 +251,8 @@ class CopyMovePolicyTest {
             // Plaintext covers are blanked so they can never enter the loader's disk cache;
             // the picker renders the empty-folder icon for a blank thumbnail instead.
             assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, plainCover))
-            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, "/storage/emulated/0/DCIM/Camera/clip.mp4"))
+            val longPathCover = "/storage/emulated/0/DCIM/Camera/clip.mp4"
+            assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, longPathCover))
             assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, ""))
             assertEquals("", CopyMovePolicy.sanitizeEncryptedTargetThumbnail(mode, "/x/.tmp_12345678.bin"))
         }
