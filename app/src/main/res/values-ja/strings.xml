@@ -316,6 +316,7 @@
     <string name="file_decrypted_successfully">ファイルを復号しました</string>
     <string name="files_decrypted_successfully">ファイルを復号しました</string>
     <string name="decrypting_files">ファイルを復号しています…</string>
+    <string name="cleaning_up_source_files">元ファイルを整理しています…</string>
     <string name="wiping_source_files">元ファイルを安全に消去しています…</string>
     <string name="deleting_encrypted_source_files">暗号化された元ファイルを削除しています…</string>
     <string name="place_finger_prompt">指紋センサーに指を置いてください</string>
@@ -772,7 +773,7 @@
     <string name="share_metadata_location_only">位置情報のみ</string>
     <string name="share_metadata_all">すべてのメタデータ</string>
     <string name="share_metadata_info_message">この設定がオンの場合、Calypsoはファイルのクリーンなコピーを共有し、元のファイルは変更されません。クリーンなコピーは、選択したメタデータなしで画像コンテナを書き直す（または動画をリミックスする）ことで作成され、ピクセル、寸法、向き、カラープロファイルは保持されます。これは「位置のみ」モードと「すべてのメタデータ」モードの両方で、JPG/JPEG、PNG、WebP画像、およびMP4/MOV動画に適用されます。その他の形式（GIF、HEIC、AVIF、JPEG XL、SVG、RAWなど）は安全に書き直すことができないため、そのまま共有されます。一時的なクリーンアップコピーは共有が完了すると自動的に削除されます。</string>
-    <string name="share_metadata_failed">メタデータのないコピーを作成できませんでした（ストレージが満杯の可能性があります）。プライバシーを保護するため共有をキャンセルしました。</string>
+    <string name="share_metadata_failed">共有をキャンセルしました。クリーンなコピーを作成できませんでした。</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">通知</string>
     <string name="settings_group_operation_notifications">ファイル操作の通知</string>
@@ -824,6 +825,9 @@
     <string name="vault_sync_stale_marker_remove">削除して続行</string>
     <string name="vault_sync_stale_marker_keep">保持する</string>
     <string name="cannot_include_restricted_or_vault_folder">暗号化された保管庫フォルダー、アプリのシステムディレクトリ、および制限された Android フォルダーは追加できません。</string>
+    <string name="app_lock_mode_label">ロックのタイミング</string>
+    <string name="app_lock_mode_cold_start">アプリ起動時のみ</string>
+    <string name="app_lock_mode_every_entry">アプリに入るたび</string>
     <string name="faq_encrypt_hide_exclude_title">暗号化、非表示、除外の違いは何ですか？</string>
     <string name="faq_encrypt_hide_exclude_text">これら3つの機能は、可視性とセキュリティのレベルが大きく異なります：\n\n• 除外：Calypso Gallery 内の表示からのみフォルダーを隠します。ファイルはディスク上に暗号化されずそのまま残るため、他のギャラリーアプリやファイルマネージャーからは引き続き閲覧できます。設定 → 除外フォルダーの管理 からいつでも元に戻せます。\n\n• 非表示（.nomedia の追加）：フォルダー内に空の「.nomedia」ファイルを作成（または個別項目を非表示に設定）し、Android のメディアスキャナー（MediaStore）がそのフォルダーとサブフォルダーをスキャンしないようにします。これにより Calypso Gallery だけでなく他のギャラリーアプリからも隠されます。ただしファイルは暗号化されないため、ファイルマネージャー、PC 接続、または「非表示項目を表示」をオンにすれば誰でも閲覧できます。（Android 11 以降ではすべてのファイルへのアクセス権限が必要で、カメラ・スクリーンショット・ダウンロードなどのシステムフォルダーは制限される場合があります。）\n\n• 暗号化（暗号化保管庫）：ファイル内容とファイル／フォルダー名の両方を強力な暗号（Argon2id + AES-256-GCM / Tink ストリーミング暗号化）で保管庫に暗号化して書き込み、必要に応じて元の平文ファイルを削除します。保管庫のパスワードや生体認証なしでは、他のアプリ、ファイルマネージャー、PC からもファイルや名前を読み取ることはできません。真のプライバシー保護は暗号化によってのみ実現されます。</string>
     <string name="faq_conflict_modes_title">ファイルの競合と重複チェックの標準ダイアログ、スマートダイアログ、自動モードはどのように動作しますか？</string>

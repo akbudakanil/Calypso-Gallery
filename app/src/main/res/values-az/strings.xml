@@ -352,6 +352,7 @@
     <string name="file_decrypted_successfully">Fayl uğurla şifrəsi açıldı</string>
     <string name="files_decrypted_successfully">Fayllar uğurla şifrəsi açıldı</string>
     <string name="decrypting_files">Faylların şifrəsi açılır…</string>
+    <string name="cleaning_up_source_files">Mənbə fayllar təmizlənir…</string>
     <string name="wiping_source_files">Mənbə fayllar təhlükəsiz silinir…</string>
     <string name="deleting_encrypted_source_files">Şifrəli mənbə fayllar silinir…</string>
     <string name="place_finger_prompt">Zəhmət olmasa, barmağınızı barmaq izi sensoruna qoyun</string>
@@ -845,7 +846,7 @@
     <string name="share_metadata_location_only">Yalnız mövqe</string>
     <string name="share_metadata_all">Bütün meta məlumatlar</string>
     <string name="share_metadata_info_message">Bu parametr açıq olduqda, Calypso faylın təmizlənmiş surətini paylaşır və orijinalınızı dəyişməz saxlayır. Təmizlənmiş surət şəkil konteyneri yenidən yazılaraq (və ya video yenidən mux edilərək) seçilmiş meta məlumatlar olmadan yaradılır, piksellər, ölçülər, istiqamət və rəng profili qorunur. Bu, həm \"Yalnız mövqe\" həm də \"Bütün meta məlumatlar\" rejimlərində JPG/JPEG, PNG və WebP şəkilləri və MP4/MOV videoları üçün işləyir. Digər formatlar (GIF, HEIC, AVIF, JPEG XL, SVG, RAW və s.) təhlükəsiz yenidən yazıla bilmir, ona görə olduğu kimi paylaşılır. Müvəqqəti təmizlənmiş surət paylaşma başa çatdıqdan sonra avtomatik silinir.</string>
-    <string name="share_metadata_failed">Meta məlumatlardan təmizlənmiş surət yaradıla bilmədi (yaddaş dolu ola bilər). Məxfiləyinizi qorumaq üçün paylaşım ləğv edildi.</string>
+    <string name="share_metadata_failed">Paylaşım ləğv edildi: təmiz surət yaradıla bilmədi.</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">Bildirişlər</string>
     <string name="settings_group_operation_notifications">Fayl əməliyyatları bildirişləri</string>
@@ -897,6 +898,9 @@
     <string name="vault_sync_stale_marker_remove">Sil və davam et</string>
     <string name="vault_sync_stale_marker_keep">Olduğu kimi saxla</string>
     <string name="cannot_include_restricted_or_vault_folder">Şifrəli seyf qovluqları, tətbiqin sistem qovluqları və məhdudlaşdırılmış Android qovluqları daxil edilə bilməz.</string>
+    <string name="app_lock_mode_label">Kilidləmə vaxtı</string>
+    <string name="app_lock_mode_cold_start">Yalnız tətbiq başlayanda</string>
+    <string name="app_lock_mode_every_entry">Hər girişdə</string>
     <string name="faq_encrypt_hide_exclude_title">Şifrələmə, gizlətmə və istisna etmə arasındakı fərq nədir?</string>
     <string name="faq_encrypt_hide_exclude_text">Bu üç funksiya görünürlük və təhlükəsizlik baxımından tamamilə fərqli məqsədlərə xidmət edir:\n\n• İstisna etmə (Tətbiqdə göstərməmə): Qovluğu yalnız Calypso Qalereya daxilindəki görünüşdən çıxarır. Fayllar diskdə olduğu yerdə, şifrəsiz və dəyişmədən qalır; buna görə də digər qalereya tətbiqləri və fayl menecerləri tərəfindən hələ də görünə bilər. Parametrlər → İstisna Edilən Qovluqları İdarə Et bölməsindən istənilən vaxt geri qaytara bilərsiniz.\n\n• Gizlətmə (.nomedia əlavə etmə): Müvafiq qovluğa boş bir \".nomedia\" faylı əlavə edərək (və ya tək elementləri gizli işarələyərək) Android media skanerinin (MediaStore) bu qovluğu və alt qovluqlarını skan etməsinin qarşısını alır. Beləliklə, yalnız Calypso Qalereya-da deyil, sistemdəki digər qalereya tətbiqlərində də görünmür. Lakin fayllar ŞİFRƏLƏNMİR; fayl meneceri ilə, telefonu kompüterə qoşduqda və ya tətbiq daxilindən \"Gizli elementləri göstər\" açıldıqda birbaşa oxuna bilər. (Android 11+ üzərində Bütün Fayllara giriş icazəsi tələb olunur və Kamera, Ekran Şəkilləri, Yükləmələr kimi sistem qovluqlarında cihaz məhdudiyyətləri ola bilər.)\n\n• Şifrələmə (Şifrəli Seyf): Həm fayl məzmununu, həm də fayl/qovluq adlarını güclü kriptoqrafiya ilə (Argon2id + AES-256-GCM / Tink axın şifrələməsi) seyf daxilinə şifrəli şəkildə yazır və seçiminizə görə orijinal şifrəsiz faylları silir. Seyf parolunuz və ya biyometrik təsdiq olmadan Calypso Qalereya daxil olmaqla heç bir tətbiq, fayl meneceri və ya kompüter bu faylların məzmununu və adlarını oxuya bilməz. Həqiqi məxfilik və qorunma yalnız şifrələmə ilə təmin edilir.</string>
     <string name="faq_conflict_modes_title">Fayl toqquşması və nüsxə yoxlamasında Standart dialoq, Ağıllı dialoq və Avtomatik rejimlər necə işləyir?</string>

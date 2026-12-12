@@ -320,6 +320,7 @@
     <string name="file_decrypted_successfully">Archivo descifrado correctamente</string>
     <string name="files_decrypted_successfully">Archivos descifrados correctamente</string>
     <string name="decrypting_files">Descifrando archivos…</string>
+    <string name="cleaning_up_source_files">Limpiando archivos de origen…</string>
     <string name="wiping_source_files">Eliminando archivos de origen de forma segura…</string>
     <string name="deleting_encrypted_source_files">Eliminando archivos de origen cifrados…</string>
     <string name="place_finger_prompt">Por favor, apoya tu dedo sobre el sensor de huellas</string>
@@ -778,7 +779,7 @@
     <string name="share_metadata_location_only">Solo ubicación</string>
     <string name="share_metadata_all">Todos los metadatos</string>
     <string name="share_metadata_info_message">Cuando este ajuste está activado, Calypso comparte una copia limpia del archivo y deja el original intacto. La copia limpia se crea reescribiendo el contenedor de la imagen (o volviendo a multiplexar el video) sin los metadatos seleccionados, conservando los píxeles, las dimensiones, la orientación y el perfil de color. Esto funciona con imágenes JPG/JPEG, PNG y WebP y videos MP4/MOV, tanto en el modo \"Solo ubicación\" como en \"Todos los metadatos\". Otros formatos (GIF, HEIC, AVIF, JPEG XL, SVG, RAW y otros) no pueden reescribirse de forma segura, así que se comparten exactamente como están. La copia limpia temporal se elimina automáticamente al terminar de compartir.</string>
-    <string name="share_metadata_failed">No se pudo crear una copia sin metadatos (es posible que el almacenamiento esté lleno). Se canceló el uso compartido para proteger tu privacidad.</string>
+    <string name="share_metadata_failed">Uso compartido cancelado: no se pudo crear una copia limpia.</string>
     <!-- Notificaciones de operaciones con archivos -->
     <string name="notifications_settings">Notificaciones</string>
     <string name="settings_group_operation_notifications">Notificaciones de operaciones con archivos</string>
@@ -830,6 +831,9 @@
     <string name="vault_sync_stale_marker_remove">Eliminar y continuar</string>
     <string name="vault_sync_stale_marker_keep">Conservar</string>
     <string name="cannot_include_restricted_or_vault_folder">No se pueden incluir carpetas de la bóveda cifrada, directorios del sistema de la app ni carpetas restringidas de Android.</string>
+    <string name="app_lock_mode_label">Momento de bloqueo</string>
+    <string name="app_lock_mode_cold_start">Solo al iniciar la app</string>
+    <string name="app_lock_mode_every_entry">En cada entrada en la app</string>
     <string name="faq_encrypt_hide_exclude_title">¿Cuál es la diferencia entre cifrar, ocultar y excluir?</string>
     <string name="faq_encrypt_hide_exclude_text">Estas tres funciones ofrecen niveles muy distintos de visibilidad y seguridad:\n\n• Excluir: Oculta una carpeta solo dentro de Calypso Gallery. Los archivos permanecen intactos y sin cifrar en el disco, por lo que otras galerías y gestores de archivos siguen pudiendo verlos. Puede revertirlo en cualquier momento en Configuración → Administrar carpetas excluidas.\n\n• Ocultar (agregar .nomedia): Crea un archivo vacío \".nomedia\" en la carpeta (o marca elementos individuales como ocultos) para que el escáner multimedia de Android (MediaStore) omita esa carpeta y sus subcarpetas. Así deja de mostrarse también en otras galerías, no solo en Calypso Gallery. Sin embargo, los archivos NO se cifran: cualquiera que use un gestor de archivos, conecte el teléfono a una computadora o active \"Mostrar elementos ocultos\" podrá verlos. (En Android 11+ se requiere acceso a Todos los archivos, y carpetas del sistema como Cámara, Capturas de pantalla o Descargas pueden estar restringidas.)\n\n• Cifrar (Bóveda cifrada): Cifra tanto el contenido como los nombres de archivos y carpetas dentro de la bóveda mediante criptografía sólida (Argon2id + AES-256-GCM / cifrado en flujo Tink), y opcionalmente elimina los archivos originales sin cifrar. Sin la contraseña de su bóveda ni biometría, ninguna otra app, gestor de archivos o computadora puede leer los archivos ni sus nombres. La privacidad y protección reales solo se logran con el cifrado.</string>
     <string name="faq_conflict_modes_title">¿Cómo funcionan el diálogo estándar, el diálogo inteligente y el modo automático en la resolución de conflictos y duplicados?</string>

@@ -322,6 +322,7 @@
     <string name="file_decrypted_successfully">Filen ble dekryptert</string>
     <string name="files_decrypted_successfully">Filene ble dekryptert</string>
     <string name="decrypting_files">Dekrypterer filer…</string>
+    <string name="cleaning_up_source_files">Rydder opp i kildefiler…</string>
     <string name="wiping_source_files">Sletter kildefiler sikkert…</string>
     <string name="deleting_encrypted_source_files">Sletter krypterte kildefiler…</string>
     <string name="place_finger_prompt">Plasser fingeren på fingeravtrykkssensoren</string>
@@ -789,7 +790,7 @@
     <string name="share_metadata_location_only">Kun plassering</string>
     <string name="share_metadata_all">Alle metadata</string>
     <string name="share_metadata_info_message">Når denne innstillingen er på, deler Calypso en renset kopi av filen og lar originalen være urørt. Den rensede kopien lages ved å skrive bildebeholderen på nytt (eller ved å remukse videoen) uten de valgte metadataene, samtidig som piksler, dimensjoner, orientering og fargeprofil bevares. Dette fungerer for JPG/JPEG-, PNG- og WebP-bilder og MP4/MOV-videoer, i både «Kun posisjon»- og «All metadata»-modus. Andre formater (GIF, HEIC, AVIF, JPEG XL, SVG, RAW med flere) kan ikke skrives sikkert på nytt, så de deles nøyaktig som de er. Den midlertidige rensede kopien slettes automatisk når delingen er ferdig.</string>
-    <string name="share_metadata_failed">Kunne ikke lage en kopi uten metadata (lagringsplassen kan være full). Deling ble avbrutt for å beskytte personvernet ditt.</string>
+    <string name="share_metadata_failed">Deling avbrutt: kunne ikke lage en ren kopi.</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">Varsler</string>
     <string name="settings_group_operation_notifications">Varsler om filoperasjoner</string>
@@ -841,6 +842,9 @@
     <string name="vault_sync_stale_marker_remove">Fjern og fortsett</string>
     <string name="vault_sync_stale_marker_keep">Behold</string>
     <string name="cannot_include_restricted_or_vault_folder">Krypterte hvelvmapper, appens systemkataloger og begrensede Android-mapper kan ikke inkluderes.</string>
+    <string name="app_lock_mode_label">Tidspunkt for låsing</string>
+    <string name="app_lock_mode_cold_start">Bare ved appstart</string>
+    <string name="app_lock_mode_every_entry">Hver gang appen åpnes</string>
     <string name="faq_encrypt_hide_exclude_title">Hva er forskjellen mellom å kryptere, skjule og ekskludere?</string>
     <string name="faq_encrypt_hide_exclude_text">Disse tre funksjonene gir svært ulike nivåer av synlighet og sikkerhet:\n\n• Ekskludere: Skjuler en mappe bare inne i Calypso Gallery. Filene forblir urørte og ukrypterte på disken, slik at andre galleriapper og filbehandlere fortsatt kan se dem. Du kan når som helst angre dette under Innstillinger → Administrer ekskluderte mapper.\n\n• Skjule (legge til .nomedia): Oppretter en tom «.nomedia»-fil i mappen (eller merker enkeltobjekter som skjulte) slik at Androids medieskanner (MediaStore) hopper over mappen og undermappene. Da skjules den også i andre galleriapper, ikke bare Calypso Gallery. Filene krypteres IKKE — alle som bruker en filbehandler, kobler telefonen til en datamaskin eller slår på «Vis skjulte elementer» kan fortsatt lese dem. (På Android 11+ kreves tilgang til alle filer, og systemmapper som Kamera, Skjermbilder eller Nedlastinger kan være begrenset.)\n\n• Kryptere (Kryptert hvelv): Krypterer både filinnhold og fil-/mappenavn inn i hvelvet med sterk kryptografi (Argon2id + AES-256-GCM / Tink-strømkryptering), og sletter eventuelt de ukrypterte originalfilene. Uten hvelvpassordet eller biometri kan ingen annen app, filbehandler eller datamaskin lese filene eller navnene deres. Ekte personvern og beskyttelse oppnås bare med kryptering.</string>
     <string name="faq_conflict_modes_title">Hvordan fungerer Standarddialog, Smartdialog og Automatisk modus i Filkonflikt og duplikatkontroll?</string>

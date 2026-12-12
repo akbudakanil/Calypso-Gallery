@@ -316,6 +316,7 @@
     <string name="file_decrypted_successfully">檔案解密成功</string>
     <string name="files_decrypted_successfully">檔案解密成功</string>
     <string name="decrypting_files">正在解密檔案…</string>
+    <string name="cleaning_up_source_files">正在清理來源檔案…</string>
     <string name="wiping_source_files">正在安全抹除來源檔案…</string>
     <string name="deleting_encrypted_source_files">正在刪除已加密的來源檔案…</string>
     <string name="place_finger_prompt">請將手指放在指紋感應器上</string>
@@ -769,7 +770,7 @@
     <string name="share_metadata_location_only">僅位置資訊</string>
     <string name="share_metadata_all">所有中繼資料</string>
     <string name="share_metadata_info_message">啟用此設定後，Calypso 會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「所有中繼資料」兩種模式下的 JPG/JPEG、PNG、WebP 圖片，以及 MP4/MOV 影片。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。</string>
-    <string name="share_metadata_failed">無法建立不含中繼資料的副本（儲存空間可能已滿）。為保護您的隱私，已取消分享。</string>
+    <string name="share_metadata_failed">已取消分享：無法建立不含中繼資料的副本。</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">通知</string>
     <string name="settings_group_operation_notifications">檔案操作通知</string>
@@ -821,6 +822,9 @@
     <string name="vault_sync_stale_marker_remove">移除並繼續</string>
     <string name="vault_sync_stale_marker_keep">保留</string>
     <string name="cannot_include_restricted_or_vault_folder">無法包含加密保險庫資料夾、應用程式系統目錄以及受限制的 Android 資料夾。</string>
+    <string name="app_lock_mode_label">鎖定時機</string>
+    <string name="app_lock_mode_cold_start">僅在應用程式啟動時</string>
+    <string name="app_lock_mode_every_entry">每次進入應用程式時</string>
     <string name="faq_encrypt_hide_exclude_title">加密、隱藏與排除之間有什麼差別？</string>
     <string name="faq_encrypt_hide_exclude_text">這三項功能在可見度與安全性上有本質上的差異：\n\n• 排除：僅在 Calypso Gallery 內不顯示該資料夾。檔案仍未加密且原封不動地留在磁碟上，其他相簿應用程式與檔案管理器依然看得到。您可以隨時在「設定 → 管理排除的資料夾」中恢復。\n\n• 隱藏（加入 .nomedia）：在資料夾內建立空白的「.nomedia」檔案（或將單一項目設為隱藏），使 Android 媒體掃描器（MediaStore）略過該資料夾及其子資料夾，因此不只 Calypso Gallery，系統中的其他相簿應用程式也不會顯示。但檔案「不會」被加密 — 任何人透過檔案管理器、將手機連接電腦，或在應用程式內開啟「顯示隱藏項目」仍可直接讀取。（在 Android 11+ 上需要所有檔案存取權限，且相機、螢幕截圖、下載等系統資料夾可能受限。）\n\n• 加密（加密保險箱）：使用高強度密碼學（Argon2id + AES-256-GCM / Tink 串流加密）將檔案內容以及檔案／資料夾名稱全部加密寫入保險箱，並可選擇刪除未加密的原始檔案。沒有保險箱密碼或生物辨識驗證，包括 Calypso Gallery 在內的任何應用程式、檔案管理器或電腦都無法讀取檔案內容與名稱。真正的隱私與保護只能透過加密實現。</string>
     <string name="faq_conflict_modes_title">檔案衝突與重複檢查中的標準對話方塊、智慧對話方塊與自動模式如何運作？</string>
