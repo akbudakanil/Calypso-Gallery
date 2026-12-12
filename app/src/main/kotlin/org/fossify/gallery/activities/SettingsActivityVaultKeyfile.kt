@@ -95,8 +95,10 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                             newSelection = picked,
                             // Creation-select offers no remember toggle (no keyfile
                             // exists yet); it can be enabled later in the manage modal.
+                            // This is a new keyfile, so any previously remembered
+                            // location (for a since-removed/replaced file) is forgotten.
                             remember = false,
-                            forgetExistingUri = false,
+                            forgetExistingUri = true,
                             onFinished = onDone
                         )
                     },
@@ -111,7 +113,7 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                             verifiedSecret = verifiedSecret,
                             newSelection = picked,
                             remember = false,
-                            forgetExistingUri = false,
+                            forgetExistingUri = true,
                             onFinished = onDone
                         )
                     },

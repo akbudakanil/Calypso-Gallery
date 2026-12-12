@@ -173,7 +173,10 @@ class VaultKeyfileAuthHelper(
 
     fun commitPersistenceOnSuccess() {
         if (isSetupMode) {
-            if (isChangePasswordMode && (removedInChangeMode || replacedInChangeMode)) {
+            // A remembered location may only ever point at the vault's current keyfile:
+            // removal, replacement, or finishing setup without any keyfile forgets it.
+            // Keeping the current file (not removed/replaced, selection present) is untouched.
+            if (removedInChangeMode || replacedInChangeMode || activeSelection == null) {
                 VaultKeyfileStorage.forgetRememberedUri(activity)
             }
             if (!removedInChangeMode && pendingRememberOnSuccess) {

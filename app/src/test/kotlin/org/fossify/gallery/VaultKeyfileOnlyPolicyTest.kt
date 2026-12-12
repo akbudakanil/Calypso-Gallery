@@ -221,6 +221,7 @@ class VaultKeyfileOnlyPolicyTest {
             "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
         ).readText()
         assertFalse(authSrc.contains("action.rememberLocation, replaced"))
+        assertTrue(authSrc.contains("replacedInChangeMode || activeSelection == null"))
         assertTrue(authSrc.contains("!removedInChangeMode"))
         assertTrue(authSrc.contains("val replaced = helper.isChangePasswordMode && helper.initialSelection != null"))
     }
