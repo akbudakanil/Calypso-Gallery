@@ -356,9 +356,9 @@
     <string name="vault_password_reminder_dialog_title">通知間隔</string>
     <string name="vault_password_reminder_dialog_message">この期間中、認証情報を入力して暗号化保管庫を開かない場合、リマインドします。</string>
     <string name="vault_password_reminder_setup_note">認証情報を忘れないよう、定期的にリマインドを送信します。設定 → 暗号化保管庫 → 認証情報の入力を定期的にリマインドして、でオフにできます。</string>
-    <string name="vault_biometric_setup_password_note">生体認証でログインする場合でも、パスワードを覚えている必要があることに注意してください。</string>
-    <string name="vault_password_saved_title">パスワードを保存しましたか？</string>
-    <string name="vault_password_saved_message">パスワードを忘れると、暗号化保管庫へのアクセスを完全に失います。継絊する前にパスワードをどこかに保存したことを確認してください。パスワードマネージャーの使用をお勧めします。</string>
+    <string name="vault_biometric_setup_password_note">生体認証でログインする場合でも、認証情報を覚えている必要があることに注意してください。</string>
+    <string name="vault_password_saved_title">認証情報を保存しましたか？</string>
+    <string name="vault_password_saved_message">認証情報を忘れたり失ったりすると、暗号化保管庫へのアクセスを完全に失います。続ける前に認証情報をどこかに保存したことを確認してください。パスワードマネージャーの使用をお勧めします。</string>
     <string name="vault_password_saved_confirm">はい、保存しました</string>
     <string name="vault_password_saved_later">保存します</string>
     <string name="vault_pull_tutorial_title">暗号化保管庫の準備ができました</string>
@@ -388,7 +388,7 @@
     <string name="change_encrypted_vault_password">暗号化された保管庫のパスワードを変更</string>
     <string name="biometric_access_to_encrypted_vault">生体認証で暗号化された保管庫にアクセス</string>
     <string name="auto_biometric_prompt_on_vault_return">アプリに戻ったときに生体認証を自動で表示する</string>
-    <string name="require_password_after_reboot">再起動後にパスワード（キーファイルがある場合は両方）を要求する</string>
+    <string name="require_password_after_reboot">再起動後に認証情報を要求する</string>
     <string name="block_vault_screenshots">暗号化保管庫でのスクリーンショットを禁止する</string>
     <string name="empty_encrypted_vault">暗号化保管庫をリセット</string>
     <string name="enter_new_pin">新しいPINを入力</string>
@@ -583,7 +583,7 @@
     <string name="argon2_profile_title">総当たり攻撃への耐性</string>
     <string name="brute_force_time_title">設定する保管庫のロック解除時間</string>
     <string name="vault_biometric_offer_title">保管庫の生体認証アクセス</string>
-    <string name="vault_biometric_offer_message">パスワードの代わりに指紋や顔で保管庫を開けます。パスワードの再入力は不要です。</string>
+    <string name="vault_biometric_offer_message">認証情報の入力の代わりに指紋や顔で保管庫を開けます。認証情報の再入力は不要です。</string>
     <string name="vault_biometric_offer_accept">生体認証を設定</string>
     <string name="vault_biometric_offer_decline">今はしない</string>
     <string name="password_strength_bad">非常に弱い</string>
@@ -831,7 +831,7 @@
     <string name="faq_cli_tool_title">デスクトップ CLI ツールはどのように動作し、なぜ使うべきですか？</string>
     <string name="faq_cli_tool_text">デスクトップ CLI ツール（calypso-cli）を使うと、PC 上にあるファイルやスマートフォンの代わりに PC でダウンロードしたファイルを、スマートフォンのストレージに平文（未暗号化）として一切書き込むことなく PC 上で直接暗号化し、スマートフォンの暗号化保管庫へ転送できます。\n\nなぜ重要か：スマートフォン上で未暗号化ファイルを直接暗号化する場合、処理後に元の平文コピーはストレージから安全に削除されることが期待されますが、フラッシュストレージ（UFS/eMMC のウェアレベリングなど）のハードウェア特性上、一度書き込まれた平文データの完全な物理消去は確実には保証できません。CLI ツールを使えば、最初から暗号化された状態でのみメディアがスマートフォンに入ります。\n\n対応プラットフォームと手順（Windows、Linux、macOS）：\n1. スマートフォンで 設定 → CLI ブリッジを準備 を開き、有効な保管庫用に Calypso Gallery/CLI 配下にブリッジフォルダーを作成します。\n2. PC で写真や動画を To_Encrypt フォルダーに配置します（サブフォルダーは暗号化アルバムになります）。Windows と Linux では run.bat / run.sh を実行するとブリッジへ自動転送され、macOS では OpenMTP などでブリッジフォルダーをコピーします。CLI は暗号化された .bin ファイルと pending_sync リストをブリッジフォルダーにのみ書き込み、保管庫へ直接書き込むことはありません。\n3. スマートフォンで 設定 → CLI から暗号化メディアをインポート をタップすると、待機中のファイルが有効な保管庫へ統合され、インポートが完全に成功した後にブリッジが消去されます。</string>
     <string name="faq_keyfile_security_title">キーファイルはどのように保管庫をより安全にできますか？</string>
-    <string name="faq_keyfile_security_text">キーファイルはオプションの第2要素を追加します。ロック解除にはファイルが必要で、パスワードを設定している場合はパスワードまたは PIN も必要です。キーファイルを使用する場合、パスワードは空でもよく、その場合は保管庫はキーファイルのみで保護されます。アプリはパスワードとファイルの内容を組み合わせるため、ファイルが間違っている場合や欠けている場合（パスワードを設定している場合はパスワードが間違っている場合も）、保管庫は閉じたままになります。キーファイルを後で削除するには、パスワードが少なくとも4文字必要です。 ファイル自体が保管庫内に保存されたり、どこかにアップロードされたりすることは決してありません。\n\nキーファイルの作成: ランダムな256ビットキーを持つ生成された .keyx ファイルが推奨されます。既存のファイルを選ぶこともできます。写真やドキュメントも利用できますが、予測可能なファイルは保護が弱く、編集すると無効になります。ファイルの名前を変更しても問題ありません。内容を変更すると問題があります。\n\n最も強固な構成: キーファイルはこのデバイスの外、たとえば外付けドライブや USB メモリに保管し、ロック解除のときだけ接続してください。誰かがスマートフォンとパスワードを入手しても、ファイルなしでは保管庫を開けません。\n• 少なくとも1つのバックアップを別で安全な場所に保管してください。アカウントに一意で強固なパスワードと二要素認証を設定している場合は、非公開のクラウドコピーでも問題ありません。\n• キーファイルを編集したり再保存したりしないでください。1バイト変えるだけでも使えなくなります。キーファイルを失ったり変更したりすると、パスワードを知っていても保管庫は復元できません。\n• 生体認証でのロック解除ではキーファイルを求められません。ファイルが常時必要なら生体認証をオフにしてください。\n• アプリは「キーファイルの場所を記憶する」を有効にした場合にのみキーファイルの場所を記憶します。\n• アプリは保管庫がキーファイルを使用するかどうかを記録しません。そのためキーファイルのオプションがロック解除画面に表示されます。\n• キーファイルは後から設定で追加、交換、削除できます。まず現在の認証情報とキーファイルで認証する必要があります。キーファイルの削除には少なくとも4文字のパスワードが必要ですが、交換には不要です。</string>
+    <string name="faq_keyfile_security_text">キーファイルはオプションの追加の認証情報です。パスワードや PIN と併用することも、単独で使用することもできます。ロック解除にはファイルが必要で、パスワードを設定している場合はパスワードまたは PIN も必要です。キーファイルを使用する場合、パスワードは空でもよく、その場合は保管庫はキーファイルのみで保護されます。アプリはパスワードとファイルの内容を組み合わせるため、ファイルが間違っている場合や欠けている場合（パスワードを設定している場合はパスワードが間違っている場合も）、保管庫は閉じたままになります。キーファイルを後で削除するには、パスワードが少なくとも4文字必要です。 ファイル自体が保管庫内に保存されたり、どこかにアップロードされたりすることは決してありません。\n\nキーファイルの作成: ランダムな256ビットキーを持つ生成された .keyx ファイルが推奨されます。既存のファイルを選ぶこともできます。写真やドキュメントも利用できますが、予測可能なファイルは保護が弱く、編集すると無効になります。ファイルの名前を変更しても問題ありません。内容を変更すると問題があります。\n\n最も強固な構成: キーファイルはこのデバイスの外、たとえば外付けドライブや USB メモリに保管し、ロック解除のときだけ接続してください。誰かがスマートフォンとパスワードを入手しても、ファイルなしでは保管庫を開けません。\n• 少なくとも1つのバックアップを別で安全な場所に保管してください。アカウントに一意で強固なパスワードと二要素認証を設定している場合は、非公開のクラウドコピーでも問題ありません。\n• キーファイルを編集したり再保存したりしないでください。1バイト変えるだけでも使えなくなります。キーファイルを失ったり変更したりすると、パスワードを知っていても保管庫は復元できません。\n• 生体認証でのロック解除ではキーファイルを求められません。ファイルが常時必要なら生体認証をオフにしてください。\n• アプリは「キーファイルの場所を記憶する」を有効にした場合にのみキーファイルの場所を記憶します。\n• アプリは保管庫がキーファイルを使用するかどうかを記録しません。そのためキーファイルのオプションがロック解除画面に表示されます。\n• キーファイルは後から設定で追加、交換、削除できます。まず現在の認証情報とキーファイルで認証する必要があります。キーファイルの削除には少なくとも4文字のパスワードが必要ですが、交換には不要です。</string>
 
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">メディアのセキュリティ</string>
@@ -873,7 +873,7 @@
     <string name="vault_keyfile_hide_note">このオプションをオフにしておくと、暗号化された保管庫を開こうとする者がキーファイルを使用しているかどうかを判断できなくなり、抑止効果があります。このオプションをオンにすると、パスワード入力画面にキーファイル欄が表示されなくなります。キーファイルを使用していないことが明らかになることを受け入れる場合は、よりシンプルな外観のためにこのオプションを有効にできます。</string>
     <string name="vault_keyfile_setup_title">キーファイル保護</string>
     <string name="vault_keyfile_loss_warning_title">永久的なデータ損失の警告</string>
-    <string name="vault_keyfile_loss_warning_body">キーファイルを削除、紛失、または変更すると、保管庫のパスワードを知っていてもファイルに二度とアクセスできなくなります。必ずファイルをバックアップしてください。</string>
+    <string name="vault_keyfile_loss_warning_body">キーファイルを削除、紛失、または変更すると、ファイルに永久にアクセスできなくなる可能性があります。必ずファイルをバックアップしてください。</string>
     <string name="vault_keyfile_create_title">新しい .keyx キーファイルを作成（推奨）</string>
     <string name="vault_keyfile_create_sub">256 ビット乱数キー。保存場所を選択できます。</string>
     <string name="vault_keyfile_pick_title">既存の .keyx または任意のファイルを選択</string>
@@ -906,12 +906,12 @@
     <string name="vault_keyfile_forget_location_done">保存されたキーファイルの場所を消去しました</string>
     <string name="vault_keyfile_biometric_bypass_note">生体認証によるロック解除ではキーファイルは求められません。</string>
     <string name="vault_keyfile_small_title">小さいファイルが選択されました（%1$d バイト）</string>
-    <string name="vault_keyfile_small_body">このファイルは非常に小さく（%1$d バイト）、十分なランダム性が含まれていない可能性があります。保管庫の暗号化自体は弱まりませんが、第2要素保護が弱くなる場合があります。最大のセキュリティのため、新しい .keyx ファイルの作成を推奨します。</string>
+    <string name="vault_keyfile_small_body">このファイルは非常に小さく（%1$d バイト）、十分なランダム性が含まれていない可能性があります。予測可能なキーファイルは保護が弱く、特に単独で使用する場合は保管庫の安全性が弱くなる可能性があります。最大のセキュリティのため、新しい .keyx ファイルの作成を推奨します。</string>
     <string name="vault_keyfile_small_continue">このまま続行</string>
     <string name="vault_keyfile_read_error_title">キーファイルを使用できませんでした</string>
     <string name="vault_keyfile_empty_file_body">ファイルが空（0 バイト）です。キーファイルとして使用できません。</string>
     <string name="vault_keyfile_parse_error_body">ファイルを読み込めないか、無効なキーファイルです。別のファイルを選択してください。</string>
-    <string name="vault_keyfile_change_removed_note">キーファイルを削除しました。保管庫はパスワードのみで開くようになります。</string>
+    <string name="vault_keyfile_change_removed_note">キーファイルを削除しました。保管庫はパスワード/PINのみで開くようになります。</string>
     <string name="vault_keyfile_only_warning_title">パスワードなしで続行</string>
     <string name="vault_keyfile_only_warning_body">パスワードなしで続行しています。保管庫はキーファイルのみで保護されます。キーファイルが失われたり変更されたりすると、保管庫は復旧できません。パスワードなしで続行しますか？</string>
     <string name="vault_keyfile_remove_requires_password_title">キーファイルを削除できません</string>

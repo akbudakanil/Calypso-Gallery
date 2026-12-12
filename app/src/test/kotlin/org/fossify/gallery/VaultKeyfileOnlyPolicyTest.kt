@@ -140,22 +140,50 @@ class VaultKeyfileOnlyPolicyTest {
     }
 
     @Test
-    fun setupEmptyFirstStepAdvancesToConfirmation() {
+    fun setupEmptySecretWithKeyfileSkipsConfirmationStep() {
         val dialogSrc = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/dialogs/VaultSecurityDialog.kt"
         ).readText()
-        // First-step tracking keys off nullness: an empty array is a completed entry.
+        // Repeat labelling keys off nullness for non-empty secrets.
         assertTrue(dialogSrc.contains("if (savedFirst == null)"))
         assertFalse(dialogSrc.contains("savedFirst == null || savedFirst.isEmpty()"))
         assertTrue(dialogSrc.contains("val hasFirstStep = firstStepSecret != null"))
-        // The empty-secret warning replaces the weak warning at first entry.
+        // The empty-secret warning replaces the weak warning at first entry, and
+        // accepting it commits directly instead of asking for a repeat entry.
         assertTrue(dialogSrc.contains("R.string.vault_keyfile_only_warning_title"))
         assertTrue(dialogSrc.contains("R.string.vault_keyfile_only_warning_body"))
+        assertTrue(dialogSrc.contains("val isKeyfileOnlyWarning = secret.isEmpty() && hasKeyfile"))
+        assertTrue(dialogSrc.contains("commitSetupCredentials(pending)"))
         assertTrue(dialogSrc.contains("VaultCredentialPolicy.shouldShowWeakSecretWarning"))
         // The per-attempt predicate and the change-mode removal message are wired in.
         assertTrue(dialogSrc.contains("inputHelper.shortSecretAllowed"))
         assertTrue(dialogSrc.contains("keyfileHelper.wasRemovedInChangeMode()"))
         assertTrue(dialogSrc.contains("R.string.vault_keyfile_remove_requires_password_body"))
+    }
+
+    @Test
+    fun smallFileWarningOnlyWhenConfiguringKeyfile() {
+        val pickerSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfilePickerHelper.kt"
+        ).readText()
+        assertTrue(pickerSrc.contains("warnOnSmallFile: Boolean = true"))
+        assertTrue(
+            pickerSrc.contains(
+                "if (warnOnSmallFile && !result.isKeyx &&"
+            )
+        )
+        // Exactly one opted-out site: the unlock/verification pick. Setup and
+        // Settings add/replace picks keep the default (warn once when configuring).
+        val authSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
+        ).readText()
+        assertEquals(1, authSrc.split("warnOnSmallFile = false").size - 1)
+        val unlockModal = authSrc.substringAfter("fun openUnlockSelectModal")
+        assertTrue(unlockModal.contains("warnOnSmallFile = false"))
+        val settingsSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        assertFalse(settingsSrc.contains("warnOnSmallFile"))
     }
 
     @Test
@@ -186,7 +214,15 @@ class VaultKeyfileOnlyPolicyTest {
             "vault_keyfile_remove_requires_password_title",
             "vault_keyfile_remove_requires_password_body",
             "vault_password_reminder_due_title",
-            "vault_password_reminder_verified"
+            "vault_password_reminder_verified",
+            "vault_keyfile_small_body",
+            "vault_password_saved_title",
+            "vault_password_saved_message",
+            "vault_biometric_offer_message",
+            "vault_biometric_setup_password_note",
+            "vault_keyfile_loss_warning_body",
+            "vault_keyfile_change_removed_note",
+            "require_password_after_reboot"
         )
         val xmlDirs = listOf(
             "values",
@@ -218,9 +254,27 @@ class VaultKeyfileOnlyPolicyTest {
             if (dir == "values") {
                 assertFalse(map["vault_password_reminder_due_title"]!!.contains("password", ignoreCase = true))
                 assertFalse(map["vault_password_reminder_verified"]!!.contains("password", ignoreCase = true))
+                // A keyfile may be the only credential, so these surfaces must not
+                // frame it as a mere second factor or assume a password exists.
+                assertFalse(map["vault_keyfile_small_body"]!!.contains("second", ignoreCase = true))
+                assertFalse(map["vault_password_saved_title"]!!.contains("password", ignoreCase = true))
+                assertFalse(map["vault_password_saved_message"]!!.contains("your password", ignoreCase = true))
+                assertFalse(map["vault_biometric_offer_message"]!!.contains("password", ignoreCase = true))
+                assertFalse(
+                    map["vault_biometric_setup_password_note"]!!.contains("password", ignoreCase = true)
+                )
+                assertFalse(map["vault_keyfile_loss_warning_body"]!!.contains("password", ignoreCase = true))
+                assertFalse(map["faq_keyfile_security_text"]!!.contains("second factor", ignoreCase = true))
+                assertFalse(map["require_password_after_reboot"]!!.contains("password", ignoreCase = true))
             }
             if (dir == "values-tr") {
                 assertTrue(map["vault_password_reminder_due_title"]!!.contains("giri\u015f"))
+                assertFalse(map["vault_keyfile_small_body"]!!.contains("ikinci faktör"))
+                assertFalse(map["faq_keyfile_security_text"]!!.contains("ikinci faktör"))
+                assertTrue(
+                    map["vault_password_saved_title"]!!.contains("giri\u015f", ignoreCase = true)
+                )
+                assertTrue(map["require_password_after_reboot"]!!.contains("giri\u015f"))
                 assertTrue(
                     map["vault_keyfile_remove_requires_password_body"]!!
                         .contains("en az 4 karakterli")

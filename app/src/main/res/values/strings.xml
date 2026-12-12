@@ -367,7 +367,7 @@
     <string name="faq_cli_tool_title">How does the desktop CLI tool work and why should I use it?</string>
     <string name="faq_cli_tool_text">The desktop CLI tool (calypso-cli) lets you encrypt files already on your computer — or files you download on your computer instead of your phone — and transfer them into your phone\'s encrypted vault without ever writing unencrypted (plaintext) copies to the phone\'s storage.\n\nWhy this matters: When you encrypt an unencrypted file directly on your phone, the original plaintext copy is expected to be securely deleted from storage afterward; however, due to the hardware behavior of flash storage (wear-leveling on UFS/eMMC), complete physical erasure of previously written plaintext data cannot be guaranteed. With the CLI tool, the media enters your phone only in encrypted form.\n\nSupported platforms &amp; workflow (Windows, Linux, and macOS):\n1. On your phone, go to Settings → Prepare CLI bridge to create a bridge folder under Calypso Gallery/CLI for the active vault.\n2. On your computer, place your photos and videos in the To_Encrypt folder (subfolders become encrypted albums). On Windows and Linux, run.bat / run.sh transfers to the bridge automatically; on macOS, copy the bridge folder with OpenMTP. The CLI writes encrypted .bin files and a pending_sync list only to the bridge folder — never directly into your vault.\n3. On your phone, tap Settings → Import encrypted media from CLI. All pending files are merged into the active vault, and the bridge is cleaned after a completely successful import.</string>
     <string name="faq_keyfile_security_title">How can a keyfile make my vault more secure?</string>
-    <string name="faq_keyfile_security_text">A keyfile adds an optional second factor. Unlocking requires the file, plus your password or PIN if you set one: when a keyfile is used, the password may also be empty, and the vault is then protected by the keyfile alone. The app combines your password with the contents of the file, so a wrong or missing file (or a wrong password, if one is set) keeps the vault closed. To remove the keyfile later, your password must be at least 4 characters long. The file itself is never stored in the vault or uploaded anywhere.\n\nCreating a keyfile: A generated .keyx file with a random 256-bit key is recommended. You can also pick an existing file. Photos and documents work too, but predictable files give weaker protection, and any edit breaks them. Renaming a file is fine. Changing its contents is not.\n\nStrongest setup: Keep the keyfile off this device, for example on an external drive or a USB stick, and connect it only when you unlock. If someone gets your phone and learns your password, they still need the file.\n• Keep at least one backup in a separate safe place. A private cloud copy is fine when the account has a strong unique password and two-factor authentication.\n• Never edit or re-save the keyfile. One changed byte makes it useless. If the keyfile is lost or changed, the vault cannot be recovered, even if you know your password.\n• Biometric unlock does not ask for the keyfile. Turn biometrics off if the file must be required every time.\n• The app remembers the location of the keyfile only if you enable \"Remember keyfile location\".\n• The app does not record whether your vault uses a keyfile. That is why the keyfile option appears on the unlock screen.\n• You can add, replace, or remove a keyfile later in Settings. You must verify your current credentials and keyfile first. Removing the keyfile requires a password of at least 4 characters; replacing it does not.</string>
+    <string name="faq_keyfile_security_text">A keyfile is an optional extra credential: it can be used together with your password or PIN, or on its own without one. Unlocking requires the file, plus your password or PIN if you set one: when a keyfile is used, the password may also be empty, and the vault is then protected by the keyfile alone. The app combines your password with the contents of the file, so a wrong or missing file (or a wrong password, if one is set) keeps the vault closed. To remove the keyfile later, your password must be at least 4 characters long. The file itself is never stored in the vault or uploaded anywhere.\n\nCreating a keyfile: A generated .keyx file with a random 256-bit key is recommended. You can also pick an existing file. Photos and documents work too, but predictable files give weaker protection, and any edit breaks them. Renaming a file is fine. Changing its contents is not.\n\nStrongest setup: Keep the keyfile off this device, for example on an external drive or a USB stick, and connect it only when you unlock. If someone gets your phone and learns your password, they still need the file.\n• Keep at least one backup in a separate safe place. A private cloud copy is fine when the account has a strong unique password and two-factor authentication.\n• Never edit or re-save the keyfile. One changed byte makes it useless. If the keyfile is lost or changed, the vault cannot be recovered, even if you know your password.\n• Biometric unlock does not ask for the keyfile. Turn biometrics off if the file must be required every time.\n• The app remembers the location of the keyfile only if you enable \"Remember keyfile location\".\n• The app does not record whether your vault uses a keyfile. That is why the keyfile option appears on the unlock screen.\n• You can add, replace, or remove a keyfile later in Settings. You must verify your current credentials and keyfile first. Removing the keyfile requires a password of at least 4 characters; replacing it does not.</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
@@ -484,10 +484,10 @@
     <string name="vault_password_reminder_dialog_title">Reminder interval</string>
     <string name="vault_password_reminder_dialog_message">If you do not open the encrypted vault by entering your credentials for this long, we will remind you of it.</string>
     <string name="vault_password_reminder_setup_note">We will send you periodic reminders so you do not forget your credentials. You can turn this off in Settings → Encrypted vault → Remind me to enter my credentials.</string>
-    <string name="vault_biometric_setup_password_note">If you choose to sign in with biometrics, remember that you still need to know your password.</string>
+    <string name="vault_biometric_setup_password_note">If you choose to sign in with biometrics, remember that you still need to know your credentials.</string>
     <string name="vault_biometric_setup_continue">Continue</string>
-    <string name="vault_password_saved_title">Have you saved your password?</string>
-    <string name="vault_password_saved_message">If you forget your password, you will permanently lose access to your encrypted vault. Make sure you have saved it somewhere before continuing. Using a password manager is recommended.</string>
+    <string name="vault_password_saved_title">Have you saved your credentials?</string>
+    <string name="vault_password_saved_message">If you forget or lose your credentials, you will permanently lose access to your encrypted vault. Make sure you have saved them somewhere before continuing. Using a password manager is recommended.</string>
     <string name="vault_password_saved_confirm">Yes, I saved it</string>
     <string name="vault_password_saved_later">I will save it</string>
     <string name="vault_pull_tutorial_title">Your encrypted vault is ready</string>
@@ -640,7 +640,7 @@
     <string name="change_encrypted_vault_password">Change encrypted vault password</string>
     <string name="biometric_access_to_encrypted_vault">Biometric access to encrypted vault</string>
     <string name="auto_biometric_prompt_on_vault_return">Automatically show biometric prompt when returning to app</string>
-    <string name="require_password_after_reboot">Require password (and keyfile if present) after reboot</string>
+    <string name="require_password_after_reboot">Require credentials after reboot</string>
     <string name="block_vault_screenshots">Block screenshots in encrypted vault</string>
     <string name="empty_encrypted_vault">Reset encrypted vault</string>
     <string name="enter_new_pin">Enter new PIN</string>
@@ -772,7 +772,7 @@
     <string name="argon2_profile_title">Brute-Force resistance</string>
     <string name="brute_force_time_title">Targeted vault unlock time</string>
     <string name="vault_biometric_offer_title">Biometric access to the vault</string>
-    <string name="vault_biometric_offer_message">Open the vault with your fingerprint or face instead of a password. You don\'t need to enter your password again.</string>
+    <string name="vault_biometric_offer_message">Open the vault with your fingerprint or face instead of entering your credentials. You don\'t need to enter them again.</string>
     <string name="vault_biometric_offer_accept">Set up biometric access</string>
     <string name="vault_biometric_offer_decline">Not now</string>
     <string name="password_strength_bad">Very weak</string>
@@ -965,7 +965,7 @@
     <string name="vault_keyfile_hide_note">Keeping this option off deters someone trying to open the encrypted vault by preventing them from telling whether a keyfile is used. If you turn this option on, the keyfile box will not appear on the password entry screen. If you accept that your not using a keyfile will be revealed, you can enable this option for a simpler appearance.</string>
     <string name="vault_keyfile_setup_title">Keyfile protection</string>
     <string name="vault_keyfile_loss_warning_title">Permanent Data Loss Warning</string>
-    <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you will never be able to access your files again even if you know your vault password. Be sure to back up the file.</string>
+    <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you may permanently lose access to your files. Be sure to back up the file.</string>
     <string name="vault_keyfile_create_title">Create a new .keyx keyfile (Recommended)</string>
     <string name="vault_keyfile_create_sub">256-bit random key. You choose where to save it.</string>
     <string name="vault_keyfile_pick_title">Choose an existing .keyx or any file</string>
@@ -998,12 +998,12 @@
     <string name="vault_keyfile_forget_location_done">Saved keyfile location forgotten</string>
     <string name="vault_keyfile_biometric_bypass_note">Biometric unlock does not ask for the keyfile.</string>
     <string name="vault_keyfile_small_title">Small file selected (%1$d bytes)</string>
-    <string name="vault_keyfile_small_body">This file is very small (%1$d bytes) and may not contain enough randomness. While it does not weaken your vault encryption, second-factor protection may be weak. Creating a new .keyx file is recommended for maximum security.</string>
+    <string name="vault_keyfile_small_body">This file is very small (%1$d bytes) and may not contain enough randomness. A predictable keyfile provides weak protection — especially when it is used on its own. Creating a new .keyx file is recommended for maximum security.</string>
     <string name="vault_keyfile_small_continue">Continue anyway</string>
     <string name="vault_keyfile_read_error_title">Could not use keyfile</string>
     <string name="vault_keyfile_empty_file_body">File is empty (0 bytes). It cannot be used as a keyfile.</string>
     <string name="vault_keyfile_parse_error_body">Could not read file or invalid keyfile. Choose another file.</string>
-    <string name="vault_keyfile_change_removed_note">Keyfile removed. The vault will now open with password only.</string>
+    <string name="vault_keyfile_change_removed_note">Keyfile removed. The vault will now open with password/PIN only.</string>
     <string name="vault_keyfile_only_warning_title">Continuing without a password</string>
     <string name="vault_keyfile_only_warning_body">You are continuing without a password. The vault will be protected by the keyfile only. If the keyfile is lost or changed, the vault cannot be recovered. Do you still want to continue without a password?</string>
     <string name="vault_keyfile_remove_requires_password_title">Keyfile cannot be removed</string>

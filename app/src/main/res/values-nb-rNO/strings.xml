@@ -371,9 +371,9 @@
     <string name="vault_password_reminder_dialog_title">Påminnelsesintervall</string>
     <string name="vault_password_reminder_dialog_message">Hvis du ikke åpner det krypterte hvelvet ved å skrive inn legitimasjonen din i denne perioden, minner vi deg på det.</string>
     <string name="vault_password_reminder_setup_note">Vi sender deg jevnlige påminnelser slik at du ikke glemmer legitimasjonen din. Du kan slå dette av i Innstillinger → Kryptert hvelv → Påminn meg om å skrive inn legitimasjonen min regelmessig.</string>
-    <string name="vault_biometric_setup_password_note">Hvis du velger å logge inn med biometri, må du huske at du fortsatt må kjenne passordet ditt.</string>
-    <string name="vault_password_saved_title">Har du lagret passordet ditt?</string>
-    <string name="vault_password_saved_message">Hvis du glemmer passordet ditt, mister du permanent tilgang til det krypterte hvelvet ditt. Sørg for at du har lagret det et sted før du fortsetter. Bruk av en passordbehandler anbefales.</string>
+    <string name="vault_biometric_setup_password_note">Hvis du velger å logge inn med biometri, må du huske at du fortsatt må kjenne legitimasjonen din.</string>
+    <string name="vault_password_saved_title">Har du lagret legitimasjonen din?</string>
+    <string name="vault_password_saved_message">Hvis du glemmer eller mister legitimasjonen din, mister du permanent tilgang til det krypterte hvelvet ditt. Sørg for at du har lagret den et sted før du fortsetter. Bruk av en passordbehandler anbefales.</string>
     <string name="vault_password_saved_confirm">Ja, jeg har lagret det</string>
     <string name="vault_password_saved_later">Jeg skal lagre det</string>
     <string name="vault_pull_tutorial_title">Det krypterte hvelvet ditt er klart</string>
@@ -403,7 +403,7 @@
     <string name="change_encrypted_vault_password">Endre passord for kryptert hvelv</string>
     <string name="biometric_access_to_encrypted_vault">Biometrisk tilgang til kryptert hvelv</string>
     <string name="auto_biometric_prompt_on_vault_return">Vis biometrisk bekreftelse automatisk når du går tilbake til appen</string>
-    <string name="require_password_after_reboot">Krev passord (og nøkkelfil hvis den finnes) etter omstart</string>
+    <string name="require_password_after_reboot">Krev legitimasjon etter omstart</string>
     <string name="block_vault_screenshots">Blokker skjermbilder i det krypterte hvelvet</string>
     <string name="empty_encrypted_vault">Nullstill kryptert hvelv</string>
     <string name="enter_new_pin">Skriv inn ny PIN</string>
@@ -597,7 +597,7 @@
     <string name="argon2_profile_title">Brute-force-motstand</string>
     <string name="brute_force_time_title">Målsetting for opplåsingstid for hvelvet</string>
     <string name="vault_biometric_offer_title">Biometrisk tilgang til hvelvet</string>
-    <string name="vault_biometric_offer_message">Åpne hvelvet med fingeravtrykk eller ansikt i stedet for et passord. Du trenger ikke å skrive inn passordet på nytt.</string>
+    <string name="vault_biometric_offer_message">Åpne hvelvet med fingeravtrykk eller ansikt i stedet for å skrive inn legitimasjonen din. Du trenger ikke å skrive den inn på nytt.</string>
     <string name="vault_biometric_offer_accept">Sett opp biometrisk tilgang</string>
     <string name="vault_biometric_offer_decline">Ikke nå</string>
     <string name="password_strength_bad">Svært svak</string>
@@ -848,7 +848,7 @@
     <string name="faq_cli_tool_title">Hvordan fungerer skrivebordsverktøyet CLI og hvorfor bør jeg bruke det?</string>
     <string name="faq_cli_tool_text">Skrivebordsverktøyet CLI (calypso-cli) lar deg kryptere filer som allerede ligger på datamaskinen — eller filer du laster ned på datamaskinen i stedet for telefonen — og overføre dem til telefonens krypterte hvelv uten at ukrypterte (klartekst) kopier noen gang skrives til telefonens lagring.\n\nHvorfor det er viktig: Når du krypterer en ukryptert fil direkte på telefonen, forventes det at den ukrypterte originalkopien slettes sikkert etterpå; på grunn av maskinvaren i flash-lagring (wear-leveling på UFS/eMMC) kan man likevel ikke garantere fullstendig fysisk sletting av tidligere skrevne klartekstdata. Med CLI-verktøyet kommer filene inn på telefonen kun i kryptert form helt fra starten.\n\nStøttede plattformer og flyt (Windows, Linux og macOS):\n1. På telefonen går du til Innstillinger → Klargjør CLI-bro for å opprette en bromappe under Calypso Gallery/CLI for det aktive hvelvet.\n2. På datamaskinen legger du bilder og videoer i mappen To_Encrypt (undermapper blir krypterte album). På Windows og Linux overfører run.bat / run.sh automatisk til broen; på macOS kopierer du bromappen med OpenMTP. CLI skriver krypterte .bin-filer og en pending_sync-liste bare til bromappen — aldri direkte inn i hvelvet.\n3. På telefonen trykker du Innstillinger → Importer kryptert media fra CLI. Alle ventende filer flettes inn i det aktive hvelvet, og broen ryddes etter en helt vellykket import.</string>
     <string name="faq_keyfile_security_title">Hvordan kan en nøkkelfil gjøre hvelvet mitt sikrere?</string>
-    <string name="faq_keyfile_security_text">En nøkkelfil legger til en valgfri andre faktor. Opplåsing krever filen, pluss passordet eller PIN-koden din hvis du har satt en: når en nøkkelfil brukes, kan passordet også være tomt, og hvelvet er da bare beskyttet av nøkkelfilen. Appen kombinerer passordet ditt med filens innhold, så en feil eller manglende fil (eller et feil passord, hvis du har satt et) holder hvelvet låst. For å fjerne nøkkelfilen senere må passordet ditt være på minst 4 tegn. Filen i seg selv lagres aldri i hvelvet eller lastes opp noe sted.\n\nOpprette en nøkkelfil: En generert .keyx-fil med en tilfeldig 256-bit nøkkel anbefales. Du kan også velge en eksisterende fil. Bilder og dokumenter fungerer også, men forutsigbare filer gir svakere beskyttelse, og enhver redigering gjør dem ubrukelige. Å gi nytt navn til en fil er greit. Å endre innholdet er det ikke.\n\nSikreste oppsett: Oppbevar nøkkelfilen utenfor denne enheten, for eksempel på en ekstern disk eller USB-pinne, og koble den til bare når du låser opp. Hvis noen får tak i telefonen din og passordet ditt, trenger de fortsatt filen.\n• Oppbevar minst én sikkerhetskopi på et eget og trygt sted. En privat skykopi er grei hvis kontoen har et sterkt unikt passord og tofaktorautentisering.\n• Rediger eller lagre aldri nøkkelfilen på nytt. Én endret byte gjør den ubrukelig. Hvis nøkkelfilen går tapt eller endres, kan ikke hvelvet gjenopprettes, selv om du kjenner passordet.\n• Biometrisk opplåsing ber ikke om nøkkelfilen. Slå av biometri hvis filen må kreves hver gang.\n• Appen husker bare plasseringen av nøkkelfilen hvis du aktiverer \"Husk plassering av nøkkelfil\".\n• Appen registrerer ikke om hvelvet ditt bruker en nøkkelfil. Derfor vises alternativet for nøkkelfil på opplåsingsskjermen.\n• Du kan legge til, erstatte eller fjerne en nøkkelfil senere i Innstillinger. Du må først bekrefte den nåværende legitimasjonen din og nøkkelfilen. Å fjerne nøkkelfilen krever et passord på minst 4 tegn; å erstatte den gjør det ikke.</string>
+    <string name="faq_keyfile_security_text">En nøkkelfil er en valgfri ekstra legitimasjon: den kan brukes sammen med passordet eller PIN-koden din, eller alene uten noen av dem. Opplåsing krever filen, pluss passordet eller PIN-koden din hvis du har satt en: når en nøkkelfil brukes, kan passordet også være tomt, og hvelvet er da bare beskyttet av nøkkelfilen. Appen kombinerer passordet ditt med filens innhold, så en feil eller manglende fil (eller et feil passord, hvis du har satt et) holder hvelvet låst. For å fjerne nøkkelfilen senere må passordet ditt være på minst 4 tegn. Filen i seg selv lagres aldri i hvelvet eller lastes opp noe sted.\n\nOpprette en nøkkelfil: En generert .keyx-fil med en tilfeldig 256-bit nøkkel anbefales. Du kan også velge en eksisterende fil. Bilder og dokumenter fungerer også, men forutsigbare filer gir svakere beskyttelse, og enhver redigering gjør dem ubrukelige. Å gi nytt navn til en fil er greit. Å endre innholdet er det ikke.\n\nSikreste oppsett: Oppbevar nøkkelfilen utenfor denne enheten, for eksempel på en ekstern disk eller USB-pinne, og koble den til bare når du låser opp. Hvis noen får tak i telefonen din og passordet ditt, trenger de fortsatt filen.\n• Oppbevar minst én sikkerhetskopi på et eget og trygt sted. En privat skykopi er grei hvis kontoen har et sterkt unikt passord og tofaktorautentisering.\n• Rediger eller lagre aldri nøkkelfilen på nytt. Én endret byte gjør den ubrukelig. Hvis nøkkelfilen går tapt eller endres, kan ikke hvelvet gjenopprettes, selv om du kjenner passordet.\n• Biometrisk opplåsing ber ikke om nøkkelfilen. Slå av biometri hvis filen må kreves hver gang.\n• Appen husker bare plasseringen av nøkkelfilen hvis du aktiverer \"Husk plassering av nøkkelfil\".\n• Appen registrerer ikke om hvelvet ditt bruker en nøkkelfil. Derfor vises alternativet for nøkkelfil på opplåsingsskjermen.\n• Du kan legge til, erstatte eller fjerne en nøkkelfil senere i Innstillinger. Du må først bekrefte den nåværende legitimasjonen din og nøkkelfilen. Å fjerne nøkkelfilen krever et passord på minst 4 tegn; å erstatte den gjør det ikke.</string>
 
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">Mediesikkerhet</string>
@@ -893,7 +893,7 @@
     <string name="vault_keyfile_hide_note">Å holde dette avskrudd avskrekker noen som prøver å åpne det krypterte hvelvet, fordi vedkommende ikke kan si om en nøkkelfil brukes. Hvis du slår dette på, vises ikke nøkkelfilfeltet på passordskjermen. Hvis du aksepterer at det avsløres at du ikke bruker en nøkkelfil, kan du aktivere dette for et enklere utseende.</string>
     <string name="vault_keyfile_setup_title">Nøkkelfilbeskyttelse</string>
     <string name="vault_keyfile_loss_warning_title">Advarsel om permanent datatap</string>
-    <string name="vault_keyfile_loss_warning_body">Hvis nøkkelfilen slettes, mistes eller endres, vil du aldri kunne få tilgang til filene dine igjen, selv om du kjenner passordet til hvelvet. Sørg for å sikkerhetskopiere filen.</string>
+    <string name="vault_keyfile_loss_warning_body">Hvis nøkkelfilen slettes, mistes eller endres, kan du miste tilgangen til filene dine permanent. Sørg for å sikkerhetskopiere filen.</string>
     <string name="vault_keyfile_create_title">Opprett en ny .keyx-nøkkelfil (Anbefalt)</string>
     <string name="vault_keyfile_create_sub">Tilfeldig 256-bits nøkkel. Du velger hvor den skal lagres.</string>
     <string name="vault_keyfile_pick_title">Velg en eksisterende .keyx-fil eller hvilken som helst fil</string>
@@ -926,12 +926,12 @@
     <string name="vault_keyfile_forget_location_done">Lagret nøkkelfilplassering glemt</string>
     <string name="vault_keyfile_biometric_bypass_note">Biometrisk opplåsing spør ikke etter nøkkelfilen.</string>
     <string name="vault_keyfile_small_title">Liten fil valgt (%1$d byte)</string>
-    <string name="vault_keyfile_small_body">Denne filen er svært liten (%1$d byte) og inneholder kanskje ikke nok tilfeldighet. Selv om det ikke svekker krypteringen av hvelvet, kan tofaktorbeskyttelsen være svak. Det anbefales å opprette en ny .keyx-fil for maksimal sikkerhet.</string>
+    <string name="vault_keyfile_small_body">Denne filen er svært liten (%1$d byte) og inneholder kanskje ikke nok tilfeldighet. En forutsigbar nøkkelfil gir svak beskyttelse – spesielt når den brukes alene. Det anbefales å opprette en ny .keyx-fil for maksimal sikkerhet.</string>
     <string name="vault_keyfile_small_continue">Fortsett likevel</string>
     <string name="vault_keyfile_read_error_title">Kunne ikke bruke nøkkelfil</string>
     <string name="vault_keyfile_empty_file_body">Filen er tom (0 byte). Den kan ikke brukes som nøkkelfil.</string>
     <string name="vault_keyfile_parse_error_body">Kunne ikke lese filen eller ugyldig nøkkelfil. Velg en annen fil.</string>
-    <string name="vault_keyfile_change_removed_note">Nøkkelfil fjernet. Hvelvet vil nå bare åpnes med passord.</string>
+    <string name="vault_keyfile_change_removed_note">Nøkkelfil fjernet. Hvelvet vil nå bare åpnes med passord/PIN.</string>
     <string name="vault_keyfile_only_warning_title">Fortsett uten passord</string>
     <string name="vault_keyfile_only_warning_body">Du fortsetter uten passord. Hvelvet vil bare være beskyttet av nøkkelfilen. Hvis nøkkelfilen går tapt eller endres, kan ikke hvelvet gjenopprettes. Vil du fortsette uten passord?</string>
     <string name="vault_keyfile_remove_requires_password_title">Nøkkelfilen kan ikke fjernes</string>

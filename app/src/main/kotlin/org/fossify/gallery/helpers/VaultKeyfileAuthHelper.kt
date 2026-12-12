@@ -387,7 +387,10 @@ private object VaultKeyfileAuthModals {
                             setSwitchCheckedSilently(helper, true)
                             helper.refreshUnlockKeyfilePillState()
                         },
-                        onCancelled = cancelAction
+                        onCancelled = cancelAction,
+                        // Unlock/verification only presents an already-configured
+                        // keyfile; the small-file warning belongs to setup time.
+                        warnOnSmallFile = false
                     )
                 }
                 VaultKeyfileModalDialog.UnlockSelectAction.Cancel -> cancelAction()

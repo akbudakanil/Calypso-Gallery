@@ -84,10 +84,18 @@ object VaultKeyfilePickerHelper {
         }
     }
 
+    /**
+     * @param warnOnSmallFile show the small-file warning for a picked file below the
+     * entropy threshold. Only true while the file is being configured as the vault's
+     * keyfile (creation, password change, Settings add/replace); unlock and
+     * verification picks of an already-configured keyfile must pass false so the
+     * warning is not repeated on every login.
+     */
     fun launchPickExistingFlow(
         activity: BaseSimpleActivity,
         onSelected: (KeyfileSelection) -> Unit,
-        onCancelled: () -> Unit = {}
+        onCancelled: () -> Unit = {},
+        warnOnSmallFile: Boolean = true
     ) {
         val host = activity as? SimpleActivity
         if (host == null) {
@@ -112,7 +120,7 @@ object VaultKeyfilePickerHelper {
                         if (result is VaultKeyfileParser.KeyfileParseResult.Success) result.wipe()
                         return@runOnUiThread
                     }
-                    handleParseResult(activity, uri, label, result, onSelected, onCancelled)
+                    handleParseResult(activity, uri, label, result, onSelected, onCancelled, warnOnSmallFile)
                 }
             }
         }
@@ -124,7 +132,8 @@ object VaultKeyfilePickerHelper {
         label: String,
         result: VaultKeyfileParser.KeyfileParseResult,
         onSelected: (KeyfileSelection) -> Unit,
-        onCancelled: () -> Unit
+        onCancelled: () -> Unit,
+        warnOnSmallFile: Boolean
     ) {
         when (result) {
             VaultKeyfileParser.KeyfileParseResult.EmptyFile -> {
@@ -134,7 +143,7 @@ object VaultKeyfilePickerHelper {
                 showReadErrorDialog(activity, R.string.vault_keyfile_parse_error_body, onCancelled)
             }
             is VaultKeyfileParser.KeyfileParseResult.Success -> {
-                if (!result.isKeyx &&
+                if (warnOnSmallFile && !result.isKeyx &&
                     result.byteLength < VaultKeyfileParser.SMALL_FILE_WARNING_THRESHOLD_BYTES
                 ) {
                     showSmallFileWarning(activity, result.byteLength.toInt()) { accepted ->

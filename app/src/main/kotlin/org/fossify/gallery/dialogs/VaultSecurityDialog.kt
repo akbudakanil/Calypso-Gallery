@@ -380,8 +380,8 @@ class VaultSecurityDialog(
             binding.vaultStatusLabel.beGone()
             return
         }
-        // An empty first step is a real step (keyfile-only, ADR 0012 D1 revised), so
-        // "repeat" labelling keys off nullness, not length.
+        // Repeat labelling keys off nullness, not length. An empty keyfile-only
+        // entry never reaches this step: it commits directly after its warning.
         val hasFirstStep = firstStepSecret != null
         // During creation the target time is relevant from the very first entry, not just the repeat.
         if (isSetupMode) {
@@ -504,8 +504,9 @@ class VaultSecurityDialog(
     /**
      * Warns about a weak (or entirely absent) first entry, then stores it and asks for
      * confirmation. With a keyfile included (ADR 0012 D1 revised) an empty secret gets
-     * the dedicated no-password warning instead of the weak warning; every non-empty
-     * weak secret (including 1-3 characters) keeps the existing weak behaviour.
+     * the dedicated no-password warning instead of the weak warning and, once accepted,
+     * commits directly — there is nothing to repeat. Every non-empty weak secret
+     * (including 1-3 characters) keeps the existing weak behaviour.
      */
     private fun handleWeakFirstEntry(secret: CharArray) {
         val hasKeyfile = keyfileHelper.activeKeyfileMaterial() != null
@@ -518,8 +519,9 @@ class VaultSecurityDialog(
             inputHelper.clearInputs()
             updateStatusLabel()
         }
+        val isKeyfileOnlyWarning = secret.isEmpty() && hasKeyfile
         val warning = when {
-            secret.isEmpty() && hasKeyfile ->
+            isKeyfileOnlyWarning ->
                 R.string.vault_keyfile_only_warning_title to R.string.vault_keyfile_only_warning_body
             weak -> R.string.weak_password_warning_title to R.string.weak_password_warning_message
             else -> null
@@ -544,7 +546,14 @@ class VaultSecurityDialog(
                 onPositive = {
                     weakWarningInFlight = false
                     try {
-                        acceptFirstEntry(pending)
+                        if (isKeyfileOnlyWarning) {
+                            // Empty needs no confirmation entry (empty == empty) and the
+                            // warning already confirmed the intent, so commit directly.
+                            // commitSetupCredentials copies the secret synchronously.
+                            commitSetupCredentials(pending)
+                        } else {
+                            acceptFirstEntry(pending)
+                        }
                     } finally {
                         pending.fill('\u0000')
                     }
@@ -559,8 +568,8 @@ class VaultSecurityDialog(
 
     private fun handleSetupSubmission(secret: CharArray) {
         val savedFirst = firstStepSecret
-        // Null means "no first entry yet". An empty array is a completed first entry
-        // (keyfile-only secret) and must advance to the confirmation step below.
+        // Null means "no first entry yet". An empty keyfile-only entry never stores a
+        // first step: handleWeakFirstEntry commits it directly after its warning.
         if (savedFirst == null) {
             if (isChangePasswordMode) {
                 // Reject a "new" password that is identical to the current one. This runs the

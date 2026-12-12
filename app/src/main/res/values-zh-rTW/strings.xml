@@ -356,9 +356,9 @@
     <string name="vault_password_reminder_dialog_title">提醒間隔</string>
     <string name="vault_password_reminder_dialog_message">在這段期間內，若您未透過輸入登入資訊開啟加密保險箱，我們會提醒您。</string>
     <string name="vault_password_reminder_setup_note">我們會定期提醒您，以免您忘記登入資訊。您可以在「設定 → 加密保險箱 → 定期提醒我輸入登入資訊」中關閉此功能。</string>
-    <string name="vault_biometric_setup_password_note">若您選擇使用生物辨識登入，請記得您仍需要知道密碼。</string>
-    <string name="vault_password_saved_title">您已儲存密碼了嗎？</string>
-    <string name="vault_password_saved_message">若忘記密碼，您將永久失去加密保險箱的存取權。請在繼續前確認已將密碼儲存在某處，建議使用密碼管理器。</string>
+    <string name="vault_biometric_setup_password_note">若您選擇使用生物辨識登入，請記得您仍需要知道登入資訊。</string>
+    <string name="vault_password_saved_title">您已儲存登入資訊了嗎？</string>
+    <string name="vault_password_saved_message">若忘記或遺失登入資訊，您將永久失去加密保險箱的存取權。請在繼續前確認已將其儲存在某處，建議使用密碼管理器。</string>
     <string name="vault_password_saved_confirm">是，我已儲存</string>
     <string name="vault_password_saved_later">我會儲存</string>
     <string name="vault_pull_tutorial_title">您的加密保險箱已準備就緒</string>
@@ -388,7 +388,7 @@
     <string name="change_encrypted_vault_password">變更加密保險箱密碼</string>
     <string name="biometric_access_to_encrypted_vault">透過生物辨識存取加密保險箱</string>
     <string name="auto_biometric_prompt_on_vault_return">返回應用程式時自動顯示生物辨識提示</string>
-    <string name="require_password_after_reboot">重新啟動後需要密碼（若有金鑰檔案也需要）</string>
+    <string name="require_password_after_reboot">重新啟動後需要登入資訊</string>
     <string name="block_vault_screenshots">禁止在加密保險箱中擷取螢幕截圖</string>
     <string name="empty_encrypted_vault">重設加密保險箱</string>
     <string name="enter_new_pin">輸入新 PIN</string>
@@ -580,7 +580,7 @@
     <string name="argon2_profile_title">暴力破解防護</string>
     <string name="brute_force_time_title">設定的保險箱解鎖時間</string>
     <string name="vault_biometric_offer_title">保險箱生物辨識存取</string>
-    <string name="vault_biometric_offer_message">使用指紋或臉部取代密碼開啟保險箱。您不需要再次輸入密碼。</string>
+    <string name="vault_biometric_offer_message">使用指紋或臉部取代輸入登入資訊來開啟保險箱。您不需要再次輸入登入資訊。</string>
     <string name="vault_biometric_offer_accept">設定生物辨識存取</string>
     <string name="vault_biometric_offer_decline">稍後再說</string>
     <string name="password_strength_bad">非常弱</string>
@@ -828,7 +828,7 @@
     <string name="faq_cli_tool_title">桌面版 CLI 工具如何運作，為什麼應該使用它？</string>
     <string name="faq_cli_tool_text">桌面版 CLI 工具（calypso-cli）可讓您將電腦上既有的檔案，或改由電腦下載而非手機下載的檔案，直接在電腦端完成加密後傳輸至手機的加密保險箱，全程絕不將未加密（明文）檔案寫入手機磁碟。\n\n為何重要：當您在手機上直接加密未加密檔案時，預期系統會在加密後安全刪除原本的明文複本；但由於手機快閃記憶體（UFS/eMMC 的磨損均衡 wear-leveling 等）的硬體特性，無法百分之百保證先前寫入磁碟的明文資料已從實體區塊完全抹除。透過 CLI 工具，媒體從一開始就只會以加密形式進入手機。\n\n支援平台與使用步驟（Windows、Linux 與 macOS）：\n1. 在手機上前往「設定 → 準備 CLI 橋接」，於 Calypso Gallery/CLI 下為目前啟用的保險箱建立橋接資料夾。\n2. 在電腦上將照片與影片放入 To_Encrypt 資料夾（子資料夾會成為加密相簿）。在 Windows 與 Linux 上執行 run.bat / run.sh 會自動傳輸至橋接資料夾；在 macOS 上請使用 OpenMTP 複製橋接資料夾。CLI 只會將加密的 .bin 檔案與 pending_sync 清單寫入橋接資料夾，絕不會直接寫入保險箱。\n3. 在手機上點選「設定 → 從 CLI 匯入加密媒體」。所有待處理檔案會合併至目前啟用的保險箱，並在完全匯入成功後清除橋接資料夾。</string>
     <string name="faq_keyfile_security_title">金鑰檔案如何讓我的保險箱更安全？</string>
-    <string name="faq_keyfile_security_text">金鑰檔案會新增一項選擇性的第二要素。解鎖需要該檔案；若您有設定密碼或 PIN，也需要密碼或 PIN。使用金鑰檔案時，密碼也可以為空，此時保險箱僅受金鑰檔案保護。應用程序會將您的密碼與檔案內容相結合，因此檔案錯誤或遺漏時（若有設定密碼，密碼錯誤時亦同），保險箱將保持鎖定。若要稍後移除金鑰檔案，您的密碼必須至少有 4 個字元。 檔案本身絕不會儲存在保險箱內，也不會上傳到任何地方。\n\n建立金鑰檔案：建議使用內含隨機 256 位元金鑰的產生式 .keyx 檔案。您也可以選擇現有檔案。相片和文件也可使用，但可預測的檔案保護較弱，且任何編輯都會使其失效。重新命名檔案沒有問題。更改其內容則不行。\n\n最強的設定：請將金鑰檔案存放在此裝置之外，例如外接硬碟或 USB 隨身碟，且僅在解鎖時接上。若有人取得您的手機和密碼，仍需要該檔案才能開啟保險箱。\n• 請至少保留一份備份在另一個安全的位置。若帳戶使用唯一且強固的密碼和雙重驗證，私人雲端備份也可以。\n• 絕不要編輯或重新儲存金鑰檔案。改變一個位元組就會使其無法使用。若金鑰檔案遺失或變更，即使知道密碼也無法還原保險箱。\n• 生物辨識解鎖不會要求金鑰檔案。若您希望每次都必須使用檔案，請關閉生物辨識。\n• 只有在您啟用「記住金鑰檔案位置」時，應用程式才會記住金鑰檔案的位置。\n• 應用程式不會記錄您的保險箱是否使用金鑰檔案。這就是金鑰檔案選項會出現在解鎖畫面上的原因。\n• 您稍後可以在設定中新增、更換或移除金鑰檔案。您必須先驗證目前的登入資訊和金鑰檔案。移除金鑰檔案需要至少 4 個字元的密碼；更換則不需要。</string>
+    <string name="faq_keyfile_security_text">金鑰檔案是一項選擇性的額外登入資訊：可與您的密碼或 PIN 一起使用，也可單獨使用。解鎖需要該檔案；若您有設定密碼或 PIN，也需要密碼或 PIN。使用金鑰檔案時，密碼也可以為空，此時保險箱僅受金鑰檔案保護。應用程序會將您的密碼與檔案內容相結合，因此檔案錯誤或遺漏時（若有設定密碼，密碼錯誤時亦同），保險箱將保持鎖定。若要稍後移除金鑰檔案，您的密碼必須至少有 4 個字元。 檔案本身絕不會儲存在保險箱內，也不會上傳到任何地方。\n\n建立金鑰檔案：建議使用內含隨機 256 位元金鑰的產生式 .keyx 檔案。您也可以選擇現有檔案。相片和文件也可使用，但可預測的檔案保護較弱，且任何編輯都會使其失效。重新命名檔案沒有問題。更改其內容則不行。\n\n最強的設定：請將金鑰檔案存放在此裝置之外，例如外接硬碟或 USB 隨身碟，且僅在解鎖時接上。若有人取得您的手機和密碼，仍需要該檔案才能開啟保險箱。\n• 請至少保留一份備份在另一個安全的位置。若帳戶使用唯一且強固的密碼和雙重驗證，私人雲端備份也可以。\n• 絕不要編輯或重新儲存金鑰檔案。改變一個位元組就會使其無法使用。若金鑰檔案遺失或變更，即使知道密碼也無法還原保險箱。\n• 生物辨識解鎖不會要求金鑰檔案。若您希望每次都必須使用檔案，請關閉生物辨識。\n• 只有在您啟用「記住金鑰檔案位置」時，應用程式才會記住金鑰檔案的位置。\n• 應用程式不會記錄您的保險箱是否使用金鑰檔案。這就是金鑰檔案選項會出現在解鎖畫面上的原因。\n• 您稍後可以在設定中新增、更換或移除金鑰檔案。您必須先驗證目前的登入資訊和金鑰檔案。移除金鑰檔案需要至少 4 個字元的密碼；更換則不需要。</string>
 
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">媒體安全性</string>
@@ -870,7 +870,7 @@
     <string name="vault_keyfile_hide_note">保持此選項關閉，可讓試圖開啟加密保險庫的人無法得知是否使用了金鑰檔案，進而產生嚇阻作用。若您開啟此選項，金鑰檔案欄位將不會出現在密碼輸入畫面。若您接受此舉會揭露您未使用金鑰檔案，您即可啟用此選項以獲得更簡潔的外觀。</string>
     <string name="vault_keyfile_setup_title">金鑰檔案保護</string>
     <string name="vault_keyfile_loss_warning_title">永久資料遺失警告</string>
-    <string name="vault_keyfile_loss_warning_body">如果金鑰檔案被刪除、遺失或修改，即使您知道保險箱密碼，也將永遠無法再次存取您的檔案。請務必備份該檔案。</string>
+    <string name="vault_keyfile_loss_warning_body">如果金鑰檔案被刪除、遺失或修改，您可能將永久無法存取您的檔案。請務必備份該檔案。</string>
     <string name="vault_keyfile_create_title">建立新的 .keyx 金鑰檔案（建議）</string>
     <string name="vault_keyfile_create_sub">256 位元隨機金鑰，由您選擇儲存位置。</string>
     <string name="vault_keyfile_pick_title">選擇現有的 .keyx 或任意檔案</string>
@@ -903,12 +903,12 @@
     <string name="vault_keyfile_forget_location_done">已清除儲存的金鑰檔案位置</string>
     <string name="vault_keyfile_biometric_bypass_note">生物辨識解鎖不會要求提供金鑰檔案。</string>
     <string name="vault_keyfile_small_title">已選取小型檔案（%1$d 位元組）</string>
-    <string name="vault_keyfile_small_body">此檔案非常小（%1$d 位元組），可能未包含足夠的隨機性。雖然不會削弱您的保險箱加密強度，但第二驗證因素的保護力可能較弱。為獲得最高安全性，建議建立新的 .keyx 檔案。</string>
+    <string name="vault_keyfile_small_body">此檔案非常小（%1$d 位元組），可能未包含足夠的隨機性。可預測的金鑰檔案保護力較弱，尤其在單獨使用時，保險箱的安全性可能不足。為獲得最高安全性，建議建立新的 .keyx 檔案。</string>
     <string name="vault_keyfile_small_continue">仍要繼續</string>
     <string name="vault_keyfile_read_error_title">無法使用金鑰檔案</string>
     <string name="vault_keyfile_empty_file_body">檔案為空（0 位元組），無法作為金鑰檔案使用。</string>
     <string name="vault_keyfile_parse_error_body">無法讀取檔案或金鑰檔案無效。請選擇其他檔案。</string>
-    <string name="vault_keyfile_change_removed_note">已移除金鑰檔案。保險箱現在將僅使用密碼開啟。</string>
+    <string name="vault_keyfile_change_removed_note">已移除金鑰檔案。保險箱現在將僅使用密碼/PIN 開啟。</string>
     <string name="vault_keyfile_only_warning_title">不使用密碼繼續</string>
     <string name="vault_keyfile_only_warning_body">您正在不使用密碼的情況下繼續。保險箱將僅以金鑰檔案保護。若金鑰檔案遺失或變更，保險箱將無法復原。您仍要不使用密碼繼續嗎？</string>
     <string name="vault_keyfile_remove_requires_password_title">無法移除金鑰檔案</string>
