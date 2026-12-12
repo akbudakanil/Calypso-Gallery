@@ -275,6 +275,11 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
         )
     }
 
+    private fun folderHasMediaStoreUnindexedFiles(folder: String): Boolean {
+        val names = File(folder).list() ?: return false
+        return names.any { UnsupportedMediaPolicy.isMediaStoreUnindexedName(it) }
+    }
+
     // on Android 11 we fetch all files at once from MediaStore and have it split by folder, use it if available
     fun getFilesFrom(
         curPath: String, isPickImage: Boolean, isPickVideo: Boolean, getProperDateTaken: Boolean, getProperLastModified: Boolean,
@@ -307,7 +312,12 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 }
             }
 
-            if (curMedia.isEmpty()) {
+            // The MediaStore cache misses formats MediaStore does not index on
+            // this API level (SVG always, JXL below API 34, AVIF below API 31).
+            // If the folder contains such files, a non-empty MediaStore result
+            // must not suppress the filesystem scan, or the unindexed files
+            // vanish from the listing (e.g. 13 JXL files hidden behind 1 AVIF).
+            if (curMedia.isEmpty() || folderHasMediaStoreUnindexedFiles(curPath)) {
                 val newMedia = getMediaInFolder(
                     curPath, isPickImage, isPickVideo, filterMedia, getProperDateTaken, getProperLastModified, getProperFileSize,
                     favoritePaths, getVideoDurations, lastModifieds, dateTakens, hasPreloadedSizes = android11Files != null

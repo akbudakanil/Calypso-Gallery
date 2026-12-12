@@ -160,6 +160,19 @@ class IsolatedFormatSnifferTest {
     }
 
     @Test
+    fun mediaStoreUnindexedExtensionsDependOnApiLevel() {
+        // SVG is never indexed by MediaStore; JXL only from API 34; AVIF only from API 31.
+        assertTrue(UnsupportedMediaPolicy.isMediaStoreUnindexedName("drawing.svg", 26))
+        assertTrue(UnsupportedMediaPolicy.isMediaStoreUnindexedName("drawing.svg", 34))
+        assertTrue(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.jxl", 33))
+        assertFalse(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.jxl", 34))
+        assertTrue(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.avif", 30))
+        assertFalse(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.avif", 31))
+        assertFalse(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.jpg", 26))
+        assertFalse(UnsupportedMediaPolicy.isMediaStoreUnindexedName("photo.heic", 26))
+    }
+
+    @Test
     fun transferDimensionsEnforce4096And32MpCaps() {
         assertTrue(IsolatedPixelTransport.isValidTransferDimensions(4096, 4096, 4096 * 4096 * 4))
         assertFalse(IsolatedPixelTransport.isValidTransferDimensions(4097, 100, 4097 * 100 * 4))

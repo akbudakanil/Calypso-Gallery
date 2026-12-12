@@ -24,6 +24,22 @@ internal object UnsupportedMediaPolicy {
     fun isUnsupportedAvifMedium(medium: Medium?, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         medium != null && sdkInt < Build.VERSION_CODES.S && medium.isAvif()
 
+    /**
+     * Extensions MediaStore does not index on this API level: SVG is never
+     * indexed, AVIF only from API 31, and JPEG XL only from API 34. A folder
+     * containing such files must also be scanned through the filesystem,
+     * otherwise a partially indexed folder (e.g. one MediaStore-indexed AVIF
+     * next to several unindexed JXL files) suppresses the scan fallback and
+     * the unindexed files disappear from the listing.
+     */
+    fun isMediaStoreUnindexedName(fileName: String, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+        when {
+            fileName.endsWith(".svg", ignoreCase = true) -> true
+            fileName.endsWith(".jxl", ignoreCase = true) -> sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            fileName.endsWith(".avif", ignoreCase = true) -> sdkInt < Build.VERSION_CODES.S
+            else -> false
+        }
+
     fun shouldHideUnsupportedAvif(
         context: Context,
         fileName: String?,
