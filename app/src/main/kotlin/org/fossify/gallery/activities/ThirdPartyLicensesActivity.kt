@@ -237,6 +237,11 @@ class ThirdPartyLicensesActivity : SimpleActivity() {
             org.fossify.commons.R.string.exoplayer_url,
         ),
         ThirdPartyLicenseItem(
+            R.string.license_crabby_avif_title,
+            R.string.license_crabby_avif_text,
+            R.string.license_crabby_avif_url,
+        ),
+        ThirdPartyLicenseItem(
             R.string.license_rust_resvg_title,
             R.string.license_rust_resvg_text,
             R.string.license_rust_resvg_url,

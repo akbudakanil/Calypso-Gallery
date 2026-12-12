@@ -189,10 +189,6 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                             path.substring(separator + 1)
                         }
 
-                        if (UnsupportedMediaPolicy.shouldHideUnsupportedAvif(context, filename)) {
-                            continue
-                        }
-
                         val isImage = path.isImageFast()
                         val isVideo = if (isImage) false else path.isVideoFast()
                         val isGif = if (isImage || isVideo) false else path.isGif()
@@ -725,8 +721,6 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 if (encType == TYPE_GIFS && filterMedia and TYPE_GIFS == 0) continue
                 if (encType == TYPE_RAWS && filterMedia and TYPE_RAWS == 0) continue
                 if (encType == TYPE_SVGS && filterMedia and TYPE_SVGS == 0) continue
-                if (UnsupportedMediaPolicy.shouldHideUnsupportedAvif(context, meta.originalName)) continue
-
                 val isFavorite = favoriteSet?.contains(path) ?: favoritePaths.contains(path)
                 val medium = Medium(
                     null,
@@ -782,9 +776,6 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 continue
 
             if (isSvg && filterMedia and TYPE_SVGS == 0)
-                continue
-
-            if (UnsupportedMediaPolicy.shouldHideUnsupportedAvif(context, file.name))
                 continue
 
             val filename = file.name
@@ -936,9 +927,6 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 if (isSvg && filterMedia and TYPE_SVGS == 0)
                     return@queryCursor
 
-                if (UnsupportedMediaPolicy.shouldHideUnsupportedAvif(context, filename))
-                    return@queryCursor
-
                 if (!showHidden && filename.startsWith('.'))
                     return@queryCursor
 
@@ -1023,9 +1011,6 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
                 continue
 
             if (isSvg && filterMedia and TYPE_SVGS == 0)
-                continue
-
-            if (UnsupportedMediaPolicy.shouldHideUnsupportedAvif(context, filename))
                 continue
 
             if (!showHidden && filename.startsWith('.'))

@@ -137,26 +137,16 @@ class IsolatedFormatSnifferTest {
         )) {
             assertTrue(
                 "Non-SVG format $format must remain allowed with FLAG_NONE on API 31+",
-                isFormatAllowed(format, IsolatedDecodeRequest.FLAG_NONE, 31),
+                isFormatAllowed(format, IsolatedDecodeRequest.FLAG_NONE),
             )
         }
     }
 
     @Test
-    fun avifIsBlockedBelowApi31AndAllowedFromApi31() {
-        assertFalse(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 30))
-        assertFalse(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 26))
-        assertTrue(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE, 31))
-
-        assertTrue(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.AVIF", 30))
-        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.avif", 31))
-        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName("photo.jpg", 30))
-        assertFalse(UnsupportedMediaPolicy.isUnsupportedAvifName(null, 30))
-
-        assertTrue(
-            UnsupportedMediaPolicy.thumbnailErrorDrawableRes(true) !=
-                UnsupportedMediaPolicy.thumbnailErrorDrawableRes(false),
-        )
+    fun avifIsAllowedOnEveryApiLevel() {
+        // AVIF decodes via the bundled CrabbyAvif/dav1d decoder, which is
+        // API-level independent; only MediaStore indexing differs below 31.
+        assertTrue(isFormatAllowed(IsolatedMediaFormat.AVIF, IsolatedDecodeRequest.FLAG_NONE))
     }
 
     @Test

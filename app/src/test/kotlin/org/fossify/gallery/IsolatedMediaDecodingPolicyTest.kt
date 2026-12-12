@@ -23,6 +23,47 @@ class IsolatedMediaDecodingPolicyTest {
         return candidates.first { it.exists() }
     }
 
+    /**
+     * windows-sys may appear in Cargo.lock only as a host build-tooling
+     * dependency: CrabbyAvif's cbindgen build dependency pulls it via
+     * tempfile/winapi-util. It must never be reachable from calypso-media
+     * through a normal (non-cbindgen) dependency path, i.e. every ancestor
+     * of windows-sys in the lock graph must be build tooling or crabby-avif
+     * itself above cbindgen.
+     */
+    private fun assertWindowsSysIsBuildToolingOnly(cargoLock: String) {
+        if (!cargoLock.contains("name = \"windows-sys\"")) return
+        val parentsByDep = mutableMapOf<String, MutableSet<String>>()
+        for (block in cargoLock.split("[[package]]").drop(1)) {
+            val name = Regex("""name = "([^"]+)"""").find(block)?.groupValues?.get(1)
+            val depsSection = Regex("""dependencies = \[([^\]]*)]""", RegexOption.DOT_MATCHES_ALL)
+                .find(block)?.groupValues?.get(1)
+            if (name != null && depsSection != null) {
+                for (dep in Regex("""\"([^\"]+)\"""").findAll(depsSection)) {
+                    val depName = dep.groupValues[1].substringBefore(' ')
+                    parentsByDep.getOrPut(depName) { mutableSetOf() }.add(name)
+                }
+            }
+        }
+        val allowedAncestors = setOf(
+            "tempfile", "winapi-util", "termcolor", "clap", "cbindgen", "crabby-avif", "calypso-media",
+            "errno", "rustix", "linux-raw-sys",
+        )
+        val seen = mutableSetOf("windows-sys")
+        val queue = ArrayDeque<String>().apply { add("windows-sys") }
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            for (parent in parentsByDep[current].orEmpty()) {
+                assertTrue(
+                    "windows-sys reached via shipped dependency $parent; only cbindgen build tooling may pull it",
+                    parent in allowedAncestors,
+                )
+                if (seen.add(parent)) queue.add(parent)
+            }
+        }
+        assertTrue("windows-sys must be pulled via cbindgen", seen.contains("cbindgen"))
+    }
+
     @Test
     fun buildConfigExcludesRemovedLegacyExifAndAnimatedDecoders() {
         val catalogText = locateRepoFile("gradle/libs.versions.toml").readText()
@@ -257,7 +298,7 @@ class IsolatedMediaDecodingPolicyTest {
         val cargoToml = locateRepoFile("rust/calypso-media/Cargo.toml").readText()
         val cargoLock = locateRepoFile("rust/calypso-media/Cargo.lock").readText()
 
-        for (requiredCrate in listOf("gif", "jxl", "jni-sys", "png", "image-webp")) {
+        for (requiredCrate in listOf("gif", "jxl", "jni-sys", "png", "image-webp", "crabby-avif")) {
             assertTrue("Cargo.toml must depend on $requiredCrate", cargoToml.contains(requiredCrate))
             assertTrue("Cargo.lock must lock $requiredCrate", cargoLock.contains("name = \"$requiredCrate\""))
         }
@@ -266,11 +307,11 @@ class IsolatedMediaDecodingPolicyTest {
             "libjxl",
             "libwebp",
             "giflib",
-            "windows-sys",
             "zune-jpeg",
         )) {
             assertFalse("Cargo.lock must not include $forbiddenSys", cargoLock.contains(forbiddenSys))
         }
+        assertWindowsSysIsBuildToolingOnly(cargoLock)
 
         val mainKotlinRoot = locateRepoFile("app/src/main/kotlin")
         val legacyNativeTokens = listOf(

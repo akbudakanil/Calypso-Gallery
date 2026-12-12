@@ -20,7 +20,6 @@ private const val PREVIEW_ASPECT_TOLERANCE = 0.15
 private val FD_STREAMABLE_FORMATS = setOf(
     IsolatedMediaFormat.JPEG,
     IsolatedMediaFormat.HEIC,
-    IsolatedMediaFormat.AVIF,
     IsolatedMediaFormat.RAW,
     IsolatedMediaFormat.UNKNOWN,
 )
@@ -426,7 +425,7 @@ private object PfdStreamHelpers {
      * always returns null and previously short-circuited the whole FD decode
      * with STATUS_DECODE_FAILED before ImageDecoder was ever tried. Fall back
      * to a bounded ImageDecoder decode to obtain the dimensions, mirroring
-     * the bytes-path probeAvifBounds fallback.
+     * the bytes-path AVIF bounds fallback.
      */
     fun probeBoundsWithFallback(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): Pair<Int, Int>? {
         probePlatformBoundsFromPfd(pfd)?.let { return it }

@@ -44,7 +44,8 @@ internal sealed class RustStaticDirectOutcome {
 }
 
 /**
- * Pure-Rust isolated-process media decoder bridge (`png`, `image-webp`, `gif`, `jxl`, `resvg`).
+ * Pure-Rust isolated-process media decoder bridge (`png`, `image-webp`,
+ * `gif`, `jxl`, `resvg`, CrabbyAvif+dav1d for AVIF).
  */
 internal object NativeMediaDecoder {
     private const val FORMAT_PNG = 2
@@ -52,6 +53,7 @@ internal object NativeMediaDecoder {
     private const val FORMAT_GIF = 4
     private const val FORMAT_JXL = 5
     private const val FORMAT_SVG = 6
+    private const val FORMAT_AVIF = 7
 
     private const val SCALE_MODE_FIT_INSIDE = 0
     private const val SCALE_MODE_FILL_MIN_SIDE = 1
@@ -249,6 +251,7 @@ internal object NativeMediaDecoder {
         IsolatedMediaFormat.GIF -> FORMAT_GIF
         IsolatedMediaFormat.JXL -> FORMAT_JXL
         IsolatedMediaFormat.SVG -> FORMAT_SVG
+        IsolatedMediaFormat.AVIF -> FORMAT_AVIF
         else -> null
     }
 }

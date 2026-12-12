@@ -14,6 +14,7 @@ private val RUST_STATIC_FORMATS = setOf(
     IsolatedMediaFormat.WEBP,
     IsolatedMediaFormat.GIF,
     IsolatedMediaFormat.JXL,
+    IsolatedMediaFormat.AVIF,
 )
 
 private val PLATFORM_DEFER_ALLOWED_FORMATS = setOf(
@@ -62,16 +63,8 @@ object IsolatedMediaDecoders {
     }
 }
 
-internal fun isFormatAllowed(
-    format: IsolatedMediaFormat,
-    flags: Int,
-    sdkInt: Int = Build.VERSION.SDK_INT,
-): Boolean {
-    if (format == IsolatedMediaFormat.SVG && (flags and IsolatedDecodeRequest.FLAG_ALLOW_SVG) == 0) {
-        return false
-    }
-    return !UnsupportedMediaPolicy.isUnsupportedAvif(format, sdkInt)
-}
+internal fun isFormatAllowed(format: IsolatedMediaFormat, flags: Int): Boolean =
+    format != IsolatedMediaFormat.SVG || (flags and IsolatedDecodeRequest.FLAG_ALLOW_SVG) != 0
 
 private fun probeBoundsBytes(bytes: ByteArray, request: IsolatedDecodeRequest): IsolatedBoundsResult {
     if (bytes.isEmpty()) return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
@@ -375,8 +368,8 @@ private fun probeFormatBounds(format: IsolatedMediaFormat, bytes: ByteArray): Pa
         IsolatedMediaFormat.WEBP,
         IsolatedMediaFormat.JXL,
         IsolatedMediaFormat.GIF,
-        IsolatedMediaFormat.SVG -> NativeMediaDecoder.probeBounds(format, bytes)
-        IsolatedMediaFormat.AVIF -> probeAvifBounds(bytes)
+        IsolatedMediaFormat.SVG,
+        IsolatedMediaFormat.AVIF -> NativeMediaDecoder.probeBounds(format, bytes)
         else -> probePlatformBounds(bytes)
     }
 }
@@ -395,7 +388,6 @@ private fun decodeBitmapForFormat(
         // isFormatAllowed (probe and decode paths above), and is rendered by
         // pure-Rust resvg inside calypso-media.
         IsolatedMediaFormat.SVG -> NativeMediaDecoder.decodeStatic(meta.format, bytes, targetW, targetH)
-        IsolatedMediaFormat.AVIF -> decodeAvif(bytes, targetW, targetH)
         IsolatedMediaFormat.RAW -> decodeRaw(bytes, meta.width, meta.height, targetW, targetH, flags)
         else -> decodePlatform(bytes, meta.width, meta.height, targetW, targetH)
     }

@@ -218,7 +218,10 @@ private object FastHeaderBoundsParser {
 
     fun mightContainExif(format: IsolatedMediaFormat, bytes: ByteArray): Boolean {
         return when (format) {
-            IsolatedMediaFormat.GIF, IsolatedMediaFormat.SVG -> false
+            // AVIF EXIF lives in a separate item that androidx ExifInterface
+            // does not reliably parse; skip it (orientation for AVIF comes
+            // from the container irot property applied by the decoder).
+            IsolatedMediaFormat.GIF, IsolatedMediaFormat.SVG, IsolatedMediaFormat.AVIF -> false
             IsolatedMediaFormat.WEBP -> mightWebpContainExif(bytes)
             IsolatedMediaFormat.PNG -> mightPngContainExif(bytes)
             else -> true

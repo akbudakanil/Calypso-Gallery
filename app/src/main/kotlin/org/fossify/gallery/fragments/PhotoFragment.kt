@@ -726,7 +726,7 @@ class PhotoFragment : ViewPagerFragment() {
             loadImage()
         } else {
             binding.errorMessageHolder.errorMessage.apply {
-                text = getString(org.fossify.gallery.helpers.media.UnsupportedMediaPolicy.viewerErrorTextRes(mMedium))
+                text = getString(R.string.failed_to_load_media)
                 setTextColor(if (context.config.blackBackground) Color.WHITE else context.getProperTextColor())
                 fadeIn()
             }
