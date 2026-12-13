@@ -17,6 +17,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.extensions.secureVaultWindow
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
@@ -173,6 +174,8 @@ class EncryptedPropertiesDialog(
             .setCancelable(true)
 
         activity.setupDialogStuff(root, builder) { alertDialog ->
+            // After setupDialogStuff applied the user font: bounds rows and action box.
+            root.normalizeCustomFontLineHeightRecursively()
             alertDialog.secureVaultWindow()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(true)

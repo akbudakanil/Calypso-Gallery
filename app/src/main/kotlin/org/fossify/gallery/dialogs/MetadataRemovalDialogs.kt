@@ -21,6 +21,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CompactDialogSizing
@@ -141,6 +142,8 @@ internal fun showMetadataScopeChoiceDialog(
         .setCancelable(true)
 
     activity.setupDialogStuff(root, builder) { alertDialog ->
+        // After setupDialogStuff applied the user font: bounds action/option boxes.
+        root.normalizeCustomFontLineHeightRecursively()
         dialog = alertDialog
         alertDialog.setCanceledOnTouchOutside(true)
         CompactDialogSizing.applyResponsiveWidth(
@@ -223,6 +226,8 @@ internal fun showMetadataRemovalConfirmDialog(
         .setCancelable(true)
 
     activity.setupDialogStuff(root, builder) { alertDialog ->
+        // After setupDialogStuff applied the user font: bounds action/option boxes.
+        root.normalizeCustomFontLineHeightRecursively()
         dialog = alertDialog
         alertDialog.setCanceledOnTouchOutside(true)
         CompactDialogSizing.applyResponsiveWidth(
@@ -276,6 +281,7 @@ internal fun showMetadataRemovalProgressDialog(
         .setCancelable(false)
 
     activity.setupDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
+        root.normalizeCustomFontLineHeightRecursively()
         handle.dialog = alertDialog
         alertDialog.setCancelable(false)
         alertDialog.setCanceledOnTouchOutside(false)

@@ -65,6 +65,7 @@ internal object ThemedDialogUi {
         density: Float,
     ): TextView = TextView(activity).apply {
         this.text = text
+        includeFontPadding = false
         setTextColor(palette.text)
         setTextSize(
             TypedValue.COMPLEX_UNIT_PX,
@@ -108,6 +109,8 @@ internal object ThemedDialogUi {
         }
         return TextView(activity).apply {
             text = label
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             setTextColor(palette.primary)
             setTextSize(
                 TypedValue.COMPLEX_UNIT_PX,
@@ -147,6 +150,8 @@ internal object ThemedDialogUi {
         val rippleColor = ColorUtils.setAlphaComponent(palette.onPrimary, FILLED_RIPPLE_ALPHA)
         return TextView(activity).apply {
             text = label
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             setTextColor(palette.onPrimary)
             setTextSize(
                 TypedValue.COMPLEX_UNIT_PX,

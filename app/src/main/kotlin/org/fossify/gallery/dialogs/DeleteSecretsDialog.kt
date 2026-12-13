@@ -11,6 +11,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogDeleteSecretsBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.SettingsCardUi
 
@@ -101,6 +102,9 @@ class DeleteSecretsDialog(
             }
 
         activity.setupDialogStuff(binding.root, builder, titleId = titleId) { alertDialog ->
+            // Runs after setupDialogStuff applied the user font: keeps the filled/outlined
+            // confirm buttons at their designed height on API 26-27 as well.
+            binding.root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog
             binding.secretsConfirmCheckbox.setTextColor(
                 ColorStateList(

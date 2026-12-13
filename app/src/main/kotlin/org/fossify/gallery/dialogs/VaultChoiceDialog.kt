@@ -22,6 +22,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.models.RadioItem
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CompactDialogSizing
@@ -201,6 +202,8 @@ class VaultChoiceDialog(
         // Plain TextView so setupDialogStuff()'s updateTextColors() keeps palette.primary.
         val cancelBtn = TextView(activity).apply {
             text = activity.getString(org.fossify.commons.R.string.cancel)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             setTextColor(palette.primary)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, actionTextPx)
             setTypeface(typeface, Typeface.BOLD)
@@ -239,6 +242,8 @@ class VaultChoiceDialog(
             .setCancelable(true)
 
         activity.setupDialogStuff(root, builder) { alertDialog ->
+            // After setupDialogStuff applied the user font: bounds rows and cancel box.
+            root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(true)
             alertDialog.setOnCancelListener {

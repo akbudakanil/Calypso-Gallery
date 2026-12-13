@@ -19,6 +19,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogVaultNoticeBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CompactDialogSizing
 
@@ -206,6 +207,9 @@ class VaultNoticeDialog(
             .setCancelable(cancelable)
 
         activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+            // Runs after setupDialogStuff applied the user font: bounds the filled/plain
+            // action boxes for API 26-27 and any programmatically sized labels.
+            binding.root.normalizeCustomFontLineHeightRecursively()
             alertDialog.secureVaultWindow()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(canceledOnTouchOutside)

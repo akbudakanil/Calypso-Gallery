@@ -36,12 +36,18 @@
         android:visibility="gone" />
 
     <!-- Plain TextViews (not MyTextView) so setupDialogStuff()'s updateTextColors() cannot
-         overwrite AppearancePalette foregrounds (secondary, primary, onPrimary) with textColor. -->
+         overwrite AppearancePalette foregrounds (secondary, primary, onPrimary) with textColor.
+         includeFontPadding=false + proportional lineHeight bounds custom-font metrics on the
+         filled/plain action boxes (setupDialogStuff applies the user font after inflation);
+         VaultNoticeDialog also normalizes programmatically in its setup callback for
+         API 26-27, where android:lineHeight is ignored. -->
     <TextView
         android:id="@+id/notice_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:includeFontPadding="false"
+        android:lineHeight="21.25sp"
         android:textSize="@dimen/compact_dialog_title_text_size"
         android:textStyle="bold" />
 
@@ -121,6 +127,9 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="16.25sp"
             android:padding="8dp"
             android:textSize="@dimen/compact_dialog_action_text_size"
             android:textStyle="bold"
@@ -133,6 +142,9 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="16.25sp"
             android:padding="8dp"
             android:textSize="@dimen/compact_dialog_action_text_size"
             android:textStyle="bold" />

@@ -25,6 +25,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.extensions.secureVaultWindow
 
 private const val CARD_CORNER_DP = 18f
@@ -88,6 +89,8 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
             .setView(scroll)
             .setCancelable(true)
         activity.setupDialogStuff(scroll, builder) { alertDialog ->
+            // After setupDialogStuff applied the user font: bounds modal boxes/buttons.
+            scroll.normalizeCustomFontLineHeightRecursively()
             alertDialog.secureVaultWindow()
             dialog = alertDialog
             // Keyfile modals must not close on a tap outside the card; the user
@@ -519,6 +522,8 @@ private fun modalPlainFooterButton(
 ): TextView {
     return TextView(ctx.activity).apply {
         text = label
+        gravity = Gravity.CENTER
+        includeFontPadding = false
         textSize = TEXT_BODY_SP
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(ctx.palette.primary)
