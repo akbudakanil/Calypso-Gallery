@@ -465,11 +465,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!((plum.width, plum.height), (128, 128));
-        // Pixel-value checks against an independent decoder (ffmpeg/libaom,
-        // cross-checked with dav1d semantics): YUV decoding is bit-exact
-        // across conforming AV1 decoders, so allow only conversion-rounding
-        // tolerance. A gamut/primaries mix-up (e.g. treating BT.2020 as
-        // sRGB) shifts these samples by far more than the tolerance.
+        // Pixel-value checks against an independent decoder (ffmpeg/libaom
+        // streams 0+1, combining TV-range auxiliary alpha with premultiplied
+        // RGBA): YUV + alpha decoding is deterministic across conforming AV1
+        // decoders, so allow only conversion-rounding tolerance. A gamut or
+        // alpha-range mix-up shifts these samples by far more than tolerance.
         let plum_pixel = |x: u32, y: u32| -> [u8; 4] {
             let i = ((y * plum.width + x) * 4) as usize;
             plum.rgba[i..i + 4].try_into().unwrap()
@@ -486,10 +486,11 @@ mod tests {
                 );
             }
         };
-        assert_pixel_near(0, 0, [0, 0, 0, 255]);
+        assert_pixel_near(0, 0, [0, 0, 0, 0]);
+        assert_pixel_near(60, 6, [86, 71, 75, 86]);
         assert_pixel_near(64, 20, [253, 211, 212, 255]);
         assert_pixel_near(64, 64, [254, 236, 171, 255]);
-        assert_pixel_near(20, 100, [20, 0, 0, 255]);
+        assert_pixel_near(20, 100, [0, 0, 0, 0]);
 
         let truncated = &SAMPLE_AVIF_YUV[..40];
         assert!(matches!(
