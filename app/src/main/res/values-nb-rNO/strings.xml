@@ -798,7 +798,7 @@
     <string name="share_metadata_off">Av</string>
     <string name="share_metadata_location_only">Kun plassering</string>
     <string name="share_metadata_all">Alle metadata</string>
-    <string name="share_metadata_info_message">Når denne innstillingen er på, deler Calypso en renset kopi av filen og lar originalen være urørt. Den rensede kopien lages ved å skrive bildebeholderen på nytt (eller ved å remukse videoen) uten de valgte metadataene, samtidig som piksler, dimensjoner, orientering og fargeprofil bevares. Dette fungerer for JPG/JPEG-, PNG- og WebP-bilder og MP4/MOV-videoer, i både «Kun posisjon»- og «All metadata»-modus. Andre formater (GIF, HEIC, AVIF, JPEG XL, SVG, RAW med flere) kan ikke skrives sikkert på nytt, så de deles nøyaktig som de er. Den midlertidige rensede kopien slettes automatisk når delingen er ferdig.</string>
+    <string name="share_metadata_info_message">Når denne innstillingen er på, deler Calypso Gallery en renset kopi av filen og lar originalen være urørt. Den rensede kopien lages ved å skrive bildebeholderen på nytt (eller ved å remukse videoen) uten de valgte metadataene, samtidig som piksler, dimensjoner, orientering og fargeprofil bevares. Dette fungerer for JPG/JPEG-, PNG- og WebP-bilder og MP4/MOV-videoer, i både «Kun posisjon»- og «All metadata»-modus. Andre formater (GIF, HEIC, AVIF, JPEG XL, SVG, RAW med flere) kan ikke skrives sikkert på nytt, så de deles nøyaktig som de er. Den midlertidige rensede kopien slettes automatisk når delingen er ferdig.</string>
     <string name="share_metadata_failed">Deling avbrutt: kunne ikke lage en ren kopi.</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">Varsler</string>
