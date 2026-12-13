@@ -180,7 +180,7 @@ class VaultKeyfileOnlyPolicyTest {
             "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
         ).readText()
         assertEquals(1, authSrc.split("warnOnSmallFile = false").size - 1)
-        val unlockModal = authSrc.substringAfter("fun openUnlockSelectModal")
+        val unlockModal = authSrc.substringAfter("fun launchUnlockKeyfilePicker")
         assertTrue(unlockModal.contains("warnOnSmallFile = false"))
         val settingsSrc = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"

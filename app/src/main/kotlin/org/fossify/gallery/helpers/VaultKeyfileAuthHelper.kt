@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.net.Uri
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -50,7 +49,6 @@ class VaultKeyfileAuthHelper(
     internal var initialSelection: KeyfileSelection? = initialKeyfile?.copy()
     internal var activeSelection: KeyfileSelection? = initialKeyfile?.copy()
     internal var pendingRememberOnSuccess: Boolean = false
-    internal var pendingRememberUri: Uri? = null
     internal var removedInChangeMode: Boolean = false
     internal var replacedInChangeMode: Boolean = false
     internal var suppressSwitchListener: Boolean = false
@@ -90,12 +88,12 @@ class VaultKeyfileAuthHelper(
             }
             refreshUnlockKeyfilePillState()
             binding.vaultKeyfileFactorPill.setOnClickListener {
-                VaultKeyfileAuthModals.openUnlockSelectModal(activity, binding, this)
+                VaultKeyfileAuthModals.launchUnlockKeyfilePicker(activity, binding, this)
             }
             binding.vaultKeyfileFactorSwitch.setOnCheckedChangeListener { _, isChecked ->
                 if (suppressSwitchListener) return@setOnCheckedChangeListener
                 if (isChecked && activeSelection == null) {
-                    VaultKeyfileAuthModals.openUnlockSelectModal(
+                    VaultKeyfileAuthModals.launchUnlockKeyfilePicker(
                         activity, binding, this, revertSwitchOnCancel = true
                     )
                 } else {
@@ -188,7 +186,9 @@ class VaultKeyfileAuthHelper(
                 VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, false)
             }
         } else if (binding.vaultKeyfileFactorSwitch.isChecked) {
-            pendingRememberUri?.let { VaultKeyfileStorage.persistRememberedUri(activity, it) }
+            // Remember-location is opted into only at setup / in Settings, never from
+            // the unlock screen; a manual pick here must not persist or forget the
+            // previously remembered URI.
             // A successful unlock with a keyfile proves this vault requires one, so
             // the hide preference no longer applies to it.
             if (activeSelection != null) {
@@ -203,7 +203,6 @@ class VaultKeyfileAuthHelper(
         initialSelection = null
         activeSelection?.wipe()
         activeSelection = null
-        pendingRememberUri = null
     }
 }
 
@@ -225,7 +224,6 @@ private object VaultKeyfileAuthModals {
                     is VaultKeyfileParser.KeyfileParseResult.Success -> {
                         helper.activeSelection?.wipe()
                         helper.activeSelection = KeyfileSelection(rememberedUri, label, result.material)
-                        helper.pendingRememberUri = null
                         helper.binding.vaultKeyfileUnreachableLabel.beGone()
                         setSwitchCheckedSilently(helper, true)
                         helper.refreshUnlockKeyfilePillState()
@@ -371,45 +369,41 @@ private object VaultKeyfileAuthModals {
         }
     }
 
-    fun openUnlockSelectModal(
+    fun launchUnlockKeyfilePicker(
         activity: BaseSimpleActivity,
         binding: DialogVaultSecurityBinding,
         helper: VaultKeyfileAuthHelper,
         revertSwitchOnCancel: Boolean = false
     ) {
+        // No remember-location opt-in on the unlock screen: tapping the pill (or
+        // turning the switch on with nothing selected) goes straight to the SAF
+        // picker. Remembering is chosen at setup / in Settings only, and a manual
+        // pick here neither persists the new URI nor forgets a remembered one.
         val cancelAction = {
             if (revertSwitchOnCancel) {
                 setSwitchCheckedSilently(helper, false)
             }
             helper.refreshUnlockKeyfilePillState()
         }
-        VaultKeyfileModalDialog.showUnlockSelectModal(activity) { action ->
-            when (action) {
-                is VaultKeyfileModalDialog.UnlockSelectAction.PickExisting -> {
-                    VaultKeyfilePickerHelper.launchPickExistingFlow(
-                        activity = activity,
-                        onSelected = { picked ->
-                            if (helper.destroyed) {
-                                picked.wipe()
-                                return@launchPickExistingFlow
-                            }
-                            helper.manualSelectionTouched = true
-                            helper.activeSelection?.wipe()
-                            helper.activeSelection = picked
-                            helper.pendingRememberUri = if (action.rememberLocation) picked.uri else null
-                            binding.vaultKeyfileUnreachableLabel.beGone()
-                            setSwitchCheckedSilently(helper, true)
-                            helper.refreshUnlockKeyfilePillState()
-                        },
-                        onCancelled = cancelAction,
-                        // Unlock/verification only presents an already-configured
-                        // keyfile; the small-file warning belongs to setup time.
-                        warnOnSmallFile = false
-                    )
+        VaultKeyfilePickerHelper.launchPickExistingFlow(
+            activity = activity,
+            onSelected = { picked ->
+                if (helper.destroyed) {
+                    picked.wipe()
+                    return@launchPickExistingFlow
                 }
-                VaultKeyfileModalDialog.UnlockSelectAction.Cancel -> cancelAction()
-            }
-        }
+                helper.manualSelectionTouched = true
+                helper.activeSelection?.wipe()
+                helper.activeSelection = picked
+                binding.vaultKeyfileUnreachableLabel.beGone()
+                setSwitchCheckedSilently(helper, true)
+                helper.refreshUnlockKeyfilePillState()
+            },
+            onCancelled = cancelAction,
+            // Unlock/verification only presents an already-configured
+            // keyfile; the small-file warning belongs to setup time.
+            warnOnSmallFile = false
+        )
     }
 }
 

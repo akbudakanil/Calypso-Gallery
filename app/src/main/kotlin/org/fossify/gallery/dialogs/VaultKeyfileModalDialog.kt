@@ -30,11 +30,6 @@ object VaultKeyfileModalDialog {
         object Dismiss : CreationManageAction()
     }
 
-    sealed class UnlockSelectAction {
-        data class PickExisting(val rememberLocation: Boolean) : UnlockSelectAction()
-        object Cancel : UnlockSelectAction()
-    }
-
     sealed class ChangePasswordAction {
         object KeepCurrent : ChangePasswordAction()
         object ReplaceCreate : ChangePasswordAction()
@@ -179,45 +174,6 @@ object VaultKeyfileModalDialog {
             }
         )
         ctx.show(root) { onAction(CreationManageAction.Dismiss) }
-    }
-
-    fun showUnlockSelectModal(
-        activity: BaseSimpleActivity,
-        onAction: (UnlockSelectAction) -> Unit
-    ) {
-        val ctx = VaultKeyfileModalViewBuilder(activity)
-        var remembered = false
-        val root = ctx.buildRoot(activity.getString(R.string.vault_keyfile_title))
-        root.addView(
-            VaultKeyfileModalFooters.buildHintText(
-                ctx,
-                activity.getString(R.string.vault_keyfile_unlock_hint)
-            )
-        )
-        root.addView(
-            ctx.buildActionButton(
-                title = activity.getString(R.string.vault_keyfile_pick_title),
-                sub = activity.getString(R.string.vault_keyfile_pick_sub)
-            ) {
-                ctx.dismiss()
-                onAction(UnlockSelectAction.PickExisting(remembered))
-            }
-        )
-        val (rememberView, _) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_remember_all),
-            initialChecked = false
-        ) { checked -> remembered = checked }
-        root.addView(rememberView)
-        root.addView(
-            VaultKeyfileModalFooters.buildSinglePlainFooter(
-                ctx,
-                activity.getString(org.fossify.commons.R.string.cancel)
-            ) {
-                ctx.dismiss()
-                onAction(UnlockSelectAction.Cancel)
-            }
-        )
-        ctx.show(root) { onAction(UnlockSelectAction.Cancel) }
     }
 
     fun showChangePasswordModal(
