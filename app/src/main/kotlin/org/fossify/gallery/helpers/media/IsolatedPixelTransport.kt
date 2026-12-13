@@ -144,7 +144,11 @@ object IsolatedPixelTransport {
                 )
             else -> null
         } ?: run {
-            Log.e(TAG, "Unpack produced no bitmap ${width}x${height} shm=${sharedHandle != null} pipe=${result.pixelPipePfd != null}")
+            Log.e(
+                TAG,
+                "Unpack produced no bitmap ${width}x${height} shm=${sharedHandle != null} " +
+                    "pipe=${result.pixelPipePfd != null}",
+            )
             return null
         }
 

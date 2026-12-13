@@ -65,7 +65,7 @@ internal object IsolatedFdStreamingCodecs {
         }
         val pfd = request.inputPfd
         return try {
-            val header = PfdStreamHelpers.readHeaderAtStart(pfd) ?: return null
+            val header = PfdProbeHelpers.readHeaderAtStart(pfd) ?: return null
             val format = IsolatedFormatSniffer.sniffFormat(header, request.nameHint)
             when {
                 !isFormatAllowed(format, request.flags) -> IsolatedBoundsResult(IsolatedDecodeResult.STATUS_UNSUPPORTED)
@@ -91,7 +91,7 @@ internal object IsolatedFdStreamingCodecs {
         }
         val pfd = request.inputPfd
         return try {
-            val header = PfdStreamHelpers.readHeaderAtStart(pfd) ?: return null
+            val header = PfdProbeHelpers.readHeaderAtStart(pfd) ?: return null
             val format = IsolatedFormatSniffer.sniffFormat(header, request.nameHint)
             when {
                 !isFormatAllowed(format, request.flags) -> IsolatedDecodeResult(IsolatedDecodeResult.STATUS_UNSUPPORTED)
@@ -111,7 +111,7 @@ internal object IsolatedFdStreamingCodecs {
         format: IsolatedMediaFormat,
         request: IsolatedDecodeRequest,
     ): IsolatedDecodeResult {
-        val dims = PfdStreamHelpers.probePlatformBoundsFromPfd(pfd)
+        val dims = PfdProbeHelpers.probePlatformBoundsFromPfd(pfd)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         val target = PfdStreamHelpers.resolveStreamingTargetSize(
             srcW = dims.first,
@@ -146,7 +146,7 @@ internal object IsolatedFdStreamingCodecs {
         }
         val pfd = request.inputPfd ?: return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
         return try {
-            val header = PfdStreamHelpers.readHeaderAtStart(pfd)
+            val header = PfdProbeHelpers.readHeaderAtStart(pfd)
             val format = header?.let { IsolatedFormatSniffer.sniffFormat(it, request.nameHint) }
             when {
                 format == null -> IsolatedBoundsResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
@@ -165,7 +165,7 @@ internal object IsolatedFdStreamingCodecs {
         }
         val pfd = request.inputPfd ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
         return try {
-            val header = PfdStreamHelpers.readHeaderAtStart(pfd)
+            val header = PfdProbeHelpers.readHeaderAtStart(pfd)
             val format = header?.let { IsolatedFormatSniffer.sniffFormat(it, request.nameHint) }
             when {
                 format == null -> IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
@@ -184,7 +184,7 @@ internal object IsolatedFdStreamingCodecs {
         if (!IsolatedFormatSniffer.isValidSourceDimensions(dims.first, dims.second)) {
             return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
         }
-        val orientation = readExifOrientation(PfdStreamHelpers.readExifFromPfd(pfd, format))
+        val orientation = readExifOrientation(PfdProbeHelpers.readExifFromPfd(pfd, format))
         return IsolatedBoundsResult(
             status = IsolatedDecodeResult.STATUS_OK,
             width = dims.first,
@@ -200,7 +200,7 @@ internal object IsolatedFdStreamingCodecs {
     ): IsolatedDecodeResult {
         val dims = PfdStreamHelpers.probeBoundsWithFallback(pfd, format)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
-        val exif = PfdStreamHelpers.readExifFromPfd(pfd, format)
+        val exif = PfdProbeHelpers.readExifFromPfd(pfd, format)
         val exifOrientation = readExifOrientation(exif)
         val target = PfdStreamHelpers.resolveStreamingTargetSize(dims.first, dims.second, exifOrientation, request)
             ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_TOO_LARGE)
@@ -329,7 +329,7 @@ private object PfdStreamHelpers {
         srcDims: Pair<Int, Int>,
         target: Pair<Int, Int>,
     ): Bitmap? {
-        if (!rewindPfd(pfd)) return null
+        if (!PfdProbeHelpers.rewindPfd(pfd)) return null
         val sampleSize = IsolatedFormatSniffer.computeSampleSize(
             srcDims.first,
             srcDims.second,
@@ -364,11 +364,11 @@ private object PfdStreamHelpers {
         fillMinSide: Boolean = false,
     ): Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return try {
+        return runCatching {
             val source = ImageDecoder.createSource(
                 Callable {
                     val dup = ParcelFileDescriptor.dup(pfd.fileDescriptor)
-                    rewindPfd(dup)
+                    PfdProbeHelpers.rewindPfd(dup)
                     AssetFileDescriptor(dup, 0L, AssetFileDescriptor.UNKNOWN_LENGTH)
                 },
             )
@@ -391,31 +391,8 @@ private object PfdStreamHelpers {
                 Log.e(TAG, "ImageDecoder PFD returned null bitmap")
             }
             bmp
-        } catch (e: Throwable) {
+        }.onFailure { e ->
             Log.e(TAG, "ImageDecoder PFD decode failed", e)
-            null
-        }
-    }
-
-    fun readHeaderAtStart(pfd: ParcelFileDescriptor): ByteArray? {
-        if (!rewindPfd(pfd)) return null
-        return runCatching {
-            val buf = ByteArray(FD_HEADER_SNIFF_BYTES)
-            var total = 0
-            while (total < buf.size) {
-                val read = Os.pread(pfd.fileDescriptor, buf, total, buf.size - total, total.toLong())
-                if (read <= 0) break
-                total += read
-            }
-            if (total > 0) buf.copyOf(total) else null
-        }.getOrNull()
-    }
-
-    fun readExifFromPfd(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): ExifInterface? {
-        if (format == IsolatedMediaFormat.GIF || format == IsolatedMediaFormat.SVG) return null
-        if (!rewindPfd(pfd)) return null
-        return runCatching {
-            ExifInterface(pfd.fileDescriptor).also { rewindPfd(pfd) }
         }.getOrNull()
     }
 
@@ -428,7 +405,7 @@ private object PfdStreamHelpers {
      * the bytes-path AVIF bounds fallback.
      */
     fun probeBoundsWithFallback(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): Pair<Int, Int>? {
-        probePlatformBoundsFromPfd(pfd)?.let { return it }
+        PfdProbeHelpers.probePlatformBoundsFromPfd(pfd)?.let { return it }
         if (format != IsolatedMediaFormat.AVIF) return null
         val decoded = decodeImageDecoderFromPfd(
             pfd,
@@ -442,18 +419,6 @@ private object PfdStreamHelpers {
             decoded.width to decoded.height
         } finally {
             decoded.recycle()
-        }
-    }
-
-    fun probePlatformBoundsFromPfd(pfd: ParcelFileDescriptor): Pair<Int, Int>? {
-        if (!rewindPfd(pfd)) return null
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching { BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts) }
-        rewindPfd(pfd)
-        return if (opts.outWidth > 0 && opts.outHeight > 0) {
-            opts.outWidth to opts.outHeight
-        } else {
-            null
         }
     }
 
@@ -484,8 +449,44 @@ private object PfdStreamHelpers {
             fillMinSide = fillMinSide,
         )
     }
+}
 
-    private fun rewindPfd(pfd: ParcelFileDescriptor): Boolean {
+private object PfdProbeHelpers {
+    fun readHeaderAtStart(pfd: ParcelFileDescriptor): ByteArray? {
+        if (!rewindPfd(pfd)) return null
+        return runCatching {
+            val buf = ByteArray(FD_HEADER_SNIFF_BYTES)
+            var total = 0
+            while (total < buf.size) {
+                val read = Os.pread(pfd.fileDescriptor, buf, total, buf.size - total, total.toLong())
+                if (read <= 0) break
+                total += read
+            }
+            if (total > 0) buf.copyOf(total) else null
+        }.getOrNull()
+    }
+
+    fun readExifFromPfd(pfd: ParcelFileDescriptor, format: IsolatedMediaFormat): ExifInterface? {
+        if (format == IsolatedMediaFormat.GIF || format == IsolatedMediaFormat.SVG) return null
+        if (!rewindPfd(pfd)) return null
+        return runCatching {
+            ExifInterface(pfd.fileDescriptor).also { rewindPfd(pfd) }
+        }.getOrNull()
+    }
+
+    fun probePlatformBoundsFromPfd(pfd: ParcelFileDescriptor): Pair<Int, Int>? {
+        if (!rewindPfd(pfd)) return null
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts) }
+        rewindPfd(pfd)
+        return if (opts.outWidth > 0 && opts.outHeight > 0) {
+            opts.outWidth to opts.outHeight
+        } else {
+            null
+        }
+    }
+
+    fun rewindPfd(pfd: ParcelFileDescriptor): Boolean {
         return runCatching {
             Os.lseek(pfd.fileDescriptor, 0L, OsConstants.SEEK_SET)
             true

@@ -36,28 +36,30 @@ private data class ProbedMetadata(
 object IsolatedMediaDecoders {
     fun probeBounds(request: IsolatedDecodeRequest): IsolatedBoundsResult {
         IsolatedFdStreamingCodecs.tryProbeBoundsFromSeekablePfd(request)?.let { return it }
-        return try {
+        return runCatching {
             val bytes = IsolatedPixelTransport.unpackInputBytes(
                 request,
                 IsolatedFormatSniffer.MAX_IN_MEMORY_INPUT_BYTES,
             ) ?: return IsolatedBoundsResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             probeBoundsBytes(bytes, request)
-        } catch (e: Throwable) {
+        }.onFailure { e ->
             Log.e(TAG, "Isolated bounds probe failed", e)
+        }.getOrElse {
             IsolatedBoundsResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         }
     }
 
     fun decodeStatic(request: IsolatedDecodeRequest): IsolatedDecodeResult {
         IsolatedFdStreamingCodecs.tryDecodeStaticFromSeekablePfd(request)?.let { return it }
-        return try {
+        return runCatching {
             val bytes = IsolatedPixelTransport.unpackInputBytes(
                 request,
                 IsolatedFormatSniffer.MAX_IN_MEMORY_INPUT_BYTES,
             ) ?: return IsolatedDecodeResult(IsolatedDecodeResult.STATUS_INVALID_INPUT)
             decodeStaticBytes(bytes, request)
-        } catch (e: Throwable) {
+        }.onFailure { e ->
             Log.e(TAG, "Isolated static decode failed", e)
+        }.getOrElse {
             IsolatedDecodeResult(IsolatedDecodeResult.STATUS_DECODE_FAILED)
         }
     }

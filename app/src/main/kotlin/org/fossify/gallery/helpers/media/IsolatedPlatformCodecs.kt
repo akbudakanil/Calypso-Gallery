@@ -43,7 +43,7 @@ internal fun decodePlatform(
 
 internal fun decodeWithImageDecoder(bytes: ByteArray, targetW: Int, targetH: Int): Bitmap? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
-    return try {
+    return runCatching {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -60,12 +60,11 @@ internal fun decodeWithImageDecoder(bytes: ByteArray, targetW: Int, targetH: Int
                 }
             }
         }
-    } catch (e: Throwable) {
+    }.onFailure { e ->
         // No file names or paths in the message: decode failures must stay
         // diagnosable from logcat without leaking library contents.
         Log.e(TAG, "ImageDecoder decode failed", e)
-        null
-    }
+    }.getOrNull()
 }
 
 internal fun decodeRaw(
