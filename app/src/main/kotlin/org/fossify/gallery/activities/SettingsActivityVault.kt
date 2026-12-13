@@ -116,6 +116,7 @@ internal fun SettingsActivity.unregisterVaultSectionScrollRecheck() {
 internal fun SettingsActivity.setupVaultSettings() {
     val vaultExists = doesVaultExist()
     val hasStoragePermission = !(isRPlus() && !isExternalStorageManager())
+    val hasConfiguredVault = vaultExists || CryptoManager.isConfiguredVaultTemporarilyUnavailable(this)
 
     // 0) Kasa konumu yalnızca kasa varsa görünür (birden fazla kasa arasında geçiş için).
     binding.settingsVaultLocationHolder.beVisibleIf(hasStoragePermission && vaultExists)
@@ -188,7 +189,12 @@ internal fun SettingsActivity.setupVaultSettings() {
         .findViewById<View>(R.id.settings_show_vault_encrypt_thumbnails_holder)
         ?.beVisibleIf(hasStoragePermission && vaultExists)
 
-    // 5) Şifreli kasayı boşalt
+    // 4e) Şifreli kasa bağlantısını kes (harici kasa geçici olarak bağlı değilken de görünür)
+    binding.settingsVaultManagementCard
+        .findViewById<View>(R.id.settings_disconnect_vault_holder)
+        ?.beVisibleIf(hasStoragePermission && hasConfiguredVault)
+
+    // 5) Şifreli kasayı sil
     binding.settingsEmptyVaultHolder.beVisibleIf(hasStoragePermission && vaultExists)
 
     // 6) Şifreli kasayı dışa aktar
@@ -209,6 +215,7 @@ internal fun SettingsActivity.setupVaultSettings() {
     setupVaultBiometricAutoReturn()
     setupVaultBiometricRequirePasswordAfterReboot()
     setupVaultPasswordReminder()
+    setupDisconnectVault()
     setupArchiveVault()
     setupUnarchiveVault()
     setupBlockVaultScreenshots()

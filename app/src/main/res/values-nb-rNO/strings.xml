@@ -400,7 +400,7 @@
     <string name="file_hidden_to_album">Fil kryptert i «%s»</string>
     <string name="files_hidden_to_album">%1$d filer kryptert i «%2$s»</string>
     <string name="encrypted_vault">Kryptert hvelv</string>
-    <string name="create_encrypted_vault">Opprett kryptert hvelv</string>
+    <string name="create_encrypted_vault">Opprett eller velg kryptert hvelv</string>
     <string name="change_encrypted_vault_password">Endre passord for kryptert hvelv</string>
     <string name="biometric_access_to_encrypted_vault">Biometrisk tilgang til kryptert hvelv</string>
     <string name="auto_biometric_prompt_on_vault_return">Vis biometrisk bekreftelse automatisk når du går tilbake til appen</string>
@@ -408,7 +408,11 @@
     <string name="block_vault_screenshots">Blokker skjermbilder i det krypterte hvelvet</string>
     <string name="block_screenshots_throughout_app">Blokker skjermbilder i hele appen</string>
     <string name="block_screenshots_throughout_app_vault_note">Dekker også det krypterte hvelvet</string>
-    <string name="empty_encrypted_vault">Nullstill kryptert hvelv</string>
+    <string name="disconnect_encrypted_vault">Koble fra kryptert hvelv</string>
+    <string name="disconnect_encrypted_vault_action">Koble fra</string>
+    <string name="disconnect_encrypted_vault_confirm">De krypterte filene dine forblir urørt på disken og blir verken slettet eller dekryptert. Appen skjuler hvelvet og fungerer som et vanlig galleri til du kobler det til igjen via Innstillinger → Opprett eller velg kryptert hvelv.</string>
+    <string name="encrypted_vault_disconnected">Kryptert hvelv koblet fra</string>
+    <string name="empty_encrypted_vault">Slett kryptert hvelv</string>
     <string name="enter_new_pin">Skriv inn ny PIN</string>
     <string name="repeat_new_pin">Gjenta ny PIN</string>
     <string name="enter_new_password">Skriv inn nytt passord</string>

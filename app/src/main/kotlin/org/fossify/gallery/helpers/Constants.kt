@@ -177,6 +177,7 @@ const val KNOWN_HIDDEN_FOLDERS = "known_hidden_folders"
 const val PROTECTION_PASSWORD = 3
 const val VAULT_WRAPPED_KEY_DATA = "vault_wrapped_key_data"
 const val VAULT_ROOT_PATH = "vault_root_path"
+const val IS_VAULT_DISCONNECTED = "is_vault_disconnected"
 const val IS_VAULT_BIOMETRIC_ENABLED = "is_vault_biometric_enabled"
 const val AUTO_BIOMETRIC_PROMPT_ON_VAULT_RETURN = "auto_biometric_prompt_on_vault_return"
 const val VAULT_BIOMETRIC_WRAPPED_BUNDLE = "vault_biometric_wrapped_bundle"

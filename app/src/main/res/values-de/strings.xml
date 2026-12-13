@@ -387,7 +387,7 @@
     <string name="file_hidden_to_album">Datei im Album „%s“ verschlüsselt</string>
     <string name="files_hidden_to_album">%1$d Dateien im Album „%2$s“ verschlüsselt</string>
     <string name="encrypted_vault">Verschlüsselter Tresor</string>
-    <string name="create_encrypted_vault">Verschlüsselten Tresor erstellen</string>
+    <string name="create_encrypted_vault">Verschlüsselten Tresor erstellen oder wählen</string>
     <string name="change_encrypted_vault_password">Passwort des verschlüsselten Tresors ändern</string>
     <string name="biometric_access_to_encrypted_vault">Biometrischer Zugriff auf den verschlüsselten Tresor</string>
     <string name="auto_biometric_prompt_on_vault_return">Biometrische Abfrage bei Rückkehr zur App automatisch anzeigen</string>
@@ -395,7 +395,11 @@
     <string name="block_vault_screenshots">Screenshots im verschlüsselten Tresor blockieren</string>
     <string name="block_screenshots_throughout_app">Screenshots in der gesamten App blockieren</string>
     <string name="block_screenshots_throughout_app_vault_note">Gilt auch für den verschlüsselten Tresor</string>
-    <string name="empty_encrypted_vault">Verschlüsselten Tresor zurücksetzen</string>
+    <string name="disconnect_encrypted_vault">Verschlüsselten Tresor trennen</string>
+    <string name="disconnect_encrypted_vault_action">Trennen</string>
+    <string name="disconnect_encrypted_vault_confirm">Ihre verschlüsselten Dateien bleiben unverändert auf dem Datenträger erhalten und werden weder gelöscht noch entschlüsselt. Die App blendet den Tresor aus und verhält sich wie eine normale Galerie, bis Sie ihn über Einstellungen → Verschlüsselten Tresor erstellen oder wählen wieder verbinden.</string>
+    <string name="encrypted_vault_disconnected">Verschlüsselter Tresor getrennt</string>
+    <string name="empty_encrypted_vault">Verschlüsselten Tresor löschen</string>
     <string name="enter_new_pin">Neue PIN eingeben</string>
     <string name="repeat_new_pin">Neue PIN wiederholen</string>
     <string name="enter_new_password">Neues Passwort eingeben</string>

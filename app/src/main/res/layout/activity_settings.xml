@@ -714,6 +714,8 @@
 
                     <include layout="@layout/item_vault_keyfile" />
 
+                    <include layout="@layout/item_vault_disconnect" />
+
                     <RelativeLayout
                         android:id="@+id/settings_unarchive_vault_holder"
                         style="@style/CalypsoCardRowStyle"

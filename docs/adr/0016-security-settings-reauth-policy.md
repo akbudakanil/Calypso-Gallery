@@ -39,6 +39,7 @@ Every Security and Encrypted Vault setting is classified by four rules:
 | **Require credentials after reboot** | Vault password / biometric (`OFF`) | Vault password / biometric (`ON`) | Enabling blocks biometric unlock after reboot; risks lockout for users relying on biometrics (Rule 2). |
 | **Target vault unlock time (Argon2)** | Manual vault password | Manual vault password | Header KDF rewrap requires raw secret in both directions (Rule 3). |
 | **Vault keyfile management** | Manual vault password | Manual vault password | Header rewrap + plausible deniability require manual auth (Rule 3). |
+| **Disconnect encrypted vault** | Device-owner auth (`requireDeviceOwner`) | Setup flow (`Create or choose encrypted vault`) | Non-destructive disconnect hides the vault in-app without deleting or decrypting disk files, works even when an external vault is unplugged or its password was forgotten, and matches Archive/Export device-owner gating (Rule 1). |
 | **Vault password reminder** | None | None | Usability reminder, not a security boundary. |
 
 ## 4. Consequences

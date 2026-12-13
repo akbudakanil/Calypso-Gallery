@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.system.Os
+import androidx.core.content.edit
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.gallery.R
@@ -259,6 +260,7 @@ fun CryptoManager.isConfiguredExternalVaultPath(context: Context): Boolean {
 
 
 fun CryptoManager.isConfiguredVaultTemporarilyUnavailable(context: Context): Boolean {
+    if (context.config.isVaultDisconnected) return false
     val stored = normalizeVaultPath(context.config.vaultRootPath)
     if (stored.isEmpty()) return false
     if (!isConfiguredCustomVaultPath(context) || isInternalStoragePath(stored)) return false
@@ -280,6 +282,15 @@ fun CryptoManager.setVaultRootLocation(context: Context, vaultDir: File) {
 
 
 /**
+ * True when the user explicitly disconnected the active vault in Settings without deleting or
+ * decrypting its files on disk. Suppresses automatic discovery of the default internal vault until
+ * a vault is selected or created again.
+ */
+var Config.isVaultDisconnected: Boolean
+    get() = context.getSharedPrefs().getBoolean(IS_VAULT_DISCONNECTED, false)
+    set(value) = context.getSharedPrefs().edit { putBoolean(IS_VAULT_DISCONNECTED, value) }
+
+/**
  * Registers an existing on-disk vault as the active one WITHOUT asking for or
  * unlocking its password. Selecting a vault only needs its public header; the
  * password is required later, when the vault is actually opened. Doing the KDF
@@ -288,6 +299,7 @@ fun CryptoManager.setVaultRootLocation(context: Context, vaultDir: File) {
  */
 fun CryptoManager.selectVaultWithoutUnlock(context: Context, vaultRoot: File): Boolean {
     if (!hasValidVaultHeader(vaultRoot)) return false
+    context.config.isVaultDisconnected = false
     setVaultRootLocation(context, vaultRoot)
     val cfg = context.config
     cfg.isHiddenPasswordProtectionOn = true
@@ -318,6 +330,15 @@ fun CryptoManager.clearCachedVaultRoot() {
     folderNameCache.clear()
     vaultRecycleBinFolder = null
     vaultRecycleBinResolved = false
+}
+
+fun CryptoManager.disconnectVault(context: Context) {
+    prepareVaultLocationSwitch(context, null)
+    val cfg = context.config
+    cfg.isVaultBiometricEnabled = false
+    cfg.vaultBiometricWrappedBundle = ""
+    cfg.isVaultDisconnected = true
+    runCatching { VirtualAlbumSyncManager.evictHiddenVirtualAlbumsFromDbCache(context) }
 }
 
 fun CryptoManager.prepareVaultLocationSwitch(context: Context, newVaultRoot: File? = null) {
@@ -472,7 +493,7 @@ fun CryptoManager.findCandidateExternalVaultRoots(context: Context): List<File> 
  * - When [Config.vaultRootPath] is set, that configured location is checked directly.
  */
 fun CryptoManager.locateVaultRootOnDisk(context: Context, allowDeepScan: Boolean = true): File? {
-    if (isConfiguredVaultTemporarilyUnavailable(context)) {
+    if (context.config.isVaultDisconnected || isConfiguredVaultTemporarilyUnavailable(context)) {
         cachedVaultRoot = null
         return null
     }
@@ -545,6 +566,9 @@ fun CryptoManager.resetStaleVaultState(context: Context) {
  * neither a password prompt nor an "empty vault" option can appear for a vault that does not exist.
  */
 fun CryptoManager.verifyVaultOnDisk(context: Context): Boolean {
+    if (context.config.isVaultDisconnected && !vaultSetupInProgress) {
+        return false
+    }
     if (!canAccessSharedStorage(context)) {
         // The disk cannot be inspected: neither wipe anything nor trust it blindly.
         return context.config.vaultWrappedKeyData.isNotEmpty()
@@ -636,6 +660,7 @@ fun CryptoManager.hasExistingVault(context: Context): Boolean = vaultExistsOnDis
  * and tests.
  */
 fun CryptoManager.createVaultRoot(context: Context, customTargetDir: File? = null): File? {
+    context.config.isVaultDisconnected = false
     if (customTargetDir == null) {
         findVaultRoot(context)?.let { return it }
 
@@ -690,7 +715,7 @@ fun CryptoManager.createVaultRoot(context: Context, customTargetDir: File? = nul
 
 /** Returns the vault root only if a vault really exists on disk; never creates anything. */
 fun CryptoManager.findVaultRoot(context: Context): File? {
-    if (isConfiguredVaultTemporarilyUnavailable(context)) {
+    if (context.config.isVaultDisconnected || isConfiguredVaultTemporarilyUnavailable(context)) {
         cachedVaultRoot = null
         return null
     }

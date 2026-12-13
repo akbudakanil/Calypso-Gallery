@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.view.View
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -41,9 +42,11 @@ import org.fossify.gallery.helpers.biometricUnavailableReason
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.clearBiometricKey
 import org.fossify.gallery.helpers.completeBiometricSetup
+import org.fossify.gallery.helpers.disconnectVault
 import org.fossify.gallery.helpers.getBiometricEncryptCipher
 import org.fossify.gallery.helpers.getVaultProtectionType
 import org.fossify.gallery.helpers.globalBlockScreenshots
+import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.requireVaultPasswordAfterReboot
 
 internal fun SettingsActivity.setupVaultBiometric() {
@@ -116,6 +119,37 @@ internal fun SettingsActivity.setupVaultBiometricAutoReturn() {
                 binding.settingsVaultBiometricAutoReturn.isChecked = true
                 config.autoBiometricPromptOnVaultReturn = true
             }
+        }
+    }
+}
+
+internal fun SettingsActivity.setupDisconnectVault() {
+    val holder = binding.settingsVaultManagementCard
+        .findViewById<View>(R.id.settings_disconnect_vault_holder) ?: return
+    holder.setOnClickListener {
+        val hasConfiguredVault = doesVaultExist() || CryptoManager.isConfiguredVaultTemporarilyUnavailable(this)
+        if (!hasConfiguredVault) return@setOnClickListener
+
+        requireDeviceOwner {
+            VaultNoticeDialog(
+                activity = this,
+                title = getString(R.string.disconnect_encrypted_vault),
+                message = getString(R.string.disconnect_encrypted_vault_confirm),
+                positiveText = getString(R.string.disconnect_encrypted_vault_action),
+                negativeText = getString(org.fossify.commons.R.string.cancel),
+                cancelable = true,
+                canceledOnTouchOutside = true,
+                filledPositiveButton = true,
+                onPositive = {
+                    CryptoManager.disconnectVault(this)
+                    applyScreenCapturePolicy()
+                    toast(R.string.encrypted_vault_disconnected)
+                    setupVaultSettings()
+                    if (!isSettingUpItems) {
+                        refreshRowDecorations()
+                    }
+                },
+            )
         }
     }
 }

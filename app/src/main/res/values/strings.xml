@@ -545,7 +545,7 @@
     <string name="file_hidden_to_album">File encrypted to \"%s\"</string>
     <string name="files_hidden_to_album">%1$d files encrypted to \"%2$s\"</string>
     <string name="encrypted_vault">Encrypted vault</string>
-    <string name="create_encrypted_vault">Create encrypted vault</string>
+    <string name="create_encrypted_vault">Create or choose encrypted vault</string>
     <string name="vault_location">Vault location</string>
     <string name="vault_location_standard_summary">Standard (Internal Storage)</string>
     <string name="vault_location_unavailable_summary">External drive disconnected (%s)</string>
@@ -646,7 +646,11 @@
     <string name="block_vault_screenshots">Block screenshots in encrypted vault</string>
     <string name="block_screenshots_throughout_app">Block screenshots throughout the app</string>
     <string name="block_screenshots_throughout_app_vault_note">Also covers the encrypted vault</string>
-    <string name="empty_encrypted_vault">Reset encrypted vault</string>
+    <string name="disconnect_encrypted_vault">Disconnect encrypted vault</string>
+    <string name="disconnect_encrypted_vault_action">Disconnect</string>
+    <string name="disconnect_encrypted_vault_confirm">Your encrypted files will stay intact on disk and will not be deleted or decrypted. The app will hide the vault and behave as a normal gallery until you reconnect it via Settings → Create or choose encrypted vault.</string>
+    <string name="encrypted_vault_disconnected">Encrypted vault disconnected</string>
+    <string name="empty_encrypted_vault">Delete encrypted vault</string>
     <string name="enter_new_pin">Enter new PIN</string>
     <string name="repeat_new_pin">Repeat new PIN</string>
     <string name="enter_new_password">Enter new password</string>

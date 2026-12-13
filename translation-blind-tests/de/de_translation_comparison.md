@@ -890,7 +890,7 @@ Added/updated in `values-de/strings.xml`. The reminder is shown in-app when the 
 | 21 | `vault_password_reminder_verify_action` | Verify my credentials | Meine Zugangsdaten bestätigen |  |
 | 22 | `vault_password_reminder_forgot_action` | I don't remember | Ich weiß es nicht mehr |  |
 | 23 | `vault_password_reminder_open_settings` | Open settings | Einstellungen öffnen |  |
-| 24 | `empty_encrypted_vault` | Reset encrypted vault | Verschlüsselten Tresor zurücksetzen | Renamed label |
+| 24 | `empty_encrypted_vault` | Delete encrypted vault | Verschlüsselten Tresor löschen | Renamed label |
 
 ## Vault Archive & Forgot-Password Strings (this revision)
 
@@ -1030,7 +1030,7 @@ The following strings were added after the base commit `2688360` (7 November) an
 | 3 | `auto_biometric_prompt_on_vault_return` | Automatically show biometric prompt when returning to app | Biometrische Abfrage bei Rückkehr zur App automatisch anzeigen | |
 | 4 | `biometric_access_to_encrypted_vault` | Biometric access to encrypted vault | Biometrischer Zugriff auf den verschlüsselten Tresor | |
 | 5 | `change_encrypted_vault_password` | Change encrypted vault password | Passwort des verschlüsselten Tresors ändern | |
-| 6 | `create_encrypted_vault` | Create encrypted vault | Verschlüsselten Tresor erstellen | |
+| 6 | `create_encrypted_vault` | Create or choose encrypted vault | Verschlüsselten Tresor erstellen oder wählen | |
 | 7 | `delete_auto_backup_confirm` | Delete device storage backups for the %1$s created while this setting was enabled? | Gerätespeicher-Sicherungen für %1$s löschen, die erstellt wurden, während diese Einstellung aktiviert war? | |
 | 8 | `delete_auto_backup_target_both` | favorites and virtual albums | Favoriten und virtuelle Alben | |
 | 9 | `delete_auto_backup_target_favorites` | favorites | Favoriten | |
@@ -1551,3 +1551,16 @@ One existing fork-only ADR 0012 Phase 2 key (`require_password_after_reboot`) wa
 | `require_password_after_reboot` | Require credentials after device reboot | Zugangsdaten nach dem Neustart des Geräts anfordern | Settings switch requiring credentials on the first unlock after device reboot (device now named explicitly; previously "Require credentials after reboot") |
 
 Each `<lang>_translation_comparison.md` ends with a `## Post-reboot credential gate wording — device disambiguation (this revision)` 1-row comparison table pairing the English source entry with its localized counterpart, and the existing table rows for this key carry the same updated wording.
+
+## Vault disconnect & management wording (this revision)
+
+Added 4 new fork-only keys (`disconnect_encrypted_vault`, `disconnect_encrypted_vault_action`, `disconnect_encrypted_vault_confirm`, `encrypted_vault_disconnected`) and updated 2 existing fork-only keys (`create_encrypted_vault`, `empty_encrypted_vault`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). English source: `values/strings.xml`. The existing table rows for `create_encrypted_vault` and `empty_encrypted_vault` carry the same updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `create_encrypted_vault` | Create or choose encrypted vault | Verschlüsselten Tresor erstellen oder wählen | Vault setup row shown when no active vault is connected |
+| `empty_encrypted_vault` | Delete encrypted vault | Verschlüsselten Tresor löschen | Destructive vault deletion row in Vault management |
+| `disconnect_encrypted_vault` | Disconnect encrypted vault | Verschlüsselten Tresor trennen | Non-destructive row in Vault management to turn off the active vault |
+| `disconnect_encrypted_vault_action` | Disconnect | Trennen | Positive confirmation button in the disconnect dialog |
+| `disconnect_encrypted_vault_confirm` | Your encrypted files will stay intact on disk and will not be deleted or decrypted. The app will hide the vault and behave as a normal gallery until you reconnect it via Settings → Create or choose encrypted vault. | Ihre verschlüsselten Dateien bleiben unverändert auf dem Datenträger erhalten und werden weder gelöscht noch entschlüsselt. Die App blendet den Tresor aus und verhält sich wie eine normale Galerie, bis Sie ihn über Einstellungen → Verschlüsselten Tresor erstellen oder wählen wieder verbinden. | Confirmation dialog body explaining that files stay intact on disk |
+| `encrypted_vault_disconnected` | Encrypted vault disconnected | Verschlüsselter Tresor getrennt | Toast confirmation after disconnecting the active vault |

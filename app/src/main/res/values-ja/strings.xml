@@ -385,7 +385,7 @@
     <string name="file_hidden_to_album">ファイルを「%s」に暗号化しました</string>
     <string name="files_hidden_to_album">%1$d 個のファイルを「%2$s」に暗号化しました</string>
     <string name="encrypted_vault">暗号化された保管庫</string>
-    <string name="create_encrypted_vault">暗号化された保管庫を作成</string>
+    <string name="create_encrypted_vault">暗号化保管庫を作成または選択</string>
     <string name="change_encrypted_vault_password">暗号化された保管庫のパスワードを変更</string>
     <string name="biometric_access_to_encrypted_vault">生体認証で暗号化された保管庫にアクセス</string>
     <string name="auto_biometric_prompt_on_vault_return">アプリに戻ったときに生体認証を自動で表示する</string>
@@ -393,7 +393,11 @@
     <string name="block_vault_screenshots">暗号化保管庫でのスクリーンショットを禁止する</string>
     <string name="block_screenshots_throughout_app">アプリ全体でスクリーンショットを禁止する</string>
     <string name="block_screenshots_throughout_app_vault_note">暗号化保管庫も対象になります</string>
-    <string name="empty_encrypted_vault">暗号化保管庫をリセット</string>
+    <string name="disconnect_encrypted_vault">暗号化保管庫の接続を解除</string>
+    <string name="disconnect_encrypted_vault_action">接続解除</string>
+    <string name="disconnect_encrypted_vault_confirm">暗号化されたファイルはディスク上にそのまま残り、削除や復号はされません。設定 → 暗号化保管庫を作成または選択 から再接続するまで、アプリは保管庫を非表示にし、通常のギャラリーとして動作します。</string>
+    <string name="encrypted_vault_disconnected">暗号化保管庫の接続を解除しました</string>
+    <string name="empty_encrypted_vault">暗号化保管庫を削除</string>
     <string name="enter_new_pin">新しいPINを入力</string>
     <string name="repeat_new_pin">新しいPINを再入力</string>
     <string name="enter_new_password">新しいパスワードを入力</string>

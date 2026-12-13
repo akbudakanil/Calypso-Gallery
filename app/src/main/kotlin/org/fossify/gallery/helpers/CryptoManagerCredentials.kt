@@ -97,6 +97,7 @@ internal fun CryptoManager.setupOrUpdateCredentialsInternal(
             Base64.getEncoder().encodeToString(parsedHeader.wrappedVmK)
         context.config.vaultWrappedKeyData = data
         context.config.vaultRootPath = vaultRoot.absolutePath
+        context.config.isVaultDisconnected = false
         // New header params: let the time be re-estimated for this device and re-measured on unlock.
         context.config.vaultUnlockMeasuredMs = 0
         cachedVaultRoot = vaultRoot

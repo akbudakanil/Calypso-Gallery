@@ -389,7 +389,7 @@
     <string name="file_hidden_to_album">Archivo cifrado en \"%s\"</string>
     <string name="files_hidden_to_album">%1$d archivos cifrados en \"%2$s\"</string>
     <string name="encrypted_vault">Bóveda cifrada</string>
-    <string name="create_encrypted_vault">Crear bóveda cifrada</string>
+    <string name="create_encrypted_vault">Crear o elegir bóveda cifrada</string>
     <string name="change_encrypted_vault_password">Cambiar contraseña de la bóveda cifrada</string>
     <string name="biometric_access_to_encrypted_vault">Acceso biométrico a la bóveda cifrada</string>
     <string name="auto_biometric_prompt_on_vault_return">Mostrar automáticamente la solicitud biométrica al volver a la aplicación</string>
@@ -397,7 +397,11 @@
     <string name="block_vault_screenshots">Bloquear capturas de pantalla en la bóveda cifrada</string>
     <string name="block_screenshots_throughout_app">Bloquear capturas de pantalla en toda la aplicación</string>
     <string name="block_screenshots_throughout_app_vault_note">También cubre la bóveda cifrada</string>
-    <string name="empty_encrypted_vault">Restablecer bóveda cifrada</string>
+    <string name="disconnect_encrypted_vault">Desconectar bóveda cifrada</string>
+    <string name="disconnect_encrypted_vault_action">Desconectar</string>
+    <string name="disconnect_encrypted_vault_confirm">Sus archivos cifrados permanecerán intactos en el disco y no se eliminarán ni descifrarán. La aplicación ocultará la bóveda y funcionará como una galería normal hasta que la vuelva a conectar desde Ajustes → Crear o elegir bóveda cifrada.</string>
+    <string name="encrypted_vault_disconnected">Bóveda cifrada desconectada</string>
+    <string name="empty_encrypted_vault">Eliminar bóveda cifrada</string>
     <string name="enter_new_pin">Ingrese el nuevo PIN</string>
     <string name="repeat_new_pin">Repita el nuevo PIN</string>
     <string name="enter_new_password">Ingrese la nueva contraseña</string>
