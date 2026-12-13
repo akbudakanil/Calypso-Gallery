@@ -85,6 +85,7 @@ class EncryptedFolderOriginTest {
 
     @Test
     fun internalFolderRoundTrip_restoresToOriginalParentInsteadOfPictures() {
+        testContext.config.deleteEmptyFolders = true
         val payload = ByteArray(4096).also { SecureRandom().nextBytes(it) }
         val cameraDir = File(internalRoot, "DCIM/Camera").apply { mkdirs() }
         File(cameraDir, "IMG_001.jpg").writeBytes(payload)
@@ -110,6 +111,7 @@ class EncryptedFolderOriginTest {
 
     @Test
     fun conflictAtOriginalLocation_supportsPreviewMergeAndRename() {
+        testContext.config.deleteEmptyFolders = true
         val random = SecureRandom()
         val oldPayload = ByteArray(4096).also { random.nextBytes(it) }
         val newPayload = ByteArray(4096).also { random.nextBytes(it) }
@@ -179,6 +181,7 @@ class EncryptedFolderOriginTest {
 
     @Test
     fun topLevelInternalFolder_andRelocatedInternalRoot_restoreCorrectly() {
+        testContext.config.deleteEmptyFolders = true
         val payload = ByteArray(2048).also { SecureRandom().nextBytes(it) }
         val topLevel = File(internalRoot, "Travel").apply { mkdirs() }
         File(topLevel, "map.jpg").writeBytes(payload)
@@ -263,6 +266,7 @@ class EncryptedFolderOriginTest {
         val mountBase = File(tempRoot, "mnt").apply { mkdirs() }
         val sdRoot = File(mountBase, "SDCARD1").apply { mkdirs() }
         CryptoManager.otgMountBaseOverrideForTest = listOf(mountBase)
+        testContext.config.deleteEmptyFolders = true
 
         val sdTrip = File(sdRoot, "Photos/Trip").apply { mkdirs() }
         val p1 = ByteArray(2048).also { random.nextBytes(it) }
@@ -309,6 +313,7 @@ class EncryptedFolderOriginTest {
 
     @Test
     fun mergeOnEncrypt_preservesFirstEncryptedOrigin() {
+        testContext.config.deleteEmptyFolders = true
         val random = SecureRandom()
         val p1 = ByteArray(1024).also { random.nextBytes(it) }
         val p2 = ByteArray(1024).also { random.nextBytes(it) }

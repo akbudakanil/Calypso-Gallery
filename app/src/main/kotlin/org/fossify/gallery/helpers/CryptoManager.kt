@@ -585,7 +585,8 @@ object CryptoManager {
         val deferredSkippedSourceCollector: MutableList<File>? = null,
         val deferredIdenticalTargetMap: MutableMap<String, File>? = null,
         val progressTracker: CryptoDualProgressTracker? = null,
-        val onDualProgress: ((CryptoDualProgressSnapshot) -> Unit)? = null
+        val onDualProgress: ((CryptoDualProgressSnapshot) -> Unit)? = null,
+        val deleteEmptySourceFolder: Boolean? = null
     )
 
 

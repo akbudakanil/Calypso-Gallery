@@ -42,6 +42,7 @@ import org.fossify.commons.extensions.getFileSignature
 import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getTimeFormat
+import org.fossify.gallery.extensions.encryptVaultFolders
 import org.fossify.gallery.extensions.handleDeletePasswordProtection
 import org.fossify.gallery.extensions.handleLockedFolderOpening
 import org.fossify.commons.extensions.isAStorageRootFolder
@@ -668,9 +669,10 @@ class DirectoryAdapter(
                 activity.getString(R.string.confirm_encrypt_albums)
             }
 
-            EncryptConfirmationDialog(activity, message) {
-                hideFolders(folderPaths)
+            val deleteOption = EncryptConfirmationDialog.DeleteEmptyFolderOption(config.deleteEmptyFolders) {
+                hideFolders(folderPaths, it)
             }
+            EncryptConfirmationDialog(activity, message, deleteEmptyFolderOption = deleteOption) {}
         } else {
             val decryptablePaths = selectedPaths.filter {
                 CryptoManager.isEncryptedFolderPath(activity, it)
@@ -695,168 +697,12 @@ class DirectoryAdapter(
         }
     }
 
-    private fun hideFolders(paths: ArrayList<String>) {
-        if (!activity.hasVaultCreated()) {
-            activity.promptCreateVault(
-                onCreated = {
-                    hideFolders(paths)
-                }
-            )
-            return
+    private fun hideFolders(paths: ArrayList<String>, deleteEmptyFolder: Boolean = config.deleteEmptyFolders) {
+        activity.encryptVaultFolders(paths, deleteEmptyFolder) {
+            finishActMode()
+            listener?.refreshItems()
         }
-
-        if (!CryptoManager.isVaultUnlocked) {
-            val initialType = CryptoManager.getVaultProtectionType(activity)
-                ?: if (config.hiddenProtectionType == PROTECTION_PASSWORD) {
-                    PROTECTION_PASSWORD
-                } else {
-                    PROTECTION_PIN
-                }
-            VaultSecurityDialog(
-                activity = activity,
-                requiredHash = config.hiddenPasswordHash,
-                showTabIndex = initialType,
-                minimalist = true
-            ) { _, type, success ->
-                if (success) {
-                    config.hiddenProtectionType = type
-                    hideFolders(paths)
-                }
-            }
-            return
-        }
-
-        val conflicts = paths.mapNotNull {
-            CryptoManager.previewEncryptAlbumConflict(activity, it)
-        }
-        resolveAlbumCryptoOptions(
-            activity = activity,
-            conflicts = conflicts,
-            onCancel = { VaultSessionManager.lockVaultIfOutsideSession(activity) }
-        ) { albumOptions ->
-            val isMerge = albumOptions.resolution == CryptoManager.AlbumConflictResolution.MERGE
-            val isStandardMode = activity.config.conflictHandlingMode == CONFLICT_HANDLING_STANDARD_DIALOG
-            val initialProgressDialog = CryptoProgressDialog(
-                activity = activity,
-                max = 0,
-                titleId = R.string.encrypting_folder,
-                enableNotification = false,
-                cleanupTitleId = R.string.wiping_source_files
-            )
-            activity.resolveCryptoTransferConflicts(
-                progressDialog = initialProgressDialog,
-                buildPairs = {
-                    if (!isMerge) {
-                        emptyList()
-                    } else {
-                        val pairs = ArrayList<TransferPairSpec>()
-                        for (path in paths) {
-                            val mergeTarget = CryptoManager.findMergeTargetForEncryptFolder(activity, path)
-                            if (mergeTarget != null) {
-                                val (existingVaultAlbum, mediaFiles) = mergeTarget
-                                for (mediaFile in mediaFiles) {
-                                    pairs.add(TransferPairSpec(mediaFile, existingVaultAlbum, isTargetEncrypted = true))
-                                }
-                            }
-                        }
-                        pairs
-                    }
-                }
-            ) { scan, activeProgressDialog ->
-                val progressDialog = activeProgressDialog ?: CryptoProgressDialog(
-                    activity = activity,
-                    max = 0,
-                    titleId = R.string.encrypting_folder,
-                    enableNotification = false,
-                    cleanupTitleId = R.string.wiping_source_files
-                )
-                activity.ensureNotificationPermissionThenRun { notificationsAllowed ->
-                    progressDialog.ensureNotificationStarted(notificationsAllowed)
-
-                    ensureBackgroundThread {
-                        val acquired = ForegroundOperationRegistry.acquire(activity, "album-encrypt")
-                        if (!acquired) {
-                            activity.runOnUiThread {
-                                try { progressDialog.dismiss() } catch (_: Exception) {}
-                                activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
-                                VaultSessionManager.lockVaultIfOutsideSession(activity)
-                            }
-                            return@ensureBackgroundThread
-                        }
-                        try {
-                        val encryptableFiles = paths.flatMap { path ->
-                            File(path).listFiles()?.filter { CryptoManager.isEncryptableMediaFile(it) }.orEmpty()
-                        }
-                        val totalFilesCount = encryptableFiles.size
-                        val totalBytes = encryptableFiles.sumOf { it.length() }
-                        val progressTracker = CryptoDualProgressTracker(totalFilesCount, totalBytes, isEncrypt = true)
-                        progressDialog.publishDualProgress(progressTracker, force = true)
-                        var allSuccess = true
-                        val deferredSkippedFiles = java.util.Collections.synchronizedList(ArrayList<File>())
-                        val deferredIdenticalTargets = java.util.Collections.synchronizedMap(LinkedHashMap<String, File>())
-
-                        for (path in paths) {
-                            if (ForegroundOperationRegistry.isCancelled) {
-                                allSuccess = false
-                                break
-                            }
-                            val folderOptions = albumOptions.copy(
-                                deleteIdenticalSource = false,
-                                conflictResolutions = scan.resolutions,
-                                skipDuplicateCheck = isStandardMode,
-                                precheckedNonIdenticalPaths = scan.nonIdenticalPaths,
-                                deferredSkippedSourceCollector = if (isMerge) deferredSkippedFiles else null,
-                                deferredIdenticalTargetMap = if (isMerge) deferredIdenticalTargets else null,
-                                progressTracker = progressTracker,
-                                onDualProgress = { snap ->
-                                    progressDialog.publishDualProgress(progressTracker, snap)
-                                }
-                            )
-                            val result = try {
-                                CryptoManager.encryptFolder(activity, path, options = folderOptions)
-                            } catch (e: Exception) {
-                                if (OperationFaults.isSimulatedAbort(e)) throw e
-                                null
-                            }
-                            if (result == null) {
-                                allSuccess = false
-                            }
-                        }
-                        val skippedSnapshot = deferredSkippedFiles.toList()
-                        val identicalMapSnapshot = HashMap(deferredIdenticalTargets)
-                        activity.runOnUiThread {
-                            try {
-                                progressDialog.dismiss()
-                            } catch (_: Exception) {}
-                            if (allSuccess && totalFilesCount > skippedSnapshot.size) {
-                                activity.toast(R.string.folder_encrypted_successfully)
-                            } else if (allSuccess && skippedSnapshot.isNotEmpty()) {
-                                // Skipped files handled by post-operation prompt below
-                            } else if (allSuccess) {
-                                activity.toast(R.string.folder_encrypted_successfully)
-                            } else {
-                                activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
-                            }
-                            activity.showSkippedIdenticalToast(identicalMapSnapshot.size)
-                            activity.resolveSkippedCryptoFiles(
-                                isEncrypt = true,
-                                skippedFiles = skippedSnapshot,
-                                identicalTargetMap = identicalMapSnapshot,
-                                forceCleanupEmptyAlbum = true
-                            ) {
-                                VaultSessionManager.lockVaultIfOutsideSession(activity)
-                                finishActMode()
-                                listener?.refreshItems()
-                            }
-                        }
-                        } finally {
-                            ForegroundOperationRegistry.release(activity, "album-encrypt")
-                        }
-                    }
-                }
-            }
-        }
-}
+    }
 
     private fun tryEmptyRecycleBin(askConfirmation: Boolean) {
         if (askConfirmation) {
@@ -967,7 +813,8 @@ class DirectoryAdapter(
                     progressTracker = progressTracker,
                     onDualProgress = { snap ->
                         progressDialog.publishDualProgress(progressTracker, snap)
-                    }
+                    },
+                    deleteEmptySourceFolder = config.deleteEmptyFolders
                 )
                 val result = CryptoManager.encryptFolder(activity, path, options = folderOptions)
                 activity.runOnUiThread {

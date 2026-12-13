@@ -13,8 +13,10 @@ import org.fossify.gallery.helpers.SECRETS_DIR_NAME
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
+import org.fossify.gallery.helpers.MediaStoreTracePurge
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
+import org.fossify.gallery.helpers.decryptFolder
 import org.fossify.gallery.helpers.encryptFileToDirectory
 import org.fossify.gallery.helpers.encryptFolder
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
@@ -219,6 +221,7 @@ class PlaintextTraceWipeTest : VaultTestBase() {
         val ctx = FullCacheFakeContext(tempRoot)
         val random = SecureRandom()
         setupUnlockedVault(ctx, random)
+        ctx.config.deleteEmptyFolders = true
 
         val picturesDir = File(tempRoot, "Pictures").apply { mkdirs() }
         val picturesThumbsDir = File(picturesDir, ".thumbnails").apply { mkdirs() }
@@ -349,5 +352,198 @@ class PlaintextTraceWipeTest : VaultTestBase() {
             .substringBefore("fun clearEncryptedFrameCache()")
         assertTrue(removeCachedBlock.contains("bitmap.eraseColor(0)"))
         assertFalse(removeCachedBlock.contains("isEncryptedFile"))
+
+        val folderCryptoSrc = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerFolderCrypto.kt"
+        ).readText()
+        assertFalse(
+            "CryptoManagerFolderCrypto must never issue unslashed prefix LIKE on MediaStore",
+            folderCryptoSrc.contains("\"\${folder.absolutePath}%\"")
+        )
+        assertTrue(folderCryptoSrc.contains("MediaStoreTracePurge.deleteExactPaths"))
+        assertTrue(folderCryptoSrc.contains("folderEmptiedCompletely"))
+        assertTrue(folderCryptoSrc.contains("shouldDeleteEmptySource"))
+        assertFalse(
+            "Subfolders inside an encrypted album must never be moved to internalStorageRoot",
+            folderCryptoSrc.contains("internalStorageRoot")
+        )
+
+        val folderDecryptSrc = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerFolderDecrypt.kt"
+        ).readText()
+        assertFalse(
+            "CryptoManagerFolderDecrypt must never issue unslashed prefix LIKE on MediaStore",
+            folderDecryptSrc.contains("\"\${folder.absolutePath}%\"")
+        )
+        assertTrue(folderDecryptSrc.contains("folderChildren == null"))
+        assertTrue(folderDecryptSrc.contains("MediaStoreTracePurge.deleteExactPaths"))
+
+        val tracePurgeEncryptBlock = tracePurgeSrc.substringAfter("fun CryptoManager.purgeFolderEncryptionTraces(")
+            .substringBefore("internal object MediaStoreTracePurge")
+        assertTrue(tracePurgeEncryptBlock.contains("deleteFolderPrefixFromMediaStore = false"))
+    }
+
+    @Test
+    fun encryptFolder_preservesNonMediaFilesSubfoldersAndSiblingMedia() {
+        val ctx = FullCacheFakeContext(tempRoot)
+        val random = SecureRandom()
+        setupUnlockedVault(ctx, random)
+        ctx.config.deleteEmptyFolders = true
+
+        val picturesDir = File(tempRoot, "Pictures").apply { mkdirs() }
+        val hotDir = File(picturesDir, "Hot").apply { mkdirs() }
+        val directMedia = File(hotDir, "direct.jpg").apply {
+            writeBytes(ByteArray(4096).also { random.nextBytes(it) })
+        }
+        val pdfDoc = File(hotDir, "notes.pdf").apply { writeText("PDF_CONTENT") }
+        val txtDoc = File(hotDir, "readme.txt").apply { writeText("TXT_CONTENT") }
+
+        val nestedDir = File(hotDir, "Nested").apply { mkdirs() }
+        val nestedMediaBytes = ByteArray(2048).also { random.nextBytes(it) }
+        File(nestedDir, "nested.jpg").apply { writeBytes(nestedMediaBytes) }
+        File(nestedDir, "doc.md").apply { writeText("MD_CONTENT") }
+
+        val siblingHot2 = File(picturesDir, "Hot2").apply { mkdirs() }
+        val siblingMedia = File(siblingHot2, "sibling.jpg").apply { writeBytes(byteArrayOf(7, 8, 9)) }
+        IsolatedMetadataCache.putBounds(siblingMedia, isVault = false, width = 800, height = 600, rotationDegrees = 0)
+
+        val encryptedPath = CryptoManager.encryptFolder(ctx, hotDir.absolutePath)
+        assertNotNull(encryptedPath)
+
+        // Direct media encrypted and wiped; non-media files and parent folder survive.
+        assertFalse(directMedia.exists())
+        assertTrue(hotDir.exists())
+        assertTrue(pdfDoc.exists())
+        assertEquals("PDF_CONTENT", pdfDoc.readText())
+        assertTrue(txtDoc.exists())
+        assertEquals("TXT_CONTENT", txtDoc.readText())
+
+        // Subfolder remains in place inside hotDir with media and non-media intact.
+        assertFalse(File(tempRoot, "Nested").exists())
+        assertTrue(nestedDir.isDirectory)
+        assertArrayEquals(nestedMediaBytes, File(nestedDir, "nested.jpg").readBytes())
+        assertEquals("MD_CONTENT", File(nestedDir, "doc.md").readText())
+
+        // Sibling with shared prefix untouched (both file and metadata cache).
+        assertTrue(siblingMedia.exists())
+        assertNotNull(IsolatedMetadataCache.get(siblingMedia, isVault = false))
+        IsolatedMetadataCache.invalidate(siblingMedia, isVault = false)
+    }
+
+    @Test
+    fun decryptFolder_preservesUnexpectedNonEncryptedFiles() {
+        val ctx = FullCacheFakeContext(tempRoot)
+        val random = SecureRandom()
+        setupUnlockedVault(ctx, random)
+
+        val picturesDir = File(tempRoot, "Pictures").apply { mkdirs() }
+        val albumDir = File(picturesDir, "Trip").apply { mkdirs() }
+        val mediaBytes = ByteArray(4096).also { random.nextBytes(it) }
+        File(albumDir, "photo.jpg").writeBytes(mediaBytes)
+
+        val encDirPath = CryptoManager.encryptFolder(ctx, albumDir.absolutePath)
+        assertNotNull(encDirPath)
+        val encDir = File(encDirPath!!)
+        val nonBinMarker = File(encDir, "keep_me.txt").apply { writeText("KEEP") }
+
+        val decryptedPath = CryptoManager.decryptFolder(ctx, encDir.absolutePath)
+        assertNotNull(decryptedPath)
+        assertArrayEquals(mediaBytes, File(File(decryptedPath!!), "photo.jpg").readBytes())
+        assertTrue("Non-vault file inside folder must prevent recursive deletion", encDir.exists())
+        assertTrue(nonBinMarker.exists())
+    }
+
+    @Test
+    fun mediaStoreSelectionEscaping_preventsWildcardAndSiblingCollisions() {
+        val rawPath = "/storage/emulated/0/Pictures/My_Album%1\\test"
+        val escaped = MediaStoreTracePurge.escapeSqlLikePattern(rawPath)
+        assertEquals("/storage/emulated/0/Pictures/My\\_Album\\%1\\\\test", escaped)
+
+        val (selection, args) = MediaStoreTracePurge.buildFolderSubtreeSelection(rawPath)
+        assertTrue(selection.contains("ESCAPE '\\'"))
+        assertEquals(2, args.size)
+        assertEquals("$escaped/%", args[0])
+        assertEquals(rawPath, args[1])
+    }
+
+    @Test
+    fun encryptFolder_respectsDeleteEmptyFoldersSettingAndOverride() {
+        val ctx = FullCacheFakeContext(tempRoot)
+        val random = SecureRandom()
+        setupUnlockedVault(ctx, random)
+
+        val picturesDir = File(tempRoot, "Pictures").apply { mkdirs() }
+
+        // Default: deleteEmptyFolders = false -> emptied plaintext folder stays intact
+        assertFalse(ctx.config.deleteEmptyFolders)
+        val keepDefaultDir = File(picturesDir, "KeepDefault").apply { mkdirs() }
+        val media1 = File(keepDefaultDir, "a.jpg").apply {
+            writeBytes(ByteArray(2048).also { random.nextBytes(it) })
+        }
+        assertNotNull(CryptoManager.encryptFolder(ctx, keepDefaultDir.absolutePath))
+        assertFalse(media1.exists())
+        assertTrue("Emptied source folder must survive when deleteEmptyFolders is false", keepDefaultDir.exists())
+
+        // Override true while config.deleteEmptyFolders stays false -> deletes emptied folder without mutating setting
+        val overrideDeleteDir = File(picturesDir, "OverrideDelete").apply { mkdirs() }
+        val media2 = File(overrideDeleteDir, "b.jpg").apply {
+            writeBytes(ByteArray(2048).also { random.nextBytes(it) })
+        }
+        assertNotNull(
+            CryptoManager.encryptFolder(
+                ctx,
+                overrideDeleteDir.absolutePath,
+                options = CryptoManager.AlbumCryptoOptions(deleteEmptySourceFolder = true)
+            )
+        )
+        assertFalse(media2.exists())
+        assertFalse(overrideDeleteDir.exists())
+        assertFalse("Per-operation override must not mutate config.deleteEmptyFolders", ctx.config.deleteEmptyFolders)
+
+        // Override false while config.deleteEmptyFolders is true -> preserves emptied folder
+        ctx.config.deleteEmptyFolders = true
+        val overrideKeepDir = File(picturesDir, "OverrideKeep").apply { mkdirs() }
+        val media3 = File(overrideKeepDir, "c.jpg").apply {
+            writeBytes(ByteArray(2048).also { random.nextBytes(it) })
+        }
+        assertNotNull(
+            CryptoManager.encryptFolder(
+                ctx,
+                overrideKeepDir.absolutePath,
+                options = CryptoManager.AlbumCryptoOptions(deleteEmptySourceFolder = false)
+            )
+        )
+        assertFalse(media3.exists())
+        assertTrue(overrideKeepDir.exists())
+    }
+
+    @Test
+    fun encryptFolder_preservesSubfolderOnlyParentEvenWhenDeleteEmptyTrue() {
+        val ctx = FullCacheFakeContext(tempRoot)
+        val random = SecureRandom()
+        setupUnlockedVault(ctx, random)
+        ctx.config.deleteEmptyFolders = true
+
+        val picturesDir = File(tempRoot, "Pictures").apply { mkdirs() }
+        val parentDir = File(picturesDir, "AlbumWithSub").apply { mkdirs() }
+        val directMedia = File(parentDir, "top.jpg").apply {
+            writeBytes(ByteArray(2048).also { random.nextBytes(it) })
+        }
+        val childSub = File(parentDir, "Sub").apply { mkdirs() }
+        val subPayload = ByteArray(1024).also { random.nextBytes(it) }
+        val subMedia = File(childSub, "inner.jpg").apply { writeBytes(subPayload) }
+
+        assertNotNull(
+            CryptoManager.encryptFolder(
+                ctx,
+                parentDir.absolutePath,
+                options = CryptoManager.AlbumCryptoOptions(deleteEmptySourceFolder = true)
+            )
+        )
+        assertFalse(directMedia.exists())
+        assertTrue("Folder containing subfolder must never be deleted", parentDir.exists())
+        assertTrue("Subfolder must remain in place", childSub.isDirectory)
+        assertArrayEquals(subPayload, subMedia.readBytes())
+        assertFalse(File(tempRoot, "Sub").exists())
     }
 }

@@ -434,32 +434,30 @@ fun BaseSimpleActivity.resolveSmartContentConflicts(
     }
 }
 
+private fun BaseSimpleActivity.isProtectedEmptyPlaintextRoot(folder: File): Boolean {
+    val cleanPath = folder.absolutePath.trimEnd('/')
+    val internalRoot = internalStoragePath.trimEnd('/')
+    val cipherRoot = CryptoManager.getCipherRootDirectory().absolutePath.trimEnd('/')
+    return cleanPath.isEmpty() ||
+        cleanPath.equals(internalRoot, ignoreCase = true) ||
+        cleanPath.isDownloadsFolder() ||
+        cleanPath.equals(cipherRoot, ignoreCase = true) ||
+        CryptoManager.isEncryptedFolder(folder)
+}
+
 fun BaseSimpleActivity.cleanupEmptyPlaintextAlbumIfNeeded(
     folder: File,
-    forceIfEmpty: Boolean = false
+    forceIfEmpty: Boolean = false,
+    deleteEmptyOverride: Boolean? = null
 ): Boolean {
-    if (!folder.exists() || !folder.isDirectory) return false
-    if (!forceIfEmpty && !config.deleteEmptyFolders) return false
-    val cleanPath = folder.absolutePath.trimEnd('/')
-    if (cleanPath.isEmpty()) return false
-    if (cleanPath.equals(internalStoragePath.trimEnd('/'), ignoreCase = true)) return false
-    if (cleanPath.isDownloadsFolder()) return false
-    val cipherRoot = CryptoManager.getCipherRootDirectory().absolutePath.trimEnd('/')
-    if (cleanPath.equals(cipherRoot, ignoreCase = true)) return false
-    if (CryptoManager.isEncryptedFolder(folder)) return false
+    val shouldDelete = deleteEmptyOverride ?: (forceIfEmpty || config.deleteEmptyFolders)
+    val canInspect = shouldDelete && folder.isDirectory && !isProtectedEmptyPlaintextRoot(folder)
+    val children = if (canInspect) folder.listFiles() else null
+    if (children == null || children.any { it.isDirectory || it.name != NOMEDIA }) return false
 
-    val children = folder.listFiles() ?: return false
-    if (children.any { it.isDirectory || it.name != NOMEDIA }) {
-        return false
-    }
-
-    File(folder, NOMEDIA).takeIf { it.exists() }?.let { noMedia ->
-        runCatching { noMedia.delete() }
-    }
+    File(folder, NOMEDIA).takeIf { it.exists() }?.let { runCatching { it.delete() } }
     val deleted = runCatching { folder.delete() }.getOrDefault(false)
-    if (deleted || !folder.exists()) {
-        runCatching { directoryDB.deleteDirPath(folder.absolutePath) }
-        return true
-    }
-    return false
+    if (!deleted && folder.exists()) return false
+    runCatching { directoryDB.deleteDirPath(folder.absolutePath) }
+    return true
 }

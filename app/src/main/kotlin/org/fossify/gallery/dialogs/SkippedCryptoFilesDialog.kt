@@ -117,7 +117,8 @@ internal fun deleteSkippedCryptoSourcesBlocking(
     context: Context,
     skippedFiles: List<File>,
     identicalTargetMap: Map<String, File> = emptyMap(),
-    forceCleanupEmptyAlbum: Boolean = false
+    forceCleanupEmptyAlbum: Boolean = false,
+    deleteEmptyAlbumOverride: Boolean? = null
 ): Int {
     val existingSkipped = skippedFiles.filter { it.exists() && it.isFile }
     if (existingSkipped.isEmpty()) return 0
@@ -130,41 +131,8 @@ internal fun deleteSkippedCryptoSourcesBlocking(
         file.parentFile?.let { sourceDirs.add(it) }
         val sourcePath = file.absolutePath
         val isEnc = CryptoManager.isEncryptedFile(file.name)
-        val identicalTarget = identicalTargetMap[sourcePath]
-        if (identicalTarget != null) {
-            val isTargetEnc = CryptoManager.isEncryptedFile(identicalTarget.name)
-            when {
-                !isEnc && isTargetEnc -> {
-                    val plainIdentity = runCatching { MediaIdentity.ofWithFolder(context, file) }.getOrNull()
-                    runCatching {
-                        context.markReferencesOnEncrypt(
-                            sourcePath = sourcePath,
-                            encPath = identicalTarget.absolutePath,
-                            plaintextIdentity = plainIdentity,
-                            markPlaintextDormant = true
-                        )
-                    }
-                }
-                isEnc && !isTargetEnc -> {
-                    runCatching {
-                        context.markReferencesOnDecrypt(
-                            encPath = sourcePath,
-                            decryptedFile = identicalTarget,
-                            hideStealthReferences = true
-                        )
-                    }
-                }
-                isEnc && isTargetEnc -> {
-                    runCatching {
-                        context.updateVirtualAlbumItemPath(sourcePath, identicalTarget.absolutePath)
-                    }
-                }
-                else -> {
-                    runCatching {
-                        context.updateDBMediaPath(sourcePath, identicalTarget.absolutePath)
-                    }
-                }
-            }
+        identicalTargetMap[sourcePath]?.let { target ->
+            updateSkippedIdenticalReferences(context, file, sourcePath, isEnc, target)
         }
         val deleted = if (isEnc) {
             CryptoManager.deleteEncryptedFile(context, file)
@@ -177,22 +145,60 @@ internal fun deleteSkippedCryptoSourcesBlocking(
         }
     }
 
-    if (deletedPaths.isNotEmpty()) {
-        runCatching { context.deleteDBPaths(deletedPaths) }
-    }
+    deletedPaths.takeIf { it.isNotEmpty() }?.let { runCatching { context.deleteDBPaths(it) } }
     sourceDirs.forEach { dir ->
         if (CryptoManager.isEncryptedFolder(dir)) {
             CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context, dir)
         } else {
-            (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(dir, forceIfEmpty = forceCleanupEmptyAlbum)
+            (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(
+                folder = dir,
+                forceIfEmpty = forceCleanupEmptyAlbum,
+                deleteEmptyOverride = deleteEmptyAlbumOverride
+            )
         }
     }
     runCatching { CryptoManager.clearAppImageCaches(context) }
     return deletedCount
 }
 
-private fun Activity.setSkippedEncryptFilesMode(mode: Int) {
-    config.skippedEncryptFilesMode = mode
+private fun updateSkippedIdenticalReferences(
+    context: Context,
+    file: File,
+    sourcePath: String,
+    isEnc: Boolean,
+    identicalTarget: File
+) {
+    val isTargetEnc = CryptoManager.isEncryptedFile(identicalTarget.name)
+    when {
+        !isEnc && isTargetEnc -> {
+            val plainIdentity = runCatching { MediaIdentity.ofWithFolder(context, file) }.getOrNull()
+            runCatching {
+                context.markReferencesOnEncrypt(
+                    sourcePath = sourcePath,
+                    encPath = identicalTarget.absolutePath,
+                    plaintextIdentity = plainIdentity,
+                    markPlaintextDormant = true
+                )
+            }
+        }
+        isEnc && !isTargetEnc -> {
+            runCatching {
+                context.markReferencesOnDecrypt(
+                    encPath = sourcePath,
+                    decryptedFile = identicalTarget,
+                    hideStealthReferences = true
+                )
+            }
+        }
+        isEnc && isTargetEnc -> {
+            runCatching {
+                context.updateVirtualAlbumItemPath(sourcePath, identicalTarget.absolutePath)
+            }
+        }
+        else -> {
+            runCatching { context.updateDBMediaPath(sourcePath, identicalTarget.absolutePath) }
+        }
+    }
 }
 
 fun showSkippedCryptoFilesSettingsDialog(
@@ -240,12 +246,12 @@ fun showSkippedCryptoFilesSettingsDialog(
                 deleteRadio.setTextColor(dangerText)
 
                 binding.skippedCryptoFilesModeAsk.setOnClickListener {
-                    activity.setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_ASK)
+                    activity.config.skippedEncryptFilesMode = CRYPTO_SKIPPED_FILES_ASK
                     onUpdated(CRYPTO_SKIPPED_FILES_ASK)
                     alertDialog.dismiss()
                 }
                 binding.skippedCryptoFilesModeKeep.setOnClickListener {
-                    activity.setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_KEEP)
+                    activity.config.skippedEncryptFilesMode = CRYPTO_SKIPPED_FILES_KEEP
                     onUpdated(CRYPTO_SKIPPED_FILES_KEEP)
                     alertDialog.dismiss()
                 }
@@ -253,7 +259,7 @@ fun showSkippedCryptoFilesSettingsDialog(
                     showDeleteSkippedFilesConfirmation(
                         activity = activity,
                         onConfirm = {
-                            activity.setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_DELETE)
+                            activity.config.skippedEncryptFilesMode = CRYPTO_SKIPPED_FILES_DELETE
                             onUpdated(CRYPTO_SKIPPED_FILES_DELETE)
                             alertDialog.dismiss()
                         },
@@ -272,68 +278,42 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
     identicalTargetMap: Map<String, File> = emptyMap(),
     identicalSkippedPaths: Set<String> = identicalTargetMap.keys,
     forceCleanupEmptyAlbum: Boolean = false,
+    deleteEmptyAlbumOverride: Boolean? = null,
     existingSkipOpId: String? = null,
     onComplete: (deletedCount: Int) -> Unit
 ) {
     val existingSkipped = skippedFiles.filter { it.exists() && it.isFile }
-
-    // Decryption never wipes or asks about skipped files - they are simply left in place, just
-    // like a plain copy/move. The skipped-files policy (and secure wipe) is encryption-only.
-    if (!isEncrypt) {
-        existingSkipOpId?.takeIf { it.isNotEmpty() }?.let { OperationJournal.clear(it) }
-        onComplete(0)
-        return
-    }
-
-    if (existingSkipped.isEmpty()) {
-        existingSkipOpId?.takeIf { it.isNotEmpty() }?.let { OperationJournal.clear(it) }
-        onComplete(0)
-        return
-    }
-    val hasIdenticalSkipped = existingSkipped.any { it.absolutePath in identicalSkippedPaths }
-    val hasUserSkipped = existingSkipped.any { it.absolutePath !in identicalSkippedPaths }
-
     val mode = getSkippedEncryptFilesMode()
-    if (mode == CRYPTO_SKIPPED_FILES_KEEP) {
+    val clearOpId = {
         existingSkipOpId?.takeIf { it.isNotEmpty() }?.let { OperationJournal.clear(it) }
+    }
+
+    // Decryption never wipes or asks about skipped files - they are simply left in place.
+    if (!isEncrypt || existingSkipped.isEmpty() || mode == CRYPTO_SKIPPED_FILES_KEEP) {
+        clearOpId()
         onComplete(0)
         return
     }
 
     val skipOpId = existingSkipOpId?.takeIf { it.isNotEmpty() }
         ?: OperationJournal.registerSkippedCryptoDecisionBatch(
-            isEncrypt = isEncrypt,
+            isEncrypt = true,
             skippedFiles = existingSkipped,
             identicalTargetMap = identicalTargetMap,
             approvedDelete = mode == CRYPTO_SKIPPED_FILES_DELETE,
-            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum
+            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+            deleteEmptySourceFolder = deleteEmptyAlbumOverride
         )
 
     val performDelete = {
-        ensureBackgroundThread {
-            if (skipOpId.isNotEmpty()) {
-                OperationJournal.markSkippedCryptoApproved(skipOpId)
-            }
-            val deletedCount = ForegroundOperationRegistry.withOperation(this, "skipped-crypto-wipe") {
-                deleteSkippedCryptoSourcesBlocking(
-                    context = this,
-                    skippedFiles = existingSkipped,
-                    identicalTargetMap = identicalTargetMap,
-                    forceCleanupEmptyAlbum = forceCleanupEmptyAlbum
-                )
-            } ?: deleteSkippedCryptoSourcesBlocking(
-                context = this,
-                skippedFiles = existingSkipped,
-                identicalTargetMap = identicalTargetMap,
-                forceCleanupEmptyAlbum = forceCleanupEmptyAlbum
-            )
-            if (skipOpId.isNotEmpty()) {
-                OperationJournal.clear(skipOpId)
-            }
-            runOnUiThread {
-                onComplete(deletedCount)
-            }
-        }
+        runSkippedCryptoDeleteBatch(
+            skipOpId = skipOpId,
+            skippedFiles = existingSkipped,
+            identicalTargetMap = identicalTargetMap,
+            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
+            onComplete = onComplete
+        )
     }
 
     if (mode == CRYPTO_SKIPPED_FILES_DELETE) {
@@ -346,10 +326,60 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
         return
     }
 
+    showSkippedCryptoFilesConfirmDialog(
+        hasIdenticalSkipped = existingSkipped.any { it.absolutePath in identicalSkippedPaths },
+        hasUserSkipped = existingSkipped.any { it.absolutePath !in identicalSkippedPaths },
+        skipOpId = skipOpId,
+        onPerformDelete = performDelete,
+        onKeepComplete = { onComplete(0) }
+    )
+}
+
+private fun BaseSimpleActivity.runSkippedCryptoDeleteBatch(
+    skipOpId: String,
+    skippedFiles: List<File>,
+    identicalTargetMap: Map<String, File>,
+    forceCleanupEmptyAlbum: Boolean,
+    deleteEmptyAlbumOverride: Boolean?,
+    onComplete: (deletedCount: Int) -> Unit
+) {
+    ensureBackgroundThread {
+        if (skipOpId.isNotEmpty()) {
+            OperationJournal.markSkippedCryptoApproved(skipOpId)
+        }
+        val deletedCount = ForegroundOperationRegistry.withOperation(this, "skipped-crypto-wipe") {
+            deleteSkippedCryptoSourcesBlocking(
+                context = this,
+                skippedFiles = skippedFiles,
+                identicalTargetMap = identicalTargetMap,
+                forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
+            )
+        } ?: deleteSkippedCryptoSourcesBlocking(
+            context = this,
+            skippedFiles = skippedFiles,
+            identicalTargetMap = identicalTargetMap,
+            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
+        )
+        if (skipOpId.isNotEmpty()) {
+            OperationJournal.clear(skipOpId)
+        }
+        runOnUiThread { onComplete(deletedCount) }
+    }
+}
+
+private fun BaseSimpleActivity.showSkippedCryptoFilesConfirmDialog(
+    hasIdenticalSkipped: Boolean,
+    hasUserSkipped: Boolean,
+    skipOpId: String,
+    onPerformDelete: () -> Unit,
+    onKeepComplete: () -> Unit
+) {
     val binding = DialogSkippedCryptoFilesBinding.inflate(layoutInflater)
     binding.skippedCryptoFilesMessage.text = getString(
         resolveSkippedCryptoMessageRes(
-            isEncrypt = isEncrypt,
+            isEncrypt = true,
             conflictHandlingMode = config.conflictHandlingMode,
             hasUserSkipped = hasUserSkipped,
             hasIdenticalSkipped = hasIdenticalSkipped
@@ -357,44 +387,46 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
     )
 
     var handled = false
+    val clearPendingDecision = {
+        if (skipOpId.isNotEmpty()) {
+            ensureBackgroundThread { OperationJournal.clear(skipOpId) }
+        }
+    }
     getAlertDialogBuilder()
         .setNegativeButton(org.fossify.commons.R.string.delete, null)
         .setPositiveButton(R.string.skipped_crypto_files_keep) { _, _ ->
             handled = true
             if (!binding.skippedCryptoFilesAlwaysAsk.isChecked) {
-                setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_KEEP)
+                config.skippedEncryptFilesMode = CRYPTO_SKIPPED_FILES_KEEP
             }
-            if (skipOpId.isNotEmpty()) {
-                ensureBackgroundThread { OperationJournal.clear(skipOpId) }
-            }
-            onComplete(0)
+            clearPendingDecision()
+            onKeepComplete()
         }
         .setOnCancelListener {
             if (!handled) {
                 handled = true
-                if (skipOpId.isNotEmpty()) {
-                    ensureBackgroundThread { OperationJournal.clear(skipOpId) }
-                }
-                onComplete(0)
+                clearPendingDecision()
+                onKeepComplete()
             }
         }
         .apply {
-            setupDialogStuff(binding.root, this) { alertDialog -> alertDialog.secureVaultWindow()
+            setupDialogStuff(binding.root, this) { alertDialog ->
+                alertDialog.secureVaultWindow()
                 val deleteBtn = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
                 val dangerText = SettingsCardUi.dangerTextColor(
-                    AppearanceManager.resolve(this@resolveSkippedCryptoFiles, config)
+                    AppearanceManager.resolve(this@showSkippedCryptoFilesConfirmDialog, config)
                 )
                 deleteBtn?.setTextColor(dangerText)
                 deleteBtn?.setOnClickListener {
                     showDeleteSkippedFilesConfirmation(
-                        activity = this@resolveSkippedCryptoFiles,
+                        activity = this@showSkippedCryptoFilesConfirmDialog,
                         onConfirm = {
                             handled = true
                             if (!binding.skippedCryptoFilesAlwaysAsk.isChecked) {
-                                setSkippedEncryptFilesMode(CRYPTO_SKIPPED_FILES_DELETE)
+                                config.skippedEncryptFilesMode = CRYPTO_SKIPPED_FILES_DELETE
                             }
                             alertDialog.dismiss()
-                            performDelete()
+                            onPerformDelete()
                         }
                     )
                 }

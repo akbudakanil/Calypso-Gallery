@@ -177,7 +177,11 @@ internal object OperationResumeExecutor {
             val cleaned = if (CryptoManager.isEncryptedFolder(sourceDir)) {
                 CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context, sourceDir)
             } else {
-                (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(sourceDir, forceIfEmpty = false) ?: false
+                (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(
+                    folder = sourceDir,
+                    forceIfEmpty = false,
+                    deleteEmptyOverride = batch.deleteEmptySourceFolder
+                ) ?: false
             }
             if (cleaned && !batch.mergeTargetRoot.isNullOrBlank()) {
                 OperationJournal.markSourceAlbumFolded(operationId, sourceRoot)

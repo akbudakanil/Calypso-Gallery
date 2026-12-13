@@ -1,21 +1,18 @@
 package org.fossify.gallery.helpers
 
-import android.content.ContentValues
 import android.content.Context
-import android.os.Environment
-import android.provider.MediaStore
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.deleteDBPaths
 import org.fossify.gallery.extensions.directoryDB
+import org.fossify.gallery.extensions.isDownloadsFolder
 import org.fossify.gallery.extensions.isThisOrParentIncluded
 import org.fossify.gallery.extensions.markReferencesOnEncrypt
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.updateVirtualAlbumItemPath
 import java.io.*
-import android.media.MediaScannerConnection
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.helpers.operations.BatchOperationInfo
 import org.fossify.gallery.helpers.operations.EncryptedSizeInput
@@ -125,6 +122,8 @@ private fun CryptoManager.encryptFolderRegistered(
         return null
     }
 
+    val shouldDeleteEmptySource = options.deleteEmptySourceFolder
+        ?: runCatching { context.config.deleteEmptyFolders }.getOrDefault(false)
     val batchOperation = if (operation.isJournalled) operation else OperationContext(
         operationId = OperationJournal.newOperationId(),
         kind = OperationJournal.KIND_ENCRYPT,
@@ -137,7 +136,8 @@ private fun CryptoManager.encryptFolderRegistered(
             isMove = true,
             wipeSource = true,
             deleteSource = true,
-            mergeTargetRoot = if (shouldMergeIntoExisting) subfolder.absolutePath else ""
+            mergeTargetRoot = if (shouldMergeIntoExisting) subfolder.absolutePath else "",
+            deleteEmptySourceFolder = shouldDeleteEmptySource
         )
     )
     OperationJournal.beginBatch(
@@ -297,10 +297,21 @@ private fun CryptoManager.encryptFolderRegistered(
         return null
     }
 
+    val remainingChildren = folder.listFiles().orEmpty()
+    val hasRemainingSubfolders = remainingChildren.any { it.isDirectory }
+    val hasNonMediaFiles = remainingChildren.any { it.isFile && it.name != NOMEDIA }
     val allSourceMediaGone = !failed && skippedConflictFiles.isEmpty() &&
-        folder.listFiles()?.none { isEncryptableMediaFile(it) } == true
+        remainingChildren.none { isEncryptableMediaFile(it) }
+    val folderEmptiedCompletely = allSourceMediaGone && !hasRemainingSubfolders && !hasNonMediaFiles
     if (wipedPaths.isNotEmpty()) {
-        purgeWipedSourcesForFolder(context, folder, wipedPaths, wipedFileNames, allSourceMediaGone)
+        purgeWipedSourcesForFolder(
+            context = context,
+            folder = folder,
+            wipedPaths = wipedPaths,
+            wipedFileNames = wipedFileNames,
+            allSourceMediaGone = allSourceMediaGone,
+            folderEmptiedCompletely = folderEmptiedCompletely
+        )
     }
 
     // Preserve any existing .bin files that were already encrypted in this folder
@@ -339,93 +350,11 @@ private fun CryptoManager.encryptFolderRegistered(
             }
         }
 
-        // Move subfolders directly to internal storage (if any)
-        val internalStorageRoot = File(context.internalStoragePath)
-        val movedSubfolderPaths = ArrayList<String>()
-
-        val childFiles = folder.listFiles() ?: emptyArray()
-        for (child in childFiles) {
-            if (child.isDirectory) {
-                val cleanName = child.name.trimStart('.')
-                var targetSubfolder = File(internalStorageRoot, if (cleanName.isEmpty()) "Subfolder" else cleanName)
-                var collisionIndex = 1
-                while (targetSubfolder.exists()) {
-                    targetSubfolder = File(internalStorageRoot, "${if (cleanName.isEmpty()) "Subfolder" else cleanName}_$collisionIndex")
-                    collisionIndex++
-                }
-                val moved = if (child.renameTo(targetSubfolder)) {
-                    true
-                } else {
-                    try {
-                        child.copyRecursively(targetSubfolder, overwrite = false) && child.deleteRecursively()
-                    } catch (_: Exception) {
-                        false
-                    }
-                }
-                if (moved) {
-                    val noMediaInSub = File(targetSubfolder, NOMEDIA)
-                    if (noMediaInSub.exists()) {
-                        try { noMediaInSub.delete() } catch (_: Exception) {}
-                        try {
-                            context.contentResolver.delete(
-                                MediaStore.Files.getContentUri("external"),
-                                "${MediaStore.Files.FileColumns.DATA} = ?",
-                                arrayOf(noMediaInSub.absolutePath)
-                            )
-                        } catch (_: Exception) {}
-                    }
-                    runCatching { context.directoryDB.deleteDirPath(child.absolutePath) }
-                    movedSubfolderPaths.add(targetSubfolder.absolutePath)
-                }
-            }
-        }
-
-        if (movedSubfolderPaths.isNotEmpty()) {
-            val pathsToRescan = ArrayList<String>()
-            for (path in movedSubfolderPaths) {
-                pathsToRescan.add(path)
-                File(path).walkTopDown().filter { it.isFile }.forEach {
-                    pathsToRescan.add(it.absolutePath)
-                }
-            }
-            runCatching { context.rescanPaths(pathsToRescan) }
-        }
-
-        // Delete original plaintext folder - but only if nothing besides leftovers of ours remains in it.
-        // Files the gallery can't display (pdf, md, ...) were intentionally NOT encrypted and must survive.
-        runCatching {
-            val leftoverUnsupportedFiles = folder.listFiles()?.any { child ->
-                child.name != NOMEDIA && (child.isFile || child.isDirectory)
-            } == true
-
-            if (!leftoverUnsupportedFiles) {
-                val oldNoMedia = File(folder, NOMEDIA)
-                if (!oldNoMedia.exists()) {
-                    try { oldNoMedia.createNewFile() } catch (_: Exception) {}
-                }
-
-                runCatching {
-                    val contentResolver = context.contentResolver
-                    val filesUri = MediaStore.Files.getContentUri("external")
-                    contentResolver.delete(
-                        filesUri,
-                        "${MediaStore.MediaColumns.DATA} LIKE ?",
-                        arrayOf("${folder.absolutePath}%")
-                    )
-                }
-
-                folder.listFiles()?.forEach { child ->
-                    try { child.delete() } catch (_: Exception) {}
-                }
-
-                var deletedDir = folder.delete()
-                if (!deletedDir) {
-                    deletedDir = folder.deleteRecursively()
-                }
-                if (!deletedDir) {
-                    deletedDir = runCatching { context.tryFastDocumentDelete(folder.absolutePath, true) }.getOrDefault(false)
-                }
-            }
+        // Subfolders and unsupported files (.pdf, .md, ...) remain untouched in their original
+        // folder. Only delete the source folder itself when empty deletion is enabled and nothing
+        // besides leftovers of ours (NOMEDIA) remains inside it.
+        if (shouldDeleteEmptySource && skippedConflictFiles.isEmpty()) {
+            deleteEmptiedSourceFolderIfAllowed(context, folder)
         }
     }
 
@@ -474,18 +403,48 @@ internal fun createFolderByteCallbacks(
     }
 }
 
+private fun CryptoManager.deletablePlaintextFolderChildren(context: Context, folder: File): Array<File>? {
+    val cleanPath = folder.absolutePath.trimEnd('/', '\\')
+    val internalRoot = runCatching { context.internalStoragePath.trimEnd('/', '\\') }.getOrDefault("")
+    val isProtected = !folder.isDirectory ||
+        cleanPath.isEmpty() ||
+        (internalRoot.isNotEmpty() && cleanPath.equals(internalRoot, ignoreCase = true)) ||
+        runCatching { cleanPath.isDownloadsFolder() }.getOrDefault(false)
+    if (isProtected) return null
+    val children = folder.listFiles() ?: return null
+    val hasRemainingItems = children.any { it.name != NOMEDIA && (it.isFile || it.isDirectory) }
+    return if (hasRemainingItems) null else children
+}
+
+private fun CryptoManager.deleteEmptiedSourceFolderIfAllowed(context: Context, folder: File) {
+    val children = deletablePlaintextFolderChildren(context, folder) ?: return
+    val cleanPath = folder.absolutePath.trimEnd('/', '\\')
+    val exactFolderPaths = listOf(cleanPath, File(folder, NOMEDIA).absolutePath)
+    runCatching {
+        children.forEach { child -> runCatching { child.delete() } }
+        val deletedDir = folder.delete() ||
+            folder.deleteRecursively() ||
+            runCatching { context.tryFastDocumentDelete(folder.absolutePath, true) }.getOrDefault(false)
+        if (deletedDir || !folder.exists()) {
+            MediaStoreTracePurge.deleteExactPaths(context, exactFolderPaths)
+        }
+    }
+}
+
 private fun CryptoManager.purgeWipedSourcesForFolder(
     context: Context,
     folder: File,
     wipedPaths: List<String>,
     wipedFileNames: Set<String>,
-    allSourceMediaGone: Boolean
+    allSourceMediaGone: Boolean,
+    folderEmptiedCompletely: Boolean
 ) {
     purgeFolderEncryptionTraces(
         context = context,
         folder = folder,
         wipedPaths = wipedPaths,
         wipedFileNames = wipedFileNames,
-        allSourceMediaGone = allSourceMediaGone
+        allSourceMediaGone = allSourceMediaGone,
+        folderEmptiedCompletely = folderEmptiedCompletely
     )
 }

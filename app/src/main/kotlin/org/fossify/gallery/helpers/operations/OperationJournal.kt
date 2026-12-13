@@ -213,7 +213,8 @@ object OperationJournal {
         skippedFiles: List<java.io.File>,
         identicalTargetMap: Map<String, java.io.File>,
         approvedDelete: Boolean,
-        forceCleanupEmptyAlbum: Boolean = false
+        forceCleanupEmptyAlbum: Boolean = false,
+        deleteEmptySourceFolder: Boolean? = null
     ): String {
         val current = dao ?: return ""
         if (skippedFiles.isEmpty()) return ""
@@ -225,7 +226,8 @@ object OperationJournal {
             BatchOperationInfo(
                 isMove = true,
                 wipeSource = forceCleanupEmptyAlbum,
-                deleteSource = true
+                deleteSource = true,
+                deleteEmptySourceFolder = deleteEmptySourceFolder
             )
         )
         val rows = skippedFiles.mapIndexed { index, srcFile ->

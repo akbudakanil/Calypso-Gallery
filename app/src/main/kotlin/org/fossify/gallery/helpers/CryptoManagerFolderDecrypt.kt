@@ -331,6 +331,50 @@ private fun CryptoManager.cleanupDecryptedSourceBin(
     }
 }
 
+private object VaultFolderDecryptCleanup {
+    private val metaNames = setOf(
+        VAULT_SUBFOLDER_META_FILE,
+        VAULT_SUBFOLDER_ORIGIN_FILE,
+        NOMEDIA,
+        CryptoManager.VAULT_RESTORE_INFO_FILE
+    )
+
+    fun cleanupSourceFolder(
+        context: Context,
+        folder: File,
+        targetFolder: File,
+        deletedEncPaths: List<String>
+    ) {
+        val folderChildren = folder.listFiles()
+        val remainingEnc = folderChildren == null ||
+            folderChildren.any { it.isFile && CryptoManager.isEncryptedFile(it.name) }
+        val hasUnexpectedRemaining = folderChildren != null &&
+            folderChildren.any { it.name !in metaNames }
+        if (remainingEnc || hasUnexpectedRemaining) {
+            runCatching { deletedEncPaths.forEach { context.mediaDB.deleteMediumPath(it) } }
+            return
+        }
+        val exactVaultFolderPaths = listOf(folder.absolutePath.trimEnd('/', '\\')) +
+            folderChildren.orEmpty().map { it.absolutePath }
+        runCatching { context.mediaDB.deleteMediaFromPath(folder.absolutePath.trimEnd('/')) }
+        runCatching {
+            if (!folder.deleteRecursively()) {
+                (context as? BaseSimpleActivity)?.deleteFileBg(
+                    folder.toFileDirItem(context),
+                    allowDeleteFolder = true,
+                    isDeletingMultipleFiles = false
+                )
+            }
+        }
+        MediaStoreTracePurge.deleteExactPaths(context, exactVaultFolderPaths)
+        CryptoManager.folderNameCache.remove(folder.absolutePath)
+        runCatching { context.config.removeEncryptedFolder(folder.absolutePath) }
+        runCatching { context.config.replaceExactExcludedFolder(folder.absolutePath, targetFolder.absolutePath) }
+        runCatching { context.directoryDB.deleteDirPath(folder.absolutePath) }
+        CryptoManager.encryptedFolderCache[folder.absolutePath] = false
+    }
+}
+
 private fun CryptoManager.finalizeDecryptedTargetAndSource(
     context: Context,
     folder: File,
@@ -345,33 +389,7 @@ private fun CryptoManager.finalizeDecryptedTargetAndSource(
         runCatching { ReferenceBackupManager.saveFavorites(context) }
     }
 
-    val remainingEnc = folder.listFiles().orEmpty().any { it.isFile && isEncryptedFile(it.name) }
-    if (!remainingEnc) {
-        runCatching { context.mediaDB.deleteMediaFromPath(folder.absolutePath.trimEnd('/')) }
-        runCatching {
-            context.contentResolver.delete(
-                MediaStore.Files.getContentUri("external"),
-                "${MediaStore.MediaColumns.DATA} LIKE ?",
-                arrayOf("${folder.absolutePath}%")
-            )
-        }
-        runCatching {
-            if (!folder.deleteRecursively()) {
-                (context as? BaseSimpleActivity)?.deleteFileBg(
-                    folder.toFileDirItem(context),
-                    allowDeleteFolder = true,
-                    isDeletingMultipleFiles = false
-                )
-            }
-        }
-        folderNameCache.remove(folder.absolutePath)
-        runCatching { context.config.removeEncryptedFolder(folder.absolutePath) }
-        runCatching { context.config.replaceExactExcludedFolder(folder.absolutePath, targetFolder.absolutePath) }
-        runCatching { context.directoryDB.deleteDirPath(folder.absolutePath) }
-        encryptedFolderCache[folder.absolutePath] = false
-    } else {
-        runCatching { state.deletedEncPaths.forEach { context.mediaDB.deleteMediumPath(it) } }
-    }
+    VaultFolderDecryptCleanup.cleanupSourceFolder(context, folder, targetFolder, state.deletedEncPaths)
     encryptedFolderCache[targetFolder.absolutePath] = false
 
     if (hadNoMedia) {

@@ -356,6 +356,7 @@ class VaultTransferCryptoTest : VaultTestBase() {
         setMasterKey(masterKey)
         CryptoManager.setVaultRootLocation(testContext, vaultRoot)
         testContext.config.internalStoragePath = tempRoot.absolutePath
+        testContext.config.deleteEmptyFolders = true
 
         val payloadSame = ByteArray(8 * 1024).also { random.nextBytes(it) }
         val payloadExisting = ByteArray(8 * 1024).also { random.nextBytes(it) }
@@ -544,6 +545,7 @@ class VaultTransferCryptoTest : VaultTestBase() {
         setMasterKey(masterKey)
         CryptoManager.setVaultRootLocation(testContext, vaultRoot)
         testContext.config.internalStoragePath = tempRoot.absolutePath
+        testContext.config.deleteEmptyFolders = true
 
         val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "SafePartial")!!
         val payloadHealthy = ByteArray(16 * 1024).also { random.nextBytes(it) }

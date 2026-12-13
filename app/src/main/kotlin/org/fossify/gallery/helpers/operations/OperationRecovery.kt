@@ -79,7 +79,8 @@ object OperationRecovery {
         val isEncrypt: Boolean,
         val skippedFiles: List<File>,
         val identicalTargetMap: Map<String, File>,
-        val forceCleanupEmptyAlbum: Boolean
+        val forceCleanupEmptyAlbum: Boolean,
+        val deleteEmptyAlbumOverride: Boolean? = null
     )
 
     internal data class ResumeConflictOverride(
@@ -248,7 +249,12 @@ object OperationRecovery {
             val first = rows.first()
             val isEncrypt = first.kind == OperationJournal.KIND_ENCRYPT
             val batch = OperationJournal.decodeBatch(first.batchPayload)
-            val forceCleanupEmptyAlbum = batch?.wipeSource == true
+            val deleteEmptyAlbumOverride = batch?.deleteEmptySourceFolder
+            val forceCleanupEmptyAlbum = if (deleteEmptyAlbumOverride == null) {
+                batch?.wipeSource == true
+            } else {
+                false
+            }
 
             val skippedFiles = rows.map { File(it.sourcePath) }.filter { it.exists() && it.isFile }
             if (skippedFiles.isEmpty()) {
@@ -276,7 +282,8 @@ object OperationRecovery {
                             context = context,
                             skippedFiles = skippedFiles,
                             identicalTargetMap = identicalTargetMap,
-                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum
+                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
                         )
                     }
                     OperationJournal.clear(opId)
@@ -291,7 +298,8 @@ object OperationRecovery {
                             isEncrypt = isEncrypt,
                             skippedFiles = skippedFiles,
                             identicalTargetMap = identicalTargetMap,
-                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum
+                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
                         )
                     )
                 }
@@ -406,6 +414,7 @@ object OperationRecovery {
                 skippedFiles = next.skippedFiles,
                 identicalTargetMap = next.identicalTargetMap,
                 forceCleanupEmptyAlbum = next.forceCleanupEmptyAlbum,
+                deleteEmptyAlbumOverride = next.deleteEmptyAlbumOverride,
                 existingSkipOpId = next.operationId
             ) { _ ->
                 if (pendingSkipDialogs.size > 1) {
@@ -510,6 +519,9 @@ object OperationRecovery {
 
                                     val remainingItems = OperationJournal.resumableItems()
                                         .filter { it.operationId in targetOpIds }
+                                    val resumeDeleteEmptyOverride = remainingItems.firstNotNullOfOrNull {
+                                        OperationJournal.decodeBatch(it.batchPayload)?.deleteEmptySourceFolder
+                                    }
                                     val transferItems = remainingItems.filter {
                                         it.state != OperationJournal.STATE_VERIFIED && File(it.sourcePath).isFile
                                     }
@@ -615,7 +627,8 @@ object OperationRecovery {
                                                                     isEncrypt = true,
                                                                     skippedFiles = skippedEncryptFiles,
                                                                     identicalTargetMap = skippedIdenticalMap,
-                                                                    forceCleanupEmptyAlbum = false
+                                                                    forceCleanupEmptyAlbum = false,
+                                                                    deleteEmptyAlbumOverride = resumeDeleteEmptyOverride
                                                                 ) { _ ->
                                                                     finishSession()
                                                                 }

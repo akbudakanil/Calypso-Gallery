@@ -39,7 +39,8 @@ data class BatchOperationInfo(
     val deleteSource: Boolean = true,
     val payload: String = "",
     val mergeTargetRoot: String = "",
-    val foldedSourceRoots: List<String>? = emptyList()
+    val foldedSourceRoots: List<String>? = emptyList(),
+    val deleteEmptySourceFolder: Boolean? = null
 ) {
     fun foldedRoots(): List<String> = foldedSourceRoots.orEmpty()
 }

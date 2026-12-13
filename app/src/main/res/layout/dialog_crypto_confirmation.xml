@@ -58,5 +58,31 @@
                 android:paddingTop="@dimen/tiny_margin"
                 android:textSize="@dimen/normal_text_size" />
         </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/confirmation_delete_empty_folder_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/medium_margin"
+            android:layout_marginEnd="@dimen/small_margin"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <org.fossify.commons.views.MyAppCompatCheckbox
+                android:id="@+id/confirmation_delete_empty_folder_checkbox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/encrypt_delete_empty_folder_checkbox"
+                android:textSize="@dimen/normal_text_size" />
+
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/confirmation_delete_empty_folder_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/activity_margin"
+                android:paddingTop="@dimen/tiny_margin"
+                android:text="@string/encrypt_delete_empty_folder_note"
+                android:textSize="@dimen/smaller_text_size" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

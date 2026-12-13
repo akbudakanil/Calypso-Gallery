@@ -483,4 +483,29 @@ class VaultMergeAndSkippedFilesTest : VaultTestBase() {
             )
         )
     }
+
+    @Test
+    fun batchOperationInfo_andDirectoryAdapter_preserveDeleteEmptySourceOverride() {
+        val gson = com.google.gson.Gson()
+        val infoKeep = org.fossify.gallery.helpers.operations.BatchOperationInfo(
+            isMove = true,
+            wipeSource = false,
+            deleteEmptySourceFolder = false
+        )
+        val decodedKeep = org.fossify.gallery.helpers.operations.OperationJournal.decodeBatch(gson.toJson(infoKeep))
+        assertEquals(false, decodedKeep?.deleteEmptySourceFolder)
+
+        val infoDelete = org.fossify.gallery.helpers.operations.BatchOperationInfo(
+            isMove = true,
+            wipeSource = false,
+            deleteEmptySourceFolder = true
+        )
+        val decodedDelete = org.fossify.gallery.helpers.operations.OperationJournal.decodeBatch(gson.toJson(infoDelete))
+        assertEquals(true, decodedDelete?.deleteEmptySourceFolder)
+
+        val infoFallback = org.fossify.gallery.helpers.operations.BatchOperationInfo()
+        val fallbackJson = gson.toJson(infoFallback)
+        val decodedFallback = org.fossify.gallery.helpers.operations.OperationJournal.decodeBatch(fallbackJson)
+        assertNull(decodedFallback?.deleteEmptySourceFolder)
+    }
 }

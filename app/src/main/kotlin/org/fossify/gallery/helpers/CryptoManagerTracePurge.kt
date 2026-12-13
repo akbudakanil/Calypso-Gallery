@@ -61,23 +61,39 @@ internal fun CryptoManager.purgeFolderEncryptionTraces(
     folder: File,
     wipedPaths: List<String>,
     wipedFileNames: Set<String>,
-    allSourceMediaGone: Boolean
+    allSourceMediaGone: Boolean,
+    folderEmptiedCompletely: Boolean = allSourceMediaGone
 ) {
     val cleanFolderPath = folder.absolutePath.trimEnd('/', '\\')
-    val prefixForQuery = if (allSourceMediaGone) cleanFolderPath else null
+    val prefixForQuery = if (folderEmptiedCompletely) cleanFolderPath else null
 
-    purgeMediaStoreAndThumbnails(context, wipedPaths, wipedFileNames, prefixForQuery, allSourceMediaGone)
+    // Never pass a folder wildcard to MediaStore.Files.delete during folder encryption:
+    // wipedPaths already covers every encrypted media file by exact path, while a prefix
+    // wildcard would also match surviving non-media files and unencrypted subfolders.
+    purgeMediaStoreAndThumbnails(
+        context = context,
+        plaintextPaths = wipedPaths,
+        wipedFileNames = wipedFileNames,
+        cleanFolderPrefix = prefixForQuery,
+        wipeAllInFolderThumbDir = folderEmptiedCompletely,
+        deleteFolderPrefixFromMediaStore = false
+    )
     if (GalleryDatabase.isInitializedOrPresent(context)) {
         runCatching {
             val dateDao = GalleryDatabase.getInstance(context.applicationContext).DateTakensDao()
             if (allSourceMediaGone) {
                 context.mediaDB.deleteMediaFromPath(cleanFolderPath)
                 dateDao.deleteDateTakensFromPath(cleanFolderPath)
-                context.directoryDB.clearThumbnailPrefix(cleanFolderPath)
             } else {
                 wipedPaths.forEach { path ->
                     context.mediaDB.deleteMediumPath(path)
                     dateDao.deleteDateTaken(path)
+                }
+            }
+            if (folderEmptiedCompletely) {
+                context.directoryDB.clearThumbnailPrefix(cleanFolderPath)
+            } else {
+                wipedPaths.forEach { path ->
                     context.directoryDB.clearThumbnailPath(path)
                 }
             }
@@ -88,46 +104,101 @@ internal fun CryptoManager.purgeFolderEncryptionTraces(
     MyWidgetProvider.purgePlaintextWidgetPreviews(context, wipedPaths, wipedFolderPrefix = prefixForQuery)
 }
 
-@Suppress("DEPRECATION")
-private fun CryptoManager.purgeMediaStoreAndThumbnails(
-    context: Context,
-    plaintextPaths: List<String>,
-    wipedFileNames: Set<String>,
-    cleanFolderPrefix: String?,
-    wipeAllInFolderThumbDir: Boolean
-) {
-    val discoveredIds = LinkedHashSet<Long>()
-    runCatching {
-        val resolver = context.contentResolver
+internal object MediaStoreTracePurge {
+    fun escapeSqlLikePattern(value: String): String {
+        return buildString(value.length) {
+            for (ch in value) {
+                when (ch) {
+                    '\\', '%', '_' -> {
+                        append('\\')
+                        append(ch)
+                    }
+                    else -> append(ch)
+                }
+            }
+        }
+    }
+
+    fun buildFolderSubtreeSelection(cleanFolderPrefix: String): Pair<String, Array<String>> {
+        val escapedPrefix = escapeSqlLikePattern(cleanFolderPrefix)
+        val selection = "${MediaStore.MediaColumns.DATA} LIKE ? ESCAPE '\\' OR ${MediaStore.MediaColumns.DATA} = ?"
+        return selection to arrayOf("$escapedPrefix/%", cleanFolderPrefix)
+    }
+
+    fun deleteExactPaths(context: Context, paths: List<String>) {
+        val distinctPaths = paths.filter { it.isNotEmpty() }.distinct()
+        if (distinctPaths.isEmpty()) return
+        runCatching {
+            val resolver = context.contentResolver
+            val filesUri = MediaStore.Files.getContentUri("external")
+            for (chunk in distinctPaths.chunked(MEDIASTORE_QUERY_CHUNK_SIZE)) {
+                val placeholders = chunk.joinToString(",") { "?" }
+                val selection = "${MediaStore.MediaColumns.DATA} IN ($placeholders)"
+                resolver.delete(filesUri, selection, chunk.toTypedArray())
+            }
+        }
+    }
+
+    fun collectMediaStoreIds(
+        resolver: ContentResolver,
+        plaintextPaths: List<String>,
+        subtreePrefix: String?
+    ): LinkedHashSet<Long> {
+        val discoveredIds = LinkedHashSet<Long>()
         val filesUri = MediaStore.Files.getContentUri("external")
         val idProjection = arrayOf(MediaStore.MediaColumns._ID)
-
         for (chunk in plaintextPaths.chunked(MEDIASTORE_QUERY_CHUNK_SIZE)) {
             val selection = "${MediaStore.MediaColumns.DATA} IN (${chunk.joinToString(",") { "?" }})"
             resolver.query(filesUri, idProjection, selection, chunk.toTypedArray(), null)?.use { cursor ->
                 while (cursor.moveToNext()) discoveredIds.add(cursor.getLong(0))
             }
         }
-        if (!cleanFolderPrefix.isNullOrEmpty()) {
-            val prefixSel = "${MediaStore.MediaColumns.DATA} LIKE ? OR ${MediaStore.MediaColumns.DATA} = ?"
-            val prefixArgs = arrayOf("$cleanFolderPrefix/%", cleanFolderPrefix)
+        if (!subtreePrefix.isNullOrEmpty()) {
+            val (prefixSel, prefixArgs) = buildFolderSubtreeSelection(subtreePrefix)
             resolver.query(filesUri, idProjection, prefixSel, prefixArgs, null)?.use { cursor ->
                 while (cursor.moveToNext()) discoveredIds.add(cursor.getLong(0))
             }
         }
-        if (discoveredIds.isNotEmpty()) {
-            wipeAndDeleteMediaStoreThumbnails(resolver, discoveredIds.toList())
-        }
+        return discoveredIds
+    }
+
+    fun deleteMediaStoreFilesEntries(
+        resolver: ContentResolver,
+        plaintextPaths: List<String>,
+        subtreePrefix: String?
+    ) {
+        val filesUri = MediaStore.Files.getContentUri("external")
         for (chunk in plaintextPaths.chunked(MEDIASTORE_QUERY_CHUNK_SIZE)) {
             val selection = "${MediaStore.MediaColumns.DATA} IN (${chunk.joinToString(",") { "?" }})"
             resolver.delete(filesUri, selection, chunk.toTypedArray())
         }
-        if (!cleanFolderPrefix.isNullOrEmpty()) {
-            val prefixSel = "${MediaStore.MediaColumns.DATA} LIKE ? OR ${MediaStore.MediaColumns.DATA} = ?"
-            resolver.delete(filesUri, prefixSel, arrayOf("$cleanFolderPrefix/%", cleanFolderPrefix))
+        if (!subtreePrefix.isNullOrEmpty()) {
+            val (prefixSel, prefixArgs) = buildFolderSubtreeSelection(subtreePrefix)
+            resolver.delete(filesUri, prefixSel, prefixArgs)
         }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun CryptoManager.purgeMediaStoreAndThumbnails(
+    context: Context,
+    plaintextPaths: List<String>,
+    wipedFileNames: Set<String>,
+    cleanFolderPrefix: String?,
+    wipeAllInFolderThumbDir: Boolean,
+    deleteFolderPrefixFromMediaStore: Boolean = true
+) {
+    var discoveredIds = LinkedHashSet<Long>()
+    runCatching {
+        val resolver = context.contentResolver
+        val subtreePrefix = cleanFolderPrefix?.takeIf { deleteFolderPrefixFromMediaStore && it.isNotEmpty() }
+        discoveredIds = MediaStoreTracePurge.collectMediaStoreIds(resolver, plaintextPaths, subtreePrefix)
+        if (discoveredIds.isNotEmpty()) {
+            wipeAndDeleteMediaStoreThumbnails(resolver, discoveredIds.toList())
+        }
+        MediaStoreTracePurge.deleteMediaStoreFilesEntries(resolver, plaintextPaths, subtreePrefix)
         val scanTargets = LinkedHashSet<String>(plaintextPaths).apply {
-            if (!cleanFolderPrefix.isNullOrEmpty()) add(cleanFolderPrefix)
+            if (subtreePrefix != null) add(subtreePrefix)
         }
         if (scanTargets.isNotEmpty()) {
             MediaScannerConnection.scanFile(context, scanTargets.toTypedArray(), null, null)

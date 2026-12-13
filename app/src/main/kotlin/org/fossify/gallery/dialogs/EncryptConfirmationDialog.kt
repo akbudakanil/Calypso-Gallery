@@ -1,6 +1,7 @@
 package org.fossify.gallery.dialogs
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.View
@@ -8,6 +9,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.CompoundButtonCompat
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.setupDialogStuff
@@ -41,8 +43,14 @@ class EncryptConfirmationDialog(
     @StringRes val neutralButtonTextResId: Int? = null,
     val onNeutralClick: (() -> Unit)? = null,
     val onCancel: (() -> Unit)? = null,
+    val deleteEmptyFolderOption: DeleteEmptyFolderOption? = null,
     val callback: () -> Unit
 ) {
+    data class DeleteEmptyFolderOption(
+        val initialChecked: Boolean,
+        val onConfirm: (deleteEmptyFolder: Boolean) -> Unit
+    )
+
     init {
         val palette = AppearanceManager.resolve(activity, activity.config)
         val density = activity.resources.displayMetrics.density
@@ -85,17 +93,28 @@ class EncryptConfirmationDialog(
                 setTextColor(palette.text)
             }
         }
+        if (deleteEmptyFolderOption != null) {
+            setupDeleteEmptyFolderOption(binding, palette, deleteEmptyFolderOption)
+        }
+
+        val confirmAction = {
+            if (deleteEmptyFolderOption != null) {
+                deleteEmptyFolderOption.onConfirm(binding.confirmationDeleteEmptyFolderCheckbox.isChecked)
+            } else {
+                callback()
+            }
+        }
 
         val builder = activity.getAlertDialogBuilder()
             .setView(binding.root)
         if (isDecrypt) {
             builder
                 .setPositiveButton(org.fossify.commons.R.string.no) { _, _ -> onCancel?.invoke() }
-                .setNegativeButton(org.fossify.commons.R.string.yes) { _, _ -> callback() }
+                .setNegativeButton(org.fossify.commons.R.string.yes) { _, _ -> confirmAction() }
         } else {
             builder
                 .setNegativeButton(org.fossify.commons.R.string.no) { _, _ -> onCancel?.invoke() }
-                .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ -> callback() }
+                .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ -> confirmAction() }
         }
         if (neutralButtonTextResId != null && onNeutralClick != null) {
             builder.setNeutralButton(neutralButtonTextResId) { _, _ -> onNeutralClick() }
@@ -111,6 +130,27 @@ class EncryptConfirmationDialog(
             ).forEach { which ->
                 alertDialog.getButton(which)?.setTextColor(palette.primary)
             }
+        }
+    }
+
+    private fun setupDeleteEmptyFolderOption(
+        binding: DialogCryptoConfirmationBinding,
+        palette: AppearancePalette,
+        option: DeleteEmptyFolderOption
+    ) {
+        val controlTint = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.primary, palette.secondary)
+        )
+        binding.confirmationDeleteEmptyFolderContainer.visibility = View.VISIBLE
+        binding.confirmationDeleteEmptyFolderCheckbox.apply {
+            isChecked = option.initialChecked
+            setTextColor(palette.text)
+            CompoundButtonCompat.setButtonTintList(this, controlTint)
+        }
+        binding.confirmationDeleteEmptyFolderNote.apply {
+            setTextColor(palette.secondary)
+            setOnClickListener { binding.confirmationDeleteEmptyFolderCheckbox.toggle() }
         }
     }
 
