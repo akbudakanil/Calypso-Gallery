@@ -1,6 +1,6 @@
 f# ADR 0012: Vault Keyfile Support (`.keyx` / User-Selected Files) and Post-Reboot Biometric Policy
 
-- **Status:** Accepted (Phase 3 complete; Phase 3.5 keyfile-only amendment implemented 2026-12-12; Phase 4 Desktop CLI parity implemented 2026-12-12 — physical device verification still pending). `O1`–`O7` locked. `O8` decided 2026-12-12 (Option A plus the Phase 3 UX Decision Log in Section 3). **D1 amended 2026-12-12** (see the revised D1 below): keyfile-only vaults are now permitted under the safeguards defined there.
+- **Status:** Accepted (Phase 3 complete; Phase 3.5 keyfile-only amendment implemented 2026-12-12; Phase 4 Desktop CLI parity implemented 2026-12-12). `O1`–`O7` locked. `O8` decided 2026-12-12 (Option A plus the Phase 3 UX Decision Log in Section 3). **D1 amended 2026-12-12** (see the revised D1 below): keyfile-only vaults are now permitted under the safeguards defined there.
 - **Date:** 2026-12-02
 - **Scope:** `.vault` key header, Rust native vault session (`rust/calypso-argon2`), Android vault creation/unlock/lock-gate/settings/biometric flows, and Desktop Companion CLI (`tools/calypso-cli/`).
 - **Relates to:** [ADR 0001](0001-tink-streaming-aead-migration.md), [ADR 0002](0002-operational-security-hardening.md), [ADR 0004](0004-argon2-memory-and-cross-device-kdf.md), [ADR 0006](0006-strong-biometrics-only.en.md), [ADR 0008](0008-pin-dots-indicator-and-length-metadata.md), [ADR 0010](0010-rust-native-vault-session-and-key-isolation.md), [DOCS.md](../../DOCS.md)
