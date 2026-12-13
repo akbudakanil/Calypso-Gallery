@@ -7,7 +7,7 @@ Android gallery + encrypted vault (Fossify Gallery fork), offline desktop CLI, R
 - Tests: `app/src/test/kotlin/org/fossify/gallery/` (JVM, synthetic container, source-text contract tests)
 - CLI: `tools/calypso-cli/` | Rust KDF: `rust/calypso-argon2/` (JNI/FFI, desktop + Android)
 - Build/analysis: `app/build.gradle.kts`, `detekt.yml`, `app/detekt-baseline.xml`, `app/lint-baseline.xml`
-- Docs: `DOCS.md` (FGVLTENC v1 spec), `FORK_CHANGELOG.md`, `Gallery Audit.md`
+- Docs: `DOCS.md` (FGVLTENC v1 spec), `FORK_CHANGELOG.md`, `Gallery Audit.md`, `translation-blind-tests/` (9 blind-test locales)
 
 ## File Size Limits (soft / hard lines)
 Never exceed hard limit. Near/over limit → split into focused sibling files before merging.
@@ -41,6 +41,16 @@ Never exceed hard limit. Near/over limit → split into focused sibling files be
 - Use unseeded `java.security.SecureRandom` only.
 - Foreground crypto/sync/export/secure-wipe batches run under `ForegroundOperationRegistry` (lock policies defer RAM key clearing until done/cancelled).
 - Desktop CLI is strictly encrypt-only: no decryption streams/modes or legacy formats forbidden by `test_calypso_vault.py`.
+
+## Graphify
+- Codebase/architecture questions: consult `graphify-out/` first (see `.agents/rules/graphify.md`).
+- Once per task, after code edits are complete and verification passes, run `graphify update .` (AST-only). Skip for read-only or docs-only tasks.
+- Non-blocking: if graphify is missing or fails, note it once and continue; do not install or retry in a loop. Main agent runs it once — not per subagent.
+
+## Blind-Test Translations (`translation-blind-tests/`)
+- Languages in this folder (9 locales): `values-az`, `values-de`, `values-es`, `values-b+es+419`, `values-es-rUS`, `values-ja`, `values-nb-rNO`, `values-nn`, `values-zh-rTW`, each with a `<locale>_translation_comparison.md` under `translation-blind-tests/<lang>/`.
+- When a string is added/changed in any of these locales, update the translation lists in the same change: the affected locale's comparison table row plus its `(this revision)`/summary section, and — when the change spans locales or the English source (`values/strings.xml`) — the corresponding lists/sections in **every** `*_translation_comparison.md` and in `translation-blind-tests/README.md` (revision sections, terminology tables, locale/key counts). Never leave another locale's list describing superseded wording or counts.
+- Untouched locales' localized values themselves do not change; only their lists (English source, summaries, counts) are refreshed. See the folder's `README.md` (§ Purpose & Methodology, § Adding a New Language Audit) for audit rules.
 
 ## Verification (run what you touched)
 - Kotlin tests (Windows; set env if `java` not on PATH):
