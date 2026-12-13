@@ -428,6 +428,8 @@
     <string name="confirm_encrypt_file">¿Está seguro de que desea cifrar este archivo? Se cifrará y se moverá a la bóveda cifrada. El archivo original se eliminará.</string>
     <string name="confirm_encrypt_files">¿Está seguro de que desea cifrar los archivos seleccionados? Se cifrarán y se moverán a la bóveda cifrada. Los archivos originales se eliminarán.</string>
     <string name="confirm_encrypt_files_to_vault">Los archivos seleccionados se cifrarán al copiarse en la bóveda cifrada. ¿Desea continuar?</string>
+    <string name="encrypt_delete_empty_folder_checkbox">Eliminar la carpeta de origen si queda vacía</string>
+    <string name="encrypt_delete_empty_folder_note">Solo elimina la carpeta si no quedan archivos que no sean multimedia, elementos omitidos ni subcarpetas. El valor predeterminado procede de los ajustes de Operaciones con archivos.</string>
     <string name="encrypt_decrypt_notifications">Cifrar / Descifrar</string>
     <string name="allow_batch_renaming">Permitir renombrado por lotes cuando se seleccionan varios archivos</string>
     <string name="keep_original_remove_from_virtual_album">Conservar el archivo original, quitarlo solo de este álbum virtual</string>

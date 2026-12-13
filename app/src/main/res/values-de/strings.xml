@@ -426,6 +426,8 @@
     <string name="confirm_encrypt_file">Möchtest du diese Datei wirklich verschlüsseln? Sie wird verschlüsselt und in den verschlüsselten Tresor verschoben. Die Originaldatei wird gelöscht.</string>
     <string name="confirm_encrypt_files">Möchtest du die ausgewählten Dateien wirklich verschlüsseln? Sie werden verschlüsselt und in den verschlüsselten Tresor verschoben. Die Originaldateien werden gelöscht.</string>
     <string name="confirm_encrypt_files_to_vault">Die ausgewählten Dateien werden beim Kopieren in den verschlüsselten Tresor verschlüsselt. Möchtest du fortfahren?</string>
+    <string name="encrypt_delete_empty_folder_checkbox">Quellordner löschen, wenn er leer wird</string>
+    <string name="encrypt_delete_empty_folder_note">Löscht den Ordner nur, wenn keine Nicht-Medien-Dateien, übersprungenen Elemente oder Unterordner verbleiben. Der Standardwert stammt aus den Einstellungen für Dateiaktionen.</string>
     <string name="encrypt_decrypt_notifications">Verschlüsseln / Entschlüsseln</string>
     <string name="allow_batch_renaming">Stapelumbenennung erlauben, wenn mehrere Dateien ausgewählt sind</string>
     <string name="keep_original_remove_from_virtual_album">Originaldatei behalten, nur aus diesem virtuellen Album entfernen</string>

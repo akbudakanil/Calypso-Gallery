@@ -424,6 +424,8 @@
     <string name="confirm_encrypt_file">確定要加密此檔案嗎？它將會被加密並移至加密保險箱，原始檔案將會被刪除。</string>
     <string name="confirm_encrypt_files">確定要加密所選檔案嗎？它們將會被加密並移至加密保險箱，原始檔案將會被刪除。</string>
     <string name="confirm_encrypt_files_to_vault">所選檔案複製到加密保險箱時將會被加密。是否要繼續？</string>
+    <string name="encrypt_delete_empty_folder_checkbox">若來源資料夾變空則刪除</string>
+    <string name="encrypt_delete_empty_folder_note">僅在沒有非媒體檔案、略過的項目或子資料夾殘留時才刪除資料夾。預設值來自檔案操作設定。</string>
     <string name="encrypt_decrypt_notifications">加密 / 解密</string>
     <string name="allow_batch_renaming">選取多個檔案時允許批次重新命名</string>
     <string name="keep_original_remove_from_virtual_album">保留原始檔案，僅從此虛擬相簿中移除</string>

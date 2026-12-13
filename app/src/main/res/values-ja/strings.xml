@@ -427,6 +427,8 @@
     <string name="confirm_encrypt_file">このファイルを暗号化してもよろしいですか？暗号化されて、暗号化された保管庫に移動されます。元のファイルは削除されます。</string>
     <string name="confirm_encrypt_files">選択したファイルを暗号化してもよろしいですか？暗号化されて、暗号化された保管庫に移動されます。元のファイルは削除されます。</string>
     <string name="confirm_encrypt_files_to_vault">選択したファイルは、暗号化された保管庫にコピーされるときに暗号化されます。続行しますか？</string>
+    <string name="encrypt_delete_empty_folder_checkbox">空になった元のフォルダを削除</string>
+    <string name="encrypt_delete_empty_folder_note">メディア以外のファイル、スキップされたアイテム、サブフォルダーが残っていない場合にのみフォルダを削除します。既定値はファイル操作の設定から取得されます。</string>
     <string name="encrypt_decrypt_notifications">暗号化 / 復号</string>
     <string name="allow_batch_renaming">複数のファイルが選択されているときに一括で名前変更を許可</string>
     <string name="keep_original_remove_from_virtual_album">元のファイルを保持し、この仮想アルバムからのみ削除する</string>

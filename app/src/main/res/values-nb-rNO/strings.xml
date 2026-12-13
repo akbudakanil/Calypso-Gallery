@@ -439,6 +439,8 @@
     <string name="confirm_encrypt_file">Er du sikker på at du vil kryptere denne filen? Den blir kryptert og flyttet til det krypterte hvelvet. Originalfilen blir slettet.</string>
     <string name="confirm_encrypt_files">Er du sikker på at du vil kryptere de valgte filene? De blir kryptert og flyttet til det krypterte hvelvet. Originalfilene blir slettet.</string>
     <string name="confirm_encrypt_files_to_vault">De valgte filene blir kryptert når de kopieres til det krypterte hvelvet. Vil du fortsette?</string>
+    <string name="encrypt_delete_empty_folder_checkbox">Slett kildefolderen hvis den blir tom</string>
+    <string name="encrypt_delete_empty_folder_note">Sletter bare folderen hvis ingen ikke-mediefiler, hoppede elementer eller undermapper gjenstår. Standardverdien kommer fra innstillingene for filoperasjoner.</string>
     <string name="encrypt_decrypt_notifications">Krypter / Dekrypter</string>
     <string name="allow_batch_renaming">Tillat masseendring av navn når flere filer er valgt</string>
     <string name="keep_original_remove_from_virtual_album">Behold originalfilen, fjern den bare fra dette virtuelle albumet</string>

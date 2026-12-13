@@ -494,6 +494,8 @@
     <string name="confirm_encrypt_file">Bu faylı şifrələmək istədiyinizə əminsiniz? Fayl şifrələnəcək və şifrəli seyfə köçürüləcək. Orijinal fayl silinəcək.</string>
     <string name="confirm_encrypt_files">Seçilmiş faylları şifrələmək istədiyinizə əminsiniz? Fayllar şifrələnəcək və şifrəli seyfə köçürüləcək. Orijinal fayllar silinəcək.</string>
     <string name="confirm_encrypt_files_to_vault">Seçilmiş fayllar şifrəli seyfə kopyalanarkən şifrələnəcək. Davam etmək istəyirsiniz?</string>
+    <string name="encrypt_delete_empty_folder_checkbox">Mənbə qovluğu boşalarsa sil</string>
+    <string name="encrypt_delete_empty_folder_note">Yalnız heç bir media faylı, ötürülmüş element və ya alt qovluq qalmadıqda qovluğu silir. Standart dəyər Fayl əməliyyatları parametrlərindən götürülür.</string>
     <string name="encrypt_decrypt_notifications">Şifrələmə / Şifrəni açma</string>
     <string name="allow_batch_renaming">Birdən çox fayl seçildikdə toplu ad dəyişməyə icazə ver</string>
     <string name="keep_original_remove_from_virtual_album">Orijinal faylı saxla, yalnız bu virtual albomdan çıxar</string>
