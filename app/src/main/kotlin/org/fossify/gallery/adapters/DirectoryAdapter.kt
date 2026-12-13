@@ -699,8 +699,8 @@ class DirectoryAdapter(
 
     private fun hideFolders(paths: ArrayList<String>, deleteEmptyFolder: Boolean = config.deleteEmptyFolders) {
         activity.encryptVaultFolders(paths, deleteEmptyFolder) {
-            finishActMode()
             listener?.refreshItems()
+            finishActMode()
         }
     }
 
@@ -827,8 +827,8 @@ class DirectoryAdapter(
                         activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                     }
                     VaultSessionManager.lockVaultIfOutsideSession(activity)
-                    finishActMode()
                     listener?.refreshItems()
+                    finishActMode()
                 }
             }
         }
@@ -1921,9 +1921,17 @@ class DirectoryAdapter(
                     onError = {
                         if (dirThumbnail.getTag(R.id.dir_thumbnail) == thumbKey) {
                             dirThumbnail.setTag(R.id.dir_thumbnail, null)
+                            val showWarning = !ForegroundOperationRegistry.isActive &&
+                                (directory.tmb.isEmpty() || File(directory.tmb).exists())
+                            if (showWarning) {
+                                dirThumbnail.scaleType = ImageView.ScaleType.CENTER
+                                val warning = AppCompatResources.getDrawable(
+                                    activity,
+                                    R.drawable.ic_vector_warning_colored
+                                )
+                                dirThumbnail.setImageDrawable(warning)
+                            }
                         }
-                        dirThumbnail.scaleType = ImageView.ScaleType.CENTER
-                        dirThumbnail.setImageDrawable(AppCompatResources.getDrawable(activity, R.drawable.ic_vector_warning_colored))
                     }
                 )
             }
