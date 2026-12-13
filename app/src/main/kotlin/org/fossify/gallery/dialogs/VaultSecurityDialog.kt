@@ -29,6 +29,7 @@ import org.fossify.gallery.databinding.DialogVaultSecurityBinding
 import org.fossify.gallery.databinding.DialogVaultSecurityHostBinding
 import org.fossify.gallery.extensions.applyVaultScreenProtection
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
@@ -298,6 +299,10 @@ class VaultSecurityDialog(
         if (biometricsEnabled && autoPromptBiometrics && CryptoManager.canUnlockWithBiometrics(activity)) {
             scheduleAutoBiometricPrompt(credentialDialog)
         }
+
+        // Bounds custom-font line metrics for API 26-27 (where the layout's
+        // android:lineHeight is ignored) and code-created tab labels.
+        hostBinding.root.normalizeCustomFontLineHeightRecursively()
 
         credentialDialog.show()
     }

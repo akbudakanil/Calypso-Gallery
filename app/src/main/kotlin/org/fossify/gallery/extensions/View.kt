@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
+import com.google.android.material.textfield.TextInputLayout
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.FONT_TYPE_CUSTOM
 import org.fossify.commons.helpers.FONT_TYPE_SYSTEM_DEFAULT
@@ -45,6 +46,24 @@ fun View.refreshFontRecursively() {
     }
 }
 
+/**
+ * Bounds line height for a user-loaded custom font without touching any typeface.
+ *
+ * Vault credential screens take their typefaces from Fossify Commons at inflation time, so
+ * re-applying the font here (as [refreshFontRecursively] does on long-lived screens) would
+ * stomp the layout's deliberate `sans-serif-medium` on the biometric/keyfile controls. This
+ * helper only normalizes metrics, covering the two cases the layout's
+ * `includeFontPadding="false"` + `android:lineHeight` cannot: API 26-27 (where the XML
+ * attribute is ignored) and labels created in code such as tab texts. `TextInputLayout`
+ * subtrees are skipped because Material measures the hint and cursor from its child fields.
+ */
+fun View.normalizeCustomFontLineHeightRecursively() {
+    val config = context.config
+    if (config.fontType == FONT_TYPE_CUSTOM && config.fontName.isNotEmpty()) {
+        normalizeLineHeightRecursively(skipTextInputLayout = true)
+    }
+}
+
 private fun View.applyTypefaceRecursively(typeface: Typeface) {
     fun apply(view: View) {
         if (view is TextView) {
@@ -60,8 +79,11 @@ private fun View.applyTypefaceRecursively(typeface: Typeface) {
     apply(this)
 }
 
-private fun View.normalizeLineHeightRecursively() {
+private fun View.normalizeLineHeightRecursively(skipTextInputLayout: Boolean = false) {
     fun apply(view: View) {
+        if (skipTextInputLayout && view is TextInputLayout) {
+            return
+        }
         if (view is TextView && view.lineSpacingExtra == 0f && view.lineSpacingMultiplier == 1f) {
             view.includeFontPadding = false
             val minLineHeightPx = TypedValue.applyDimension(

@@ -19,6 +19,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityVaultLockBinding
 import org.fossify.gallery.extensions.applyVaultScreenProtection
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.DIRECTORY
@@ -139,6 +140,9 @@ class VaultLockActivity : SimpleActivity() {
         // ADR 0012 D1 revised: a keyfile-only vault submits normally when the keyfile
         // switch is on; the 4-character floor only gates attempts without a keyfile.
         inputHelper.shortSecretAllowed = { keyfileHelper.activeKeyfileMaterial() != null }
+        // Bounds custom-font line metrics for API 26-27 (where the layout's
+        // android:lineHeight is ignored) and any code-created labels.
+        binding.root.normalizeCustomFontLineHeightRecursively()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
