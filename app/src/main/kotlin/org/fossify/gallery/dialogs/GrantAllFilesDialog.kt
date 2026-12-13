@@ -14,6 +14,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogGrantAllFilesBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.launchGrantAllFilesIntent
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CompactDialogSizing
@@ -132,6 +133,9 @@ class GrantAllFilesDialog(
             .setCancelable(true)
 
         activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+            // Runs after setupDialogStuff applied the user font: keeps the filled
+            // grant button (and title/plain cancel) at their designed height.
+            binding.root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(true)
             alertDialog.setOnCancelListener {

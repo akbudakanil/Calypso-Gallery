@@ -57,13 +57,19 @@
     </FrameLayout>
 
     <!-- Plain TextViews (not MyTextView) so setupDialogStuff()'s updateTextColors() cannot
-         overwrite AppearancePalette foregrounds (secondary, primary, onPrimary) with textColor. -->
+         overwrite AppearancePalette foregrounds (secondary, primary, onPrimary) with textColor.
+         includeFontPadding=false + proportional lineHeight bounds custom-font metrics on the
+         filled/plain action boxes (setupDialogStuff applies the user font after inflation);
+         GrantAllFilesDialog also normalizes programmatically in its setup callback for
+         API 26-27, where android:lineHeight is ignored. -->
     <TextView
         android:id="@+id/grant_all_files_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
+        android:includeFontPadding="false"
         android:letterSpacing="-0.01"
+        android:lineHeight="21.25sp"
         android:text="@string/onboarding_all_files_title"
         android:textSize="@dimen/compact_dialog_title_text_size"
         android:textStyle="bold" />
@@ -103,6 +109,9 @@
             android:layout_marginEnd="10dp"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="16.875sp"
             android:paddingStart="12dp"
             android:paddingTop="8dp"
             android:paddingEnd="12dp"
@@ -117,6 +126,9 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="16.875sp"
             android:paddingStart="16dp"
             android:paddingTop="8dp"
             android:paddingEnd="16dp"
