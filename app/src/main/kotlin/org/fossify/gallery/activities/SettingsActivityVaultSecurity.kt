@@ -104,11 +104,16 @@ internal fun SettingsActivity.setupVaultBiometricAutoReturn() {
     binding.settingsVaultBiometricAutoReturn.isChecked = config.autoBiometricPromptOnVaultReturn
     binding.settingsVaultBiometricAutoReturnHolder.setOnClickListener {
         if (!doesVaultExist() || !config.isVaultBiometricEnabled) return@setOnClickListener
-        // Kasa genelindeki güvenlik anahtarları gibi bu ayar da yeniden doğrulama ister.
-        // Parola/PIN veya biyometrik ile açma ve kapatma aynı şekilde onaylanır.
-        requireVaultPassword(verifyOnly = true) {
-            binding.settingsVaultBiometricAutoReturn.toggle()
-            config.autoBiometricPromptOnVaultReturn = binding.settingsVaultBiometricAutoReturn.isChecked
+        if (config.autoBiometricPromptOnVaultReturn) {
+            // Hardening (ON -> OFF): reduces accidental-unlock surface without lockout risk (ADR 0016).
+            binding.settingsVaultBiometricAutoReturn.isChecked = false
+            config.autoBiometricPromptOnVaultReturn = false
+        } else {
+            // Weakening (OFF -> ON): requires password/PIN or biometric verification (ADR 0016).
+            requireVaultPassword(verifyOnly = true) {
+                binding.settingsVaultBiometricAutoReturn.isChecked = true
+                config.autoBiometricPromptOnVaultReturn = true
+            }
         }
     }
 }
@@ -450,8 +455,23 @@ internal fun SettingsActivity.setupAppPasswordProtection() {
             checkedItemId = config.appLockMode,
             titleId = R.string.app_lock_mode_label
         ) {
-            config.appLockMode = it as Int
-            updateAppLockModeRow()
+            val selectedMode = it as Int
+            if (selectedMode == config.appLockMode) return@RadioGroupDialog
+            val weakening = config.appLockMode == Config.APP_LOCK_MODE_EVERY_ENTRY &&
+                selectedMode == Config.APP_LOCK_MODE_COLD_START
+            if (weakening && config.isAppPasswordProtectionOn) {
+                // Weakening app lock (Every entry -> Cold start) requires app credential verification (ADR 0016).
+                AppSecurityDialog(this, config.appPasswordHash, config.appProtectionType) { _, _, success ->
+                    if (success) {
+                        config.appLockMode = selectedMode
+                        updateAppLockModeRow()
+                    }
+                }
+            } else {
+                // Hardening (Cold start -> Every entry) applies immediately without a prompt (ADR 0016).
+                config.appLockMode = selectedMode
+                updateAppLockModeRow()
+            }
         }
     }
 }

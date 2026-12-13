@@ -211,9 +211,19 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
         val settingsText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt").readText()
         val autoReturnToggleBody = settingsText.substringAfter("internal fun SettingsActivity.setupVaultBiometricAutoReturn()")
             .substringBefore("internal fun SettingsActivity.setupArchiveVault")
+        val autoReturnDisableBranch = autoReturnToggleBody
+            .substringAfter("if (config.autoBiometricPromptOnVaultReturn)")
+            .substringBefore("} else {")
+        val autoReturnEnableBranch = autoReturnToggleBody.substringAfter("} else {")
         assertTrue(
-            "Toggling auto biometric return must require verification with password/PIN or biometric, in both directions",
-            autoReturnToggleBody.contains("requireVaultPassword(verifyOnly = true)")
+            "Disabling auto biometric return (hardening) must apply immediately without re-auth (ADR 0016)",
+            !autoReturnDisableBranch.contains("requireVaultPassword") &&
+                autoReturnDisableBranch.contains("config.autoBiometricPromptOnVaultReturn = false")
+        )
+        assertTrue(
+            "Enabling auto biometric return (weakening) must require vault verification (ADR 0016)",
+            autoReturnEnableBranch.contains("requireVaultPassword(verifyOnly = true)") &&
+                autoReturnEnableBranch.contains("config.autoBiometricPromptOnVaultReturn = true")
         )
     }
 
@@ -391,31 +401,44 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
         ).readText()
         val pinDotsBody = settingsText.substringAfter("private fun SettingsActivity.setupShowVaultPinDots()")
-            .substringBefore("internal fun SettingsActivity.setupShareMetadata")
+            .substringBefore("private fun SettingsActivity.showPinDotsEmptyPinNotice")
+        val pinDotsEnableBranch = pinDotsBody.substringAfter("if (enabling)").substringBefore("} else {")
         assertTrue(
-            "PIN dots notice must show on every OFF -> ON toggle without a one-time flag",
-            pinDotsBody.contains("if (enabling)") &&
-                !pinDotsBody.contains("pinDotsNoticeShown") &&
-                pinDotsBody.contains("showPinDotsPreview = true") &&
-                pinDotsBody.contains("showNoteShieldIcon = true") &&
-                pinDotsBody.contains("filledPositiveButton = true")
+            "PIN dots notice must show on every OFF -> ON toggle with manual PIN verification (ADR 0016)",
+            pinDotsBody.contains("if (enabling)")
         )
         assertTrue(
-            "Disabling PIN dots must still open the verification prompt directly",
-            pinDotsBody.contains("} else {\n            proceedWithAuth()") ||
-                pinDotsBody.contains("} else {\r\n            proceedWithAuth()")
+            "PIN dots notice must not use a one-time flag",
+            !pinDotsBody.contains("pinDotsNoticeShown")
+        )
+        assertTrue(
+            "PIN dots notice must follow the unified preview + shield + filled button standard",
+            pinDotsEnableBranch.contains("showPinDotsPreview = true") &&
+                pinDotsEnableBranch.contains("showNoteShieldIcon = true") &&
+                pinDotsEnableBranch.contains("filledPositiveButton = true")
+        )
+        assertTrue(
+            "Enabling PIN dots must require manual PIN verification",
+            pinDotsEnableBranch.contains("requireVaultPassword(allowBiometrics = false, verifyOnly = true)")
         )
 
         val encryptThumbsBody = settingsText
             .substringAfter("private fun SettingsActivity.setupShowVaultEncryptThumbnails()")
             .substringBefore("private fun SettingsActivity.setupShowVaultPinDots()")
+        val encryptThumbsEnableBranch = encryptThumbsBody.substringAfter("if (enabling)").substringBefore("} else {")
         assertTrue(
-            "Encrypt thumbnails notice must follow the same OFF -> ON shield + preview standard",
-            encryptThumbsBody.contains("if (enabling)") &&
-                encryptThumbsBody.contains("showEncryptThumbnailsPreview = true") &&
-                encryptThumbsBody.contains("showNoteShieldIcon = true") &&
-                encryptThumbsBody.contains("filledPositiveButton = true") &&
-                encryptThumbsBody.contains("proceedWithAuth()")
+            "Encrypt thumbnails notice must follow the OFF -> ON shield + preview + auth standard (ADR 0016)",
+            encryptThumbsBody.contains("if (enabling)")
+        )
+        assertTrue(
+            "Encrypt thumbnails notice must use the unified preview + shield + filled button style",
+            encryptThumbsEnableBranch.contains("showEncryptThumbnailsPreview = true") &&
+                encryptThumbsEnableBranch.contains("showNoteShieldIcon = true") &&
+                encryptThumbsEnableBranch.contains("filledPositiveButton = true")
+        )
+        assertTrue(
+            "Enabling encrypt thumbnails must require vault verification",
+            encryptThumbsEnableBranch.contains("requireVaultPassword(verifyOnly = true)")
         )
 
         val mediaSecurityText = locateAppFile(
@@ -554,6 +577,91 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "VaultAuthInputHelper must share applyBiometricButtonStyle with vaultBiometricBtn",
             authHelper.contains("fun applyBiometricButtonStyle(") &&
                 authHelper.contains("button = binding.vaultBiometricBtn")
+        )
+    }
+
+    @Test
+    fun asymmetricReauthPolicyMatchesAdr0016() {
+        val vaultSettings = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
+        ).readText()
+        val vaultSecurity = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt"
+        ).readText()
+
+        val blockScreenshotsBody = vaultSettings
+            .substringAfter("private fun SettingsActivity.setupBlockVaultScreenshots()")
+            .substringBefore("private fun SettingsActivity.setupHideVaultKeyPresses()")
+        val blockScreenshotsDisable = blockScreenshotsBody
+            .substringAfter("if (config.blockVaultScreenshots)")
+            .substringBefore("} else {")
+        val blockScreenshotsEnable = blockScreenshotsBody.substringAfter("} else {")
+        assertTrue(
+            "Disabling blockVaultScreenshots (weakening) must require vault password/biometric (ADR 0016)",
+            blockScreenshotsDisable.contains("requireVaultPassword(verifyOnly = true)") &&
+                blockScreenshotsDisable.contains("config.blockVaultScreenshots = false")
+        )
+        assertTrue(
+            "Enabling blockVaultScreenshots (hardening) must apply immediately without re-auth (ADR 0016)",
+            !blockScreenshotsEnable.contains("requireVaultPassword") &&
+                blockScreenshotsEnable.contains("config.blockVaultScreenshots = true")
+        )
+
+        val hideKeysBody = vaultSettings
+            .substringAfter("private fun SettingsActivity.setupHideVaultKeyPresses()")
+            .substringBefore("private fun SettingsActivity.setupShowVaultEncryptThumbnails()")
+        val hideKeysDisable = hideKeysBody
+            .substringAfter("if (config.hideVaultKeyPresses)")
+            .substringBefore("} else {")
+        val hideKeysEnable = hideKeysBody.substringAfter("} else {")
+        assertTrue(
+            "Disabling hideVaultKeyPresses (weakening) must require vault password/biometric (ADR 0016)",
+            hideKeysDisable.contains("requireVaultPassword(verifyOnly = true)") &&
+                hideKeysDisable.contains("config.hideVaultKeyPresses = false")
+        )
+        assertTrue(
+            "Enabling hideVaultKeyPresses (hardening) must apply immediately without re-auth (ADR 0016)",
+            !hideKeysEnable.contains("requireVaultPassword") &&
+                hideKeysEnable.contains("config.hideVaultKeyPresses = true")
+        )
+
+        val pinDotsDisable = vaultSettings
+            .substringAfter("private fun SettingsActivity.setupShowVaultPinDots()")
+            .substringBefore("private fun SettingsActivity.showPinDotsEmptyPinNotice")
+            .substringAfter("} else {")
+        assertTrue(
+            "Disabling PIN dots (hardening) must clear stored length immediately without re-auth (ADR 0016)",
+            !pinDotsDisable.contains("requireVaultPassword") &&
+                pinDotsDisable.contains("config.showVaultPinDots = false")
+        )
+
+        val encryptThumbsDisable = vaultSettings
+            .substringAfter("private fun SettingsActivity.setupShowVaultEncryptThumbnails()")
+            .substringBefore("private fun SettingsActivity.setupShowVaultPinDots()")
+            .substringAfter("} else {")
+        assertTrue(
+            "Disabling encrypt thumbnails (hardening) must apply immediately without re-auth (ADR 0016)",
+            !encryptThumbsDisable.contains("requireVaultPassword") &&
+                encryptThumbsDisable.contains("config.showVaultAlbumThumbnailsWhenEncrypting = false")
+        )
+
+        val appLockModeBody = vaultSecurity
+            .substringAfter("R.id.settings_app_lock_mode_holder")
+            .substringBefore("private fun SettingsActivity.updateAppLockModeRow()")
+        val appLockWeakenBranch = appLockModeBody
+            .substringAfter("if (weakening && config.isAppPasswordProtectionOn)")
+            .substringBefore("} else {")
+        val appLockHardenBranch = appLockModeBody.substringAfter("} else {")
+        assertTrue(
+            "Weakening appLockMode (Every entry -> Cold start) must require AppSecurityDialog (ADR 0016)",
+            appLockModeBody.contains("Config.APP_LOCK_MODE_EVERY_ENTRY") &&
+                appLockModeBody.contains("Config.APP_LOCK_MODE_COLD_START") &&
+                appLockWeakenBranch.contains("AppSecurityDialog(")
+        )
+        assertTrue(
+            "Hardening appLockMode (Cold start -> Every entry) must apply immediately without re-auth (ADR 0016)",
+            !appLockHardenBranch.contains("AppSecurityDialog") &&
+                appLockHardenBranch.contains("config.appLockMode = selectedMode")
         )
     }
 }

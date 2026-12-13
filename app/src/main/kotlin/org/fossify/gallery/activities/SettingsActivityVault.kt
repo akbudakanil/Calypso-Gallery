@@ -216,9 +216,9 @@ internal fun SettingsActivity.setupVaultSettings() {
 }
 
 /**
- * Vault-wide switches and the destructive "empty vault" action always re-verify the password, even when the
- * vault is already unlocked because the person is viewing an encrypted album. The ordinary vault-session state
- * is intentionally ignored here.
+ * Weakening vault switches, lockout-sensitive toggles, and the destructive "empty vault" action
+ * always re-verify the password, even when the vault is already unlocked because the person is
+ * viewing an encrypted album (ADR 0016). The ordinary vault-session state is intentionally ignored.
  */
 internal fun SettingsActivity.requireVaultPassword(
     allowBiometrics: Boolean = true,
@@ -243,9 +243,16 @@ internal fun SettingsActivity.requireVaultPassword(
 private fun SettingsActivity.setupBlockVaultScreenshots() {
     binding.settingsBlockVaultScreenshots.isChecked = config.blockVaultScreenshots
     binding.settingsBlockVaultScreenshotsHolder.setOnClickListener {
-        requireVaultPassword(verifyOnly = true) {
-            binding.settingsBlockVaultScreenshots.toggle()
-            config.blockVaultScreenshots = binding.settingsBlockVaultScreenshots.isChecked
+        if (config.blockVaultScreenshots) {
+            // Weakening (ON -> OFF) requires verification (ADR 0016).
+            requireVaultPassword(verifyOnly = true) {
+                binding.settingsBlockVaultScreenshots.isChecked = false
+                config.blockVaultScreenshots = false
+            }
+        } else {
+            // Hardening (OFF -> ON) applies immediately without a prompt.
+            binding.settingsBlockVaultScreenshots.isChecked = true
+            config.blockVaultScreenshots = true
         }
     }
 }
@@ -253,9 +260,16 @@ private fun SettingsActivity.setupBlockVaultScreenshots() {
 private fun SettingsActivity.setupHideVaultKeyPresses() {
     binding.settingsHideVaultKeyPresses.isChecked = config.hideVaultKeyPresses
     binding.settingsHideVaultKeyPressesHolder.setOnClickListener {
-        requireVaultPassword(verifyOnly = true) {
-            binding.settingsHideVaultKeyPresses.toggle()
-            config.hideVaultKeyPresses = binding.settingsHideVaultKeyPresses.isChecked
+        if (config.hideVaultKeyPresses) {
+            // Weakening (ON -> OFF) requires verification (ADR 0016).
+            requireVaultPassword(verifyOnly = true) {
+                binding.settingsHideVaultKeyPresses.isChecked = false
+                config.hideVaultKeyPresses = false
+            }
+        } else {
+            // Hardening (OFF -> ON) applies immediately without a prompt.
+            binding.settingsHideVaultKeyPresses.isChecked = true
+            config.hideVaultKeyPresses = true
         }
     }
 }
@@ -268,15 +282,8 @@ private fun SettingsActivity.setupShowVaultEncryptThumbnails() {
     toggle.isChecked = config.showVaultAlbumThumbnailsWhenEncrypting
     holder.setOnClickListener {
         val enabling = !config.showVaultAlbumThumbnailsWhenEncrypting
-        val proceedWithAuth = {
-            requireVaultPassword(verifyOnly = true) {
-                toggle.toggle()
-                config.showVaultAlbumThumbnailsWhenEncrypting = toggle.isChecked
-            }
-        }
-
-        // Unified notice standard: show on every OFF -> ON toggle; turning OFF proceeds straight to verification.
         if (enabling) {
+            // Weakening (OFF -> ON): unified notice standard + verification (ADR 0016).
             VaultNoticeDialog(
                 activity = this,
                 title = getString(R.string.encrypt_thumbnails_notice_title),
@@ -289,10 +296,17 @@ private fun SettingsActivity.setupShowVaultEncryptThumbnails() {
                 showEncryptThumbnailsPreview = true,
                 showNoteShieldIcon = true,
                 filledPositiveButton = true,
-                onPositive = { proceedWithAuth() },
+                onPositive = {
+                    requireVaultPassword(verifyOnly = true) {
+                        toggle.isChecked = true
+                        config.showVaultAlbumThumbnailsWhenEncrypting = true
+                    }
+                },
             )
         } else {
-            proceedWithAuth()
+            // Hardening (ON -> OFF): applies immediately without notice or verification.
+            toggle.isChecked = false
+            config.showVaultAlbumThumbnailsWhenEncrypting = false
         }
     }
 }
@@ -301,41 +315,8 @@ private fun SettingsActivity.setupShowVaultPinDots() {
     binding.settingsShowVaultPinDots.isChecked = config.showVaultPinDots
     binding.settingsShowVaultPinDotsHolder.setOnClickListener {
         val enabling = !config.showVaultPinDots
-        val proceedWithAuth = {
-            // Ayar açılırken PIN uzunluğunu öğrenmek için biyometrik yerine PIN girişi zorunlu tutulur;
-            // ayar kapatılırken biyometrik doğrulama da kullanılabilir ve uzunluk diskten silinir.
-            requireVaultPassword(allowBiometrics = !enabling, verifyOnly = true) {
-                if (enabling) {
-                    val enteredLen = VaultAuthInputHelper.lastAuthenticatedPinLength
-                    if (enteredLen in 1..VAULT_PIN_DOTS_MAX_LENGTH) {
-                        VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
-                        config.showVaultPinDots = true
-                        config.vaultPinLength = enteredLen
-                        binding.settingsShowVaultPinDots.isChecked = true
-                    } else {
-                        config.showVaultPinDots = false
-                        binding.settingsShowVaultPinDots.isChecked = false
-                        if (enteredLen > VAULT_PIN_DOTS_MAX_LENGTH) {
-                            VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = true
-                            binding.settingsShowVaultPinDotsHolder.beGone()
-                            showPinDotsTooLongNotice()
-                        } else if (enteredLen == 0) {
-                            // Keyfile-only vault (empty secret): PIN dots have nothing to count.
-                            // Keep the row visible — hiding it would disclose the 0 length —
-                            // and explain instead of silently leaving the switch off.
-                            showPinDotsEmptyPinNotice()
-                        }
-                    }
-                } else {
-                    config.showVaultPinDots = false
-                    binding.settingsShowVaultPinDots.isChecked = false
-                }
-            }
-        }
-
-        // Unified notice standard: show the side-by-side preview on every OFF -> ON toggle;
-        // turning the setting back OFF skips the notice and goes straight to verification.
         if (enabling) {
+            // Weakening (OFF -> ON): unified notice standard + manual PIN entry to measure length (ADR 0016).
             VaultNoticeDialog(
                 activity = this,
                 title = getString(R.string.pin_dots_notice_title),
@@ -348,10 +329,35 @@ private fun SettingsActivity.setupShowVaultPinDots() {
                 showPinDotsPreview = true,
                 showNoteShieldIcon = true,
                 filledPositiveButton = true,
-                onPositive = { proceedWithAuth() },
+                onPositive = {
+                    requireVaultPassword(allowBiometrics = false, verifyOnly = true) {
+                        val enteredLen = VaultAuthInputHelper.lastAuthenticatedPinLength
+                        if (enteredLen in 1..VAULT_PIN_DOTS_MAX_LENGTH) {
+                            VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = false
+                            config.showVaultPinDots = true
+                            config.vaultPinLength = enteredLen
+                            binding.settingsShowVaultPinDots.isChecked = true
+                        } else {
+                            config.showVaultPinDots = false
+                            binding.settingsShowVaultPinDots.isChecked = false
+                            if (enteredLen > VAULT_PIN_DOTS_MAX_LENGTH) {
+                                VaultAuthInputHelper.pinDotsHiddenForLongPinInProcess = true
+                                binding.settingsShowVaultPinDotsHolder.beGone()
+                                showPinDotsTooLongNotice()
+                            } else if (enteredLen == 0) {
+                                // Keyfile-only vault (empty secret): PIN dots have nothing to count.
+                                // Keep the row visible — hiding it would disclose the 0 length —
+                                // and explain instead of silently leaving the switch off.
+                                showPinDotsEmptyPinNotice()
+                            }
+                        }
+                    }
+                },
             )
         } else {
-            proceedWithAuth()
+            // Hardening (ON -> OFF): clears stored PIN length immediately without a prompt.
+            config.showVaultPinDots = false
+            binding.settingsShowVaultPinDots.isChecked = false
         }
     }
 }
