@@ -147,5 +147,16 @@ class VaultDisconnectTest : VaultTestBase() {
             "Disconnect row must be in settings_vault_management_card above archive and delete",
             disconnectIdx > 0 && archiveIdx > disconnectIdx && deleteIdx > archiveIdx
         )
+
+        val settingsActivity = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt"
+        ).readText()
+        val actionRows = settingsActivity
+            .substringAfter("internal val ACTION_ROW_IDS = setOf(")
+            .substringBefore(")")
+        assertTrue(
+            "Disconnect row is an immediate action and must suppress the trailing chevron",
+            actionRows.contains("R.id.settings_disconnect_vault_holder")
+        )
     }
 }
