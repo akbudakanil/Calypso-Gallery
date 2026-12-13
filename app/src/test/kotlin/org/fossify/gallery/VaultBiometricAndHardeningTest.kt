@@ -672,4 +672,33 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
         )
     }
 
+    @Test
+    fun keyfileChangeResetsBiometricsAndOffersReenrollment() {
+        val keyfileHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerKeyfile.kt"
+        ).readText()
+        val rewrapBody = keyfileHelper
+            .substringAfter("internal fun CryptoManager.rewrapVaultHeaderForKeyfileChange(")
+            .substringBefore("internal fun CryptoManager.applyCredentialSetupConfig(")
+        assertTrue(
+            "Keyfile header rewrap must clear biometric bindings after persisting the new header",
+            rewrapBody.contains("if (persisted) {") &&
+                rewrapBody.contains("clearBiometricKey(context)")
+        )
+
+        val settingsKeyfile = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        val applyBody = settingsKeyfile
+            .substringAfter("private fun SettingsActivity.applyKeyfileHeaderRewrap(")
+        assertTrue(
+            "Keyfile change UI must refresh settings and re-offer biometrics when they were enabled",
+            applyBody.contains("val wasBiometricEnabled = config.isVaultBiometricEnabled") &&
+                applyBody.contains("setupVaultSettings()") &&
+                applyBody.contains("VaultBiometricOfferDialog.showIfNeeded(") &&
+                applyBody.contains("hasKeyfile = hasNewKeyfile") &&
+                applyBody.contains("onFinished = onFinished")
+        )
+    }
+
 }

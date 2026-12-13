@@ -49,8 +49,8 @@ internal fun CryptoManager.createVaultHeaderNativeWithRetry(
 
 /**
  * Header-only `.vault` v1 re-wrap when adding, rotating, or removing a keyfile (ADR 0012 O6-A).
- * Preserves existing VMK/KEK, biometric bindings, and media containers while never copying any
- * keyfile into CLI Bridge staging directories.
+ * Preserves existing VMK/KEK and media containers while clearing biometric bindings (just like
+ * password changes) and never copying any keyfile into CLI Bridge staging directories.
  */
 internal fun CryptoManager.rewrapVaultHeaderForKeyfileChange(
     context: Context,
@@ -95,6 +95,7 @@ internal fun CryptoManager.rewrapVaultHeaderForKeyfileChange(
         }
         val persisted = persistRewrappedVaultHeader(context, vaultRoot, headerFile, newHeaderBytes)
         if (persisted) {
+            clearBiometricKey(context)
             runCatching { CliBridgeManager.syncRewrappedHeader(context, vaultRoot, previousHeaderBytes) }
         }
         persisted

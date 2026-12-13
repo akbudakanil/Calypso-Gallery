@@ -8,6 +8,7 @@ import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.gallery.R
+import org.fossify.gallery.dialogs.VaultBiometricOfferDialog
 import org.fossify.gallery.dialogs.VaultKeyfileModalDialog
 import org.fossify.gallery.dialogs.VaultNoticeDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
@@ -251,6 +252,8 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
     forgetExistingUri: Boolean,
     onFinished: () -> Unit
 ) {
+    val hasNewKeyfile = newSelection != null
+    val wasBiometricEnabled = config.isVaultBiometricEnabled
     val secretCopy = verifiedSecret.copyOf()
     val materialCopy = newSelection?.material?.copyOf()
     val targetUri = newSelection?.uri
@@ -266,7 +269,7 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
             if (ok) {
                 // Adding a keyfile makes the vault keyfile-protected, so the
                 // never-show-the-field preference (only offered without one) ends.
-                if (newSelection != null) {
+                if (hasNewKeyfile) {
                     VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
                 }
                 if (forgetExistingUri) {
@@ -275,18 +278,31 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
                 if (remember && targetUri != null) {
                     VaultKeyfileStorage.persistRememberedUri(this, targetUri)
                 }
+                setupVaultSettings()
                 // Removing the keyfile (no new selection) deserves a "removed" confirmation,
                 // not the generic "setting updated" message used for add/replace.
-                val successMessage = if (newSelection == null) {
+                val successMessage = if (!hasNewKeyfile) {
                     R.string.vault_keyfile_change_removed_note
                 } else {
                     R.string.vault_keyfile_updated_success
                 }
                 toast(successMessage)
+                if (wasBiometricEnabled && !isFinishing && !isDestroyed) {
+                    // Keep the vault unlocked in RAM until the offer dialog completes or is
+                    // cancelled; otherwise completeBiometricSetup() returns false silently.
+                    config.vaultBiometricOfferShown = false
+                    VaultBiometricOfferDialog.showIfNeeded(
+                        activity = this,
+                        hasKeyfile = hasNewKeyfile,
+                        onFinished = onFinished
+                    )
+                } else {
+                    onFinished()
+                }
             } else {
                 toast(org.fossify.commons.R.string.an_error_occurred)
+                onFinished()
             }
-            onFinished()
         }
     }
 }
