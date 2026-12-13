@@ -881,7 +881,7 @@
     <string name="vault_keyfile_loss_warning_body">キーファイルを削除、紛失、または変更すると、ファイルに永久にアクセスできなくなる可能性があります。必ずファイルをバックアップしてください。</string>
     <string name="vault_keyfile_create_title">新しい .keyx キーファイルを作成（推奨）</string>
     <string name="vault_keyfile_create_sub">256 ビット乱数キー。保存場所を選択できます。</string>
-    <string name="vault_keyfile_pick_title">既存の .keyx または任意のファイルを選択</string>
+    <string name="vault_keyfile_pick_title">既存のキーファイルを選択</string>
     <string name="vault_keyfile_pick_sub">内部ストレージ、microSD、USB OTG、または外付けディスクから選択</string>
     <string name="vault_keyfile_remember_all">キーファイルの場所を記憶する</string>
     <string name="vault_keyfile_remember_short">場所を記憶する</string>

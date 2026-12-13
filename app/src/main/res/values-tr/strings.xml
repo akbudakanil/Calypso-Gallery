@@ -887,7 +887,7 @@
     <string name="vault_keyfile_loss_warning_body">Anahtar dosyası silinir, kaybolur veya değiştirilirse dosyalarınıza erişiminizi kalıcı olarak kaybedebilirsiniz. Dosyayı mutlaka yedekleyin.</string>
     <string name="vault_keyfile_create_title">Yeni .keyx anahtar dosyası oluştur (Önerilen)</string>
     <string name="vault_keyfile_create_sub">256-bit rastgele anahtar. Konumu siz seçersiniz.</string>
-    <string name="vault_keyfile_pick_title">Mevcut bir .keyx veya rastgele dosya seç</string>
+    <string name="vault_keyfile_pick_title">Mevcut bir anahtar dosyası seç</string>
     <string name="vault_keyfile_pick_sub">Dahili depolama, microSD, USB OTG veya harici diskten seçin</string>
     <string name="vault_keyfile_remember_all">Anahtar dosyası konumunu hatırla</string>
     <string name="vault_keyfile_remember_short">Konumu hatırla</string>

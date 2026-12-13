@@ -890,7 +890,7 @@
     <string name="vault_keyfile_loss_warning_body">Si el archivo de clave se elimina, se pierde o se modifica, podrías perder permanentemente el acceso a tus archivos. Asegúrate de respaldar el archivo.</string>
     <string name="vault_keyfile_create_title">Crear un nuevo archivo de clave .keyx (Recomendado)</string>
     <string name="vault_keyfile_create_sub">Clave aleatoria de 256 bits. Tú eliges dónde guardarla.</string>
-    <string name="vault_keyfile_pick_title">Elegir un .keyx o cualquier archivo existente</string>
+    <string name="vault_keyfile_pick_title">Elegir un archivo de clave existente</string>
     <string name="vault_keyfile_pick_sub">Elige desde almacenamiento interno, microSD, USB OTG o un disco externo</string>
     <string name="vault_keyfile_remember_all">Recordar ubicación del archivo de clave</string>
     <string name="vault_keyfile_remember_short">Recordar ubicación</string>

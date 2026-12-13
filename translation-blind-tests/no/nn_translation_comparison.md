@@ -1448,7 +1448,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you may permanently lose access to your files. Be sure to back up the file. | Dersom nøkkelfila blir sletta, mista eller endra, kan du miste tilgangen til filene dine permanent. Sørg for å ta tryggingskopi av fila. | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
 | `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | Opprett ei ny .keyx-nøkkelfil (Tilrådd) | Option to generate a new KeePass-compatible .keyx keyfile |
 | `vault_keyfile_create_sub` | 256-bit random key. You choose where to save it. | Tilfeldig 256-bits nøkkel. Du vel kvar ho skal lagrast. | Subtitle explaining the generated .keyx format and Save As picker |
-| `vault_keyfile_pick_title` | Choose an existing .keyx or any file | Vel ei eksisterande .keyx-fil eller kva fil som helst | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | Vel ei eksisterande nøkkelfil | Option to select an existing file as keyfile |
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | Vel frå intern lagring, microSD, USB OTG eller ekstern disk | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | Hugs plasseringa til nøkkelfila | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | Hugs plassering | Compact label for toggle that saves the keyfile URI |
@@ -1629,4 +1629,12 @@ One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited 
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `pin_dots_empty_pin_notice` | PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show. | PIN-prikkar krev ein PIN på minst 1 siffer. Kvelvet ditt vert for tida berre opna med ei nøkkelfil; det finst inga PIN-lengd å vise. | Shown instead of silently leaving PIN dots off when enabling it after authenticating with an empty secret (keyfile-only vault); the toggle row stays visible so the 0 length is not disclosed by its disappearance |
+
+## Vault keyfile pick-title wording (this revision)
+
+Updated 1 existing fork-only ADR 0012 Phase 3 key (`vault_keyfile_pick_title`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). English source: `values/strings.xml`. The existing table row for this key carries the same updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | Vel ei eksisterande nøkkelfil | Option to select an existing file as keyfile (creation/add and unlock modals) |
 

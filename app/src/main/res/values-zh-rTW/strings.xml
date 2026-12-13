@@ -878,7 +878,7 @@
     <string name="vault_keyfile_loss_warning_body">如果金鑰檔案被刪除、遺失或修改，您可能將永久無法存取您的檔案。請務必備份該檔案。</string>
     <string name="vault_keyfile_create_title">建立新的 .keyx 金鑰檔案（建議）</string>
     <string name="vault_keyfile_create_sub">256 位元隨機金鑰，由您選擇儲存位置。</string>
-    <string name="vault_keyfile_pick_title">選擇現有的 .keyx 或任意檔案</string>
+    <string name="vault_keyfile_pick_title">選擇現有的金鑰檔案</string>
     <string name="vault_keyfile_pick_sub">從內部儲存空間、microSD、USB OTG 或外接硬碟選取</string>
     <string name="vault_keyfile_remember_all">記住金鑰檔案位置</string>
     <string name="vault_keyfile_remember_short">記住位置</string>

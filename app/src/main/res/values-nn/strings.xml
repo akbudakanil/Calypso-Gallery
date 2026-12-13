@@ -959,7 +959,7 @@
     <string name="vault_keyfile_loss_warning_body">Dersom nøkkelfila blir sletta, mista eller endra, kan du miste tilgangen til filene dine permanent. Sørg for å ta tryggingskopi av fila.</string>
     <string name="vault_keyfile_create_title">Opprett ei ny .keyx-nøkkelfil (Tilrådd)</string>
     <string name="vault_keyfile_create_sub">Tilfeldig 256-bits nøkkel. Du vel kvar ho skal lagrast.</string>
-    <string name="vault_keyfile_pick_title">Vel ei eksisterande .keyx-fil eller kva fil som helst</string>
+    <string name="vault_keyfile_pick_title">Vel ei eksisterande nøkkelfil</string>
     <string name="vault_keyfile_pick_sub">Vel frå intern lagring, microSD, USB OTG eller ekstern disk</string>
     <string name="vault_keyfile_remember_all">Hugs plasseringa til nøkkelfila</string>
     <string name="vault_keyfile_remember_short">Hugs plassering</string>

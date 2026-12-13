@@ -378,3 +378,13 @@ One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited 
 
 Each `<lang>_translation_comparison.md` ends with a `## PIN dots empty-PIN notice (this revision)` 1-row comparison table pairing the English source entry with its localized counterpart.
 
+### Vault keyfile pick-title wording (this revision)
+
+One existing fork-only ADR 0012 Phase 3 key (`vault_keyfile_pick_title`) was shortened across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) from "Choose an existing .keyx or any file" to "Choose an existing keyfile" so the picker action label stays concise and matches the keyfile terminology across creation and unlock modals.
+
+| Key | English | Turkish | Description |
+|---|---|---|---|
+| `vault_keyfile_pick_title` | Choose an existing keyfile | Mevcut bir anahtar dosyası seç | Option to select an existing file as keyfile (creation/add and unlock modals) |
+
+Each `<lang>_translation_comparison.md` ends with a `## Vault keyfile pick-title wording (this revision)` 1-row comparison table pairing the English source entry with its localized counterpart, and the existing table row for this key carries the same updated wording.
+

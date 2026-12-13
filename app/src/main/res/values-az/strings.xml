@@ -957,7 +957,7 @@
     <string name="vault_keyfile_loss_warning_body">Açar faylı silinərsə, itərsə və ya dəyişdirilərsə, fayllarınıza girişi daimi olaraq itirə bilərsiniz. Faylın ehtiyat nüsxəsini mütləq saxlayın.</string>
     <string name="vault_keyfile_create_title">Yeni .keyx açar faylı yarat (Tövsiyə olunur)</string>
     <string name="vault_keyfile_create_sub">256-bit təsadüfi açar. Harada saxlayacağınızı siz seçirsiniz.</string>
-    <string name="vault_keyfile_pick_title">Mövcud .keyx və ya istənilən faylı seç</string>
+    <string name="vault_keyfile_pick_title">Mövcud açar faylı seç</string>
     <string name="vault_keyfile_pick_sub">Daxili yaddaş, microSD, USB OTG və ya xarici diskdən seçin</string>
     <string name="vault_keyfile_remember_all">Açar faylının yerini yadda saxla</string>
     <string name="vault_keyfile_remember_short">Yeri yadda saxla</string>

@@ -1429,7 +1429,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you may permanently lose access to your files. Be sure to back up the file. | Si el archivo de clave se elimina, se pierde o se modifica, podrías perder permanentemente el acceso a tus archivos. Asegúrate de respaldar el archivo. | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
 | `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | Crear un nuevo archivo de clave .keyx (Recomendado) | Option to generate a new KeePass-compatible .keyx keyfile |
 | `vault_keyfile_create_sub` | 256-bit random key. You choose where to save it. | Clave aleatoria de 256 bits. Tú eliges dónde guardarla. | Subtitle explaining the generated .keyx format and Save As picker |
-| `vault_keyfile_pick_title` | Choose an existing .keyx or any file | Elegir un .keyx o cualquier archivo existente | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | Elegir un archivo de clave existente | Option to select an existing file as keyfile |
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | Elige desde almacenamiento interno, microSD, USB OTG o un disco externo | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | Recordar ubicación del archivo de clave | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | Recordar ubicación | Compact label for toggle that saves the keyfile URI |
@@ -1610,4 +1610,12 @@ One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited 
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `pin_dots_empty_pin_notice` | PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show. | Los puntos del PIN requieren un PIN de al menos 1 dígito. Tu bóveda se abre actualmente solo con un archivo de clave; no hay una longitud de PIN que mostrar. | Shown instead of silently leaving PIN dots off when enabling it after authenticating with an empty secret (keyfile-only vault); the toggle row stays visible so the 0 length is not disclosed by its disappearance |
+
+## Vault keyfile pick-title wording (this revision)
+
+Updated 1 existing fork-only ADR 0012 Phase 3 key (`vault_keyfile_pick_title`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). English source: `values/strings.xml`. The existing table row for this key carries the same updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | Elegir un archivo de clave existente | Option to select an existing file as keyfile (creation/add and unlock modals) |
 

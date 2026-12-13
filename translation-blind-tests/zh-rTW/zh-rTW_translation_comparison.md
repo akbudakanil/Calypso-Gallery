@@ -1439,7 +1439,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_loss_warning_body` | If the keyfile is deleted, lost, or modified, you may permanently lose access to your files. Be sure to back up the file. | 如果金鑰檔案被刪除、遺失或修改，您可能將永久無法存取您的檔案。請務必備份該檔案。 | Warning explanation emphasizing permanent lockout if the keyfile is lost or modified |
 | `vault_keyfile_create_title` | Create a new .keyx keyfile (Recommended) | 建立新的 .keyx 金鑰檔案（建議） | Option to generate a new KeePass-compatible .keyx keyfile |
 | `vault_keyfile_create_sub` | 256-bit random key. You choose where to save it. | 256 位元隨機金鑰，由您選擇儲存位置。 | Subtitle explaining the generated .keyx format and Save As picker |
-| `vault_keyfile_pick_title` | Choose an existing .keyx or any file | 選擇現有的 .keyx 或任意檔案 | Option to select an existing file as keyfile |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | 選擇現有的金鑰檔案 | Option to select an existing file as keyfile |
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | 從內部儲存空間、microSD、USB OTG 或外接硬碟選取 | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | 記住金鑰檔案位置 | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | 記住位置 | Compact label for toggle that saves the keyfile URI |
@@ -1620,4 +1620,12 @@ One fork-only key (`pin_dots_empty_pin_notice`) was added across all 11 audited 
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `pin_dots_empty_pin_notice` | PIN dots need a PIN of at least 1 digit. Your vault currently opens with a keyfile only, so there is no PIN length to show. | PIN 圓點需要至少 1 位數的 PIN。您的保險庫目前僅以金鑰檔案開啟，沒有可顯示的 PIN 長度。 | Shown instead of silently leaving PIN dots off when enabling it after authenticating with an empty secret (keyfile-only vault); the toggle row stays visible so the 0 length is not disclosed by its disappearance |
+
+## Vault keyfile pick-title wording (this revision)
+
+Updated 1 existing fork-only ADR 0012 Phase 3 key (`vault_keyfile_pick_title`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). English source: `values/strings.xml`. The existing table row for this key carries the same updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `vault_keyfile_pick_title` | Choose an existing keyfile | 選擇現有的金鑰檔案 | Option to select an existing file as keyfile (creation/add and unlock modals) |
 

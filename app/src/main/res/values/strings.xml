@@ -978,7 +978,7 @@
     <string name="vault_keyfile_loss_warning_body">If the keyfile is deleted, lost, or modified, you may permanently lose access to your files. Be sure to back up the file.</string>
     <string name="vault_keyfile_create_title">Create a new .keyx keyfile (Recommended)</string>
     <string name="vault_keyfile_create_sub">256-bit random key. You choose where to save it.</string>
-    <string name="vault_keyfile_pick_title">Choose an existing .keyx or any file</string>
+    <string name="vault_keyfile_pick_title">Choose an existing keyfile</string>
     <string name="vault_keyfile_pick_sub">Pick from internal storage, microSD, USB OTG, or an external drive</string>
     <string name="vault_keyfile_remember_all">Remember keyfile location</string>
     <string name="vault_keyfile_remember_short">Remember location</string>
