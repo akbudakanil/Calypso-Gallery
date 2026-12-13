@@ -192,7 +192,7 @@ object VaultKeyfilePickerHelper {
             message = activity.getString(messageResId),
             positiveText = activity.getString(org.fossify.commons.R.string.ok),
             cancelable = true,
-            canceledOnTouchOutside = true,
+            canceledOnTouchOutside = false,
             alignSingleActionEnd = true,
             onPositive = onDismissed,
             onCancel = onDismissed

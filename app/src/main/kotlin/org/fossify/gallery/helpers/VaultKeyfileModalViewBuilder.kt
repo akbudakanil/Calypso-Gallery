@@ -90,13 +90,18 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
         activity.setupDialogStuff(scroll, builder) { alertDialog ->
             alertDialog.secureVaultWindow()
             dialog = alertDialog
-            alertDialog.setCanceledOnTouchOutside(true)
-            alertDialog.setOnCancelListener {
-                if (!actionDispatched) onCancel()
+            // Keyfile modals must not close on a tap outside the card; the user
+            // exits via the back button or an explicit footer/action button.
+            alertDialog.setCanceledOnTouchOutside(false)
+            var cancelDispatched = false
+            fun dispatchCancelOnce() {
+                if (!actionDispatched && !cancelDispatched) {
+                    cancelDispatched = true
+                    onCancel()
+                }
             }
-            alertDialog.setOnDismissListener {
-                if (!actionDispatched) onCancel()
-            }
+            alertDialog.setOnCancelListener { dispatchCancelOnce() }
+            alertDialog.setOnDismissListener { dispatchCancelOnce() }
             CompactDialogSizing.applyResponsiveWidth(activity, alertDialog)
         }
     }

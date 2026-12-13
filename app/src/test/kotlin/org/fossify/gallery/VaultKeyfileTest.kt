@@ -258,4 +258,51 @@ class VaultKeyfileTest {
         assertTrue(factoryLines.isNotEmpty())
         assertTrue(factoryLines.all { it.contains("runCatching") })
     }
+
+    @Test
+    fun settingsKeyfileAbandonedFlowsReturnToManagingModalWithoutReauth() {
+        val settingsSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        // No abandoned confirmation/selection path may finish the authenticated
+        // session (which would drop the user back in Settings); each reopens the
+        // modal it was launched from, keeping the verified secret alive.
+        assertFalse(settingsSrc.contains("onCancelled = onDone"))
+        assertFalse(settingsSrc.contains("onCancel = onDone"))
+        assertFalse(settingsSrc.contains("onNegative = onDone"))
+        assertTrue(
+            "ReplaceCreate/ReplacePick picker+confirm cancels and Remove return must reopen management",
+            settingsSrc.split("openSettingsManageKeyfileModal(").size - 1 >= 6
+        )
+        assertTrue(settingsSrc.split("openSettingsAddKeyfileModal(").size - 1 >= 3)
+        assertTrue(settingsSrc.contains("onReturnToManage"))
+        assertTrue(settingsSrc.contains("onNegative = onReturnToManage"))
+    }
+
+    @Test
+    fun keyfileDialogsIgnoreOutsideTapsButStayBackCancelable() {
+        val builderSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileModalViewBuilder.kt"
+        ).readText()
+        assertTrue(builderSrc.contains("setCanceledOnTouchOutside(false)"))
+        assertFalse(builderSrc.contains("setCanceledOnTouchOutside(true)"))
+        assertTrue(builderSrc.contains(".setCancelable(true)"))
+
+        val pickerSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfilePickerHelper.kt"
+        ).readText()
+        assertFalse(pickerSrc.contains("canceledOnTouchOutside = true"))
+        assertTrue(pickerSrc.contains("canceledOnTouchOutside = false"))
+
+        val modalSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/VaultKeyfileModalDialog.kt"
+        ).readText()
+        assertTrue(modalSrc.contains("canceledOnTouchOutside = false"))
+        assertFalse(modalSrc.contains("canceledOnTouchOutside = true"))
+
+        val settingsSrc = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        assertFalse(settingsSrc.contains("canceledOnTouchOutside = true"))
+    }
 }

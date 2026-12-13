@@ -47,7 +47,7 @@ object VaultKeyfileModalDialog {
         data class CommitRemember(val rememberLocation: Boolean) : SettingsManageAction()
         data class ReplaceCreate(val rememberLocation: Boolean) : SettingsManageAction()
         data class ReplacePick(val rememberLocation: Boolean) : SettingsManageAction()
-        object Remove : SettingsManageAction()
+        data class Remove(val rememberLocation: Boolean) : SettingsManageAction()
         object Cancel : SettingsManageAction()
     }
 
@@ -331,7 +331,7 @@ object VaultKeyfileModalDialog {
                 sub = activity.getString(R.string.vault_keyfile_remove_sub_settings)
             ) {
                 ctx.dismiss()
-                onAction(SettingsManageAction.Remove)
+                onAction(SettingsManageAction.Remove(pendingRemember))
             }
         )
         root.addView(

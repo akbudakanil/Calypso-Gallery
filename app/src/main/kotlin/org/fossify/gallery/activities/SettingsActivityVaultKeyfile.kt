@@ -103,7 +103,9 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                             onFinished = onDone
                         )
                     },
-                    onCancelled = onDone
+                    // Abandoning the create/selection flow returns to this modal
+                    // (still authenticated) instead of leaving to Settings.
+                    onCancelled = { openSettingsAddKeyfileModal(verifiedSecret, onDone) }
                 )
             }
             is VaultKeyfileModalDialog.CreationSelectAction.PickExisting -> {
@@ -118,7 +120,7 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
                             onFinished = onDone
                         )
                     },
-                    onCancelled = onDone
+                    onCancelled = { openSettingsAddKeyfileModal(verifiedSecret, onDone) }
                 )
             }
             VaultKeyfileModalDialog.CreationSelectAction.Dismiss -> onDone()
@@ -129,9 +131,12 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
 private fun SettingsActivity.openSettingsManageKeyfileModal(
     verifiedSecret: CharArray,
     currentKeyfile: KeyfileSelection,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    initialRemembered: Boolean? = null
 ) {
-    val wasRemembered = VaultKeyfileStorage.getRememberedUri(this) != null
+    // Reopening after an abandoned confirmation/selection flow restores the
+    // pending remember-location toggle the user had set when they left.
+    val wasRemembered = initialRemembered ?: (VaultKeyfileStorage.getRememberedUri(this) != null)
     VaultKeyfileModalDialog.showSettingsManageModal(
         activity = this,
         currentPath = currentKeyfile.displayName,
@@ -167,10 +172,22 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                                     onFinished = onDone
                                 )
                             },
-                            onCancelled = onDone
+                            // Leaving the create/selection flow (picker back/cancel,
+                            // write failure) returns here, still authenticated.
+                            onCancelled = {
+                                openSettingsManageKeyfileModal(
+                                    verifiedSecret, currentKeyfile, onDone, action.rememberLocation
+                                )
+                            }
                         )
                     },
-                    onCancel = onDone
+                    // Cancelling the confirmation returns to this management
+                    // modal instead of exiting to Settings (no re-auth needed).
+                    onCancel = {
+                        openSettingsManageKeyfileModal(
+                            verifiedSecret, currentKeyfile, onDone, action.rememberLocation
+                        )
+                    }
                 )
             }
             is VaultKeyfileModalDialog.SettingsManageAction.ReplacePick -> {
@@ -188,14 +205,32 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                                     onFinished = onDone
                                 )
                             },
-                            onCancelled = onDone
+                            // Leaving the selection flow (picker back/cancel, small-file
+                            // rejection, unreadable-file dismissal) returns here.
+                            onCancelled = {
+                                openSettingsManageKeyfileModal(
+                                    verifiedSecret, currentKeyfile, onDone, action.rememberLocation
+                                )
+                            }
                         )
                     },
-                    onCancel = onDone
+                    onCancel = {
+                        openSettingsManageKeyfileModal(
+                            verifiedSecret, currentKeyfile, onDone, action.rememberLocation
+                        )
+                    }
                 )
             }
-            VaultKeyfileModalDialog.SettingsManageAction.Remove -> {
-                confirmRemoveKeyfile(verifiedSecret, onDone)
+            is VaultKeyfileModalDialog.SettingsManageAction.Remove -> {
+                confirmRemoveKeyfile(
+                    verifiedSecret = verifiedSecret,
+                    onDone = onDone,
+                    onReturnToManage = {
+                        openSettingsManageKeyfileModal(
+                            verifiedSecret, currentKeyfile, onDone, action.rememberLocation
+                        )
+                    }
+                )
             }
             VaultKeyfileModalDialog.SettingsManageAction.Cancel -> onDone()
         }
@@ -204,7 +239,8 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
 
 private fun SettingsActivity.confirmRemoveKeyfile(
     verifiedSecret: CharArray,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    onReturnToManage: () -> Unit
 ) {
     // ADR 0012 D1 revised last-factor guard: removing the keyfile from a vault whose
     // secret is shorter than 4 characters would leave it password-only below the floor.
@@ -216,9 +252,11 @@ private fun SettingsActivity.confirmRemoveKeyfile(
             message = getString(R.string.vault_keyfile_remove_requires_password_body),
             positiveText = getString(org.fossify.commons.R.string.ok),
             cancelable = true,
+            canceledOnTouchOutside = false,
             alignSingleActionEnd = true,
-            onPositive = onDone,
-            onCancel = onDone
+            // Dismissing the guard returns to management, still authenticated.
+            onPositive = onReturnToManage,
+            onCancel = onReturnToManage
         )
         return
     }
@@ -240,8 +278,9 @@ private fun SettingsActivity.confirmRemoveKeyfile(
                 onFinished = onDone
             )
         },
-        onNegative = onDone,
-        onCancel = onDone
+        // Cancelling/backing out returns to management instead of Settings.
+        onNegative = onReturnToManage,
+        onCancel = onReturnToManage
     )
 }
 
