@@ -391,7 +391,7 @@
     <string name="change_encrypted_vault_password">Passwort des verschlüsselten Tresors ändern</string>
     <string name="biometric_access_to_encrypted_vault">Biometrischer Zugriff auf den verschlüsselten Tresor</string>
     <string name="auto_biometric_prompt_on_vault_return">Biometrische Abfrage bei Rückkehr zur App automatisch anzeigen</string>
-    <string name="require_password_after_reboot">Zugangsdaten nach Neustart anfordern</string>
+    <string name="require_password_after_reboot">Zugangsdaten nach dem Neustart des Geräts anfordern</string>
     <string name="block_vault_screenshots">Screenshots im verschlüsselten Tresor blockieren</string>
     <string name="empty_encrypted_vault">Verschlüsselten Tresor zurücksetzen</string>
     <string name="enter_new_pin">Neue PIN eingeben</string>

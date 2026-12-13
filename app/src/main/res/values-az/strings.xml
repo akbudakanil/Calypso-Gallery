@@ -459,7 +459,7 @@
     <string name="change_encrypted_vault_password">Şifrəli seyfin parolunu dəyiş</string>
     <string name="biometric_access_to_encrypted_vault">Şifrəli seyfə biometrik ilə giriş</string>
     <string name="auto_biometric_prompt_on_vault_return">Tətbiqə qayıdarkən biometrik doğrulamanı avtomatik aç</string>
-    <string name="require_password_after_reboot">Yenidən başlatdıqdan sonra giriş məlumatlarınızı tələb et</string>
+    <string name="require_password_after_reboot">Cihaz yenidən başlatıldıqdan sonra giriş məlumatlarınızı tələb et</string>
     <string name="block_vault_screenshots">Şifrəli seyfdə ekran görüntüsü çəkməyi qadağan et</string>
     <string name="empty_encrypted_vault">Şifrəli seyfi sıfırla</string>
     <string name="enter_new_pin">Yeni PIN daxil edin</string>

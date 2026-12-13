@@ -393,7 +393,7 @@
     <string name="change_encrypted_vault_password">Cambiar contraseña de la bóveda cifrada</string>
     <string name="biometric_access_to_encrypted_vault">Acceso biométrico a la bóveda cifrada</string>
     <string name="auto_biometric_prompt_on_vault_return">Mostrar automáticamente la solicitud biométrica al volver a la aplicación</string>
-    <string name="require_password_after_reboot">Pedir credenciales tras reiniciar</string>
+    <string name="require_password_after_reboot">Pedir credenciales tras reiniciar el dispositivo</string>
     <string name="block_vault_screenshots">Bloquear capturas de pantalla en la bóveda cifrada</string>
     <string name="empty_encrypted_vault">Restablecer bóveda cifrada</string>
     <string name="enter_new_pin">Ingrese el nuevo PIN</string>

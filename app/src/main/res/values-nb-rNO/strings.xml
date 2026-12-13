@@ -404,7 +404,7 @@
     <string name="change_encrypted_vault_password">Endre passord for kryptert hvelv</string>
     <string name="biometric_access_to_encrypted_vault">Biometrisk tilgang til kryptert hvelv</string>
     <string name="auto_biometric_prompt_on_vault_return">Vis biometrisk bekreftelse automatisk når du går tilbake til appen</string>
-    <string name="require_password_after_reboot">Krev legitimasjon etter omstart</string>
+    <string name="require_password_after_reboot">Krev legitimasjon etter omstart av enheten</string>
     <string name="block_vault_screenshots">Blokker skjermbilder i det krypterte hvelvet</string>
     <string name="empty_encrypted_vault">Nullstill kryptert hvelv</string>
     <string name="enter_new_pin">Skriv inn ny PIN</string>

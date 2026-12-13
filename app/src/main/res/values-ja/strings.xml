@@ -389,7 +389,7 @@
     <string name="change_encrypted_vault_password">暗号化された保管庫のパスワードを変更</string>
     <string name="biometric_access_to_encrypted_vault">生体認証で暗号化された保管庫にアクセス</string>
     <string name="auto_biometric_prompt_on_vault_return">アプリに戻ったときに生体認証を自動で表示する</string>
-    <string name="require_password_after_reboot">再起動後に認証情報を要求する</string>
+    <string name="require_password_after_reboot">デバイスの再起動後に認証情報を要求する</string>
     <string name="block_vault_screenshots">暗号化保管庫でのスクリーンショットを禁止する</string>
     <string name="empty_encrypted_vault">暗号化保管庫をリセット</string>
     <string name="enter_new_pin">新しいPINを入力</string>

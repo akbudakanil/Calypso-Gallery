@@ -584,7 +584,7 @@
     <string name="change_encrypted_vault_password">Şifreli kasa parolasını değiştir</string>
     <string name="biometric_access_to_encrypted_vault">Şifreli kasaya biyometrik ile giriş</string>
     <string name="auto_biometric_prompt_on_vault_return">Uygulamaya dönerken biyometrik doğrulamayı otomatik aç</string>
-    <string name="require_password_after_reboot">Yeniden başlatma sonrası giriş bilgilerini iste</string>
+    <string name="require_password_after_reboot">Cihaz yeniden başlatıldıktan sonra giriş bilgilerini iste</string>
     <string name="block_vault_screenshots">Şifreli kasada ekran görüntüsü almayı yasakla</string>
     <string name="empty_encrypted_vault">Şifreli kasayı sıfırla</string>
     <string name="enter_new_pin">Yeni PIN\'i girin</string>

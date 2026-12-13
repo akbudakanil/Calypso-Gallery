@@ -389,7 +389,7 @@
     <string name="change_encrypted_vault_password">變更加密保險箱密碼</string>
     <string name="biometric_access_to_encrypted_vault">透過生物辨識存取加密保險箱</string>
     <string name="auto_biometric_prompt_on_vault_return">返回應用程式時自動顯示生物辨識提示</string>
-    <string name="require_password_after_reboot">重新啟動後需要登入資訊</string>
+    <string name="require_password_after_reboot">裝置重新啟動後需要登入資訊</string>
     <string name="block_vault_screenshots">禁止在加密保險箱中擷取螢幕截圖</string>
     <string name="empty_encrypted_vault">重設加密保險箱</string>
     <string name="enter_new_pin">輸入新 PIN</string>
