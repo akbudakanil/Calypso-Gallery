@@ -9,10 +9,13 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import org.fossify.commons.extensions.getFileInputStreamSync
+import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.jobs.ShareCleanupJobService
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -55,8 +58,13 @@ object ShareMetadataSanitizer {
      * next app start, so this only affects short-term visibility in the gallery.
      */
     private const val CLEANUP_DELAY_MS = 30 * 60 * 1000L
+    private const val FOREGROUND_SWEEP_INTERVAL_MS = 5 * 60 * 1000L
 
     private val secureRandom = SecureRandom()
+    private val pendingLock = Any()
+
+    @Volatile
+    private var lastForegroundSweepElapsedMs = 0L
 
     @Suppress("DEPRECATION")
     fun getPublicShareDirectory(): File {
@@ -502,30 +510,144 @@ object ShareMetadataSanitizer {
     }
 
     private fun recordPendingUri(context: Context, uri: Uri) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val updated = (prefs.getStringSet(PENDING_MEDIA_URIS, null) ?: emptySet()) +
-            "${uri}|${System.currentTimeMillis()}"
-        // Called on the background share thread: persist synchronously so a killed process
-        // cannot leave behind an untracked MediaStore copy.
-        prefs.edit().putStringSet(PENDING_MEDIA_URIS, updated).commit()
+        synchronized(pendingLock) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val current = prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
+            val updated = current + "${uri}|${System.currentTimeMillis()}"
+            // Called on the background share thread: persist synchronously so a killed process
+            // cannot leave behind an untracked MediaStore copy.
+            prefs.edit().putStringSet(PENDING_MEDIA_URIS, updated).commit()
+        }
     }
 
     private fun scheduleCleanup(context: Context, uri: Uri) {
+        val appContext = context.applicationContext ?: context
         Handler(Looper.getMainLooper()).postDelayed({
-            runCatching { context.contentResolver.delete(uri, null, null) }
-            removePendingUri(context, uri)
+            ensureBackgroundThread {
+                if (ShareMetadataCleanup.deleteMediaUriOrConfirmGone(appContext, uri)) {
+                    removePendingUri(appContext, uri)
+                }
+            }
         }, CLEANUP_DELAY_MS)
+        val nextDelayMs = nextPendingCleanupDelayMs(appContext) ?: CLEANUP_DELAY_MS
+        ShareCleanupJobService.scheduleNext(appContext, nextDelayMs)
+    }
+
+    private fun nextPendingCleanupDelayMs(context: Context): Long? {
+        val current = synchronized(pendingLock) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
+        }
+        val plan = ShareMetadataCleanup.planPendingCleanup(current, System.currentTimeMillis(), CLEANUP_DELAY_MS)
+        return when {
+            plan.expiredEntries.isNotEmpty() -> 0L
+            else -> plan.earliestRemainingDelayMs
+        }
     }
 
     private fun removePendingUri(context: Context, uri: Uri) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val updated = prefs.getStringSet(PENDING_MEDIA_URIS, null).orEmpty()
-            .filterNot { it.substringBefore('|') == uri.toString() }
-            .toSet()
-        prefs.edit().putStringSet(PENDING_MEDIA_URIS, updated).apply()
+        synchronized(pendingLock) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val updated = prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
+                .filterNot { ShareMetadataCleanup.parsePendingEntry(it).first == uri.toString() }
+                .toSet()
+            val editor = prefs.edit()
+            if (updated.isEmpty()) {
+                editor.remove(PENDING_MEDIA_URIS)
+            } else {
+                editor.putStringSet(PENDING_MEDIA_URIS, updated)
+            }
+            editor.commit()
+        }
     }
 
-    /** Called on app start so copies left behind by a killed process are removed as well. */
+    /**
+     * Deletes expired share copies (preserving recent active shares within [CLEANUP_DELAY_MS]),
+     * sweeps any untracked leftovers, and returns the delay until the next scheduled cleanup (or
+     * null when nothing remains).
+     */
+    fun cleanupExpiredCopies(context: Context): Long? {
+        val nowMs = System.currentTimeMillis()
+        val initialEntries = synchronized(pendingLock) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
+        }
+        val plan = ShareMetadataCleanup.planPendingCleanup(initialEntries, nowMs, CLEANUP_DELAY_MS)
+        val deletedEntries = HashSet<String>()
+        val failedEntries = ArrayList<String>()
+
+        for (entry in plan.expiredEntries) {
+            val uri = Uri.parse(entry.substringBefore('|'))
+            if (ShareMetadataCleanup.deleteMediaUriOrConfirmGone(context, uri)) {
+                deletedEntries.add(entry)
+            } else {
+                failedEntries.add(entry)
+            }
+        }
+
+        val finalEntries = synchronized(pendingLock) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val latest = prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
+            val updated = latest.filterNot { it in deletedEntries }.toSet()
+            val editor = prefs.edit()
+            if (updated.isEmpty()) {
+                editor.remove(PENDING_MEDIA_URIS)
+            } else {
+                editor.putStringSet(PENDING_MEDIA_URIS, updated)
+            }
+            editor.commit()
+            updated
+        }
+
+        ShareMetadataCleanup.sweepOrphanMediaStoreEntries(
+            context = context,
+            nowMs = nowMs,
+            ttlMs = CLEANUP_DELAY_MS,
+            imageRelativePath = MEDIA_RELATIVE_PATH,
+            videoRelativePath = VIDEO_MEDIA_RELATIVE_PATH
+        )
+        runCatching {
+            ShareMetadataCleanup.sweepExpiredFilesInDirectory(getPublicShareDirectory(), nowMs, CLEANUP_DELAY_MS)
+            ShareMetadataCleanup.sweepExpiredFilesInDirectory(getPublicVideoShareDirectory(), nowMs, CLEANUP_DELAY_MS)
+        }
+
+        val nextPlan = ShareMetadataCleanup.planPendingCleanup(
+            finalEntries,
+            System.currentTimeMillis(),
+            CLEANUP_DELAY_MS
+        )
+        return when {
+            failedEntries.isNotEmpty() -> ShareCleanupJobService.RETRY_DELAY_MS
+            else -> nextPlan.earliestRemainingDelayMs
+        }
+    }
+
+    fun cleanupExpiredAndReschedule(context: Context) {
+        val appContext = context.applicationContext ?: context
+        val nextDelayMs = cleanupExpiredCopies(appContext)
+        if (nextDelayMs != null) {
+            ShareCleanupJobService.scheduleNext(appContext, nextDelayMs)
+        }
+    }
+
+    fun cleanupExpiredOnForegroundIfNeeded(context: Context) {
+        val appContext = context.applicationContext ?: context
+        val hasPending = synchronized(pendingLock) {
+            val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            !prefs.getStringSet(PENDING_MEDIA_URIS, null).isNullOrEmpty()
+        }
+        val elapsed = SystemClock.elapsedRealtime()
+        val due = hasPending ||
+            lastForegroundSweepElapsedMs == 0L ||
+            elapsed - lastForegroundSweepElapsedMs >= FOREGROUND_SWEEP_INTERVAL_MS
+        if (!due) return
+        lastForegroundSweepElapsedMs = elapsed
+        ensureBackgroundThread {
+            runCatching { cleanupExpiredAndReschedule(appContext) }
+        }
+    }
+
+    /** Called on app start so expired copies and legacy temp files from a killed process are removed. */
     fun clearTemp(context: Context) {
         runCatching {
             if (getPublicShareDirectory().exists()) {
@@ -535,11 +657,7 @@ object ShareMetadataSanitizer {
             if (videoDir.exists()) {
                 ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
             }
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.getStringSet(PENDING_MEDIA_URIS, null).orEmpty().forEach { entry ->
-                runCatching { context.contentResolver.delete(Uri.parse(entry.substringBefore('|')), null, null) }
-            }
-            prefs.edit().remove(PENDING_MEDIA_URIS).apply()
+            cleanupExpiredAndReschedule(context)
         }
 
         val externalFilesRoot = runCatching { context.getExternalFilesDir(null) }.getOrNull()

@@ -30,7 +30,7 @@ The upstream project and its contributors retain their copyright in the inherite
 | Network  | Network permissions removed; the app runs offline only                                                                                                                                                             |
 | Storage  | Vault data under `Secrets`; automatic favorites and album backups in device storage                                                                                                                                |
 | Albums   | Stable file identity survives folder renames and moves; hidden/public vault isolation                                                                                                                              |
-| Security | Tink AEAD vault, Argon2id KDF, `FLAG_SECURE`, RAM zeroization, clipboard/overlay leak hardening, and configurable EXIF scrubbing on share (GPS by default, optionally all non-dimension tags; originals untouched) |
+| Security | Tink AEAD vault, Argon2id KDF, `FLAG_SECURE`, RAM zeroization, clipboard/overlay leak hardening, and configurable EXIF scrubbing on share (off by default; optionally GPS-only or all non-dimension tags; originals untouched) |
 
 ## Quick start
 

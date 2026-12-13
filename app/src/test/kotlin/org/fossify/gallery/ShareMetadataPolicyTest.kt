@@ -17,10 +17,10 @@ class ShareMetadataPolicyTest {
     }
 
     @Test
-    fun shareMetadataHasThreeModesAndDefaultsToLocationOnly() {
+    fun shareMetadataHasThreeModesAndDefaultsToOff() {
         val config = locate("src/main/kotlin/org/fossify/gallery/helpers/Config.kt").readText()
         assertTrue(
-            config.contains("prefs.getInt(SHARE_METADATA_MODE, SHARE_METADATA_MODE_LOCATION)")
+            config.contains("prefs.getInt(SHARE_METADATA_MODE, SHARE_METADATA_MODE_OFF)")
         )
         val constants = locate("src/main/kotlin/org/fossify/gallery/helpers/Constants.kt").readText()
         assertTrue(
@@ -28,6 +28,26 @@ class ShareMetadataPolicyTest {
                 constants.contains("const val SHARE_METADATA_MODE_LOCATION = 1") &&
                 constants.contains("const val SHARE_METADATA_MODE_ALL = 2")
         )
+    }
+
+    @Test
+    fun persistedShareCleanupJobAndManifestAreWired() {
+        val sanitizer = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/ShareMetadataSanitizer.kt"
+        ).readText()
+        val jobService = locate(
+            "src/main/kotlin/org/fossify/gallery/jobs/ShareCleanupJobService.kt"
+        ).readText()
+        val manifest = locate("src/main/AndroidManifest.xml").readText()
+        val app = locate("src/main/kotlin/org/fossify/gallery/App.kt").readText()
+
+        assertTrue(sanitizer.contains("ShareCleanupJobService.scheduleNext("))
+        assertTrue(sanitizer.contains("ShareMetadataCleanup.sweepOrphanMediaStoreEntries("))
+        assertTrue(jobService.contains("setPersisted(true)"))
+        assertTrue(jobService.contains("ShareMetadataSanitizer.cleanupExpiredCopies("))
+        assertTrue(manifest.contains("android:name=\".jobs.ShareCleanupJobService\""))
+        assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
+        assertTrue(app.contains("ShareMetadataSanitizer.cleanupExpiredOnForegroundIfNeeded("))
     }
 
     @Test

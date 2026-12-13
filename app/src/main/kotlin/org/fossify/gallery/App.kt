@@ -208,6 +208,7 @@ class App : FossifyApp() {
                     RandomOrderManager.onAppForegrounded()
                     IsolatedDecoderClient.onAppForegrounded()
                     MediaIndexCoordinator.notifyForegroundOrScreenOn()
+                    ShareMetadataSanitizer.cleanupExpiredOnForegroundIfNeeded(this@App)
                     if (pendingWipeJournalScheduled.compareAndSet(false, true)) {
                         runCatching {
                             org.fossify.gallery.helpers.CryptoManager.processPendingWipeJournal(this@App)

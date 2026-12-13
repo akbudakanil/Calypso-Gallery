@@ -103,11 +103,11 @@ class Config(context: Context) : BaseConfig(context) {
         set(value) = prefs.edit().putInt(APP_LOCK_MODE, value).apply()
 
     /**
-     * How outgoing images are sanitized. Defaults to stripping GPS only, matching the privacy
-     * promise in the README while keeping camera/date metadata in the user's own library.
+     * How outgoing media is sanitized on share. Defaults to off so sharing does not create extra
+     * temporary copies unless the user opts into GPS-only or full metadata removal.
      */
     var shareMetadataMode: Int
-        get() = prefs.getInt(SHARE_METADATA_MODE, SHARE_METADATA_MODE_LOCATION)
+        get() = prefs.getInt(SHARE_METADATA_MODE, SHARE_METADATA_MODE_OFF)
         set(value) = prefs.edit().putInt(SHARE_METADATA_MODE, value).apply()
 
     /**
