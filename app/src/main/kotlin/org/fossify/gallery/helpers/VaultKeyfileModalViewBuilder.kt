@@ -26,7 +26,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 private const val CARD_CORNER_DP = 18f
 private const val BOX_CORNER_DP = 11f
@@ -91,7 +91,7 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
         activity.setupDialogStuff(scroll, builder) { alertDialog ->
             // After setupDialogStuff applied the user font: bounds modal boxes/buttons.
             scroll.normalizeCustomFontLineHeightRecursively()
-            alertDialog.secureVaultWindow()
+            alertDialog.applyScreenCapturePolicy()
             dialog = alertDialog
             // Keyfile modals must not close on a tap outside the card; the user
             // exits via the back button or an explicit footer/action button.

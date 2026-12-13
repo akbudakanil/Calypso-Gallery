@@ -121,6 +121,8 @@ These 66 strings were introduced by this fork (Calypso Gallery) and do not exist
 | 33 | `secret_vault_empty` | Encrypted Vault is empty | La bóveda cifrada está vacía | Empty state message |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | Pulsa atrás de nuevo para salir | Toast shown on first back press in hidden vault |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Bloquear capturas de pantalla en la bóveda cifrada | Settings switch (default ON) blocking screenshots in encrypted vault |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Bloquear capturas de pantalla en toda la aplicación | Security card switch (default OFF, ADR 0015) blocking screenshots across the whole app |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | También cubre la bóveda cifrada | Dynamic note under global screenshot switch when enabled (ADR 0015) |
 | 34 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | ¿Está seguro de que desea descifrar los archivos ocultos? | Decryption confirmation (`usted` register) |
 | 35 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Por seguridad, copiar al portapapeles está deshabilitado mientras la bóveda está desbloqueada. | Clipboard security notice |
 | 36 | `open_system_language_settings` | Open system language settings | Abrir ajustes de idioma del sistema | Uses `ajustes` for `es` |
@@ -535,6 +537,8 @@ Following the previous audit, 22 additional keys were localized in `values-es/st
 | 296 | `secret_vault_empty` | Encrypted Vault is empty | La bóveda cifrada está vacía |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | Pulsa atrás de nuevo para salir |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Bloquear capturas de pantalla en la bóveda cifrada |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Bloquear capturas de pantalla en toda la aplicación |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | También cubre la bóveda cifrada |
 | 297 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | ¿Está seguro de que desea descifrar los archivos ocultos? |
 | 298 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Por seguridad, copiar al portapapeles está deshabilitado mientras la bóveda está desbloqueada. |
 | 299 | `stop_showing_hidden` | Stop showing encrypted media | Dejar de mostrar medios cifrados |

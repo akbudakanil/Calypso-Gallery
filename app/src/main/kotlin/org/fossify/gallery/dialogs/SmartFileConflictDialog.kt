@@ -1,6 +1,6 @@
 package org.fossify.gallery.dialogs
 
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.app.Activity
 import android.content.res.ColorStateList
@@ -468,7 +468,7 @@ class SmartFileConflictDialog(
         activity.getAlertDialogBuilder()
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .apply {
-                activity.setupDialogStuff(container, this, titleText = title) { alertDialog -> alertDialog.secureVaultWindow()
+                activity.setupDialogStuff(container, this, titleText = title) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     previewDialog = alertDialog
                 }
             }

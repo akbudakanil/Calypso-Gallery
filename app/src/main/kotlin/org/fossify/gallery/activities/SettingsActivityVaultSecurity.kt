@@ -27,12 +27,13 @@ import org.fossify.gallery.dialogs.DeleteSecretsDialog
 import org.fossify.gallery.dialogs.VaultBiometricOfferDialog
 import org.fossify.gallery.dialogs.VaultNoticeDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.showBiometricPasswordNoteDialog
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
+import org.fossify.gallery.helpers.ScreenCapturePolicy
 import org.fossify.gallery.helpers.VaultArchiveManager
 import org.fossify.gallery.helpers.VaultBootGate
 import org.fossify.gallery.helpers.VaultSessionManager
@@ -42,6 +43,7 @@ import org.fossify.gallery.helpers.clearBiometricKey
 import org.fossify.gallery.helpers.completeBiometricSetup
 import org.fossify.gallery.helpers.getBiometricEncryptCipher
 import org.fossify.gallery.helpers.getVaultProtectionType
+import org.fossify.gallery.helpers.globalBlockScreenshots
 import org.fossify.gallery.helpers.requireVaultPasswordAfterReboot
 
 internal fun SettingsActivity.setupVaultBiometric() {
@@ -68,7 +70,7 @@ internal fun SettingsActivity.setupVaultBiometric() {
                 CryptoManager.lockVault(this@setupVaultBiometric)
                 CryptoManager.clearAppImageCaches(this)
                 VaultSessionManager.onVaultExited()
-                applyVaultScreenProtection(false)
+                applyScreenCapturePolicy()
                 updateVaultBiometricSwitch()
             }
         } else {
@@ -330,7 +332,7 @@ private fun SettingsActivity.showBiometricEnrollmentPrompt(
         if (cipher == null) {
             if (lockVaultAfter) {
                 CryptoManager.lockVault(this@showBiometricEnrollmentPrompt)
-                applyVaultScreenProtection(false)
+                applyScreenCapturePolicy()
             }
             toast(org.fossify.commons.R.string.an_error_occurred)
             return
@@ -359,7 +361,7 @@ private fun SettingsActivity.showBiometricEnrollmentPrompt(
                     }
                     if (lockVaultAfter) {
                         CryptoManager.lockVault(this@showBiometricEnrollmentPrompt)
-                        applyVaultScreenProtection(false)
+                        applyScreenCapturePolicy()
                     }
                 }
 
@@ -367,7 +369,7 @@ private fun SettingsActivity.showBiometricEnrollmentPrompt(
                     CryptoManager.clearBiometricKey(this@showBiometricEnrollmentPrompt)
                     if (lockVaultAfter) {
                         CryptoManager.lockVault(this@showBiometricEnrollmentPrompt)
-                        applyVaultScreenProtection(false)
+                        applyScreenCapturePolicy()
                     }
                     updateVaultBiometricSwitch()
                 }
@@ -391,9 +393,48 @@ private fun SettingsActivity.showBiometricEnrollmentPrompt(
         onCancel = {
             // The key was promoted for enrollment; do not leave it in session RAM on cancel.
             VaultSessionManager.lockVaultIfOutsideSession(this@showBiometricEnrollmentPrompt)
-            applyVaultScreenProtection(false)
+            applyScreenCapturePolicy()
         },
     )
+}
+
+internal fun SettingsActivity.setupGlobalBlockScreenshots() {
+    ScreenCapturePolicy.ensureGlobalMigration(config)
+    val holder = binding.settingsSecurityCard
+        .findViewById<android.view.View>(R.id.settings_global_block_screenshots_holder) ?: return
+    val switchView = binding.settingsSecurityCard
+        .findViewById<org.fossify.commons.views.MyMaterialSwitch>(R.id.settings_global_block_screenshots) ?: return
+    val noteView = binding.settingsSecurityCard
+        .findViewById<MyTextView>(R.id.settings_global_block_screenshots_note)
+
+    fun refreshState() {
+        val enabled = config.globalBlockScreenshots
+        switchView.isChecked = enabled
+        noteView?.beVisibleIf(enabled)
+        val hasStoragePermission = !(isRPlus() && !isExternalStorageManager())
+        binding.settingsBlockVaultScreenshotsHolder.beVisibleIf(
+            hasStoragePermission && doesVaultExist() && !enabled
+        )
+        applyScreenCapturePolicy()
+        if (!isSettingUpItems) {
+            refreshRowDecorations()
+        }
+    }
+
+    refreshState()
+    holder.setOnClickListener {
+        if (config.globalBlockScreenshots) {
+            // Weakening (ON -> OFF) requires device-owner authentication when a lock screen is set (ADR 0015 / 0016).
+            requireDeviceOwner {
+                config.globalBlockScreenshots = false
+                refreshState()
+            }
+        } else {
+            // Hardening (OFF -> ON) applies immediately without a prompt (ADR 0016).
+            config.globalBlockScreenshots = true
+            refreshState()
+        }
+    }
 }
 
 internal fun SettingsActivity.setupExcludedItemPasswordProtection() {

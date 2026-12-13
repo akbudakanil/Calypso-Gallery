@@ -136,6 +136,8 @@ These 66 strings were introduced by this fork (Calypso Gallery) and do not exist
 | 33 | `secret_vault_empty` | Encrypted Vault is empty | Şifrəli Seyf boşdur |  |
 | - | - | `press_back_again_to_exit_vault` | Press back again to exit | Toast shown on first back press in hidden vault |
 | - | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Settings switch (default ON) blocking screenshots in encrypted vault |
+| - | - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Security card switch (default OFF, ADR 0015) blocking screenshots across the whole app |
+| - | - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Dynamic note under global screenshot switch when enabled (ADR 0015) |
 | 34 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Gizli faylın(ların) şifrəsini açmaq istədiyinizə əminsiniz? |  |
 | 35 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Təhlükəsizlik məqsədilə seyf açıq olarkən mübadilə buferinə kopyalama deaktiv edilib. |  |
 | 36 | `open_system_language_settings` | Open system language settings | Sistem dil parametrlərini aç |  |
@@ -518,6 +520,8 @@ Following the previous audit, 22 additional keys were localized in `values-az/st
 | 296 | `secret_vault_empty` | Encrypted Vault is empty | Şifrəli Seyf boşdur |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | Çıxmaq üçün geri düyməsini yenidən basın |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Şifrəli seyfdə ekran görüntüsü çəkməyi qadağan et |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Bütün tətbiqdə ekran görüntüsü çəkməyi qadağan et |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Şifrəli seyfi də əhatə edir |
 | 297 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Gizli faylın(ların) şifrəsini açmaq istədiyinizə əminsiniz? |
 | 298 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Təhlükəsizlik məqsədilə seyf açıq olarkən mübadilə buferinə kopyalama deaktiv edilib. |
 | 299 | `stop_showing_hidden` | Stop showing encrypted media | Şifrələnmiş medianı göstərməyi dayandır |

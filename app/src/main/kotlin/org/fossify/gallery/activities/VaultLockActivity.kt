@@ -17,7 +17,8 @@ import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityVaultLockBinding
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.ScreenCaptureSurface
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
@@ -54,7 +55,7 @@ class VaultLockActivity : SimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         VaultSessionManager.setLockScreenOpen(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
 
         binding = ActivityVaultLockBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -160,9 +161,8 @@ class VaultLockActivity : SimpleActivity() {
         super.onResume()
         haloPulseAnimator?.resume()
         inputHelper.resetBiometricPromptState()
-        // The lock screen must never be screenshot-able, even if the user disabled the
-        // general blockVaultScreenshots preference.
-        applyVaultScreenProtection(true, force = true)
+        // The lock screen is a credential surface and is always protected (ADR 0015).
+        applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
         maybeAutoPromptBiometricUnlock()
     }
 
@@ -242,7 +242,6 @@ class VaultLockActivity : SimpleActivity() {
         CryptoManager.clearAppImageCaches(this)
         VaultSessionManager.onVaultExited()
         VaultSessionManager.markUnlockDeclined()
-        applyVaultScreenProtection(false)
 
         val showFilesView = VaultViewPolicy.shouldShowFilesOnAppLaunch(config.homeScreenViewOnLaunch)
         config.showAll = showFilesView

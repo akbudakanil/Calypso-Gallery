@@ -16,7 +16,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.extensions.VaultLockDialogRegistration
 import org.fossify.gallery.extensions.applyPaletteCursors
 import org.fossify.gallery.extensions.registerVaultLockAutoDismiss
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import java.io.File
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
@@ -64,7 +64,7 @@ class CreateEncryptedAlbumDialog(
             }
             .apply {
                 activity.setupDialogStuff(container, this, titleId = R.string.create_new_hidden_album) { alertDialog ->
-                    alertDialog.secureVaultWindow()
+                    alertDialog.applyScreenCapturePolicy()
                     vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
                         onBeforeDismiss = { editText.text?.clear() }
                     )

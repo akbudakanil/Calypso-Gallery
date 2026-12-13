@@ -1,6 +1,6 @@
 package org.fossify.gallery.dialogs
 
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.app.Activity
 import android.content.res.ColorStateList
@@ -210,7 +210,7 @@ class VaultNoticeDialog(
             // Runs after setupDialogStuff applied the user font: bounds the filled/plain
             // action boxes for API 26-27 and any programmatically sized labels.
             binding.root.normalizeCustomFontLineHeightRecursively()
-            alertDialog.secureVaultWindow()
+            alertDialog.applyScreenCapturePolicy()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(canceledOnTouchOutside)
             alertDialog.setOnCancelListener { onCancel?.invoke() }

@@ -1,6 +1,6 @@
 package org.fossify.gallery.dialogs
 
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.app.Activity
 import android.content.Context
@@ -102,7 +102,7 @@ fun showDeleteSkippedFilesConfirmation(
                 view = messageView,
                 dialog = this,
                 titleId = R.string.delete_skipped_files_confirm_title
-            ) { alertDialog -> alertDialog.secureVaultWindow()
+            ) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                 val dangerText = SettingsCardUi.dangerTextColor(
                     AppearanceManager.resolve(activity, activity.config)
                 )
@@ -238,7 +238,7 @@ fun showSkippedCryptoFilesSettingsDialog(
                 view = binding.root,
                 dialog = this,
                 titleId = 0
-            ) { alertDialog -> alertDialog.secureVaultWindow()
+            ) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                 val dangerText = SettingsCardUi.dangerTextColor(
                     AppearanceManager.resolve(activity, activity.config)
                 )
@@ -411,7 +411,7 @@ private fun BaseSimpleActivity.showSkippedCryptoFilesConfirmDialog(
         }
         .apply {
             setupDialogStuff(binding.root, this) { alertDialog ->
-                alertDialog.secureVaultWindow()
+                alertDialog.applyScreenCapturePolicy()
                 val deleteBtn = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
                 val dangerText = SettingsCardUi.dangerTextColor(
                     AppearanceManager.resolve(this@showSkippedCryptoFilesConfirmDialog, config)

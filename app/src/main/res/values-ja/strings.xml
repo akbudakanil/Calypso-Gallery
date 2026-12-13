@@ -391,6 +391,8 @@
     <string name="auto_biometric_prompt_on_vault_return">アプリに戻ったときに生体認証を自動で表示する</string>
     <string name="require_password_after_reboot">デバイスの再起動後に認証情報を要求する</string>
     <string name="block_vault_screenshots">暗号化保管庫でのスクリーンショットを禁止する</string>
+    <string name="block_screenshots_throughout_app">アプリ全体でスクリーンショットを禁止する</string>
+    <string name="block_screenshots_throughout_app_vault_note">暗号化保管庫も対象になります</string>
     <string name="empty_encrypted_vault">暗号化保管庫をリセット</string>
     <string name="enter_new_pin">新しいPINを入力</string>
     <string name="repeat_new_pin">新しいPINを再入力</string>

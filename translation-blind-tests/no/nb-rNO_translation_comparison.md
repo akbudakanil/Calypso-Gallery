@@ -95,6 +95,8 @@ These 66 strings were introduced by this fork (Calypso Gallery) and do not exist
 | 42 | `secret_vault_empty` | Encrypted Vault is empty | Det krypterte hvelvet er tomt | Empty state placeholder for Encrypted Vault |
 | - | - | `press_back_again_to_exit_vault` | Press back again to exit | Toast shown on first back press in hidden vault |
 | - | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Settings switch (default ON) blocking screenshots in encrypted vault |
+| - | - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Security card switch (default OFF, ADR 0015) blocking screenshots across the whole app |
+| - | - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Dynamic note under global screenshot switch when enabled (ADR 0015) |
 | 43 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Er du sikker på at du vil dekryptere de(n) skjulte filen(e)? | Confirmation prompt for singular/plural file(s) |
 | 44 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Kopiering til utklippstavlen er deaktivert av sikkerhetshensyn mens hvelvet er låst opp. | Security notice while vault is unlocked |
 | 45 | `open_system_language_settings` | Open system language settings | Åpne systemets språkinnstillinger | Fork-only addition: opens the device language picker (not in the original Fossify Gallery) |
@@ -556,6 +558,8 @@ Following the previous audit, 22 additional keys were localized in `values-nb-rN
 | 296 | `secret_vault_empty` | Encrypted Vault is empty | Det krypterte hvelvet er tomt |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | Trykk tilbake igjen for å avslutte |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Blokker skjermbilder i det krypterte hvelvet |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Blokker skjermbilder i hele appen |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Dekker også det krypterte hvelvet |
 | 297 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Er du sikker på at du vil dekryptere de(n) skjulte filen(e)? |
 | 298 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Kopiering til utklippstavlen er deaktivert av sikkerhetshensyn mens hvelvet er låst opp. |
 | 299 | `stop_showing_hidden` | Stop showing encrypted media | Slutt å vise krypterte medier |

@@ -393,6 +393,8 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
+                    <include layout="@layout/item_global_block_screenshots" />
+
                     <RelativeLayout
                         android:id="@+id/settings_app_password_protection_holder"
                         style="@style/CalypsoCardRowStyle"

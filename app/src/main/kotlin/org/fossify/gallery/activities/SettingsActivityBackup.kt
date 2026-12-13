@@ -288,6 +288,7 @@ internal fun SettingsActivity.setupExportSettings() {
             put(EXCLUDED_FOLDERS, TextUtils.join(",", config.excludedFolders))
             put(SHOW_HIDDEN_MEDIA, config.showHiddenMedia)
             put(BLOCK_VAULT_SCREENSHOTS, config.blockVaultScreenshots)
+            put(GLOBAL_BLOCK_SCREENSHOTS, config.globalBlockScreenshots)
             put(HIDE_VAULT_KEY_PRESSES, config.hideVaultKeyPresses)
             put(
                 SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING,
@@ -466,6 +467,7 @@ internal fun SettingsActivity.parseFile(inputStream: InputStream?) {
             EXCLUDED_FOLDERS -> config.addExcludedFolders(value.toStringSet())
             SHOW_HIDDEN_MEDIA -> config.showHiddenMedia = value.toBoolean()
             BLOCK_VAULT_SCREENSHOTS -> config.blockVaultScreenshots = value.toBoolean()
+            GLOBAL_BLOCK_SCREENSHOTS -> config.globalBlockScreenshots = value.toBoolean()
             HIDE_VAULT_KEY_PRESSES -> config.hideVaultKeyPresses = value.toBoolean()
             SHOW_VAULT_ALBUM_THUMBNAILS_WHEN_ENCRYPTING ->
                 config.showVaultAlbumThumbnailsWhenEncrypting = value.toBoolean()

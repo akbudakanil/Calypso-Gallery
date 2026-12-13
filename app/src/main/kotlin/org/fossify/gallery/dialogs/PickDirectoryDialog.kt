@@ -1,6 +1,6 @@
 package org.fossify.gallery.dialogs
 
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.graphics.Color
 import android.os.Environment
@@ -127,7 +127,7 @@ class PickDirectoryDialog(
 
         builder.apply {
             activity.setupDialogStuff(binding.root, this, titleRes) { alertDialog ->
-                alertDialog.secureVaultWindow()
+                alertDialog.applyScreenCapturePolicy()
                 dialog = alertDialog
                 if (CopyMovePolicy.isEncryptedTargetMode(effectiveMode)) {
                     vaultLockReg = alertDialog.registerVaultLockAutoDismiss(

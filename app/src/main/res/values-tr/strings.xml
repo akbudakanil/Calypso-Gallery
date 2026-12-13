@@ -586,6 +586,8 @@
     <string name="auto_biometric_prompt_on_vault_return">Uygulamaya dönerken biyometrik doğrulamayı otomatik aç</string>
     <string name="require_password_after_reboot">Cihaz yeniden başlatıldıktan sonra giriş bilgilerini iste</string>
     <string name="block_vault_screenshots">Şifreli kasada ekran görüntüsü almayı yasakla</string>
+    <string name="block_screenshots_throughout_app">Uygulama genelinde ekran görüntüsü almayı yasakla</string>
+    <string name="block_screenshots_throughout_app_vault_note">Şifreli kasayı da kapsar</string>
     <string name="empty_encrypted_vault">Şifreli kasayı sıfırla</string>
     <string name="enter_new_pin">Yeni PIN\'i girin</string>
     <string name="repeat_new_pin">Yeni PIN\'i tekrarlayın</string>

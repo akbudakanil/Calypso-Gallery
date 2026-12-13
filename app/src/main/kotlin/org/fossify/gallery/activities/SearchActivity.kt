@@ -28,6 +28,7 @@ import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
 import org.fossify.gallery.helpers.VIDEO_PLAYER_APP
 import org.fossify.gallery.helpers.VIDEO_PLAYER_SYSTEM
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.deleteMediaItemsWithProgress
 import org.fossify.gallery.interfaces.MediaOperationsListener
 import org.fossify.gallery.models.Medium
@@ -64,7 +65,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         if (VaultSessionManager.isReauthPending()) {
             return
         }
-        applyVaultScreenProtection(mIsVaultFilesView)
+        applyScreenCapturePolicy()
         if (mIsVaultFilesView && (!canAccessHiddenVirtualAlbums() || !CryptoManager.isVaultUnlocked)) {
             finish()
             return

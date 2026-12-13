@@ -279,6 +279,6 @@ class ShareMetadataPolicyTest {
         assertTrue(encryptedProps.contains("AppearanceManager.resolve("))
         assertTrue(encryptedProps.contains("setupDialogStuff("))
         assertTrue(encryptedProps.contains("CompactDialogSizing.applyResponsiveWidth("))
-        assertTrue(encryptedProps.contains("secureVaultWindow()"))
+        assertTrue(encryptedProps.contains("applyScreenCapturePolicy()"))
     }
 }

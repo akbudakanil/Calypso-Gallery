@@ -34,7 +34,9 @@ import org.fossify.gallery.extensions.promptExportEncryptedVault
 import org.fossify.gallery.extensions.promptSyncVaultFromExternal
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.extensions.promptVaultSetupChoice
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.ScreenCapturePolicy
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
+import org.fossify.gallery.helpers.globalBlockScreenshots
 import org.fossify.gallery.extensions.showVaultPasswordSavedDialog
 import org.fossify.gallery.helpers.BiometricKeyProbe
 import org.fossify.gallery.helpers.Config
@@ -158,8 +160,11 @@ internal fun SettingsActivity.setupVaultSettings() {
         hasStoragePermission && vaultExists && activeArchived
     )
 
-    // 4) Şifreli kasada ekran görüntüsü almayı yasakla
-    binding.settingsBlockVaultScreenshotsHolder.beVisibleIf(hasStoragePermission && vaultExists)
+    // 4) Şifreli kasada ekran görüntüsü almayı yasakla (global yasak açıkken gizlenir; değer korunur — ADR 0015)
+    ScreenCapturePolicy.ensureGlobalMigration(config)
+    binding.settingsBlockVaultScreenshotsHolder.beVisibleIf(
+        hasStoragePermission && vaultExists && !config.globalBlockScreenshots
+    )
 
     // 4b) Tuş basımlarını gizleme yalnızca PIN kullanan kasalarda anlamlı
     binding.settingsHideVaultKeyPressesHolder.beVisibleIf(
@@ -248,11 +253,13 @@ private fun SettingsActivity.setupBlockVaultScreenshots() {
             requireVaultPassword(verifyOnly = true) {
                 binding.settingsBlockVaultScreenshots.isChecked = false
                 config.blockVaultScreenshots = false
+                applyScreenCapturePolicy()
             }
         } else {
             // Hardening (OFF -> ON) applies immediately without a prompt.
             binding.settingsBlockVaultScreenshots.isChecked = true
             config.blockVaultScreenshots = true
+            applyScreenCapturePolicy()
         }
     }
 }
@@ -423,7 +430,7 @@ internal fun SettingsActivity.setupShareMetadata() {
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
                 setupDialogStuff(dialogBinding.root, this, 0) { alertDialog ->
-                    alertDialog.secureVaultWindow()
+                    alertDialog.applyScreenCapturePolicy()
                     fun selectMode(mode: Int) {
                         config.shareMetadataMode = mode
                         refreshSummary()

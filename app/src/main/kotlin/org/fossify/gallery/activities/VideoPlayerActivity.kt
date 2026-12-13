@@ -59,7 +59,7 @@ import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityVideoPlayerBinding
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.getActionBarHeight
@@ -177,9 +177,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
     override fun onResume() {
         super.onResume()
-        val rawPath = mUri?.path ?: ""
-        val isEnc = CryptoManager.isEncryptedFile(rawPath) || isPathHiddenOrEncrypted(rawPath) || config.temporarilyShowHidden
-        applyVaultScreenProtection(isEnc)
+        applyScreenCapturePolicy()
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (config.blackBackground) {

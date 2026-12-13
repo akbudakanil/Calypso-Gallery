@@ -27,7 +27,8 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogVaultSecurityBinding
 import org.fossify.gallery.databinding.DialogVaultSecurityHostBinding
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.ScreenCaptureSurface
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
@@ -278,7 +279,6 @@ class VaultSecurityDialog(
                 keyfileHelper.wipe()
             }
             window?.apply {
-                addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 setLayout(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -286,6 +286,7 @@ class VaultSecurityDialog(
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             }
+            applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
             setContentView(hostBinding.root)
         }
         dialog = credentialDialog
@@ -687,7 +688,7 @@ class VaultSecurityDialog(
                     val hasResultKeyfile = keyfileHelper.hasActiveKeyfile()
                     val removed = keyfileHelper.wasRemovedInChangeMode()
                     activity.config.hiddenProtectionType = currentType
-                    activity.applyVaultScreenProtection(true)
+                    activity.applyScreenCapturePolicy()
                     activity.hideKeyboard()
                     clearFirstStepSecret()
                     dialogSucceeded = true

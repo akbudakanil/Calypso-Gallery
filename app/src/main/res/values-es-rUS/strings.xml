@@ -430,6 +430,8 @@
     <string name="auto_biometric_prompt_on_vault_return">Mostrar automáticamente la solicitud biométrica al volver a la aplicación</string>
     <string name="require_password_after_reboot">Pedir credenciales tras reiniciar el dispositivo</string>
     <string name="block_vault_screenshots">Bloquear capturas de pantalla en la bóveda cifrada</string>
+    <string name="block_screenshots_throughout_app">Bloquear capturas de pantalla en toda la aplicación</string>
+    <string name="block_screenshots_throughout_app_vault_note">También cubre la bóveda cifrada</string>
     <string name="empty_encrypted_vault">Restablecer bóveda cifrada</string>
     <string name="enter_new_pin">Ingrese el nuevo PIN</string>
     <string name="repeat_new_pin">Repita el nuevo PIN</string>

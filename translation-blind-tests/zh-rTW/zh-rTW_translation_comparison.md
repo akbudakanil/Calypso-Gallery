@@ -108,6 +108,8 @@ These 66 strings were introduced by this fork (Calypso Gallery) and do not exist
 | 33 | `secret_vault_empty` | Encrypted Vault is empty | 加密保險箱為空 | Empty state placeholder for Encrypted Vault |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | 再按一次返回鍵即可離開 | Toast shown on first back press in hidden vault |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | 禁止在加密保險箱中擷取螢幕截圖 | Settings switch (default ON) blocking screenshots in encrypted vault |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | 禁止在整個應用程式中擷取螢幕截圖 | Security card switch (default OFF, ADR 0015) blocking screenshots across the whole app |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | 同時涵蓋加密保險箱 | Dynamic note under global screenshot switch when enabled (ADR 0015) |
 | 34 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | 確定要解密隱藏的檔案嗎？ | Confirmation prompt for decrypting hidden file(s) |
 | 35 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | 基於安全考量，保險箱解鎖期間已停用複製到剪貼簿功能。 | Security notice using `剪貼簿` matching `fossify-commons` |
 | 36 | `open_system_language_settings` | Open system language settings | 開啟系統語言設定 | Neutral dialog button in language picker |
@@ -535,6 +537,8 @@ Following the previous audit, 22 additional keys were localized in `values-zh-rT
 | 296 | `secret_vault_empty` | Encrypted Vault is empty | 加密保險箱為空 |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | 再按一次返回鍵即可離開 |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | 禁止在加密保險箱中擷取螢幕截圖 |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | 禁止在整個應用程式中擷取螢幕截圖 |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | 同時涵蓋加密保險箱 |
 | 297 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | 確定要解密隱藏的檔案嗎？ |
 | 298 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | 基於安全考量，保險箱解鎖期間已停用複製到剪貼簿功能。 |
 | 299 | `stop_showing_hidden` | Stop showing encrypted media | 停止顯示已加密媒體 |

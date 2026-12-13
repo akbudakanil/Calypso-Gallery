@@ -32,7 +32,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogVaultSecurityBinding
 import org.fossify.gallery.extensions.applyThemedCursor
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 
 /**
@@ -506,7 +506,7 @@ class VaultAuthInputHelper(
                     biometricPromptInFlight = false
                     val authCipher = result.cryptoObject?.cipher
                     if (authCipher != null && CryptoManager.completeBiometricUnlock(activity, authCipher)) {
-                        activity.applyVaultScreenProtection(true)
+                        activity.applyScreenCapturePolicy()
                         activity.hideKeyboard()
                         onAuthenticated()
                     } else {
@@ -612,7 +612,7 @@ class VaultAuthInputHelper(
                     lastAuthenticatedPinLength = if (currentType == PROTECTION_PIN) enteredLength else 0
                     activity.config.hiddenProtectionType = currentType
                     if (!rewrapKdfOnSuccess) {
-                        activity.applyVaultScreenProtection(true)
+                        activity.applyScreenCapturePolicy()
                     }
                     activity.hideKeyboard()
                     onResult(true)
@@ -638,7 +638,7 @@ class VaultAuthInputHelper(
         val unlocked = CryptoManager.unlockWithSecret(activity, secret, keyfileMaterial)
         if (unlocked) {
             activity.config.hiddenProtectionType = currentType
-            activity.applyVaultScreenProtection(true)
+            activity.applyScreenCapturePolicy()
             activity.hideKeyboard()
             return true
         }

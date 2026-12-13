@@ -725,7 +725,7 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
         )
         for (path in dialogFiles) {
             val text = locateAppFile(path).readText()
-            assertTrue("$path must call secureVaultWindow()", text.contains("secureVaultWindow()"))
+            assertTrue("$path must call applyScreenCapturePolicy()", text.contains("applyScreenCapturePolicy()"))
             assertTrue("$path must call registerVaultLockAutoDismiss(", text.contains("registerVaultLockAutoDismiss("))
         }
 

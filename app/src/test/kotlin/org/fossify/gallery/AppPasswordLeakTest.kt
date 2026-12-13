@@ -35,11 +35,11 @@ class AppPasswordLeakTest {
 
     @Test
     fun appPasswordSuppressesRecentsPreviewAndDuplicatePrompt() {
-        val activity = locate("src/main/kotlin/org/fossify/gallery/extensions/ActivityVaultSyncExport.kt").readText()
-        val protection = activity.substringAfter("fun Activity.applyVaultScreenProtection")
+        val policy = locate("src/main/kotlin/org/fossify/gallery/helpers/ScreenCapturePolicy.kt").readText()
         assertTrue(
-            protection.contains("setRecentsScreenshotEnabled(!shouldProtect)") &&
-                protection.contains("config.isAppPasswordProtectionOn")
+            policy.contains("setRecentsScreenshotEnabled(!shouldProtect)") &&
+                policy.contains("ensureGlobalMigration") &&
+                policy.contains("config.isAppPasswordProtectionOn")
         )
 
         val simple = locate("src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt").readText()
@@ -48,7 +48,7 @@ class AppPasswordLeakTest {
         val unlock = locate("src/main/kotlin/org/fossify/gallery/activities/AppUnlockActivity.kt").readText()
         assertTrue(
             unlock.contains("overrideActivityTransition(0, 0, false)") &&
-                unlock.contains("WindowManager.LayoutParams.FLAG_SECURE") &&
+                unlock.contains("applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)") &&
                 unlock.contains("App.markAppUnlocked()") &&
                 unlock.contains("App.markAppLockGateClosed()")
         )

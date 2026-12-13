@@ -26,6 +26,7 @@ import org.fossify.commons.views.MyEditText
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.commons.views.MySearchMenu
 import org.fossify.gallery.R
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.adapters.DirectoryAdapter
 import org.fossify.gallery.databinding.DialogDirectoryPickerBinding
 import org.fossify.gallery.extensions.*
@@ -74,7 +75,7 @@ class CreateVirtualAlbumDialog(
             .apply {
                 activity.setupDialogStuff(container, this, titleId = titleId) { alertDialog ->
                     if (isHidden) {
-                        alertDialog.secureVaultWindow()
+                        alertDialog.applyScreenCapturePolicy()
                         vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
                             onBeforeDismiss = { editText.text?.clear() }
                         )
@@ -138,7 +139,7 @@ class RenameVirtualAlbumDialog(
             .apply {
                 activity.setupDialogStuff(container, this, R.string.rename_virtual_album) { alertDialog ->
                     if (activity.config.temporarilyShowHidden) {
-                        alertDialog.secureVaultWindow()
+                        alertDialog.applyScreenCapturePolicy()
                         vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
                             onBeforeDismiss = { editText.text?.clear() }
                         )
@@ -218,7 +219,7 @@ class PickVirtualAlbumDialog(
                 activity.setupDialogStuff(binding.root, this, R.string.add_to_virtual_album) { alertDialog ->
                     dialog = alertDialog
                     if (isHiddenSource) {
-                        alertDialog.secureVaultWindow()
+                        alertDialog.applyScreenCapturePolicy()
                         vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
                             onBeforeDismiss = { binding.directoriesGrid.clearVaultThumbnails(activity) }
                         )

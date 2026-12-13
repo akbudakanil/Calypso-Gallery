@@ -110,7 +110,7 @@ import org.fossify.gallery.dialogs.SaveAsDialog
 import org.fossify.gallery.dialogs.SlideshowDialog
 import org.fossify.gallery.extensions.canAccessHiddenVirtualAlbums
 import org.fossify.gallery.extensions.applyBottomActionLabelVisibility
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.hasVaultCreated
 import org.fossify.gallery.extensions.promptVaultUnlock
@@ -371,7 +371,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
         val currentPath = getCurrentPath().ifEmpty { mPath }
         val requiresVaultAccess = CryptoManager.isEncryptedFile(currentPath) || isCurrentDirectoryVaultProtected()
-        applyVaultScreenProtection(requiresVaultAccess)
+        applyScreenCapturePolicy()
         if (requiresVaultAccess && !canAccessHiddenVirtualAlbums()) {
             // The vault keys were wiped from RAM: hide the viewer, ask for the password again and show the same
             // file again instead of closing it.
@@ -2596,7 +2596,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         // protection state actually changes between pages.
         if (mLastPageVaultProtection != requiresVault) {
             mLastPageVaultProtection = requiresVault
-            applyVaultScreenProtection(requiresVault)
+            applyScreenCapturePolicy()
         }
         if (mPos != position) {
             mPos = position

@@ -17,6 +17,8 @@ import org.fossify.gallery.adapters.AppPasswordTypesAdapter
 import org.fossify.gallery.databinding.DialogAppSecurityBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.ScreenCaptureSurface
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 /**
  * In-app replacement for Commons' SecurityDialog.
@@ -100,6 +102,7 @@ class AppSecurityDialog(
 
         activity.setupDialogStuff(binding.root, builder) { alertDialog ->
             dialog = alertDialog
+            alertDialog.applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
             alertDialog.setCanceledOnTouchOutside(false)
             updateDialogDimensions()
             alertDialog.window?.attributes = alertDialog.window?.attributes?.apply {

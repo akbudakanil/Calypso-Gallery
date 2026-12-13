@@ -16,6 +16,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.App
 import org.fossify.gallery.R
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.dialogs.CryptoProgressDialog
 import org.fossify.gallery.dialogs.deleteSkippedCryptoSourcesBlocking
 import org.fossify.gallery.dialogs.getSkippedEncryptFilesMode
@@ -663,7 +664,9 @@ object OperationRecovery {
                                             this,
                                             titleId = R.string.resume_operations_title,
                                             cancelOnTouchOutside = false
-                                        )
+                                        ) { alertDialog ->
+                                            alertDialog.applyScreenCapturePolicy()
+                                        }
                                     }
                             }
                         }
@@ -675,6 +678,7 @@ object OperationRecovery {
                                     titleId = R.string.resume_operations_title,
                                     cancelOnTouchOutside = false
                                 ) { alertDialog ->
+                                    alertDialog.applyScreenCapturePolicy()
                                     activeResumeDialogRef = WeakReference(alertDialog)
                                     alertDialog.setOnDismissListener {
                                         if (activeResumeDialogRef?.get() === alertDialog) {

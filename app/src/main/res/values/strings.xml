@@ -644,6 +644,8 @@
     <string name="auto_biometric_prompt_on_vault_return">Automatically show biometric prompt when returning to app</string>
     <string name="require_password_after_reboot">Require credentials after device reboot</string>
     <string name="block_vault_screenshots">Block screenshots in encrypted vault</string>
+    <string name="block_screenshots_throughout_app">Block screenshots throughout the app</string>
+    <string name="block_screenshots_throughout_app_vault_note">Also covers the encrypted vault</string>
     <string name="empty_encrypted_vault">Reset encrypted vault</string>
     <string name="enter_new_pin">Enter new PIN</string>
     <string name="repeat_new_pin">Repeat new PIN</string>

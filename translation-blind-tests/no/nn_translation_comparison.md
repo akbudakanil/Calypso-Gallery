@@ -151,6 +151,8 @@ These 66 strings were introduced by this fork (Calypso Gallery) and do not exist
 | 33 | `secret_vault_empty` | Encrypted Vault is empty | Det krypterte kvelvet er tomt |  |
 | - | - | `press_back_again_to_exit_vault` | Press back again to exit | Toast shown on first back press in hidden vault |
 | - | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Settings switch (default ON) blocking screenshots in encrypted vault |
+| - | - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Security card switch (default OFF, ADR 0015) blocking screenshots across the whole app |
+| - | - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Dynamic note under global screenshot switch when enabled (ADR 0015) |
 | 34 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Er du sikker på at du vil dekryptera den/dei skjulte fila/filene? |  |
 | 35 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Kopiering til utklippstavla er deaktivert av tryggleiksomsyn medan kvelvet er låst opp. |  |
 | 36 | `open_system_language_settings` | Open system language settings | Opna språkinnstillingane i systemet |  |
@@ -533,6 +535,8 @@ Following the previous audit, 22 additional keys were localized in `values-nn/st
 | 296 | `secret_vault_empty` | Encrypted Vault is empty | Det krypterte kvelvet er tomt |
 | - | `press_back_again_to_exit_vault` | Press back again to exit | Trykk tilbake igjen for å avslutta |
 | - | `block_vault_screenshots` | Block screenshots in encrypted vault | Blokker skjermbilete i det krypterte kvelvet |
+| - | `block_screenshots_throughout_app` | Block screenshots throughout the app | Blokker skjermbilete i heile appen |
+| - | `block_screenshots_throughout_app_vault_note` | Also covers the encrypted vault | Dekker også det krypterte kvelvet |
 | 297 | `confirm_decrypt_hidden_file` | Are you sure you want to decrypt the hidden file(s)? | Er du sikker på at du vil dekryptera den/dei skjulte fila/filene? |
 | 298 | `copy_to_clipboard_disabled_in_vault` | Copying to clipboard is disabled while vault is unlocked for security. | Kopiering til utklippstavla er deaktivert av tryggleiksomsyn medan kvelvet er låst opp. |
 | 299 | `stop_showing_hidden` | Stop showing encrypted media | Slutt å syna krypterte medium |

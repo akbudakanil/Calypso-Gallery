@@ -18,7 +18,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CompactDialogSizing
@@ -44,7 +44,7 @@ private data class EncryptedPropertyRow(
  *
  * Uses [AppearancePalette] and [CompactDialogSizing] so the card surface, text hierarchy, and
  * OK button match the user's selected theme without inheriting Commons' default green button tint,
- * and marks the window secure via [secureVaultWindow].
+ * and applies screen-capture policy via [applyScreenCapturePolicy].
  */
 class EncryptedPropertiesDialog(
     val activity: BaseSimpleActivity,
@@ -176,7 +176,7 @@ class EncryptedPropertiesDialog(
         activity.setupDialogStuff(root, builder) { alertDialog ->
             // After setupDialogStuff applied the user font: bounds rows and action box.
             root.normalizeCustomFontLineHeightRecursively()
-            alertDialog.secureVaultWindow()
+            alertDialog.applyScreenCapturePolicy()
             dialog = alertDialog
             alertDialog.setCanceledOnTouchOutside(true)
             CompactDialogSizing.applyResponsiveWidth(

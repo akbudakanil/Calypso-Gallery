@@ -81,7 +81,7 @@ import org.fossify.gallery.extensions.applyCalypsoSearchBarStyle
 import org.fossify.gallery.extensions.keepHeaderPinned
 import org.fossify.gallery.extensions.refreshFontRecursively
 import org.fossify.gallery.extensions.resolveCalypsoSearchIconColor
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.captureScrollOffset
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.openSecretVaultPrompt
@@ -366,7 +366,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             config.showAll = false
         }
         val requiresVault = requiresVaultAccess()
-        applyVaultScreenProtection(requiresVault)
+        applyScreenCapturePolicy()
         if (requiresVault && (!canAccessHiddenVirtualAlbums() || !CryptoManager.isVaultUnlocked)) {
             if (VaultSessionManager.consumeUnlockDeclined()) {
                 exitLockedVaultFilesView()

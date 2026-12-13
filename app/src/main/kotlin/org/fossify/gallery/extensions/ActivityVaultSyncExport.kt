@@ -1,10 +1,6 @@
 package org.fossify.gallery.extensions
 
-import android.app.Activity
-import android.os.Build
 import android.text.Html
-import android.view.View
-import android.view.WindowManager
 import android.widget.TextView
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
@@ -455,51 +451,4 @@ fun BaseSimpleActivity.showBiometricPasswordNoteDialog(
         onNegative = onCancel ?: {},
         onCancel = onCancel ?: {},
     )
-}
-
-fun Activity.applyVaultScreenProtection(enable: Boolean, force: Boolean = false) {
-    // The lock screen is always protected; other screens honour the user's preference.
-    // While the whole-app password is enabled we always suppress task snapshots and screenshots:
-    // the system captures the Recents preview when the app is left, which happens *before* the
-    // 30-second grace window expires, so deciding at lock time would be too late.
-    val shouldProtect = (enable && (force || config.blockVaultScreenshots)) ||
-        config.isAppPasswordProtectionOn
-    try {
-        if (shouldProtect) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window.setHideOverlayWindows(shouldProtect)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(!shouldProtect)
-        }
-        val decorView = window.decorView
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            decorView.importantForAutofill = if (shouldProtect) {
-                View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            } else {
-                View.IMPORTANT_FOR_AUTOFILL_AUTO
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            decorView.importantForContentCapture = if (shouldProtect) {
-                View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-            } else {
-                View.IMPORTANT_FOR_CONTENT_CAPTURE_AUTO
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            decorView.setAccessibilityDataSensitive(
-                if (shouldProtect) {
-                    View.ACCESSIBILITY_DATA_SENSITIVE_YES
-                } else {
-                    View.ACCESSIBILITY_DATA_SENSITIVE_AUTO
-                }
-            )
-        }
-    } catch (_: Throwable) {
-    }
 }

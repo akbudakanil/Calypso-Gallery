@@ -95,7 +95,7 @@ import org.fossify.gallery.extensions.applyCalypsoSearchBarStyle
 import org.fossify.gallery.extensions.keepHeaderPinned
 import org.fossify.gallery.extensions.refreshFontRecursively
 import org.fossify.gallery.extensions.resolveCalypsoSearchIconColor
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.createDirectoryFromMedia
 import org.fossify.gallery.extensions.deleteDBPaths
@@ -228,7 +228,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         private const val LAST_MEDIA_CHECK_PERIOD = 3000L
 
         private const val DISPLAY_NONE = 0
-        private const val DISPLAY_ALL_HIDDEN = 1
         private const val DISPLAY_ENCRYPTED_ONLY = 2
         private const val DISPLAY_OTHER_ONLY = 3
         private const val DISPLAY_SECRET_VAULT = 4
@@ -630,8 +629,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 }
             }
         }
-        val hasEncryptedActive = mIsSecretVaultView || (CryptoManager.isVaultUnlocked && (mHiddenDisplayMode == DISPLAY_ALL_HIDDEN || mHiddenDisplayMode == DISPLAY_ENCRYPTED_ONLY))
-        applyVaultScreenProtection(hasEncryptedActive)
+        applyScreenCapturePolicy()
         updateVaultModeUi()
         refreshMenuItems()
 
@@ -1753,8 +1751,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         runOnUiThread {
             if (isDestroyed || isFinishing) return@runOnUiThread
             binding.directoriesRefreshLayout.isEnabled = false // pull-to-refresh kaldırıldı; refresh taşma menüsünde
-            val hasEncryptedActive = mIsSecretVaultView || (CryptoManager.isVaultUnlocked && (mHiddenDisplayMode == DISPLAY_ALL_HIDDEN || mHiddenDisplayMode == DISPLAY_ENCRYPTED_ONLY))
-            applyVaultScreenProtection(hasEncryptedActive)
+            applyScreenCapturePolicy()
             if (mIsSecretVaultView) {
                 binding.mainMenu.updateHintText(getString(R.string.secret_vault))
             } else {

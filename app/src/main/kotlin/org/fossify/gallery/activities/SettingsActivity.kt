@@ -350,6 +350,7 @@ class SettingsActivity : SimpleActivity() {
             setupHideSystemUI()
             setupShowBottomActionNames()
 
+            setupGlobalBlockScreenshots()
             setupExcludedItemPasswordProtection()
             setupAppPasswordProtection()
             setupFileDeletionPasswordProtection()

@@ -26,7 +26,7 @@ import org.fossify.gallery.App
 import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
 import org.fossify.gallery.extensions.addPathToDB
-import org.fossify.gallery.extensions.applyVaultScreenProtection
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.isIncludedFolderDisallowed
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
@@ -105,12 +105,7 @@ open class SimpleActivity : BaseSimpleActivity() {
 
     override fun onResume() {
         super.onResume()
-        val isVaultActive = CryptoManager.isVaultUnlocked || VaultSessionManager.isReauthPending()
-        if (isVaultActive) {
-            applyVaultScreenProtection(true)
-        } else {
-            applyVaultScreenProtection(false)
-        }
+        applyScreenCapturePolicy()
     }
 
     override fun onStop() {

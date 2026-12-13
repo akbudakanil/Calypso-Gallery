@@ -391,6 +391,8 @@
     <string name="auto_biometric_prompt_on_vault_return">返回應用程式時自動顯示生物辨識提示</string>
     <string name="require_password_after_reboot">裝置重新啟動後需要登入資訊</string>
     <string name="block_vault_screenshots">禁止在加密保險箱中擷取螢幕截圖</string>
+    <string name="block_screenshots_throughout_app">禁止在整個應用程式中擷取螢幕截圖</string>
+    <string name="block_screenshots_throughout_app_vault_note">同時涵蓋加密保險箱</string>
     <string name="empty_encrypted_vault">重設加密保險箱</string>
     <string name="enter_new_pin">輸入新 PIN</string>
     <string name="repeat_new_pin">再次輸入新 PIN</string>

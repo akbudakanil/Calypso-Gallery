@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.biometric.auth.AuthPromptHost
 import org.fossify.commons.activities.EdgeToEdgeActivity
@@ -22,6 +21,8 @@ import org.fossify.commons.interfaces.SecurityTab
 import org.fossify.gallery.App
 import org.fossify.gallery.databinding.ActivityAppUnlockBinding
 import org.fossify.gallery.extensions.styleBiometricIdTab
+import org.fossify.gallery.helpers.ScreenCaptureSurface
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 /**
  * Pure-Kotlin replacement for Commons' AppLockActivity.
@@ -40,10 +41,7 @@ class AppUnlockActivity : EdgeToEdgeActivity(), HashListener {
         setupTheme()
         super.onCreate(savedInstanceState)
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(false)
-        }
+        applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
 
         binding = ActivityAppUnlockBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -64,6 +62,7 @@ class AppUnlockActivity : EdgeToEdgeActivity(), HashListener {
 
     override fun onResume() {
         super.onResume()
+        applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
         if (appLockManager.isLocked()) {
             setupTheme()
             biometricTabView?.let { styleBiometricIdTab(it, this) }

@@ -462,6 +462,8 @@
     <string name="auto_biometric_prompt_on_vault_return">Vis biometrisk stadfesting automatisk når du går tilbake til appen</string>
     <string name="require_password_after_reboot">Krev påloggingsinformasjon etter omstart av eininga</string>
     <string name="block_vault_screenshots">Blokker skjermbilete i det krypterte kvelvet</string>
+    <string name="block_screenshots_throughout_app">Blokker skjermbilete i heile appen</string>
+    <string name="block_screenshots_throughout_app_vault_note">Dekker også det krypterte kvelvet</string>
     <string name="empty_encrypted_vault">Nullstill kryptert kvelv</string>
     <string name="enter_new_pin">Skriv inn ny PIN</string>
     <string name="repeat_new_pin">Gjenta ny PIN</string>

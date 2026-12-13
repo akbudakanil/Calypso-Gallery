@@ -1,6 +1,6 @@
 package org.fossify.gallery.dialogs
 
-import org.fossify.gallery.extensions.secureVaultWindow
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.app.Activity
 import android.content.res.ColorStateList
@@ -83,7 +83,7 @@ class CryptoProgressDialog(
                 dialog = this,
                 titleId = titleId,
                 cancelOnTouchOutside = false
-            ) { alertDialog -> alertDialog.secureVaultWindow()
+            ) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                 if (isDismissed || activity.isFinishing || activity.isDestroyed) {
                     try {
                         alertDialog.dismiss()
