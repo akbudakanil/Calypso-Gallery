@@ -10,11 +10,9 @@ import org.fossify.gallery.helpers.vault.VaultContainer.GCM_IV_LENGTH
 import org.fossify.gallery.helpers.vault.VaultContainer.GCM_TAG_BITS
 import java.io.*
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import android.os.Build
 import androidx.biometric.BiometricManager
-import android.security.keystore.KeyInfo
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -88,30 +86,14 @@ fun CryptoManager.isBiometricHardwareAvailable(context: Context): Boolean {
     return getBiometricAuthenticatorStatus(context) == BiometricManager.BIOMETRIC_SUCCESS
 }
 
-internal fun CryptoManager.checkBiometricKeyHardwareBacking(key: SecretKey): BiometricHardwareBacking {
-    return try {
-        val factory = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
-        val keyInfo = factory.getKeySpec(key, KeyInfo::class.java) as? KeyInfo
-            ?: return BiometricHardwareBacking.TRANSIENT_ERROR
-        val hardwareBacked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            keyInfo.securityLevel != KeyProperties.SECURITY_LEVEL_SOFTWARE
-        } else {
-            @Suppress("DEPRECATION")
-            keyInfo.isInsideSecureHardware
-        }
-        if (hardwareBacked) {
-            BiometricHardwareBacking.HARDWARE_BACKED
-        } else {
-            BiometricHardwareBacking.SOFTWARE_ONLY
-        }
-    } catch (_: Throwable) {
-        BiometricHardwareBacking.TRANSIENT_ERROR
-    }
-}
+internal fun CryptoManager.checkBiometricKeyHardwareBacking(
+    context: Context,
+    key: SecretKey
+): BiometricHardwareBacking = KeystoreHardwarePolicy.checkKeyHardwareBacking(context, key)
 
 
-internal fun CryptoManager.isBiometricKeyHardwareBacked(key: SecretKey): Boolean {
-    return checkBiometricKeyHardwareBacking(key) == BiometricHardwareBacking.HARDWARE_BACKED
+internal fun CryptoManager.isBiometricKeyHardwareBacked(context: Context, key: SecretKey): Boolean {
+    return checkBiometricKeyHardwareBacking(context, key) == BiometricHardwareBacking.HARDWARE_BACKED
 }
 
 
@@ -129,7 +111,7 @@ fun CryptoManager.canUnlockWithBiometrics(context: Context): Boolean {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
         keyStore.load(null)
         val key = keyStore.getKey(BIOMETRIC_KEYSTORE_ALIAS, null) as? SecretKey ?: return false
-        checkBiometricKeyHardwareBacking(key) != BiometricHardwareBacking.SOFTWARE_ONLY
+        checkBiometricKeyHardwareBacking(context, key) != BiometricHardwareBacking.SOFTWARE_ONLY
     } catch (_: Throwable) {
         true
     }
@@ -141,10 +123,10 @@ fun CryptoManager.getOrCreateBiometricKey(context: Context): SecretKey? {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
         keyStore.load(null)
         if (!keyStore.containsAlias(BIOMETRIC_KEYSTORE_ALIAS)) {
-            generateBiometricKeyInternal(keyStore)
+            generateBiometricKeyInternal(context)
         }
         val key = keyStore.getKey(BIOMETRIC_KEYSTORE_ALIAS, null) as? SecretKey ?: return null
-        when (checkBiometricKeyHardwareBacking(key)) {
+        when (checkBiometricKeyHardwareBacking(context, key)) {
             BiometricHardwareBacking.HARDWARE_BACKED -> key
             BiometricHardwareBacking.SOFTWARE_ONLY -> {
                 // Never destroy a key because of a transient probe. While the keyguard is up,
@@ -163,7 +145,7 @@ fun CryptoManager.getOrCreateBiometricKey(context: Context): SecretKey? {
 }
 
 
-internal fun CryptoManager.generateBiometricKeyInternal(keyStore: KeyStore) {
+internal fun CryptoManager.generateBiometricKeyInternal(context: Context) {
     val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
     fun buildSpec(strongBox: Boolean): KeyGenParameterSpec {
         val builder = KeyGenParameterSpec.Builder(
@@ -193,13 +175,11 @@ internal fun CryptoManager.generateBiometricKeyInternal(keyStore: KeyStore) {
         return builder.build()
     }
 
-    try {
-        keyGenerator.init(buildSpec(strongBox = true))
-        keyGenerator.generateKey()
-    } catch (_: Throwable) {
-        keyGenerator.init(buildSpec(strongBox = false))
-        keyGenerator.generateKey()
-    }
+    // Strict StrongBox policy: devices advertising FEATURE_STRONGBOX_KEYSTORE must never
+    // silently fall back to TEE on transient StrongBox failures.
+    val useStrongBox = KeystoreHardwarePolicy.hasStrongBoxHardware(context)
+    keyGenerator.init(buildSpec(strongBox = useStrongBox))
+    keyGenerator.generateKey()
 }
 
 
@@ -277,7 +257,7 @@ fun CryptoManager.getBiometricDecryptCipherResult(context: Context): BiometricCi
         keyStore.load(null)
         val key = keyStore.getKey(BIOMETRIC_KEYSTORE_ALIAS, null) as? SecretKey
             ?: return BiometricCipherResult.Unavailable
-        when (checkBiometricKeyHardwareBacking(key)) {
+        when (checkBiometricKeyHardwareBacking(context, key)) {
             BiometricHardwareBacking.SOFTWARE_ONLY -> {
                 clearBiometricKey(context)
                 return BiometricCipherResult.KeyInvalidated

@@ -58,27 +58,51 @@ internal var Config.vaultLastManualUnlockBootCount: Int
     set(value) = context.getSharedPrefs().edit { putInt(PREF_LAST_MANUAL_BOOT_COUNT, value) }
 
 internal interface BootKeyProvider {
-    fun wrapWithBootKey(plaintext: ByteArray): ByteArray?
-    fun unwrapWithBootKey(blob: ByteArray): ByteArray?
+    fun wrapWithBootKey(context: Context, plaintext: ByteArray): ByteArray?
+    fun unwrapWithBootKey(context: Context, blob: ByteArray): ByteArray?
     fun deleteBootKey()
     fun hasBootKey(): Boolean
 }
 
 internal object AndroidKeystoreBootKeyProvider : BootKeyProvider {
-    private fun getOrCreateKey(): SecretKey? {
+    private fun getOrCreateKey(context: Context): SecretKey? {
         return try {
             val keyStore = KeyStore.getInstance(CryptoManager.ANDROID_KEYSTORE)
             keyStore.load(null)
             if (!keyStore.containsAlias(BOOT_KEYSTORE_ALIAS)) {
-                generateKey()
+                generateKey(context)
             }
-            keyStore.getKey(BOOT_KEYSTORE_ALIAS, null) as? SecretKey
+            verifyBootKeyHardware(context, keyStore)
         } catch (_: Throwable) {
             null
         }
     }
 
-    private fun generateKey() {
+    private fun loadVerifiedBootKey(context: Context): SecretKey? {
+        return try {
+            val keyStore = KeyStore.getInstance(CryptoManager.ANDROID_KEYSTORE)
+            keyStore.load(null)
+            verifyBootKeyHardware(context, keyStore)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun verifyBootKeyHardware(context: Context, keyStore: KeyStore): SecretKey? {
+        val key = keyStore.getKey(BOOT_KEYSTORE_ALIAS, null) as? SecretKey ?: return null
+        return when (KeystoreHardwarePolicy.checkKeyHardwareBacking(context, key)) {
+            BiometricHardwareBacking.HARDWARE_BACKED -> key
+            BiometricHardwareBacking.SOFTWARE_ONLY -> {
+                if (!CryptoManager.isDeviceLocked(context)) {
+                    runCatching { keyStore.deleteEntry(BOOT_KEYSTORE_ALIAS) }
+                }
+                null
+            }
+            BiometricHardwareBacking.TRANSIENT_ERROR -> null
+        }
+    }
+
+    private fun generateKey(context: Context) {
         val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, CryptoManager.ANDROID_KEYSTORE)
         fun buildSpec(strongBox: Boolean): KeyGenParameterSpec {
             val builder = KeyGenParameterSpec.Builder(
@@ -99,21 +123,15 @@ internal object AndroidKeystoreBootKeyProvider : BootKeyProvider {
             return builder.build()
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                keyGenerator.init(buildSpec(strongBox = true))
-                keyGenerator.generateKey()
-                return
-            } catch (_: Throwable) {
-                // Fallback to TEE when StrongBox is absent or rejects key generation.
-            }
-        }
-        keyGenerator.init(buildSpec(strongBox = false))
+        // Strict StrongBox policy: devices advertising FEATURE_STRONGBOX_KEYSTORE must never
+        // silently fall back to TEE on transient StrongBox failures.
+        val useStrongBox = KeystoreHardwarePolicy.hasStrongBoxHardware(context)
+        keyGenerator.init(buildSpec(strongBox = useStrongBox))
         keyGenerator.generateKey()
     }
 
-    override fun wrapWithBootKey(plaintext: ByteArray): ByteArray? {
-        val key = getOrCreateKey() ?: return null
+    override fun wrapWithBootKey(context: Context, plaintext: ByteArray): ByteArray? {
+        val key = getOrCreateKey(context) ?: return null
         var iv: ByteArray? = null
         var encrypted: ByteArray? = null
         return try {
@@ -130,13 +148,9 @@ internal object AndroidKeystoreBootKeyProvider : BootKeyProvider {
         }
     }
 
-    override fun unwrapWithBootKey(blob: ByteArray): ByteArray? {
+    override fun unwrapWithBootKey(context: Context, blob: ByteArray): ByteArray? {
         if (blob.size <= GCM_IV_LENGTH) return null
-        val keyStore = runCatching {
-            KeyStore.getInstance(CryptoManager.ANDROID_KEYSTORE).apply { load(null) }
-        }.getOrNull() ?: return null
-        val key = runCatching { keyStore.getKey(BOOT_KEYSTORE_ALIAS, null) as? SecretKey }.getOrNull()
-            ?: return null
+        val key = loadVerifiedBootKey(context) ?: return null
         val iv = blob.copyOfRange(0, GCM_IV_LENGTH)
         val encrypted = blob.copyOfRange(GCM_IV_LENGTH, blob.size)
         return try {
@@ -188,7 +202,7 @@ private fun sealBootVmk(context: Context, vmk: ByteArray, sBio: ByteArray, bootC
             aad = VaultKeyDerivation.bootWrapInfo(bootCount),
             plaintext = vmk
         ) ?: return false
-        outerBlob = VaultBootGate.bootKeyProvider.wrapWithBootKey(innerBlob) ?: return false
+        outerBlob = VaultBootGate.bootKeyProvider.wrapWithBootKey(context, innerBlob) ?: return false
         context.config.vaultBootWrappedVmk = Base64.getEncoder().encodeToString(outerBlob)
         true
     } finally {
@@ -360,7 +374,7 @@ object VaultBootGate {
         val bootWrapKey = VaultKeyDerivation.deriveBootWrapKey(sBio, expectedBootCount)
         var innerBlob: ByteArray? = null
         return try {
-            innerBlob = bootKeyProvider.unwrapWithBootKey(outerBlob) ?: return null
+            innerBlob = bootKeyProvider.unwrapWithBootKey(context, outerBlob) ?: return null
             val vmk = decryptAesGcm(
                 keyBytes = bootWrapKey,
                 aad = VaultKeyDerivation.bootWrapInfo(expectedBootCount),

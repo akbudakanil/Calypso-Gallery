@@ -1,8 +1,13 @@
 package org.fossify.gallery
 
+import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.security.keystore.KeyProperties
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.BiometricHardwareBacking
 import org.fossify.gallery.helpers.BootKeyProvider
+import org.fossify.gallery.helpers.KeystoreHardwarePolicy
 import org.fossify.gallery.helpers.VaultBootGate
 import org.fossify.gallery.helpers.requireVaultPasswordAfterReboot
 import org.fossify.gallery.helpers.resetVaultBootGateTestHooks
@@ -188,10 +193,104 @@ class VaultBootGateTest : VaultLockPolicyTestBase() {
         assertEquals("", testContext.config.vaultBootWrappedVmk)
     }
 
+    @Test
+    fun keystoreHardwarePolicyRejectsTeeDowngradeOnStrongBoxDevicesAndSoftwareEverywhere() {
+        // API 31+ on a StrongBox-capable device: only SECURITY_LEVEL_STRONGBOX is accepted.
+        assertEquals(
+            BiometricHardwareBacking.HARDWARE_BACKED,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.S,
+                strongBoxRequired = true,
+                securityLevel = KeyProperties.SECURITY_LEVEL_STRONGBOX,
+                insideSecureHardware = true
+            )
+        )
+        assertEquals(
+            BiometricHardwareBacking.SOFTWARE_ONLY,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.S,
+                strongBoxRequired = true,
+                securityLevel = KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,
+                insideSecureHardware = true
+            )
+        )
+        assertEquals(
+            BiometricHardwareBacking.SOFTWARE_ONLY,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.S,
+                strongBoxRequired = true,
+                securityLevel = KeyProperties.SECURITY_LEVEL_SOFTWARE,
+                insideSecureHardware = false
+            )
+        )
+
+        // API 31+ on a device without StrongBox hardware: TEE and StrongBox pass; software fails.
+        assertEquals(
+            BiometricHardwareBacking.HARDWARE_BACKED,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.S,
+                strongBoxRequired = false,
+                securityLevel = KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,
+                insideSecureHardware = true
+            )
+        )
+        assertEquals(
+            BiometricHardwareBacking.SOFTWARE_ONLY,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.S,
+                strongBoxRequired = false,
+                securityLevel = KeyProperties.SECURITY_LEVEL_SOFTWARE,
+                insideSecureHardware = false
+            )
+        )
+
+        // API 28-30: falls back to isInsideSecureHardware.
+        assertEquals(
+            BiometricHardwareBacking.HARDWARE_BACKED,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.R,
+                strongBoxRequired = true,
+                securityLevel = null,
+                insideSecureHardware = true
+            )
+        )
+        assertEquals(
+            BiometricHardwareBacking.SOFTWARE_ONLY,
+            KeystoreHardwarePolicy.evaluateSecurityLevel(
+                sdkInt = Build.VERSION_CODES.R,
+                strongBoxRequired = false,
+                securityLevel = null,
+                insideSecureHardware = false
+            )
+        )
+    }
+
+    @Test
+    fun biometricAndBootKeyGeneratorsNeverSilentlyFallbackFromStrongBoxToTee() {
+        val biometricsText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerBiometrics.kt"
+        ).readText()
+        val bootGateText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultBootGate.kt"
+        ).readText()
+
+        assertTrue(
+            "K_bio must query KeystoreHardwarePolicy.hasStrongBoxHardware without silent TEE fallback",
+            biometricsText.contains("KeystoreHardwarePolicy.hasStrongBoxHardware(context)") &&
+                !biometricsText.contains("buildSpec(strongBox = false)")
+        )
+        assertTrue(
+            "K_boot must query KeystoreHardwarePolicy.hasStrongBoxHardware and verify KeyInfo",
+            bootGateText.contains("KeystoreHardwarePolicy.hasStrongBoxHardware(context)") &&
+                bootGateText.contains("KeystoreHardwarePolicy.checkKeyHardwareBacking(context, key)") &&
+                !bootGateText.contains("buildSpec(strongBox = false)")
+        )
+    }
+
     private class InMemoryBootKeyProvider : BootKeyProvider {
         private var keyBytes: ByteArray? = null
 
-        override fun wrapWithBootKey(plaintext: ByteArray): ByteArray? {
+        override fun wrapWithBootKey(context: Context, plaintext: ByteArray): ByteArray? {
             if (keyBytes == null) {
                 keyBytes = ByteArray(AES_KEY_LEN).also { SecureRandom().nextBytes(it) }
             }
@@ -206,7 +305,7 @@ class VaultBootGateTest : VaultLockPolicyTestBase() {
             }
         }
 
-        override fun unwrapWithBootKey(blob: ByteArray): ByteArray? {
+        override fun unwrapWithBootKey(context: Context, blob: ByteArray): ByteArray? {
             val key = keyBytes ?: return null
             if (blob.size <= GCM_IV_LEN) return null
             val iv = blob.copyOfRange(0, GCM_IV_LEN)
