@@ -4,6 +4,8 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+
+## [1.3.1] - 2026-12-14
 ### Changed
 
 - **Vault background & timeout FAQ and translations** — added an FAQ entry explaining immediate RAM key & viewing-cache wiping on background/screen-off, 30-minute lock-gate resume, and >30-minute redirect to the normal gallery, clarified the keyfile remember-location deniability note, used the full app name in the share-metadata info message, and synced all 11 audited locales and `translation-blind-tests` reports; also recorded ADRs 0017 and 0018.
@@ -327,7 +329,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.0...HEAD
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.1...HEAD
 [1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -344,3 +346,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.5]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.4...1.2.5
 [1.2.6]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.5...1.2.6
 [1.3.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.6...1.3.0
+[1.3.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.0...1.3.1
