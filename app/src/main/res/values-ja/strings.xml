@@ -893,7 +893,7 @@
     <string name="vault_keyfile_pick_sub">内部ストレージ、microSD、USB OTG、または外付けディスクから選択</string>
     <string name="vault_keyfile_remember_all">キーファイルの場所を記憶する</string>
     <string name="vault_keyfile_remember_short">場所を記憶する</string>
-    <string name="vault_keyfile_remember_security_note">場所を保存すると、キーファイルを使用していることが他人に気づかれる可能性があります。隠す場合はオフにしてください。</string>
+    <string name="vault_keyfile_remember_security_note">場所を保存すると、金庫を開くたびにキーファイルの場所を手動で選択する必要がなくなりますが、キーファイルを使用していることが他人に知られる可能性があります。隠す場合はオフにしてください。</string>
     <string name="vault_keyfile_selected_title">キーファイルを選択済み</string>
     <string name="vault_keyfile_selected_note_create">保管庫の作成時にこのファイルが使用されます。</string>
     <string name="vault_keyfile_replace_create_title">代わりに新しい .keyx キーファイルを作成</string>
@@ -924,6 +924,8 @@
     <string name="vault_keyfile_read_error_title">キーファイルを使用できませんでした</string>
     <string name="vault_keyfile_empty_file_body">ファイルが空（0 バイト）です。キーファイルとして使用できません。</string>
     <string name="vault_keyfile_parse_error_body">ファイルを読み込めないか、無効なキーファイルです。別のファイルを選択してください。</string>
+    <string name="vault_keyfile_same_file_title">同じキーファイルが選択されました</string>
+    <string name="vault_keyfile_same_file_body">このファイルは現在のキーファイルと同一です。置き換えるには別のファイルを選択してください。</string>
     <string name="vault_keyfile_change_removed_note">キーファイルを削除しました。保管庫はパスワード/PINのみで開くようになります。</string>
     <string name="vault_keyfile_only_warning_title">パスワードなしで続行</string>
     <string name="vault_keyfile_only_warning_body">パスワードなしで続行しています。保管庫はキーファイルのみで保護されます。キーファイルが失われたり変更されたりすると、保管庫は復旧できません。パスワードなしで続行しますか？</string>

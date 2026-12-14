@@ -1,8 +1,18 @@
 package org.fossify.gallery.activities
 
+import android.content.res.ColorStateList
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.beVisibleIf
+import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.isExternalStorageManager
+import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -13,15 +23,24 @@ import org.fossify.gallery.dialogs.VaultKeyfileModalDialog
 import org.fossify.gallery.dialogs.VaultNoticeDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
+import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.CompactDialogSizing
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
+import org.fossify.gallery.helpers.ThemedDialogUi
 import org.fossify.gallery.helpers.VaultCredentialPolicy
 import org.fossify.gallery.helpers.VaultKeyfilePickerHelper
 import org.fossify.gallery.helpers.VaultKeyfilePickerHelper.KeyfileSelection
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.getVaultProtectionType
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.rewrapVaultHeaderForKeyfileChange
 import org.fossify.gallery.helpers.vault.VaultKeyfileStorage
+
+private const val KEYFILE_PROGRESS_SIZE_DP = 28f
+private const val KEYFILE_PROGRESS_MARGIN_END_DP = 14f
 
 /**
  * Settings -> Encrypted Vault -> Keyfile management (`O6-A`, `4a`-`4d`).
@@ -85,6 +104,7 @@ private fun SettingsActivity.openSettingsAddKeyfileModal(
     VaultKeyfileModalDialog.showCreationSelectModal(
         activity = this,
         titleRes = R.string.vault_keyfile_add_title,
+        showHideOnUnlockOption = true,
     ) { action ->
         when (action) {
             is VaultKeyfileModalDialog.CreationSelectAction.CreateKeyx -> {
@@ -206,12 +226,14 @@ private fun SettingsActivity.openSettingsManageKeyfileModal(
                                 )
                             },
                             // Leaving the selection flow (picker back/cancel, small-file
-                            // rejection, unreadable-file dismissal) returns here.
+                            // rejection, same-file rejection, unreadable-file dismissal)
+                            // returns here.
                             onCancelled = {
                                 openSettingsManageKeyfileModal(
                                     verifiedSecret, currentKeyfile, onDone, action.rememberLocation
                                 )
-                            }
+                            },
+                            rejectSameMaterialAs = currentKeyfile
                         )
                     },
                     onCancel = {
@@ -284,6 +306,66 @@ private fun SettingsActivity.confirmRemoveKeyfile(
     )
 }
 
+private fun SettingsActivity.showKeyfileUpdatingDialog(): () -> Unit {
+    val palette = AppearanceManager.resolve(this, config)
+    val density = resources.displayMetrics.density
+    val root = ThemedDialogUi.createDialogCard(this, palette, density)
+    root.addView(
+        ThemedDialogUi.createTitle(this, getString(R.string.vault_keyfile_title), palette, density),
+    )
+
+    val progressRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val spinnerSize = ThemedDialogUi.dp(KEYFILE_PROGRESS_SIZE_DP, density)
+    val spinner = ProgressBar(this).apply {
+        isIndeterminate = true
+        indeterminateTintList = ColorStateList.valueOf(palette.primary)
+        layoutParams = LinearLayout.LayoutParams(spinnerSize, spinnerSize).apply {
+            marginEnd = ThemedDialogUi.dp(KEYFILE_PROGRESS_MARGIN_END_DP, density)
+        }
+    }
+    val messageView = TextView(this).apply {
+        text = getString(org.fossify.commons.R.string.saving)
+        includeFontPadding = false
+        setTextColor(palette.secondary)
+        setTextSize(
+            TypedValue.COMPLEX_UNIT_PX,
+            resources.getDimension(R.dimen.compact_dialog_body_medium_text_size),
+        )
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    }
+    progressRow.addView(spinner)
+    progressRow.addView(messageView)
+    root.addView(progressRow)
+
+    var progressDialog: AlertDialog? = null
+    var dismissedBeforeShow = false
+    val builder = getAlertDialogBuilder()
+        .setView(root)
+        .setCancelable(false)
+
+    setupDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
+        root.normalizeCustomFontLineHeightRecursively()
+        alertDialog.applyScreenCapturePolicy()
+        alertDialog.setCancelable(false)
+        alertDialog.setCanceledOnTouchOutside(false)
+        CompactDialogSizing.applyResponsiveWidth(activity = this, dialog = alertDialog)
+        if (dismissedBeforeShow) {
+            runCatching { alertDialog.dismiss() }
+        } else {
+            progressDialog = alertDialog
+        }
+    }
+
+    return {
+        dismissedBeforeShow = true
+        runCatching { progressDialog?.dismiss() }
+        progressDialog = null
+    }
+}
+
 private fun SettingsActivity.applyKeyfileHeaderRewrap(
     verifiedSecret: CharArray,
     newSelection: KeyfileSelection?,
@@ -297,35 +379,37 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
     val materialCopy = newSelection?.material?.copyOf()
     val targetUri = newSelection?.uri
     newSelection?.wipe()
+    val dismissProgress = showKeyfileUpdatingDialog()
+    val appContext = applicationContext
     ensureBackgroundThread {
         val ok = try {
-            CryptoManager.rewrapVaultHeaderForKeyfileChange(this, secretCopy, materialCopy)
+            ForegroundOperationRegistry.withOperation(appContext, "vault-keyfile-rewrap") {
+                CryptoManager.rewrapVaultHeaderForKeyfileChange(appContext, secretCopy, materialCopy)
+            } ?: false
         } finally {
             secretCopy.fill('\u0000')
             materialCopy?.fill(0)
         }
+        if (ok) {
+            // Apply keyfile prefs right after the atomic header rename succeeds so a sudden
+            // process kill cannot leave header and keyfile preferences diverged.
+            if (hasNewKeyfile) {
+                VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
+            }
+            if (forgetExistingUri) {
+                VaultKeyfileStorage.forgetRememberedUri(this)
+            }
+            if (remember && targetUri != null) {
+                VaultKeyfileStorage.persistRememberedUri(this, targetUri)
+            }
+        }
         runOnUiThread {
+            dismissProgress()
             if (ok) {
-                // Adding a keyfile makes the vault keyfile-protected, so the
-                // never-show-the-field preference (only offered without one) ends.
-                if (hasNewKeyfile) {
-                    VaultKeyfileStorage.setFactorHiddenWhenNotSelected(this, false)
+                if (!isFinishing && !isDestroyed) {
+                    setupVaultSettings()
                 }
-                if (forgetExistingUri) {
-                    VaultKeyfileStorage.forgetRememberedUri(this)
-                }
-                if (remember && targetUri != null) {
-                    VaultKeyfileStorage.persistRememberedUri(this, targetUri)
-                }
-                setupVaultSettings()
-                // Removing the keyfile (no new selection) deserves a "removed" confirmation,
-                // not the generic "setting updated" message used for add/replace.
-                val successMessage = if (!hasNewKeyfile) {
-                    R.string.vault_keyfile_change_removed_note
-                } else {
-                    R.string.vault_keyfile_updated_success
-                }
-                toast(successMessage)
+                appContext.toast(R.string.vault_keyfile_updated_success)
                 if (wasBiometricEnabled && !isFinishing && !isDestroyed) {
                     // Keep the vault unlocked in RAM until the offer dialog completes or is
                     // cancelled; otherwise completeBiometricSetup() returns false silently.
@@ -339,7 +423,7 @@ private fun SettingsActivity.applyKeyfileHeaderRewrap(
                     onFinished()
                 }
             } else {
-                toast(org.fossify.commons.R.string.an_error_occurred)
+                appContext.toast(org.fossify.commons.R.string.an_error_occurred)
                 onFinished()
             }
         }

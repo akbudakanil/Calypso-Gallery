@@ -969,7 +969,7 @@
     <string name="vault_keyfile_pick_sub">Daxili yaddaş, microSD, USB OTG və ya xarici diskdən seçin</string>
     <string name="vault_keyfile_remember_all">Açar faylının yerini yadda saxla</string>
     <string name="vault_keyfile_remember_short">Yeri yadda saxla</string>
-    <string name="vault_keyfile_remember_security_note">Yer yadda saxlanılarsa, başqaları açar faylından istifadə etdiyinizi görə bilər. Gizlətmək üçün bağlı saxlayın.</string>
+    <string name="vault_keyfile_remember_security_note">Yer yadda saxlanılarsa, seyfə hər daxil olanda açar faylının yerini əllə seçmək məcburiyyətində qalmazsınız, lakin açar faylından istifadə etdiyiniz başqaları tərəfindən öyrənilər. Gizlətmək üçün bağlı saxlayın.</string>
     <string name="vault_keyfile_selected_title">Açar faylı seçildi</string>
     <string name="vault_keyfile_selected_note_create">Bu fayl seyf yaradılarkən istifadə olunacaq.</string>
     <string name="vault_keyfile_replace_create_title">Əvəzinə yeni .keyx açar faylı yarat</string>
@@ -1000,6 +1000,8 @@
     <string name="vault_keyfile_read_error_title">Açar faylından istifadə edilə bilmədi</string>
     <string name="vault_keyfile_empty_file_body">Fayl boşdur (0 bayt). Açar faylı kimi istifadə edilə bilməz.</string>
     <string name="vault_keyfile_parse_error_body">Fayl oxunmadı və ya etibarsız açar faylıdır. Başqa fayl seçin.</string>
+    <string name="vault_keyfile_same_file_title">Eyni açar faylı seçildi</string>
+    <string name="vault_keyfile_same_file_body">Bu fayl mövcud açar faylınızla eynidir. Dəyişdirmək üçün başqa fayl seçin.</string>
     <string name="vault_keyfile_change_removed_note">Açar faylı silindi. Seyf artıq yalnız parol/PIN ilə açılacaq.</string>
     <string name="vault_keyfile_only_warning_title">Parolsuz davam edilir</string>
     <string name="vault_keyfile_only_warning_body">Parolsuz davam edirsiniz. Seyf yalnız açar fayl ilə qorunacaq. Açar fayl itərsə və ya dəyişərsə, seyf bərpa oluna bilməz. Parolsuz davam etmək istəyirsiniz?</string>

@@ -913,7 +913,7 @@
     <string name="vault_keyfile_pick_sub">Velg fra intern lagring, microSD, USB OTG eller ekstern disk</string>
     <string name="vault_keyfile_remember_all">Husk plassering av nøkkelfil</string>
     <string name="vault_keyfile_remember_short">Husk plassering</string>
-    <string name="vault_keyfile_remember_security_note">Hvis plasseringen lagres, kan andre legge merke til at du bruker en nøkkelfil. Hold den av for å skjule den.</string>
+    <string name="vault_keyfile_remember_security_note">Hvis plasseringen lagres, slipper du å velge plasseringen til nøkkelfilen manuelt hver gang du åpner hvelvet, men andre vil kunne se at du bruker en nøkkelfil. Hold den av for å skjule den.</string>
     <string name="vault_keyfile_selected_title">Nøkkelfil valgt</string>
     <string name="vault_keyfile_selected_note_create">Denne filen vil bli brukt når hvelvet opprettes.</string>
     <string name="vault_keyfile_replace_create_title">Opprett en ny .keyx-nøkkelfil i stedet</string>
@@ -944,6 +944,8 @@
     <string name="vault_keyfile_read_error_title">Kunne ikke bruke nøkkelfil</string>
     <string name="vault_keyfile_empty_file_body">Filen er tom (0 byte). Den kan ikke brukes som nøkkelfil.</string>
     <string name="vault_keyfile_parse_error_body">Kunne ikke lese filen eller ugyldig nøkkelfil. Velg en annen fil.</string>
+    <string name="vault_keyfile_same_file_title">Samme nøkkelfil valgt</string>
+    <string name="vault_keyfile_same_file_body">Denne filen samsvarer med den nåværende nøkkelfilen din. Velg en annen fil for å erstatte den.</string>
     <string name="vault_keyfile_change_removed_note">Nøkkelfil fjernet. Hvelvet vil nå bare åpnes med passord/PIN.</string>
     <string name="vault_keyfile_only_warning_title">Fortsett uten passord</string>
     <string name="vault_keyfile_only_warning_body">Du fortsetter uten passord. Hvelvet vil bare være beskyttet av nøkkelfilen. Hvis nøkkelfilen går tapt eller endres, kan ikke hvelvet gjenopprettes. Vil du fortsette uten passord?</string>

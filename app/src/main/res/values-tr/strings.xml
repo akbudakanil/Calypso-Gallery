@@ -897,7 +897,7 @@
     <string name="vault_keyfile_pick_sub">Dahili depolama, microSD, USB OTG veya harici diskten seçin</string>
     <string name="vault_keyfile_remember_all">Anahtar dosyası konumunu hatırla</string>
     <string name="vault_keyfile_remember_short">Konumu hatırla</string>
-    <string name="vault_keyfile_remember_security_note">Konum kaydedilirse anahtar dosyası kullandığınız başkaları tarafından görülebilir. Gizlemek isterseniz kapalı tutun.</string>
+    <string name="vault_keyfile_remember_security_note">Konum kaydedilirse kasaya her girişinizde anahtar dosyası konumunu elle seçmek zorunda kalmazsınız, ancak anahtar dosyası kullandığınız başkaları tarafından öğrenilir. Gizlemek isterseniz kapalı tutun.</string>
     <string name="vault_keyfile_selected_title">Anahtar dosya seçili</string>
     <string name="vault_keyfile_selected_note_create">Bu dosya, kasa oluşturulurken kullanılacak.</string>
     <string name="vault_keyfile_replace_create_title">Bunun yerine yeni .keyx anahtar dosyası oluştur</string>
@@ -928,6 +928,8 @@
     <string name="vault_keyfile_read_error_title">Anahtar dosyası kullanılamadı</string>
     <string name="vault_keyfile_empty_file_body">Dosya boş (0 byte). Anahtar dosyası olarak kullanılamaz.</string>
     <string name="vault_keyfile_parse_error_body">Dosya okunamadı veya bozuk bir anahtar dosyası. Başka bir dosya seçin.</string>
+    <string name="vault_keyfile_same_file_title">Aynı anahtar dosyası seçildi</string>
+    <string name="vault_keyfile_same_file_body">Bu dosya mevcut anahtar dosyanızla aynı. Değiştirmek için farklı bir dosya seçin.</string>
     <string name="vault_keyfile_change_removed_note">Anahtar dosyası kaldırıldı. Kasa artık yalnızca parola/PIN ile açılacak.</string>
     <string name="vault_keyfile_only_warning_title">Parola olmadan devam ediliyor</string>
     <string name="vault_keyfile_only_warning_body">Parola olmadan devam ediyorsunuz. Kasa yalnızca anahtar dosyası ile korunacak. Anahtar dosyası kaybolur veya değiştirilirse kasa kurtarılamaz. Parola olmadan devam etmek istiyor musunuz?</string>

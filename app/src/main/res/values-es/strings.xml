@@ -899,7 +899,7 @@
     <string name="vault_keyfile_pick_sub">Elige desde almacenamiento interno, microSD, USB OTG o un disco externo</string>
     <string name="vault_keyfile_remember_all">Recordar ubicación del archivo de clave</string>
     <string name="vault_keyfile_remember_short">Recordar ubicación</string>
-    <string name="vault_keyfile_remember_security_note">Si se guarda la ubicación, otras personas podrían notar que usas un archivo de clave. Déjalo desactivado para ocultarlo.</string>
+    <string name="vault_keyfile_remember_security_note">Si se guarda la ubicación, no tendrás que elegir manualmente la ubicación del archivo de clave cada vez que abras la bóveda, pero otras personas podrán saber que usas un archivo de clave. Déjalo desactivado para ocultarlo.</string>
     <string name="vault_keyfile_selected_title">Archivo de clave seleccionado</string>
     <string name="vault_keyfile_selected_note_create">Este archivo se utilizará al crear la bóveda.</string>
     <string name="vault_keyfile_replace_create_title">Crear en su lugar un nuevo archivo de clave .keyx</string>
@@ -930,6 +930,8 @@
     <string name="vault_keyfile_read_error_title">No se pudo usar el archivo de clave</string>
     <string name="vault_keyfile_empty_file_body">El archivo está vacío (0 bytes). No se puede usar como archivo de clave.</string>
     <string name="vault_keyfile_parse_error_body">No se pudo leer el archivo o el archivo de clave no es válido. Elige otro archivo.</string>
+    <string name="vault_keyfile_same_file_title">Se ha seleccionado el mismo archivo de clave</string>
+    <string name="vault_keyfile_same_file_body">Este archivo coincide con tu archivo de clave actual. Elige otro archivo para sustituirlo.</string>
     <string name="vault_keyfile_change_removed_note">Archivo de clave quitado. Ahora la bóveda se abrirá solo con contraseña/PIN.</string>
     <string name="vault_keyfile_only_warning_title">Continuar sin contraseña</string>
     <string name="vault_keyfile_only_warning_body">Está continuando sin contraseña. La caja fuerte estará protegida solo por el archivo de claves. Si el archivo de claves se pierde o se modifica, la caja fuerte no podrá recuperarse. ¿Desea continuar sin contraseña?</string>

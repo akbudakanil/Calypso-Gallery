@@ -988,7 +988,7 @@
     <string name="vault_keyfile_pick_sub">Pick from internal storage, microSD, USB OTG, or an external drive</string>
     <string name="vault_keyfile_remember_all">Remember keyfile location</string>
     <string name="vault_keyfile_remember_short">Remember location</string>
-    <string name="vault_keyfile_remember_security_note">If the location is saved, others may notice you use a keyfile. Keep it off to hide it.</string>
+    <string name="vault_keyfile_remember_security_note">If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it.</string>
     <string name="vault_keyfile_selected_title">Keyfile selected</string>
     <string name="vault_keyfile_selected_note_create">This file will be used when creating the vault.</string>
     <string name="vault_keyfile_replace_create_title">Create a new .keyx keyfile instead</string>
@@ -1019,6 +1019,8 @@
     <string name="vault_keyfile_read_error_title">Could not use keyfile</string>
     <string name="vault_keyfile_empty_file_body">File is empty (0 bytes). It cannot be used as a keyfile.</string>
     <string name="vault_keyfile_parse_error_body">Could not read file or invalid keyfile. Choose another file.</string>
+    <string name="vault_keyfile_same_file_title">Same keyfile selected</string>
+    <string name="vault_keyfile_same_file_body">This file matches your current keyfile. Choose a different file to replace it.</string>
     <string name="vault_keyfile_change_removed_note">Keyfile removed. The vault will now open with password/PIN only.</string>
     <string name="vault_keyfile_only_warning_title">Continuing without a password</string>
     <string name="vault_keyfile_only_warning_body">You are continuing without a password. The vault will be protected by the keyfile only. If the keyfile is lost or changed, the vault cannot be recovered. Do you still want to continue without a password?</string>

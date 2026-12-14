@@ -890,7 +890,7 @@
     <string name="vault_keyfile_pick_sub">從內部儲存空間、microSD、USB OTG 或外接硬碟選取</string>
     <string name="vault_keyfile_remember_all">記住金鑰檔案位置</string>
     <string name="vault_keyfile_remember_short">記住位置</string>
-    <string name="vault_keyfile_remember_security_note">若儲存檔案位置，其他人可能會發現您使用金鑰檔案。請保持關閉以將其隱藏。</string>
+    <string name="vault_keyfile_remember_security_note">若儲存檔案位置，每次開啟保險箱時就不需要手動選擇金鑰檔案位置，但其他人會知道您使用了金鑰檔案。請保持關閉以將其隱藏。</string>
     <string name="vault_keyfile_selected_title">已選取金鑰檔案</string>
     <string name="vault_keyfile_selected_note_create">建立保險箱時將使用此檔案。</string>
     <string name="vault_keyfile_replace_create_title">改為建立新的 .keyx 金鑰檔案</string>
@@ -921,6 +921,8 @@
     <string name="vault_keyfile_read_error_title">無法使用金鑰檔案</string>
     <string name="vault_keyfile_empty_file_body">檔案為空（0 位元組），無法作為金鑰檔案使用。</string>
     <string name="vault_keyfile_parse_error_body">無法讀取檔案或金鑰檔案無效。請選擇其他檔案。</string>
+    <string name="vault_keyfile_same_file_title">已選擇相同的金鑰檔案</string>
+    <string name="vault_keyfile_same_file_body">此檔案與您目前的金鑰檔案相同。請選擇其他檔案來取代。</string>
     <string name="vault_keyfile_change_removed_note">已移除金鑰檔案。保險箱現在將僅使用密碼/PIN 開啟。</string>
     <string name="vault_keyfile_only_warning_title">不使用密碼繼續</string>
     <string name="vault_keyfile_only_warning_body">您正在不使用密碼的情況下繼續。保險箱將僅以金鑰檔案保護。若金鑰檔案遺失或變更，保險箱將無法復原。您仍要不使用密碼繼續嗎？</string>

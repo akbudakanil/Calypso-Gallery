@@ -1,5 +1,7 @@
 package org.fossify.gallery
 
+import org.fossify.gallery.helpers.VaultKeyfilePickerHelper
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,12 +82,25 @@ class VaultKeyfileBiometricHardeningTest : VaultLockPolicyTestBase() {
             "src/main/kotlin/org/fossify/gallery/dialogs/VaultKeyfileModalDialog.kt"
         ).readText()
         assertTrue(
-            "Hide toggle must appear only in the no-keyfile creation/add modal",
+            "Hide toggle must appear only when showHideOnUnlockOption is enabled (Settings -> Keyfile)",
             modal.split("vault_keyfile_hide_on_unlock").size == 2 &&
+                modal.contains("showHideOnUnlockOption: Boolean = false") &&
+                modal.contains("if (showHideOnUnlockOption)") &&
                 modal.contains("vault_keyfile_hide_note") &&
                 modal.contains("VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, hideField)") &&
                 modal.contains("vault_keyfile_apply") &&
                 !modal.contains("CommitRemember(val rememberLocation: Boolean, val hideField: Boolean)")
+        )
+        val settingsKeyfile = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        val authHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
+        ).readText()
+        assertTrue(
+            "Only Settings -> Keyfile may enable showHideOnUnlockOption; vault creation/password change must not",
+            settingsKeyfile.contains("showHideOnUnlockOption = true") &&
+                !authHelper.contains("showHideOnUnlockOption = true")
         )
     }
 
@@ -146,6 +161,39 @@ class VaultKeyfileBiometricHardeningTest : VaultLockPolicyTestBase() {
                 applyBody.contains("VaultBiometricOfferDialog.showIfNeeded(") &&
                 applyBody.contains("hasKeyfile = hasNewKeyfile") &&
                 applyBody.contains("onFinished = onFinished")
+        )
+    }
+
+    @Test
+    fun sameKeyfileReplacementGuardRejectsIdenticalMaterial() {
+        val material = ByteArray(32) { (it + 7).toByte() }
+        val sameCopy = material.copyOf()
+        val different = material.copyOf().apply { this[0] = (this[0].toInt() xor 1).toByte() }
+
+        assertTrue(
+            "Identical keyfile material must be detected",
+            VaultKeyfilePickerHelper.isSameKeyfileMaterial(material, sameCopy)
+        )
+        assertFalse(
+            "Different keyfile material must be allowed",
+            VaultKeyfilePickerHelper.isSameKeyfileMaterial(material, different)
+        )
+
+        val settingsKeyfile = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultKeyfile.kt"
+        ).readText()
+        assertTrue(
+            "Settings ReplacePick must pass currentKeyfile to rejectSameMaterialAs",
+            settingsKeyfile.contains("rejectSameMaterialAs = currentKeyfile")
+        )
+
+        val authHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultKeyfileAuthHelper.kt"
+        ).readText()
+        assertTrue(
+            "Setup and password-change ReplacePick must pass active/initial selection to rejectSameMaterialAs",
+            authHelper.contains("rejectSameMaterialAs = helper.activeSelection") &&
+                authHelper.contains("rejectSameMaterialAs = helper.initialSelection")
         )
     }
 }

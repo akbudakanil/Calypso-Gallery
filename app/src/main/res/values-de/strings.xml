@@ -896,7 +896,7 @@
     <string name="vault_keyfile_pick_sub">Aus internem Speicher, microSD, USB-OTG oder externer Festplatte wählen</string>
     <string name="vault_keyfile_remember_all">Speicherort der Schlüsseldatei merken</string>
     <string name="vault_keyfile_remember_short">Speicherort merken</string>
-    <string name="vault_keyfile_remember_security_note">Wenn der Speicherort gespeichert wird, können andere bemerken, dass du eine Schlüsseldatei verwendest. Lass diese Option aus, um sie zu verbergen.</string>
+    <string name="vault_keyfile_remember_security_note">Wenn der Speicherort gespeichert wird, musst du die Schlüsseldatei nicht bei jedem Öffnen des Tresors manuell auswählen, aber andere können erkennen, dass du eine Schlüsseldatei verwendest. Lass diese Option aus, um sie zu verbergen.</string>
     <string name="vault_keyfile_selected_title">Schlüsseldatei ausgewählt</string>
     <string name="vault_keyfile_selected_note_create">Diese Datei wird beim Erstellen des Tresors verwendet.</string>
     <string name="vault_keyfile_replace_create_title">Stattdessen neue .keyx-Schlüsseldatei erstellen</string>
@@ -927,6 +927,8 @@
     <string name="vault_keyfile_read_error_title">Schlüsseldatei konnte nicht verwendet werden</string>
     <string name="vault_keyfile_empty_file_body">Die Datei ist leer (0 Byte). Sie kann nicht als Schlüsseldatei verwendet werden.</string>
     <string name="vault_keyfile_parse_error_body">Datei konnte nicht gelesen werden oder ungültige Schlüsseldatei. Wähle eine andere Datei.</string>
+    <string name="vault_keyfile_same_file_title">Dieselbe Schlüsseldatei ausgewählt</string>
+    <string name="vault_keyfile_same_file_body">Diese Datei stimmt mit deiner aktuellen Schlüsseldatei überein. Wähle eine andere Datei zum Ersetzen aus.</string>
     <string name="vault_keyfile_change_removed_note">Schlüsseldatei entfernt. Der Tresor öffnet sich nun nur noch mit Passwort/PIN.</string>
     <string name="vault_keyfile_only_warning_title">Fortfahren ohne Passwort</string>
     <string name="vault_keyfile_only_warning_body">Du fährst ohne Passwort fort. Der Tresor wird nur durch die Schlüsseldatei geschützt. Wenn die Schlüsseldatei verloren geht oder geändert wird, kann der Tresor nicht wiederhergestellt werden. Möchtest du wirklich ohne Passwort fortfahren?</string>

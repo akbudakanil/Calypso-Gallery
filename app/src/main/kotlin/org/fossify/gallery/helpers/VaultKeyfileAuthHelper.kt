@@ -319,11 +319,15 @@ private object VaultKeyfileAuthModals {
                         })
                     }
                     is VaultKeyfileModalDialog.CreationManageAction.ReplacePick -> {
-                        VaultKeyfilePickerHelper.launchPickExistingFlow(activity, { picked ->
-                            applyNewSetupSelection(
-                                helper, picked, remember = false, replaced = helper.isChangePasswordMode
-                            )
-                        })
+                        VaultKeyfilePickerHelper.launchPickExistingFlow(
+                            activity = activity,
+                            onSelected = { picked ->
+                                applyNewSetupSelection(
+                                    helper, picked, remember = false, replaced = helper.isChangePasswordMode
+                                )
+                            },
+                            rejectSameMaterialAs = helper.activeSelection
+                        )
                     }
                     VaultKeyfileModalDialog.CreationManageAction.Remove -> clearSelectionForRemove(helper)
                     VaultKeyfileModalDialog.CreationManageAction.Dismiss -> Unit
@@ -358,9 +362,13 @@ private object VaultKeyfileAuthModals {
                 }
                 VaultKeyfileModalDialog.ChangePasswordAction.ReplacePick -> {
                     VaultKeyfileModalDialog.showDataLossWarningConfirm(activity, onContinue = {
-                        VaultKeyfilePickerHelper.launchPickExistingFlow(activity, { picked ->
-                            applyNewSetupSelection(helper, picked, remember = false, replaced = true)
-                        })
+                        VaultKeyfilePickerHelper.launchPickExistingFlow(
+                            activity = activity,
+                            onSelected = { picked ->
+                                applyNewSetupSelection(helper, picked, remember = false, replaced = true)
+                            },
+                            rejectSameMaterialAs = helper.initialSelection
+                        )
                     })
                 }
                 VaultKeyfileModalDialog.ChangePasswordAction.Remove -> clearSelectionForRemove(helper)

@@ -50,11 +50,10 @@ object VaultKeyfileModalDialog {
         activity: BaseSimpleActivity,
         titleRes: Int = R.string.vault_keyfile_setup_title,
         cancelTextRes: Int = org.fossify.commons.R.string.cancel,
+        showHideOnUnlockOption: Boolean = false,
         onAction: (CreationSelectAction) -> Unit
     ) {
         val ctx = VaultKeyfileModalViewBuilder(activity)
-        val initialHideField = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
-        var hideField = initialHideField
         val root = ctx.buildRoot(activity.getString(titleRes))
         root.addView(ctx.buildDangerBox())
         root.addView(
@@ -75,40 +74,53 @@ object VaultKeyfileModalDialog {
                 onAction(CreationSelectAction.PickExisting)
             }
         )
-        // The only checkbox in this modal: "remember location" is intentionally NOT
-        // offered here (no keyfile exists yet, so there is nothing to remember);
-        // it appears only in the manage modals once a keyfile exists. Deferred like
-        // the settings-manage modal: leaving via Cancel/back discards it, only
-        // Apply writes it.
-        val doneBtn = TextView(activity)
-        val (hideFieldView, _) = ctx.buildRememberRow(
-            label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
-            initialChecked = initialHideField,
-            noteRes = R.string.vault_keyfile_hide_note
-        ) { checked ->
-            hideField = checked
-            val changed = hideField != initialHideField
-            doneBtn.isEnabled = changed
-            doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
-        }
-        root.addView(hideFieldView)
-        root.addView(
-            VaultKeyfileModalFooters.buildManageFooter(
-                ctx = ctx,
-                cancelText = activity.getString(cancelTextRes),
-                doneBtn = doneBtn,
-                doneText = activity.getString(R.string.vault_keyfile_apply),
-                onCancel = {
-                    ctx.dismiss()
-                    onAction(CreationSelectAction.Dismiss)
-                },
-                onDone = {
-                    VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, hideField)
+        if (showHideOnUnlockOption) {
+            // Offered only from Settings -> Keyfile when no keyfile is configured:
+            // "remember location" is not offered here because no keyfile exists yet.
+            // Deferred like the settings-manage modal: Cancel/back discards it, only
+            // Apply writes it.
+            val initialHideField = VaultKeyfileStorage.isFactorHiddenWhenNotSelected(activity)
+            var hideField = initialHideField
+            val doneBtn = TextView(activity)
+            val (hideFieldView, _) = ctx.buildRememberRow(
+                label = activity.getString(R.string.vault_keyfile_hide_on_unlock),
+                initialChecked = initialHideField,
+                noteRes = R.string.vault_keyfile_hide_note
+            ) { checked ->
+                hideField = checked
+                val changed = hideField != initialHideField
+                doneBtn.isEnabled = changed
+                doneBtn.alpha = if (changed) 1f else VaultKeyfileModalViewBuilder.DISABLED_ALPHA
+            }
+            root.addView(hideFieldView)
+            root.addView(
+                VaultKeyfileModalFooters.buildManageFooter(
+                    ctx = ctx,
+                    cancelText = activity.getString(cancelTextRes),
+                    doneBtn = doneBtn,
+                    doneText = activity.getString(R.string.vault_keyfile_apply),
+                    onCancel = {
+                        ctx.dismiss()
+                        onAction(CreationSelectAction.Dismiss)
+                    },
+                    onDone = {
+                        VaultKeyfileStorage.setFactorHiddenWhenNotSelected(activity, hideField)
+                        ctx.dismiss()
+                        onAction(CreationSelectAction.Dismiss)
+                    }
+                )
+            )
+        } else {
+            root.addView(
+                VaultKeyfileModalFooters.buildSinglePlainFooter(
+                    ctx = ctx,
+                    label = activity.getString(cancelTextRes)
+                ) {
                     ctx.dismiss()
                     onAction(CreationSelectAction.Dismiss)
                 }
             )
-        )
+        }
         ctx.show(root) { onAction(CreationSelectAction.Dismiss) }
     }
 

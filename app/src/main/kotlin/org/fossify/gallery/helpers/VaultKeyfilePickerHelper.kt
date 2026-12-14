@@ -2,6 +2,7 @@ package org.fossify.gallery.helpers
 
 import android.content.Intent
 import android.net.Uri
+import java.security.MessageDigest
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -84,24 +85,32 @@ object VaultKeyfilePickerHelper {
         }
     }
 
+    internal fun isSameKeyfileMaterial(first: ByteArray, second: ByteArray): Boolean =
+        MessageDigest.isEqual(first, second)
+
     /**
      * @param warnOnSmallFile show the small-file warning for a picked file below the
      * entropy threshold. Only true while the file is being configured as the vault's
      * keyfile (creation, password change, Settings add/replace); unlock and
      * verification picks of an already-configured keyfile must pass false so the
      * warning is not repeated on every login.
+     * @param rejectSameMaterialAs when replacing an existing keyfile, reject picks whose
+     * derived material matches this selection (same file or identical copy) so the user
+     * is warned instead of running a no-op header re-wrap.
      */
     fun launchPickExistingFlow(
         activity: BaseSimpleActivity,
         onSelected: (KeyfileSelection) -> Unit,
         onCancelled: () -> Unit = {},
-        warnOnSmallFile: Boolean = true
+        warnOnSmallFile: Boolean = true,
+        rejectSameMaterialAs: KeyfileSelection? = null
     ) {
         val host = activity as? SimpleActivity
         if (host == null) {
             onCancelled()
             return
         }
+        val excludedMaterial = rejectSameMaterialAs?.material?.copyOf()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -109,6 +118,7 @@ object VaultKeyfilePickerHelper {
         }
         host.launchKeyfileSafIntent(intent) { uri ->
             if (uri == null) {
+                excludedMaterial?.fill(0)
                 onCancelled()
                 return@launchKeyfileSafIntent
             }
@@ -117,15 +127,30 @@ object VaultKeyfilePickerHelper {
                 val result = VaultKeyfileParser.parseUri(activity, uri, label)
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) {
+                        excludedMaterial?.fill(0)
                         if (result is VaultKeyfileParser.KeyfileParseResult.Success) result.wipe()
                         return@runOnUiThread
                     }
-                    handleParseResult(activity, uri, label, result, onSelected, onCancelled, warnOnSmallFile)
+                    try {
+                        handleParseResult(
+                            activity = activity,
+                            uri = uri,
+                            label = label,
+                            result = result,
+                            onSelected = onSelected,
+                            onCancelled = onCancelled,
+                            warnOnSmallFile = warnOnSmallFile,
+                            excludedMaterial = excludedMaterial
+                        )
+                    } finally {
+                        excludedMaterial?.fill(0)
+                    }
                 }
             }
         }
     }
 
+    @Suppress("LongParameterList")
     private fun handleParseResult(
         activity: BaseSimpleActivity,
         uri: Uri,
@@ -133,7 +158,8 @@ object VaultKeyfilePickerHelper {
         result: VaultKeyfileParser.KeyfileParseResult,
         onSelected: (KeyfileSelection) -> Unit,
         onCancelled: () -> Unit,
-        warnOnSmallFile: Boolean
+        warnOnSmallFile: Boolean,
+        excludedMaterial: ByteArray?
     ) {
         when (result) {
             VaultKeyfileParser.KeyfileParseResult.EmptyFile -> {
@@ -143,7 +169,10 @@ object VaultKeyfilePickerHelper {
                 showReadErrorDialog(activity, R.string.vault_keyfile_parse_error_body, onCancelled)
             }
             is VaultKeyfileParser.KeyfileParseResult.Success -> {
-                if (warnOnSmallFile && !result.isKeyx &&
+                if (excludedMaterial != null && isSameKeyfileMaterial(excludedMaterial, result.material)) {
+                    result.wipe()
+                    showSameKeyfileDialog(activity, onCancelled)
+                } else if (warnOnSmallFile && !result.isKeyx &&
                     result.byteLength < VaultKeyfileParser.SMALL_FILE_WARNING_THRESHOLD_BYTES
                 ) {
                     showSmallFileWarning(activity, result.byteLength.toInt()) { accepted ->
@@ -159,6 +188,23 @@ object VaultKeyfilePickerHelper {
                 }
             }
         }
+    }
+
+    private fun showSameKeyfileDialog(
+        activity: BaseSimpleActivity,
+        onDismissed: () -> Unit
+    ) {
+        VaultNoticeDialog(
+            activity = activity,
+            title = activity.getString(R.string.vault_keyfile_same_file_title),
+            message = activity.getString(R.string.vault_keyfile_same_file_body),
+            positiveText = activity.getString(org.fossify.commons.R.string.ok),
+            cancelable = true,
+            canceledOnTouchOutside = false,
+            alignSingleActionEnd = true,
+            onPositive = onDismissed,
+            onCancel = onDismissed
+        )
     }
 
     private fun showSmallFileWarning(

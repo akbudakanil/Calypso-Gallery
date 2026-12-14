@@ -971,7 +971,7 @@
     <string name="vault_keyfile_pick_sub">Vel frå intern lagring, microSD, USB OTG eller ekstern disk</string>
     <string name="vault_keyfile_remember_all">Hugs plasseringa til nøkkelfila</string>
     <string name="vault_keyfile_remember_short">Hugs plassering</string>
-    <string name="vault_keyfile_remember_security_note">Dersom plasseringa blir lagra, kan andre leggje merke til at du bruker ei nøkkelfil. Hald ho av for å skjule det.</string>
+    <string name="vault_keyfile_remember_security_note">Dersom plasseringa blir lagra, slepp du å velja plasseringa til nøkkelfila manuelt kvar gong du opnar kvelvet, men andre vil kunna sjå at du bruker ei nøkkelfil. Hald ho av for å skjule det.</string>
     <string name="vault_keyfile_selected_title">Nøkkelfil vald</string>
     <string name="vault_keyfile_selected_note_create">Denne fila vil bli brukt når kvelvet blir oppretta.</string>
     <string name="vault_keyfile_replace_create_title">Opprett ei ny .keyx-nøkkelfil i staden</string>
@@ -1002,6 +1002,8 @@
     <string name="vault_keyfile_read_error_title">Kunne ikkje bruke nøkkelfil</string>
     <string name="vault_keyfile_empty_file_body">Fila er tom (0 byte). Ho kan ikkje brukast som nøkkelfil.</string>
     <string name="vault_keyfile_parse_error_body">Kunne ikkje lesa fila eller ugyldig nøkkelfil. Vel ei anna fil.</string>
+    <string name="vault_keyfile_same_file_title">Same nøkkelfil vald</string>
+    <string name="vault_keyfile_same_file_body">Denne fila samsvarar med den noverande nøkkelfila di. Vel ei anna fil for å erstatta henne.</string>
     <string name="vault_keyfile_change_removed_note">Nøkkelfil fjerna. Kvelvet blir no berre opna med passord/PIN.</string>
     <string name="vault_keyfile_only_warning_title">Hald fram utan passord</string>
     <string name="vault_keyfile_only_warning_body">Du held fram utan passord. Kvelvet vil berre vere verna av nøkkelfila. Om nøkkelfila går tapt eller vert endra, kan ikkje kvelvet gjenopprettast. Vil du halda fram utan passord?</string>
