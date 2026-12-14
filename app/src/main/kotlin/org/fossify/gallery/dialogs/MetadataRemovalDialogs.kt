@@ -175,6 +175,7 @@ internal fun showMetadataRemovalConfirmDialog(
 
     val messageView = TextView(activity).apply {
         text = message
+        includeFontPadding = false
         setTextColor(palette.secondary)
         setTextSize(
             TypedValue.COMPLEX_UNIT_PX,
@@ -330,6 +331,7 @@ private fun createOptionCard(
     }
     val descView = TextView(activity).apply {
         text = description
+        includeFontPadding = false
         setTextColor(palette.secondary)
         setTextSize(
             TypedValue.COMPLEX_UNIT_PX,

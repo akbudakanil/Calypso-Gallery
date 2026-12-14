@@ -124,6 +124,7 @@ class FaqActivity : SimpleActivity() {
                     topMargin = smallMargin
                 }
                 text = resolveText(item.text)
+                includeFontPadding = false
                 setTextColor(bodyColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, BODY_TEXT_SIZE_SP)
                 setLineSpacing(lineSpacingExtraPx, 1f)

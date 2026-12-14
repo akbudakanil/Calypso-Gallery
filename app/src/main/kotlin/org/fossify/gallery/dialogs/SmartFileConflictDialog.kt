@@ -39,6 +39,7 @@ import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogSmartFileConflictBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EncryptedGlideOptions
@@ -163,6 +164,7 @@ class SmartFileConflictDialog(
             }
             .apply {
                 activity.setupDialogStuff(binding.root, this) {
+                    binding.root.normalizeCustomFontLineHeightRecursively()
                     val dangerText = SettingsCardUi.dangerTextColor(
                         AppearanceManager.resolve(activity, activity.config)
                     )

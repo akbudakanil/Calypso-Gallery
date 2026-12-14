@@ -11,6 +11,7 @@
         android:id="@+id/delete_auto_backups_message"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:lineSpacingExtra="@dimen/small_margin"
         android:paddingBottom="@dimen/activity_margin"
         android:textSize="@dimen/bigger_text_size" />
@@ -26,6 +27,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="@dimen/small_margin"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="17.5sp"
             app:cornerRadius="24dp" />
 
         <com.google.android.material.button.MaterialButton
@@ -35,6 +39,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="@dimen/small_margin"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="17.5sp"
             app:cornerRadius="24dp" />
     </LinearLayout>
 

@@ -8,6 +8,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.models.RadioItem
 import org.fossify.gallery.databinding.DialogChangeFileThumbnailStyleBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 
 class ChangeFileThumbnailStyleDialog(val activity: BaseSimpleActivity) : DialogInterface.OnClickListener {
     private var config = activity.config
@@ -51,7 +52,9 @@ class ChangeFileThumbnailStyleDialog(val activity: BaseSimpleActivity) : DialogI
             .setPositiveButton(org.fossify.commons.R.string.ok, this)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this)
+                activity.setupDialogStuff(binding.root, this) {
+                    binding.root.normalizeCustomFontLineHeightRecursively()
+                }
             }
     }
 

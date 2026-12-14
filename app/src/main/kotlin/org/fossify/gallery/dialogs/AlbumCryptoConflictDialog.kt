@@ -12,6 +12,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogAlbumCryptoConflictBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.ALBUM_CRYPTO_CONFLICT_MERGE
 import org.fossify.gallery.helpers.ALBUM_CRYPTO_CONFLICT_RENAME
 import org.fossify.gallery.helpers.AppearanceManager
@@ -185,6 +186,7 @@ class AlbumCryptoConflictDialog(
             }
             .apply {
                 activity.setupDialogStuff(binding.root, this, R.string.album_crypto_conflict_title) { alertDialog ->
+                    binding.root.normalizeCustomFontLineHeightRecursively()
                     listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { which ->
                         alertDialog.getButton(which)?.setTextColor(palette.primary)
                     }

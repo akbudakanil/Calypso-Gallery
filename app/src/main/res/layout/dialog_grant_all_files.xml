@@ -80,6 +80,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
+        android:includeFontPadding="false"
         android:lineSpacingMultiplier="1.28"
         android:text="@string/hidden_all_files"
         android:textSize="@dimen/compact_dialog_body_medium_text_size" />
@@ -89,6 +90,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
+        android:includeFontPadding="false"
         android:lineSpacingMultiplier="1.25"
         android:padding="@dimen/compact_dialog_note_padding"
         android:text="@string/onboarding_all_files_offline_desc"

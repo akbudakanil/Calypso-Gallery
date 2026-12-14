@@ -21,6 +21,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.deleteDBPaths
 import org.fossify.gallery.extensions.markReferencesOnDecrypt
 import org.fossify.gallery.extensions.markReferencesOnEncrypt
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.extensions.updateDBMediaPath
 import org.fossify.gallery.extensions.updateVirtualAlbumItemPath
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_AUTO
@@ -238,7 +239,9 @@ fun showSkippedCryptoFilesSettingsDialog(
                 view = binding.root,
                 dialog = this,
                 titleId = 0
-            ) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+            ) { alertDialog ->
+                binding.root.normalizeCustomFontLineHeightRecursively()
+                alertDialog.applyScreenCapturePolicy()
                 val dangerText = SettingsCardUi.dangerTextColor(
                     AppearanceManager.resolve(activity, activity.config)
                 )
@@ -411,6 +414,7 @@ private fun BaseSimpleActivity.showSkippedCryptoFilesConfirmDialog(
         }
         .apply {
             setupDialogStuff(binding.root, this) { alertDialog ->
+                binding.root.normalizeCustomFontLineHeightRecursively()
                 alertDialog.applyScreenCapturePolicy()
                 val deleteBtn = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
                 val dangerText = SettingsCardUi.dangerTextColor(

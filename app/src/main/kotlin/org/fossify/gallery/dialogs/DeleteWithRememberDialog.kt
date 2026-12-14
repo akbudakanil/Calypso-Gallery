@@ -9,6 +9,7 @@ import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.databinding.DialogDeleteWithRememberBinding
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 
 class DeleteWithRememberDialog(
     private val activity: Activity,
@@ -43,6 +44,7 @@ class DeleteWithRememberDialog(
             .setNegativeButton(org.fossify.commons.R.string.no, null)
             .apply {
                 activity.setupDialogStuff(binding.root, this) { alertDialog ->
+                    binding.root.normalizeCustomFontLineHeightRecursively()
                     dialog = alertDialog
                 }
             }

@@ -16,6 +16,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogCryptoConfirmationBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 
@@ -123,6 +124,7 @@ class EncryptConfirmationDialog(
         // Commons' AlertDialog theme still uses the pre-fork green colorPrimary for its
         // buttons. Override them with the active palette so all answers match the app.
         activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+            binding.root.normalizeCustomFontLineHeightRecursively()
             listOf(
                 AlertDialog.BUTTON_POSITIVE,
                 AlertDialog.BUTTON_NEGATIVE,
@@ -159,6 +161,7 @@ class EncryptConfirmationDialog(
         val scrollView = ScrollView(activity)
         val messageView = TextView(activity).apply {
             text = activity.getString(infoMessageResId)
+            includeFontPadding = false
             setTextColor(palette.text)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, INFO_TEXT_SIZE_SP)
             setLineSpacing(0f, INFO_LINE_SPACING_MULTIPLIER)
@@ -170,6 +173,7 @@ class EncryptConfirmationDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .apply {
                 activity.setupDialogStuff(scrollView, this, infoTitleResId) { alertDialog ->
+                    scrollView.normalizeCustomFontLineHeightRecursively()
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(palette.primary)
                 }
             }

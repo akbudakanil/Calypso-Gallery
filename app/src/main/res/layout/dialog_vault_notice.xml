@@ -77,6 +77,7 @@
             android:id="@+id/notice_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:lineSpacingMultiplier="1.25"
             android:textSize="@dimen/compact_dialog_body_text_size" />
     </ScrollView>
@@ -106,6 +107,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:includeFontPadding="false"
             android:lineSpacingMultiplier="1.22"
             android:textSize="@dimen/compact_dialog_note_text_size" />
     </LinearLayout>

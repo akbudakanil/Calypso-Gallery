@@ -102,6 +102,7 @@ class ThirdPartyLicensesActivity : SimpleActivity() {
                     topMargin = smallMargin
                 }
                 text = getString(item.textRes)
+                includeFontPadding = false
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, BODY_TEXT_SIZE_SP)
                 setLineSpacing(lineSpacingExtraPx, 1f)

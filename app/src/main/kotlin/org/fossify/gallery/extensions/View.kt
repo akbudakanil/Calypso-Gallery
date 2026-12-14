@@ -6,6 +6,7 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.textfield.TextInputLayout
@@ -81,25 +82,31 @@ private fun View.applyTypefaceRecursively(typeface: Typeface) {
 
 private fun View.normalizeLineHeightRecursively(skipTextInputLayout: Boolean = false) {
     fun apply(view: View) {
-        if (skipTextInputLayout && view is TextInputLayout) {
+        if (skipTextInputLayout && (view is TextInputLayout || view is EditText)) {
             return
         }
-        if (view is TextView && view.lineSpacingExtra == 0f && view.lineSpacingMultiplier == 1f) {
+        if (view is TextView) {
+            // Always disable font padding for custom fonts: with lineSpacingMultiplier > 1,
+            // Android's StaticLayout includes fm.top on line 0 only, multiplying (ascent - top)
+            // into extra space between line 1 and line 2; on CheckBox/RadioButton it also shifts
+            // the label vertically off-center from the control icon.
             view.includeFontPadding = false
-            val minLineHeightPx = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP,
-                MIN_COMPACT_LINE_HEIGHT_SP,
-                resources.displayMetrics,
-            ).roundToInt()
-            val maxLineHeightPx = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP,
-                MAX_COMPACT_LINE_HEIGHT_SP,
-                resources.displayMetrics,
-            ).roundToInt()
-            val lineHeightPx = (view.textSize * COMPACT_LINE_HEIGHT_FACTOR)
-                .roundToInt()
-                .coerceIn(minLineHeightPx, maxLineHeightPx)
-            TextViewCompat.setLineHeight(view, lineHeightPx)
+            if (view.lineSpacingExtra == 0f && view.lineSpacingMultiplier == 1f) {
+                val minLineHeightPx = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    MIN_COMPACT_LINE_HEIGHT_SP,
+                    resources.displayMetrics,
+                ).roundToInt()
+                val maxLineHeightPx = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    MAX_COMPACT_LINE_HEIGHT_SP,
+                    resources.displayMetrics,
+                ).roundToInt()
+                val lineHeightPx = (view.textSize * COMPACT_LINE_HEIGHT_FACTOR)
+                    .roundToInt()
+                    .coerceIn(minLineHeightPx, maxLineHeightPx)
+                TextViewCompat.setLineHeight(view, lineHeightPx)
+            }
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {

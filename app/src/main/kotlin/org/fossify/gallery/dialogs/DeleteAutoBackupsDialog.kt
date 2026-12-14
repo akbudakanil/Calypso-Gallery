@@ -9,6 +9,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.databinding.DialogDeleteAutoBackupsBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.SettingsCardUi
 
@@ -52,6 +53,7 @@ class DeleteAutoBackupsDialog(
 
         val builder = activity.getAlertDialogBuilder()
         activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+            binding.root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog
         }
     }

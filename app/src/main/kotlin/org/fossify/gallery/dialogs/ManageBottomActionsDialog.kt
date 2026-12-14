@@ -11,6 +11,7 @@ import org.fossify.gallery.databinding.DialogManageBottomActionsBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.hasVaultCreated
 import org.fossify.gallery.extensions.isLargeScreen
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.*
 
 class ManageBottomActionsDialog(val activity: BaseSimpleActivity, val callback: (result: Int) -> Unit) {
@@ -48,7 +49,9 @@ class ManageBottomActionsDialog(val activity: BaseSimpleActivity, val callback: 
             .setPositiveButton(org.fossify.commons.R.string.ok) { dialog, which -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this)
+                activity.setupDialogStuff(binding.root, this) {
+                    binding.root.normalizeCustomFontLineHeightRecursively()
+                }
             }
     }
 

@@ -16,6 +16,7 @@ import org.fossify.gallery.databinding.DialogConflictHandlingModeBinding
 import org.fossify.gallery.dialogs.showSkippedCryptoFilesSettingsDialog
 import org.fossify.gallery.extensions.bindSettingInfoIcon
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.extensions.emptyTheRecycleBin
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.showRecycleBinEmptyingDialog
@@ -124,7 +125,9 @@ internal fun SettingsActivity.setupConflictHandlingMode() {
             }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                setupDialogStuff(dialogBinding.root, this, R.string.conflict_handling_explanation_title)
+                setupDialogStuff(dialogBinding.root, this, R.string.conflict_handling_explanation_title) {
+                    dialogBinding.root.normalizeCustomFontLineHeightRecursively()
+                }
             }
     }
 }

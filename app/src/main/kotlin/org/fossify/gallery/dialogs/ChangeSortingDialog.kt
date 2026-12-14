@@ -20,6 +20,7 @@ import org.fossify.commons.helpers.SORT_USE_NUMERIC_VALUE
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogChangeSortingBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.RandomOrderManager
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SortingPolicy
@@ -71,7 +72,9 @@ class ChangeSortingDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, this)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.sort_by)
+                activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.sort_by) {
+                    binding.root.normalizeCustomFontLineHeightRecursively()
+                }
             }
 
         setupSortRadio()

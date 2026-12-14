@@ -6,6 +6,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogManageExtraViewerActionsBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 import org.fossify.gallery.helpers.EXTRA_VIEWER_ACTION_CREATE_SHORTCUT
 import org.fossify.gallery.helpers.EXTRA_VIEWER_ACTION_PRINT
 import org.fossify.gallery.helpers.EXTRA_VIEWER_ACTION_RESIZE
@@ -30,7 +31,9 @@ class ManageExtraViewerActionsDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.manage_extra_viewer_actions)
+                activity.setupDialogStuff(binding.root, this, R.string.manage_extra_viewer_actions) {
+                    binding.root.normalizeCustomFontLineHeightRecursively()
+                }
             }
     }
 
