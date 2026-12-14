@@ -18,6 +18,7 @@ import org.fossify.gallery.dialogs.NoMediaBlockedDialog
 import org.fossify.gallery.extensions.NoMediaResult
 import org.fossify.gallery.extensions.addNoMedia
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.extensions.getHiddenFoldersList
 
 class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
@@ -102,6 +103,6 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
                     is NoMediaResult.Failed -> Unit
                 }
             }
-        }
+        }.normalizeCustomFontMetrics()
     }
 }

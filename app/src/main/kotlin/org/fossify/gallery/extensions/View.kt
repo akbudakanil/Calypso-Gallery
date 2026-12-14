@@ -8,12 +8,16 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.TextViewCompat
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.textfield.TextInputLayout
+import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.FONT_TYPE_CUSTOM
 import org.fossify.commons.helpers.FONT_TYPE_SYSTEM_DEFAULT
 import org.fossify.commons.helpers.FontHelper
+import org.fossify.commons.views.Breadcrumbs
 import kotlin.math.roundToInt
 
 private const val COMPACT_LINE_HEIGHT_FACTOR = 1.25f
@@ -63,6 +67,60 @@ fun View.normalizeCustomFontLineHeightRecursively() {
     if (config.fontType == FONT_TYPE_CUSTOM && config.fontName.isNotEmpty()) {
         normalizeLineHeightRecursively(skipTextInputLayout = true)
     }
+}
+
+/**
+ * Normalizes custom-font vertical metrics inside Fossify Commons' [FilePickerDialog], including
+ * dynamically added breadcrumb pills (e.g. "Internal") and RecyclerView folder rows.
+ */
+fun FilePickerDialog.normalizeCustomFontMetrics(): FilePickerDialog {
+    val alertDialog = runCatching {
+        val dialogField = FilePickerDialog::class.java.getDeclaredField("mDialog")
+        dialogField.isAccessible = true
+        dialogField.get(this) as? AlertDialog
+    }.getOrNull() ?: return this
+
+    val config = alertDialog.context.config
+    if (config.fontType != FONT_TYPE_CUSTOM || config.fontName.isEmpty()) {
+        return this
+    }
+    val decorView = alertDialog.window?.decorView ?: return this
+    decorView.installDynamicCustomFontNormalizer()
+    return this
+}
+
+private fun View.installDynamicCustomFontNormalizer() {
+    normalizeCustomFontLineHeightRecursively()
+    fun attachListeners(view: View) {
+        if (view is RecyclerView) {
+            view.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(child: View) {
+                    child.normalizeCustomFontLineHeightRecursively()
+                }
+
+                override fun onChildViewDetachedFromWindow(child: View) = Unit
+            })
+        } else if (view is Breadcrumbs) {
+            for (i in 0 until view.childCount) {
+                val inner = view.getChildAt(i) as? ViewGroup ?: continue
+                inner.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                    override fun onChildViewAdded(parent: View?, child: View?) {
+                        child?.normalizeCustomFontLineHeightRecursively()
+                        child?.post { child.normalizeCustomFontLineHeightRecursively() }
+                    }
+
+                    override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+                })
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                attachListeners(view.getChildAt(i))
+            }
+        }
+    }
+    attachListeners(this)
+    post { normalizeCustomFontLineHeightRecursively() }
 }
 
 private fun View.applyTypefaceRecursively(typeface: Typeface) {

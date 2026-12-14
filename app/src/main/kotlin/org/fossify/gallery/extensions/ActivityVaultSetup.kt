@@ -543,7 +543,7 @@ internal fun BaseSimpleActivity.pickCustomVaultDirectory(
     ) { pickedPath ->
         selectionConfirmed = true
         validatePickedVaultDirectory(pickedPath, requireWritable, onPicked, onCancelled)
-    }
+    }.normalizeCustomFontMetrics()
 
     val attachedDismiss = runCatching {
         val dialogField = FilePickerDialog::class.java.getDeclaredField("mDialog")

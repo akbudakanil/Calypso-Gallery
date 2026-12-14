@@ -9,6 +9,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogExportFavoritesBinding
 import org.fossify.gallery.extensions.applyPaletteCursors
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 
 class ExportFavoritesDialog(
     val activity: BaseSimpleActivity, val defaultFilename: String, val hidePath: Boolean,
@@ -34,7 +35,7 @@ class ExportFavoritesDialog(
                     FilePickerDialog(activity, folder, false, showFAB = true) {
                         exportFavoritesPath.text = activity.humanizePath(it)
                         folder = it
-                    }
+                    }.normalizeCustomFontMetrics()
                 }
             }
         }

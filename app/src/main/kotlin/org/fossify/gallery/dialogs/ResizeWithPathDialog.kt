@@ -11,6 +11,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogResizeImageWithPathBinding
 import org.fossify.gallery.extensions.applyPaletteCursors
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 
 class ResizeWithPathDialog(val activity: BaseSimpleActivity, val size: Point, val path: String, val callback: (newSize: Point, newPath: String) -> Unit) {
     init {
@@ -33,7 +34,7 @@ class ResizeWithPathDialog(val activity: BaseSimpleActivity, val size: Point, va
                 FilePickerDialog(activity, realPath, false, activity.config.shouldShowHidden, true, true) {
                     folder.setText(activity.humanizePath(it))
                     realPath = it
-                }
+                }.normalizeCustomFontMetrics()
             }
         }
         binding.root.applyPaletteCursors(activity)

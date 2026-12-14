@@ -25,6 +25,7 @@ import org.fossify.gallery.dialogs.DeleteAutoBackupsDialog
 import org.fossify.gallery.dialogs.ExportFavoritesDialog
 import org.fossify.gallery.dialogs.ImportFavoritesConflictDialog
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.helpers.*
 import org.fossify.gallery.models.AlbumCover
 import java.io.File
@@ -209,7 +210,7 @@ internal fun SettingsActivity.setupImportFavorites() {
                         ensureBackgroundThread {
                             importFavorites(File(it).inputStream())
                         }
-                    }
+                    }.normalizeCustomFontMetrics()
                 }
             }
         }
@@ -414,7 +415,7 @@ internal fun SettingsActivity.setupImportSettings() {
                         ensureBackgroundThread {
                             parseFile(File(it).inputStream())
                         }
-                    }
+                    }.normalizeCustomFontMetrics()
                 }
             }
         }

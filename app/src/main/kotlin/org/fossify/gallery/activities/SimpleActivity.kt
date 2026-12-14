@@ -28,6 +28,7 @@ import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
 import org.fossify.gallery.extensions.addPathToDB
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.extensions.isExpiredVaultHomeRedirectNeeded
 import org.fossify.gallery.extensions.isIncludedFolderDisallowed
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
@@ -395,7 +396,7 @@ open class SimpleActivity : BaseSimpleActivity() {
             ensureBackgroundThread {
                 scanPathRecursively(it)
             }
-        }
+        }.normalizeCustomFontMetrics()
     }
 
     protected fun requestMediaPermissions(enableRationale: Boolean = false, onGranted: () -> Unit) {

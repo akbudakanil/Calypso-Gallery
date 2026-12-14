@@ -12,6 +12,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.adapters.ManageFoldersAdapter
 import org.fossify.gallery.databinding.ActivityManageFoldersBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.extensions.isCipherSystemPath
 
 class ExcludedFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
@@ -80,6 +81,6 @@ class ExcludedFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             config.lastFilepickerPath = it
             config.addExcludedFolder(it)
             updateFolders()
-        }
+        }.normalizeCustomFontMetrics()
     }
 }

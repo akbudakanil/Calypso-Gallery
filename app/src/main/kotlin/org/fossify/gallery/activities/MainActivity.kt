@@ -94,6 +94,7 @@ import org.fossify.gallery.extensions.addTempFolderIfNeeded
 import org.fossify.gallery.extensions.applyCalypsoSearchBarStyle
 import org.fossify.gallery.extensions.keepHeaderPinned
 import org.fossify.gallery.extensions.refreshFontRecursively
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.extensions.resolveCalypsoSearchIconColor
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
@@ -1959,7 +1960,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     gotDirectories(addTempFolderIfNeeded(getCurrentlyDisplayedDirs()))
                 }
             }
-        }
+        }.normalizeCustomFontMetrics()
     }
 
     private fun changeColumnCount() {

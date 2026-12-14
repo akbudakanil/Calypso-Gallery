@@ -19,6 +19,7 @@ import org.fossify.commons.extensions.value
 import org.fossify.gallery.databinding.DialogSaveAsBinding
 import org.fossify.gallery.extensions.applyPaletteCursors
 import org.fossify.gallery.extensions.ensureWritablePath
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 
 class SaveAsDialog(
     val activity: BaseSimpleActivity,
@@ -67,7 +68,7 @@ class SaveAsDialog(
                 ) {
                     folderValue.setText(activity.humanizePath(it))
                     realPath = it
-                }
+                }.normalizeCustomFontMetrics()
             }
         }
         binding.root.applyPaletteCursors(activity)

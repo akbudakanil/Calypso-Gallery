@@ -452,7 +452,7 @@ private fun BaseSimpleActivity.openPhysicalDecryptParentPicker(
                 onPicked(picked)
             }
         }
-    }
+    }.normalizeCustomFontMetrics()
 }
 
 private fun BaseSimpleActivity.openDecryptFolderPickerWithConfirmation(
