@@ -2,7 +2,6 @@ package org.fossify.gallery.activities
 
 import android.animation.Animator
 import android.animation.ValueAnimator
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -21,10 +20,9 @@ import org.fossify.gallery.helpers.ScreenCaptureSurface
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
+import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.DIRECTORY
-import org.fossify.gallery.helpers.EXTRA_EXITED_FROM_VAULT
 import org.fossify.gallery.helpers.OnboardingUiHelper
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
 import org.fossify.gallery.helpers.VaultAuthInputHelper
@@ -32,9 +30,7 @@ import org.fossify.gallery.helpers.VaultKeyfileAuthHelper
 import org.fossify.gallery.helpers.VaultLockEmblemHelper
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VaultShutterAnimator
-import org.fossify.gallery.helpers.VaultViewPolicy
 import org.fossify.gallery.helpers.canUnlockWithBiometrics
-import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.getVaultProtectionType
 import org.fossify.gallery.helpers.isDeviceLocked
 
@@ -235,32 +231,7 @@ class VaultLockActivity : SimpleActivity() {
 
     private fun exitVaultToNormalGallery() {
         hideKeyboard()
-        config.temporarilyShowHidden = false
-        config.temporarilyShowVaultExcluded = false
-        config.resetTempDeleteConfirmation()
-        CryptoManager.lockVault(this@VaultLockActivity)
-        CryptoManager.clearAppImageCaches(this)
-        VaultSessionManager.onVaultExited()
-        VaultSessionManager.markUnlockDeclined()
-
-        val showFilesView = VaultViewPolicy.shouldShowFilesOnAppLaunch(config.homeScreenViewOnLaunch)
-        config.showAll = showFilesView
-        val targetIntent = if (showFilesView) {
-            Intent(this, MediaActivity::class.java).apply {
-                putExtra(DIRECTORY, "")
-                putExtra(EXTRA_EXITED_FROM_VAULT, true)
-            }
-        } else {
-            Intent(this, MainActivity::class.java).apply {
-                putExtra(EXTRA_EXITED_FROM_VAULT, true)
-            }
-        }.apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        startActivity(targetIntent)
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        redirectExpiredVaultToGalleryHome(markUnlockDeclined = true)
     }
 
     private fun onAuthenticated(viaBiometric: Boolean = false) {

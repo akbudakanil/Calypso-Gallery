@@ -5,6 +5,7 @@ package org.fossify.gallery.activities
 import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.view.Surface
+import android.view.View
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -87,6 +88,7 @@ internal fun VideoPlayerActivity.handleVaultLockedTeardown() {
     mTimerHandler.removeCallbacksAndMessages(null)
     mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
     releaseExoPlayer()
+    binding.videoSurface.visibility = View.INVISIBLE
     updatePlayPauseIconForLockedTeardown()
 }
 
@@ -98,6 +100,7 @@ internal fun VideoPlayerActivity.maybeReloadEncryptedPlayerOnResume() {
         return
     }
     mNeedsVaultReload = false
+    binding.videoSurface.visibility = View.VISIBLE
     initExoPlayer()
     val surfaceTexture: SurfaceTexture? = if (binding.videoSurface.isAvailable) {
         binding.videoSurface.surfaceTexture

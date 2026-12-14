@@ -28,8 +28,10 @@ import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
 import org.fossify.gallery.extensions.addPathToDB
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.isExpiredVaultHomeRedirectNeeded
 import org.fossify.gallery.extensions.isIncludedFolderDisallowed
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
+import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CryptoManager
@@ -113,8 +115,22 @@ open class SimpleActivity : BaseSimpleActivity() {
         super.onStop()
     }
 
+    internal var mIsRedirectingExpiredVaultToHome = false
+
     protected open fun isVaultAssistProtectionActive(): Boolean {
         return CryptoManager.isVaultUnlocked || VaultSessionManager.isReauthPending()
+    }
+
+    internal open fun isVaultSessionSurface(): Boolean = false
+
+    internal open fun isVaultSessionUnlocked(): Boolean = CryptoManager.isVaultUnlocked
+
+    internal open fun clearVaultSurfaceStateOnExpiry() {}
+
+    internal fun handleExpiredVaultInResume(): Boolean {
+        if (!isExpiredVaultHomeRedirectNeeded()) return false
+        redirectExpiredVaultToGalleryHome()
+        return true
     }
 
     override fun onProvideAssistData(data: Bundle?) {

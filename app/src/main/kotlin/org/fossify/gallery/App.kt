@@ -19,9 +19,12 @@ import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.gallery.activities.AppUnlockActivity
 import org.fossify.gallery.activities.BaseViewerActivity
+import org.fossify.gallery.activities.SimpleActivity
 import org.fossify.gallery.activities.SplashActivity
 import org.fossify.gallery.activities.VaultLockActivity
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.isExpiredVaultHomeRedirectNeeded
+import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.InPlaceMetadataSanitizer
@@ -216,6 +219,9 @@ class App : FossifyApp() {
                     }
                 }
                 syncPrivacyCurtain(activity)
+                if (maybeRedirectExpiredVaultToHome(activity)) {
+                    return
+                }
                 syncKeepScreenOn(activity, ForegroundOperationRegistry.isActive)
                 maybeLaunchVaultLockScreen(activity)
                 maybeLaunchAppUnlockScreen(activity)
@@ -225,6 +231,9 @@ class App : FossifyApp() {
                     AppearanceManager.apply(this@App, config)
                 }
                 syncPrivacyCurtain(activity)
+                if (maybeRedirectExpiredVaultToHome(activity)) {
+                    return
+                }
                 syncKeepScreenOn(activity, ForegroundOperationRegistry.isActive)
                 maybeLaunchVaultLockScreen(activity)
                 maybeLaunchAppUnlockScreen(activity)
@@ -305,7 +314,9 @@ class App : FossifyApp() {
         val contentView = activity.findViewById<View>(android.R.id.content)
         val existingCurtain = decorView.findViewWithTag<View>(PRIVACY_CURTAIN_TAG)
 
-        if (VaultSessionManager.isReauthPending() || isAppPasswordLockExpired()) {
+        if (VaultSessionManager.isReauthPending() || isAppPasswordLockExpired() ||
+            activity.isExpiredVaultHomeRedirectNeeded()
+        ) {
             if (contentView != null && contentView.visibility != View.INVISIBLE) {
                 contentView.visibility = View.INVISIBLE
             }
@@ -332,6 +343,13 @@ class App : FossifyApp() {
                 contentView.visibility = View.VISIBLE
             }
         }
+    }
+
+    private fun maybeRedirectExpiredVaultToHome(activity: Activity): Boolean {
+        val simpleActivity = activity as? SimpleActivity ?: return false
+        if (!simpleActivity.isExpiredVaultHomeRedirectNeeded()) return false
+        simpleActivity.redirectExpiredVaultToGalleryHome()
+        return true
     }
 
     private fun maybeLaunchVaultLockScreen(activity: Activity) {

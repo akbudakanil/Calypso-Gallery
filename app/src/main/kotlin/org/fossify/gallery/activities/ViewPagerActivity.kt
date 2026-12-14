@@ -113,7 +113,7 @@ import org.fossify.gallery.extensions.applyBottomActionLabelVisibility
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.hasVaultCreated
-import org.fossify.gallery.extensions.promptVaultUnlock
+import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.extensions.deleteDBPath
 import org.fossify.gallery.extensions.deleteVirtualAlbumItemFromAllAlbums
@@ -195,8 +195,6 @@ import org.fossify.gallery.helpers.MediaUpdatePolicy
 import org.fossify.gallery.helpers.RandomOrderManager
 import org.fossify.gallery.helpers.ReferenceBackupManager
 import org.fossify.gallery.helpers.SeekableExtractorsFactory
-import org.fossify.gallery.helpers.VAULT_RESUME_STATE
-import org.fossify.gallery.helpers.VaultResumeState
 import org.fossify.gallery.helpers.DefaultPageTransformer
 import org.fossify.gallery.helpers.FadePageTransformer
 import org.fossify.gallery.helpers.GO_TO_NEXT_ITEM
@@ -290,9 +288,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     // reload the album even when random sorting would normally preserve the cached order.
     private var mHasCachedAlbumMedia = false
 
-    // "Continue where I left off" after the vault keys were wiped from RAM (30 min in background / process restart)
-    private var mIsVaultResumePrompting = false
-
     private var mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
     // Only a real back exit drops the last-frame thumbnails. Swipes, backgrounding and
     // screen-off/on keep the in-memory cache so returning to a video is seamless.
@@ -304,7 +299,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mVaultLockListener: VaultLockAwarePlayer? = null
     private var mVaultExpiryListener: VaultSessionExpiryListener? = null
     private var mLastPageVaultProtection: Boolean? = null
-    private var mVaultResumeBlob: String? = null
     private var mFavoritePaths = ArrayList<String>()
     @Volatile
     private var mFavoritesLoaded = false
@@ -326,7 +320,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
-        mVaultResumeBlob = savedInstanceState?.getString(VAULT_RESUME_STATE)
         setupEdgeToEdge(
             padBottomSystem = listOf(binding.bottomActions.bottomActionsWrapper),
         )
@@ -373,9 +366,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         val requiresVaultAccess = CryptoManager.isEncryptedFile(currentPath) || isCurrentDirectoryVaultProtected()
         applyScreenCapturePolicy()
         if (requiresVaultAccess && !canAccessHiddenVirtualAlbums()) {
-            // The vault keys were wiped from RAM: hide the viewer, ask for the password again and show the same
-            // file again instead of closing it.
-            resumeAfterVaultWipe()
+            redirectExpiredVaultToGalleryHome()
             return
         }
 
@@ -690,26 +681,29 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(SAVED_PATH, getCurrentPath())
+    }
 
-        // Encrypted with the vault key: unreadable while locked, readable again after the password was entered.
-        val currentPath = getCurrentPath().ifEmpty { mPath }
-        val isVaultItem = CryptoManager.isEncryptedFile(currentPath) ||
-            (mDirectory.isNotEmpty() && !mDirectory.isVirtualAlbumPath() && CryptoManager.isEncryptedFolderPath(this, mDirectory))
-        if (!isVaultItem) return
+    override fun isVaultSessionSurface(): Boolean {
+        val currentPath = getCurrentPath().ifEmpty { mPath }.ifEmpty { intent.getStringExtra(PATH).orEmpty() }
+        val albumExtra = intent.getStringExtra(EXTRA_ALBUM_PATH).orEmpty()
+        val virtualExtra = intent.getStringExtra(SHOW_VIRTUAL_ALBUM).orEmpty()
+        val isVaultFilesIntent = mIsVaultFilesView || intent.getBooleanExtra(EXTRA_SECRET_VAULT_FILES, false)
+        val isEncryptedAlbumExtra = albumExtra.isNotEmpty() &&
+            !albumExtra.isVirtualAlbumPath() &&
+            CryptoManager.isEncryptedFolderPath(this, albumExtra)
+        return isVaultFilesIntent ||
+            CryptoManager.isEncryptedFile(currentPath) ||
+            isCurrentDirectoryVaultProtected() ||
+            isHiddenVirtualAlbumPath(albumExtra) ||
+            isHiddenVirtualAlbumPath(virtualExtra) ||
+            isEncryptedAlbumExtra
+    }
 
-        if (CryptoManager.isVaultUnlocked) {
-            VaultResumeState(
-                albumPath = mDirectory,
-                openedFilePath = currentPath,
-                openedFileName = CryptoManager.getDisplayName(currentPath),
-                sorting = config.getEffectiveMediaSorting(mDirectory, mShowAll),
-                viewType = config.getFolderViewType(mDirectory),
-                grouping = config.getFolderGrouping(mDirectory),
-                scrollPosition = mPos.coerceAtLeast(0)
-            ).encrypt(this)?.let { outState.putString(VAULT_RESUME_STATE, it) }
-        } else {
-            mVaultResumeBlob?.let { outState.putString(VAULT_RESUME_STATE, it) }
-        }
+    override fun isVaultSessionUnlocked(): Boolean =
+        CryptoManager.isVaultUnlocked && canAccessHiddenVirtualAlbums()
+
+    override fun clearVaultSurfaceStateOnExpiry() {
+        detachVaultPagerMetadata()
     }
 
     private fun detachVaultPagerMetadata() {
@@ -736,35 +730,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         val requiresVault = CryptoManager.isEncryptedFile(currentPath) || isCurrentDirectoryVaultProtected()
         if (!requiresVault) return
         detachVaultPagerMetadata()
-    }
-
-    private fun resumeAfterVaultWipe() {
-        if (mIsVaultResumePrompting) return
-
-        // remember which file was open, then drop the fragments (decrypted bitmaps) and the file list from RAM
-        val currentPath = getCurrentPath()
-        detachVaultPagerMetadata()
-
-        mIsVaultResumePrompting = true
-        promptVaultUnlock { success ->
-            mIsVaultResumePrompting = false
-            if (!success) {
-                finish()
-                return@promptVaultUnlock
-            }
-
-            // process restart case: the live state is gone, read the encrypted blob now that the key is back
-            VaultResumeState.decrypt(mVaultResumeBlob)?.let { saved ->
-                if (currentPath.isEmpty() && saved.openedFilePath.isNotEmpty() && File(saved.openedFilePath).exists()) {
-                    mPath = saved.openedFilePath
-                }
-            }
-            mVaultResumeBlob = null
-
-            binding.viewPager.visibility = View.VISIBLE
-            refreshViewPager(true)
-            refreshMenuItems()
-        }
     }
 
     private fun initViewPager(savedPath: String) {

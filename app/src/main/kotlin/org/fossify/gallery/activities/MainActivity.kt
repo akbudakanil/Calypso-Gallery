@@ -112,10 +112,7 @@ import org.fossify.gallery.extensions.getSortedDirectories
 import org.fossify.gallery.extensions.getVirtualAlbumDirectories
 import org.fossify.gallery.extensions.handleExcludedFolderPasswordProtection
 import org.fossify.gallery.extensions.handleMediaManagementPrompt
-import org.fossify.gallery.extensions.captureScrollOffset
 import org.fossify.gallery.extensions.openSecretVaultPrompt
-import org.fossify.gallery.extensions.promptVaultUnlock
-import org.fossify.gallery.extensions.restoreScrollOffset
 import org.fossify.gallery.extensions.hasVaultCreated
 import org.fossify.gallery.extensions.hasExcludedNormalFolders
 import org.fossify.gallery.extensions.hasHiddenNormalFolders
@@ -152,9 +149,8 @@ import org.fossify.gallery.helpers.markVaultPasswordEntered
 import org.fossify.gallery.helpers.shouldShowPasswordReminder
 import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.verifyVaultOnDisk
-import org.fossify.gallery.helpers.VAULT_RESUME_STATE
-import org.fossify.gallery.helpers.VaultResumeState
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.helpers.operations.OperationRecovery
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.helpers.GET_ANY_INTENT
@@ -234,6 +230,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         private const val IS_SECRET_VAULT_VIEW = "is_secret_vault_view"
         private const val HIDDEN_DISPLAY_MODE = "hidden_display_mode"
+        private const val EXPIRED_VAULT_REDIRECT_PENDING = "expired_vault_redirect_pending"
 
         /**
          * Cheap MediaStore fingerprint of a folder, derived from the file paths and their
@@ -365,10 +362,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     @Volatile
     private var mIsVaultPullAllowed = false
 
-    // "Continue where I left off" after the vault keys were wiped (30 min in background / process restart).
-    // mVaultResumeBlob is the encrypted state from savedInstanceState, mVaultResume the decrypted one to apply.
-    private var mVaultResumeBlob: String? = null
-    private var mVaultResume: VaultResumeState? = null
+    private var mVaultExpiryListener: VaultSessionExpiryListener? = null
+    private var mExpiredVaultRedirectPending = false
     private val mFetchGeneration = AtomicLong(0L)
     private val mFetcherLock = Any()
     @Volatile
@@ -457,7 +452,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (savedInstanceState != null) {
             mIsSecretVaultView = savedInstanceState.getBoolean(IS_SECRET_VAULT_VIEW, false)
             mHiddenDisplayMode = savedInstanceState.getInt(HIDDEN_DISPLAY_MODE, DISPLAY_NONE)
-            mVaultResumeBlob = savedInstanceState.getString(VAULT_RESUME_STATE)
+            mExpiredVaultRedirectPending = savedInstanceState.getBoolean(EXPIRED_VAULT_REDIRECT_PENDING, false)
         } else {
             mIsSecretVaultView = false
             mHiddenDisplayMode = DISPLAY_NONE
@@ -537,6 +532,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             // 3rd-party intent on fresh install: skip welcome and request permission directly
             handleMediaPermissions()
         }
+        mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
     }
 
     private fun launchOnboardingIfNeeded(): Boolean {
@@ -582,6 +578,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (VaultSessionManager.isReauthPending()) {
             return
         }
+        if (handleExpiredVaultInResume()) {
+            return
+        }
         maybeShowVaultPasswordReminder()
         updateMenuColors()
         // Appearance changes the font without recreating this activity, so the search bar and
@@ -591,26 +590,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mDateFormat = config.dateFormat
         mTimeFormat = getTimeFormat()
 
-        // The person was inside the vault but the keys are gone from RAM (30 min in the background, or the
-        // process was restarted). Remember the position now; the fallback below would reset the screen.
         if (CryptoManager.isVaultUnlocked) {
             VaultSessionManager.clearAutoWipe()
-        }
-        // only an automatic wipe (timeout) or a process restart with saved state asks again; locking on purpose
-        // (e.g. from settings) keeps the old behaviour of falling back to the normal gallery
-        val vaultWipedWhileInside = (mIsSecretVaultView || mHiddenDisplayMode == DISPLAY_SECRET_VAULT) &&
-            !CryptoManager.isVaultUnlocked &&
-            (VaultSessionManager.isAutoWiped() || mVaultResumeBlob != null)
-        if (vaultWipedWhileInside && mVaultResume == null) {
-            val scroll = binding.directoriesGrid.captureScrollOffset()
-            mVaultResume = VaultResumeState(
-                inSecretVault = true,
-                displayMode = mHiddenDisplayMode,
-                sorting = config.directorySorting,
-                viewType = config.viewTypeFolders,
-                scrollPosition = scroll?.first ?: 0,
-                scrollOffset = scroll?.second ?: 0
-            )
         }
 
         if (!config.temporarilyShowHidden || !CryptoManager.isVaultUnlocked) {
@@ -705,71 +686,42 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_folders))
         }
 
-        if (vaultWipedWhileInside) {
-            if (VaultSessionManager.consumeUnlockDeclined()) {
-                // the person just dismissed the password prompt on a screen above this one: do not ask twice
-                VaultSessionManager.clearAutoWipe()
-                mVaultResume = null
-                mVaultResumeBlob = null
-                OperationRecovery.maybePromptResume(this)
-            } else {
-                promptToResumeVault()
-            }
-        } else {
-            // ADR 0003: one-time resume prompt immediately on app launch; password is requested on Yes.
-            OperationRecovery.maybePromptResume(this)
-        }
+        // ADR 0003: one-time resume prompt immediately on app launch; password is requested on Yes.
+        OperationRecovery.maybePromptResume(this)
     }
 
-    /** Asks for the vault password again and puts the person back into the vault where they left off. */
-    private fun promptToResumeVault() {
-        if (mIsVaultDialogShowing) return
-        mIsVaultDialogShowing = true
-        promptVaultUnlock { success ->
-            mIsVaultDialogShowing = false
-            if (!success) {
-                VaultSessionManager.consumeUnlockDeclined()
-                VaultSessionManager.clearAutoWipe()
-                mVaultResume = null
-                mVaultResumeBlob = null
-                OperationRecovery.maybePromptResume(this)
-                return@promptVaultUnlock
-            }
-
-            // process restart case: the in-memory state is gone, read the encrypted blob now that the key is back
-            mVaultResume = VaultResumeState.decrypt(mVaultResumeBlob) ?: mVaultResume
-            mVaultResumeBlob = null
-            if (!mIsSecretVaultView && mDirs.isNotEmpty()) {
-            mNormalDirsSnapshot = mDirs
-                .filterNot { isEncryptedVaultAlbum(it.path) || CryptoManager.isVaultRecycleBinPath(this, it.path) }
-                .map { it.copy() } as ArrayList<Directory>
-        }
-        mVaultBackHelper.reset()
-        mIsSecretVaultView = true
-            mHiddenDisplayMode = DISPLAY_SECRET_VAULT
-            ensureBackgroundThread {
-                CryptoManager.getOrCreateDefaultHiddenAlbum(this)
-                runOnUiThread {
-                    if (!isDestroyed && !isFinishing) {
-                        toggleTemporarilyShowHidden(true)
-                        OperationRecovery.maybePromptResume(this)
-                    }
-                }
-            }
-        }
+    private fun hasDisplayedVaultDirs(): Boolean {
+        return mDirs.any { isEncryptedVaultAlbum(it.path) || CryptoManager.isVaultRecycleBinPath(this, it.path) }
     }
 
-    private fun applyPendingVaultScroll() {
-        val state = mVaultResume ?: return
-        if (!mIsSecretVaultView || !CryptoManager.isVaultUnlocked) return
-        val itemCount = binding.directoriesGrid.adapter?.itemCount ?: 0
-        if (itemCount <= state.scrollPosition) return
-        mVaultResume = null
-        binding.directoriesGrid.post {
-            if (!isDestroyed && !isFinishing) {
-                binding.directoriesGrid.restoreScrollOffset(state.scrollPosition, state.scrollOffset)
-            }
+    override fun isVaultSessionSurface(): Boolean {
+        return mIsSecretVaultView ||
+            mHiddenDisplayMode == DISPLAY_SECRET_VAULT ||
+            mHiddenDisplayMode == DISPLAY_ENCRYPTED_ONLY ||
+            mExpiredVaultRedirectPending ||
+            hasDisplayedVaultDirs()
+    }
+
+    override fun isVaultSessionUnlocked(): Boolean =
+        CryptoManager.isVaultUnlocked && config.temporarilyShowHidden
+
+    override fun clearVaultSurfaceStateOnExpiry() {
+        purgeVaultMetadataOnExpiry(markRedirectPending = false)
+    }
+
+    private fun purgeVaultMetadataOnExpiry(markRedirectPending: Boolean = true) {
+        if (isDestroyed || isFinishing) return
+        val wasVaultSurface = isVaultSessionSurface()
+        if (!wasVaultSurface) return
+        if (markRedirectPending) {
+            mExpiredVaultRedirectPending = true
         }
+        mIsSecretVaultView = false
+        mHiddenDisplayMode = DISPLAY_NONE
+        mNormalDirsSnapshot = null
+        mDirs.clear()
+        mDirsIgnoringSearch.clear()
+        binding.directoriesGrid.adapter = null
     }
 
     override fun onPause() {
@@ -1085,6 +1037,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onDestroy() {
+        unregisterVaultSessionExpiryHook(mVaultExpiryListener)
+        mVaultExpiryListener = null
         mObserverFollowUpRunnable?.let { mObserverFollowUpHandler.removeCallbacks(it) }
         mObserverFollowUpRunnable = null
         mMenuController?.dismiss()
@@ -1119,22 +1073,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         super.onSaveInstanceState(outState)
         outState.putBoolean(IS_SECRET_VAULT_VIEW, mIsSecretVaultView)
         outState.putInt(HIDDEN_DISPLAY_MODE, mHiddenDisplayMode)
-
-        // Encrypted with the vault key: unreadable while locked, readable again after the password was entered.
-        val inVault = mIsSecretVaultView || mHiddenDisplayMode == DISPLAY_SECRET_VAULT
-        if (inVault && CryptoManager.isVaultUnlocked) {
-            val scroll = binding.directoriesGrid.captureScrollOffset()
-            VaultResumeState(
-                inSecretVault = true,
-                displayMode = mHiddenDisplayMode,
-                sorting = config.directorySorting,
-                viewType = config.viewTypeFolders,
-                scrollPosition = scroll?.first ?: 0,
-                scrollOffset = scroll?.second ?: 0
-            ).encrypt(this)?.let { outState.putString(VAULT_RESUME_STATE, it) }
-        } else if (inVault) {
-            (mVaultResumeBlob ?: mVaultResume?.encrypt(this))?.let { outState.putString(VAULT_RESUME_STATE, it) }
-        }
+        outState.putBoolean(EXPIRED_VAULT_REDIRECT_PENDING, mExpiredVaultRedirectPending)
     }
 
     override fun onBackPressedCompat(): Boolean {
@@ -3068,8 +3007,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
                 (binding.directoriesGrid.adapter as? DirectoryAdapter)?.updateDirs(dirsToShow)
             }
-
-            applyPendingVaultScroll()
 
             binding.directoriesGrid.postDelayed({
                 if (!isDestroyed && !isFinishing) {

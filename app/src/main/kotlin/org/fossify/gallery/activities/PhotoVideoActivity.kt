@@ -117,8 +117,19 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
         }
     }
 
+    override fun isVaultSessionSurface(): Boolean {
+        val path = mUri?.path ?: intent.data?.path ?: ""
+        return org.fossify.gallery.helpers.CryptoManager.isVaultMediaPath(this, path)
+    }
+
     override fun onResume() {
         super.onResume()
+        if (org.fossify.gallery.helpers.VaultSessionManager.isReauthPending()) {
+            return
+        }
+        if (handleExpiredVaultInResume()) {
+            return
+        }
         applyScreenCapturePolicy()
         if (config.blackBackground) {
             binding.fragmentHolder.background = Color.BLACK.toDrawable()

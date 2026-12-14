@@ -188,6 +188,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         if (VaultSessionManager.isReauthPending()) {
             return
         }
+        if (handleExpiredVaultInResume()) {
+            return
+        }
         maybeReloadEncryptedPlayerOnResume()
         mExoPlayer?.repeatMode = if (config.loopVideos) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         updateTextColors(binding.videoPlayerHolder)
@@ -215,6 +218,13 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             mTimerHandler.removeCallbacksAndMessages(null)
             mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
         }
+    }
+
+    override fun isVaultSessionSurface(): Boolean =
+        CryptoManager.isEncryptedFile((mUri ?: intent.data)?.path.orEmpty())
+
+    override fun clearVaultSurfaceStateOnExpiry() {
+        handleVaultLockedTeardown()
     }
 
     private fun setupOptionsMenu() {

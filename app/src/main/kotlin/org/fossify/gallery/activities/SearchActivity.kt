@@ -30,6 +30,7 @@ import org.fossify.gallery.helpers.VIDEO_PLAYER_SYSTEM
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.deleteMediaItemsWithProgress
+import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.interfaces.MediaOperationsListener
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailItem
@@ -43,6 +44,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
 
     private var mCurrAsyncTask: GetMediaAsynctask? = null
     private var mAllMedia = ArrayList<ThumbnailItem>()
+    private var mVaultExpiryListener: VaultSessionExpiryListener? = null
 
     private val binding by viewBinding(ActivitySearchBinding::inflate)
 
@@ -58,6 +60,19 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         binding.searchEmptyTextPlaceholder.setTextColor(getProperTextColor())
         getAllMedia()
         binding.searchFastscroller.updateColors(getProperPrimaryColor())
+        mVaultExpiryListener = registerVaultSessionExpiryHook { clearVaultSurfaceStateOnExpiry() }
+    }
+
+    override fun isVaultSessionSurface(): Boolean = mIsVaultFilesView
+
+    override fun isVaultSessionUnlocked(): Boolean =
+        CryptoManager.isVaultUnlocked && canAccessHiddenVirtualAlbums()
+
+    override fun clearVaultSurfaceStateOnExpiry() {
+        if (!mIsVaultFilesView || isDestroyed || isFinishing) return
+        mCurrAsyncTask?.stopFetching()
+        mAllMedia = ArrayList()
+        binding.searchGrid.adapter = null
     }
 
     override fun onResume() {
@@ -67,13 +82,15 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         }
         applyScreenCapturePolicy()
         if (mIsVaultFilesView && (!canAccessHiddenVirtualAlbums() || !CryptoManager.isVaultUnlocked)) {
-            finish()
+            redirectExpiredVaultToGalleryHome()
             return
         }
         updateMenuColors()
     }
 
     override fun onDestroy() {
+        unregisterVaultSessionExpiryHook(mVaultExpiryListener)
+        mVaultExpiryListener = null
         super.onDestroy()
         mCurrAsyncTask?.stopFetching()
     }
