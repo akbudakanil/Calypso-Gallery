@@ -1398,7 +1398,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | 内部ストレージ、microSD、USB OTG、または外付けディスクから選択 | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | キーファイルの場所を記憶する | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | 場所を記憶する | Compact label for toggle that saves the keyfile URI |
-| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | 場所を保存すると、キーファイルを使用していることが他人に気づかれる可能性があります。隠す場合はオフにしてください。 | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | 場所を保存すると、金庫を開くたびにキーファイルの場所を手動で選択する必要がなくなりますが、キーファイルを使用していることが他人に知られる可能性があります。隠す場合はオフにしてください。 | Security note explaining convenience and deniability trade-off of remembering keyfile location |
 | `vault_keyfile_selected_title` | Keyfile selected | キーファイルを選択済み | Status title shown once a keyfile is chosen |
 | `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | 保管庫の作成時にこのファイルが使用されます。 | Note shown during vault creation when a keyfile is selected |
 | `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | 代わりに新しい .keyx キーファイルを作成 | Action to replace selection with a newly generated .keyx keyfile |
@@ -1605,3 +1605,12 @@ Added 4 new fork-only keys (`disconnect_encrypted_vault`, `disconnect_encrypted_
 | `disconnect_encrypted_vault_action` | Disconnect | 接続解除 | Positive confirmation button in the disconnect dialog |
 | `disconnect_encrypted_vault_confirm` | Your encrypted files will stay intact on disk and will not be deleted or decrypted. The app will hide the vault and behave as a normal gallery until you reconnect it via Settings → Create or choose encrypted vault. | 暗号化されたファイルはディスク上にそのまま残り、削除や復号はされません。設定 → 暗号化保管庫を作成または選択 から再接続するまで、アプリは保管庫を非表示にし、通常のギャラリーとして動作します。 | Confirmation dialog body explaining that files stay intact on disk |
 | `encrypted_vault_disconnected` | Encrypted vault disconnected | 暗号化保管庫の接続を解除しました | Toast confirmation after disconnecting the active vault |
+## Same-keyfile replacement guard & remember-location note (this revision)
+
+Added 2 new fork-only keys (ault_keyfile_same_file_title, ault_keyfile_same_file_body) across all 11 audited locales (alues/, alues-tr/, and the 9 blind-test locales). English source: alues/strings.xml.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| ault_keyfile_same_file_title | Same keyfile selected | 同じキーファイルが選択されました | Notice dialog title when replacement pick matches the current keyfile |
+| ault_keyfile_same_file_body | This file matches your current keyfile. Choose a different file to replace it. | このファイルは現在のキーファイルと同一です。置き換えるには別のファイルを選択してください。 | Notice dialog body instructing the user to pick a different file |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | 場所を保存すると、金庫を開くたびにキーファイルの場所を手動で選択する必要がなくなりますが、キーファイルを使用していることが他人に知られる可能性があります。隠す場合はオフにしてください。 | Security note explaining convenience and deniability trade-off of remembering keyfile location |

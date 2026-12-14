@@ -1405,7 +1405,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | 從內部儲存空間、microSD、USB OTG 或外接硬碟選取 | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | 記住金鑰檔案位置 | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | 記住位置 | Compact label for toggle that saves the keyfile URI |
-| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | 若儲存檔案位置，其他人可能會發現您使用金鑰檔案。請保持關閉以將其隱藏。 | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | 若儲存檔案位置，每次開啟保險箱時就不需要手動選擇金鑰檔案位置，但其他人會知道您使用了金鑰檔案。請保持關閉以將其隱藏。 | Security note explaining convenience and deniability trade-off of remembering keyfile location |
 | `vault_keyfile_selected_title` | Keyfile selected | 已選取金鑰檔案 | Status title shown once a keyfile is chosen |
 | `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | 建立保險箱時將使用此檔案。 | Note shown during vault creation when a keyfile is selected |
 | `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | 改為建立新的 .keyx 金鑰檔案 | Action to replace selection with a newly generated .keyx keyfile |
@@ -1612,3 +1612,12 @@ Added 4 new fork-only keys (`disconnect_encrypted_vault`, `disconnect_encrypted_
 | `disconnect_encrypted_vault_action` | Disconnect | 中斷連線 | Positive confirmation button in the disconnect dialog |
 | `disconnect_encrypted_vault_confirm` | Your encrypted files will stay intact on disk and will not be deleted or decrypted. The app will hide the vault and behave as a normal gallery until you reconnect it via Settings → Create or choose encrypted vault. | 您的加密檔案會完整保留在磁碟上，不會被刪除或解密。應用程式會隱藏保險箱並像一般圖庫一樣運作，直到您透過「設定 → 建立或選擇加密保險箱」重新連線為止。 | Confirmation dialog body explaining that files stay intact on disk |
 | `encrypted_vault_disconnected` | Encrypted vault disconnected | 已中斷加密保險箱連線 | Toast confirmation after disconnecting the active vault |
+## Same-keyfile replacement guard & remember-location note (this revision)
+
+Added 2 new fork-only keys (ault_keyfile_same_file_title, ault_keyfile_same_file_body) across all 11 audited locales (alues/, alues-tr/, and the 9 blind-test locales). English source: alues/strings.xml.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| ault_keyfile_same_file_title | Same keyfile selected | 已選擇相同的金鑰檔案 | Notice dialog title when replacement pick matches the current keyfile |
+| ault_keyfile_same_file_body | This file matches your current keyfile. Choose a different file to replace it. | 此檔案與您目前的金鑰檔案相同。請選擇其他檔案來取代。 | Notice dialog body instructing the user to pick a different file |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | 若儲存檔案位置，每次開啟保險箱時就不需要手動選擇金鑰檔案位置，但其他人會知道您使用了金鑰檔案。請保持關閉以將其隱藏。 | Security note explaining convenience and deniability trade-off of remembering keyfile location |

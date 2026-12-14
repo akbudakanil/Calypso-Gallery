@@ -1395,7 +1395,7 @@ Added 47 new fork-only ADR 0012 Phase 2+3 keys (1 post-reboot biometric policy k
 | `vault_keyfile_pick_sub` | Pick from internal storage, microSD, USB OTG, or an external drive | Elige desde almacenamiento interno, microSD, USB OTG o un disco externo | Subtitle explaining supported storage locations and 0-byte rejection |
 | `vault_keyfile_remember_all` | Remember keyfile location | Recordar ubicación del archivo de clave | Full label for toggle that saves the keyfile URI |
 | `vault_keyfile_remember_short` | Remember location | Recordar ubicación | Compact label for toggle that saves the keyfile URI |
-| `vault_keyfile_remember_security_note` | If the location is saved, others may notice you use a keyfile. Keep it off to hide it. | Si se guarda la ubicación, otras personas pueden notar que usas un archivo de clave. Mantenlo desactivado para ocultarlo. | Security note explaining trade-off of remembering keyfile location |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | Si se guarda la ubicación, no tendrás que elegir manualmente la ubicación del archivo de clave cada vez que abras la bóveda, pero otras personas podrán saber que usas un archivo de clave. Mantenlo desactivado para ocultarlo. | Security note explaining convenience and deniability trade-off of remembering keyfile location |
 | `vault_keyfile_selected_title` | Keyfile selected | Archivo de clave seleccionado | Status title shown once a keyfile is chosen |
 | `vault_keyfile_selected_note_create` | This file will be used when creating the vault. | Este archivo se usará al crear la bóveda. | Note shown during vault creation when a keyfile is selected |
 | `vault_keyfile_replace_create_title` | Create a new .keyx keyfile instead | Crear en su lugar un nuevo archivo de clave .keyx | Action to replace selection with a newly generated .keyx keyfile |
@@ -1602,3 +1602,12 @@ Added 4 new fork-only keys (`disconnect_encrypted_vault`, `disconnect_encrypted_
 | `disconnect_encrypted_vault_action` | Disconnect | Desconectar | Positive confirmation button in the disconnect dialog |
 | `disconnect_encrypted_vault_confirm` | Your encrypted files will stay intact on disk and will not be deleted or decrypted. The app will hide the vault and behave as a normal gallery until you reconnect it via Settings → Create or choose encrypted vault. | Sus archivos cifrados permanecerán intactos en el disco y no se eliminarán ni descifrarán. La aplicación ocultará la bóveda y funcionará como una galería normal hasta que la vuelva a conectar desde Configuración → Crear o elegir bóveda cifrada. | Confirmation dialog body explaining that files stay intact on disk |
 | `encrypted_vault_disconnected` | Encrypted vault disconnected | Bóveda cifrada desconectada | Toast confirmation after disconnecting the active vault |
+## Same-keyfile replacement guard & remember-location note (this revision)
+
+Added 2 new fork-only keys (ault_keyfile_same_file_title, ault_keyfile_same_file_body) across all 11 audited locales (alues/, alues-tr/, and the 9 blind-test locales). English source: alues/strings.xml.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| ault_keyfile_same_file_title | Same keyfile selected | Se seleccionó el mismo archivo de clave | Notice dialog title when replacement pick matches the current keyfile |
+| ault_keyfile_same_file_body | This file matches your current keyfile. Choose a different file to replace it. | Este archivo coincide con tu archivo de clave actual. Elige otro archivo para reemplazarlo. | Notice dialog body instructing the user to pick a different file |
+| `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | Si se guarda la ubicación, no tendrás que elegir manualmente la ubicación del archivo de clave cada vez que abras la bóveda, pero otras personas podrán saber que usas un archivo de clave. Mantenlo desactivado para ocultarlo. | Security note explaining convenience and deniability trade-off of remembering keyfile location |
