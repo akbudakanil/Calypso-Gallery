@@ -4,6 +4,16 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 
 ## [Unreleased]
 
+### Changed
+
+- **Vault background & timeout FAQ and translations** — added an FAQ entry explaining immediate RAM key & viewing-cache wiping on background/screen-off, 30-minute lock-gate resume, and >30-minute redirect to the normal gallery, clarified the keyfile remember-location deniability note, used the full app name in the share-metadata info message, and synced all 11 audited locales and `translation-blind-tests` reports; also recorded ADRs 0017 and 0018.
+
+### Fixed
+
+- **No vault frame flash after 30-minute expiry or process death** — kept the privacy curtain opaque and redirected expired or process-restored vault surfaces (`MainActivity`, `MediaActivity`, `ViewPagerActivity`, `SearchActivity`, `VideoPlayerActivity`, `PhotoVideoActivity`, `VaultLockActivity`, `EditActivity`) straight to the normal gallery home screen before `onResume` draws, while purging cached vault grids, headers, and video surfaces on expiry.
+- **Hardened StrongBox biometrics and keyfile replacement** — enforced strict StrongBox hardware backing without silent TEE fallback for post-reboot vault keys, rejected selecting the same or byte-identical keyfile during replacement, ran keyfile header re-wraps under a non-cancelable progress dialog, and restricted the hide-keyfile-field toggle to Settings → Keyfile.
+- **Custom-font layout spacing and disabled conflict info icon** — normalized line spacing, checkbox alignment, keyfile modal button centering, and `FilePickerDialog` breadcrumb/row metrics under oversized system fonts, and kept the conflict date-tie-break info icon clickable when disabled.
+
 ## [1.3.0] - 2026-12-13
 ### Added
 
