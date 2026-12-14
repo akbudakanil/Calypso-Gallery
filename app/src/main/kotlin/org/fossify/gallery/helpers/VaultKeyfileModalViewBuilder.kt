@@ -376,6 +376,8 @@ internal object VaultKeyfileModalFooters {
     ): LinearLayout {
         doneBtn.apply {
             text = doneText
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             textSize = TEXT_BODY_SP
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ctx.palette.onPrimary)
@@ -389,7 +391,7 @@ internal object VaultKeyfileModalFooters {
             alpha = VaultKeyfileModalViewBuilder.DISABLED_ALPHA
             setOnClickListener { onDone() }
         }
-        return modalFooterContainer(ctx, Gravity.END).apply {
+        return modalFooterContainer(ctx, Gravity.END or Gravity.CENTER_VERTICAL).apply {
             addView(
                 modalPlainFooterButton(ctx, cancelText, onCancel).apply {
                     layoutParams = LinearLayout.LayoutParams(
