@@ -86,7 +86,6 @@ internal fun SettingsActivity.setupConflictHandlingMode() {
                 radio.isEnabled = if (radio === dialogBinding.dateTieBreakAsk) askAllowed else usesDuplicateCheck
                 radio.alpha = if (radio.isEnabled) 1f else 0.45f
             }
-            dialogBinding.dateTieBreakAskInfo.isEnabled = askAllowed
             dialogBinding.dateTieBreakAskInfo.alpha = if (askAllowed) 1f else 0.45f
             dialogBinding.dateTieBreakHint.alpha = if (usesDuplicateCheck) 0.75f else 0.35f
 
