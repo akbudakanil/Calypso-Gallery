@@ -1621,3 +1621,13 @@ Added 2 new fork-only keys (ault_keyfile_same_file_title, ault_keyfile_same_fi
 | ault_keyfile_same_file_title | Same keyfile selected | 已選擇相同的金鑰檔案 | Notice dialog title when replacement pick matches the current keyfile |
 | ault_keyfile_same_file_body | This file matches your current keyfile. Choose a different file to replace it. | 此檔案與您目前的金鑰檔案相同。請選擇其他檔案來取代。 | Notice dialog body instructing the user to pick a different file |
 | `vault_keyfile_remember_security_note` | If the location is saved, you will not have to pick the keyfile location manually each time you open the vault, but others can tell that you use a keyfile. Keep it off to hide it. | 若儲存檔案位置，每次開啟保險箱時就不需要手動選擇金鑰檔案位置，但其他人會知道您使用了金鑰檔案。請保持關閉以將其隱藏。 | Security note explaining convenience and deniability trade-off of remembering keyfile location |
+
+
+## Vault background & timeout FAQ (this revision)
+
+Added 2 new fork-only FAQ keys (`faq_vault_timeout_title`, `faq_vault_timeout_text`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). English source: `values/strings.xml`.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `faq_vault_timeout_title` | What happens if I switch apps or turn off the screen while inside the Encrypted Vault? | 在加密保險箱中切換到其他應用程式或關閉螢幕時會發生什麼事？ | FAQ question title explaining vault backgrounding, screen-off, and 30-minute expiry behavior |
+| `faq_vault_timeout_text` | Whenever you leave the app or turn off the screen while inside the Encrypted Vault, the encryption keys and viewing caches are wiped from memory immediately. (If a vault file operation is actively running, only the keys needed to finish that transfer stay in memory until it completes, while viewing caches are still cleared right away.)\n\n• Returning within 30 minutes: After unlocking on the full-screen lock gate with your password, PIN, or biometrics, you can continue right where you left off.\n\n• Returning after more than 30 minutes (or after the system stops the background process): For security and privacy, the vault session closes completely and takes you straight back to the normal gallery home screen without even showing a vault unlock screen. You can open the Encrypted Vault again from the normal gallery whenever you need it. | 只要您在加密保險箱內離開應用程式或關閉螢幕，加密金鑰與瀏覽快取就會立即從記憶體中清除。（若當時正在執行保險箱檔案傳輸，僅會保留完成該作業所需的金鑰直到結束，但瀏覽快取仍會立即清除。）\n\n• 30 分鐘內返回：在全螢幕鎖定畫面透過密碼、PIN 碼或生物辨識解鎖後，即可從原本的位置繼續瀏覽。\n\n• 超過 30 分鐘後返回（或系統在背景終止處理程序後）：基於安全與隱私考量，保險箱工作階段會完全結束，並直接回到一般相簿主畫面，甚至不會顯示保險箱解鎖畫面。需要時可再從一般相簿重新開啟加密保險箱。 | FAQ answer covering immediate RAM wipe, 30-minute lock-gate resume, and >30-minute/process-death redirect to the normal gallery |
