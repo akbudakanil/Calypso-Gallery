@@ -119,6 +119,9 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
         toast(org.fossify.commons.R.string.unknown_error_occurred)
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        return
+    }
 
     if (!isCopyOperation && CopyMovePolicy.isVirtualOrFavoritesPath(currentDirectoryPath)) {
         toast(R.string.virtual_album_cannot_be_modified)

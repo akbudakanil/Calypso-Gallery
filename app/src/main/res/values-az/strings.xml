@@ -16,6 +16,7 @@
     <string name="resume_op_decrypt">Şifrəni açma</string>
     <string name="resume_op_delete">Silinmə</string>
     <string name="resume_op_restore">Bərpa</string>
+    <string name="operation_in_progress_warning">Başqa bir fayl əməliyyatı artıq davam edir. Yeni köçürmə və ya silmə və ya bərpa və ya şifrələmə və ya şifrəni açma əməliyyatına başlamazdan əvvəl cari əməliyyatın bitməsini gözləyin.</string>
     <string name="resume_operation_interrupted_message">%1$s əməliyyatı yarımçıq qaldı (%2$d qalan element). Məlumat itkisi yoxdur; davam etmək istəyirsiniz?</string>
     <string name="resume_operation_aborted_message">%1$s əməliyyatı yarımçıq saxlanıldı. Artıq tamamlanmış fayllar qorundu.</string>
     <string name="waiting_for_free_space_or_storage">Boş yer və ya hədəf yaddaş gözlənilir…</string>

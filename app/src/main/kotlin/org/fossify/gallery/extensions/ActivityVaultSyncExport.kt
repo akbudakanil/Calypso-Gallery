@@ -26,6 +26,7 @@ import org.fossify.gallery.helpers.findCandidateExternalVaultRoots
 import org.fossify.gallery.helpers.findVaultRoot
 import org.fossify.gallery.helpers.listExternalStorageVolumeRoots
 import org.fossify.gallery.helpers.resolveExportVaultTargetDir
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.resolveSyncSourceRoot
 import org.fossify.gallery.helpers.syncVaultFromExternalDirectory
 import java.io.File
@@ -63,6 +64,7 @@ fun BaseSimpleActivity.promptSyncVaultFromExternal(
     onSynced: (() -> Unit)? = null,
     onCancelled: (() -> Unit)? = null
 ) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
     if (!hasVaultCreated()) {
         toast(R.string.enable_hidden_protection_first_prompt)
         return
@@ -272,6 +274,7 @@ fun BaseSimpleActivity.promptExportEncryptedVault(
     onlyVaultHeader: Boolean,
     onExported: (() -> Unit)? = null
 ) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
     if (!hasVaultCreated()) {
         toast(R.string.enable_hidden_protection_first_prompt)
         return

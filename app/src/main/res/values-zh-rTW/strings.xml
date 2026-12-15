@@ -16,6 +16,7 @@
     <string name="resume_op_decrypt">解密</string>
     <string name="resume_op_delete">刪除</string>
     <string name="resume_op_restore">還原</string>
+    <string name="operation_in_progress_warning">已有另一個檔案操作正在進行。請等候目前操作完成，再開始新的複製、移動、刪除、還原、加密或解密操作。</string>
     <string name="resume_operation_interrupted_message">%1$s操作已中斷（尚餘 %2$d 個項目）。資料未遺失，是否要繼續？</string>
     <string name="resume_operation_aborted_message">%1$s操作已中止。已完成的檔案仍會保留。</string>
     <string name="waiting_for_free_space_or_storage">正在等待可用空間或目標儲存裝置…</string>

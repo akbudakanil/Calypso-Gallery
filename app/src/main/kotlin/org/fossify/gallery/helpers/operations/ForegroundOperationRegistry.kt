@@ -1,10 +1,18 @@
 package org.fossify.gallery.helpers.operations
 
+import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -125,11 +133,46 @@ object ForegroundOperationRegistry {
 
     /**
      * User-facing explanation shown instead of a generic failure when a second file operation
-     * is rejected because one is already running. Callers must invoke this on the main thread.
+     * is rejected because one is already running. Shows a detailed dialog on Activity hosts
+     * and falls back to a toast for non-Activity contexts.
      */
     fun showOperationInProgressWarning(context: Context) {
+        val activity = context as? Activity
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            showOperationInProgressToast(context)
+            return
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { showOperationInProgressWarning(context) }
+            return
+        }
+        val shown = runCatching {
+            val padding = activity.resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
+            val messageView = MyTextView(activity).apply {
+                setPadding(padding, padding, padding, 0)
+                text = activity.getString(R.string.operation_in_progress_warning)
+            }
+            activity.getAlertDialogBuilder()
+                .setCancelable(true)
+                .setPositiveButton(org.fossify.commons.R.string.ok, null)
+                .apply {
+                    activity.setupDialogStuff(
+                        messageView,
+                        this,
+                        titleId = R.string.file_operation_generic,
+                        cancelOnTouchOutside = true
+                    ) { dialog: AlertDialog -> dialog.applyScreenCapturePolicy() }
+                }
+        }.isSuccess
+        if (!shown) {
+            showOperationInProgressToast(context)
+        }
+    }
+
+    private fun showOperationInProgressToast(context: Context) {
         runCatching {
-            Toast.makeText(context.applicationContext, R.string.file_operation_generic, Toast.LENGTH_LONG).show()
+            Toast.makeText(context.applicationContext, R.string.operation_in_progress_warning, Toast.LENGTH_LONG)
+                .show()
         }
     }
 

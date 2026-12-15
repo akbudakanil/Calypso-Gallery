@@ -1630,3 +1630,11 @@ Added 2 new fork-only resume-prompt label keys (`resume_op_delete`, `resume_op_r
 | :--- | :--- | :--- | :--- |
 | `resume_op_delete` | Deletion | Silinmə | Operation-type label in the interrupted-operation prompt for DELETE batches. |
 | `resume_op_restore` | Restore | Bərpa | Operation-type label in the interrupted-operation prompt for recycle-bin RESTORE batches. |
+
+## Busy operation warning (this revision)
+
+Added 1 new fork-only warning key (`operation_in_progress_warning`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). It is shown in a detailed dialog when a second file operation is rejected because another operation is already running.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `operation_in_progress_warning` | Another file operation is already running. Wait for it to finish before starting a new copy, move, delete, restore, encrypt or decrypt operation. | Başqa bir fayl əməliyyatı artıq davam edir. Yeni köçürmə və ya silmə və ya bərpa və ya şifrələmə və ya şifrəni açma əməliyyatına başlamazdan əvvəl cari əməliyyatın bitməsini gözləyin. | Busy dialog text shown when an operation is rejected because another foreground file operation owns the registry. |
