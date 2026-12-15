@@ -180,6 +180,47 @@ private fun BaseSimpleActivity.runSdk30PlainBatch(
     }
 }
 
+/**
+ * Resumes one journalled plain delete after process death, mirroring [runDirectPlainBatch]
+ * for a single item (transactional recycle move, or direct delete with the SDK 30 fallback).
+ */
+internal fun BaseSimpleActivity.resumePlainDeleteItemSync(path: String, useRecycleBin: Boolean): Boolean {
+    val item = FileDirItem(path, path.getFilenameFromPath())
+    val itemMap = mapOf(path to item)
+    val ok = if (useRecycleBin) {
+        val moved = DeleteOperationEngine.moveFileToRecycleBinTransactionally(
+            sourcePath = path,
+            destFile = File(recycleBinPath, path),
+            recycleBinRoot = File(recycleBinPath),
+            copyToBin = { destFile -> copyPlainToRecycleBinSync(item, destFile) },
+            deleteOriginal = { deletePlainFileDirectlySync(item) },
+            doesOriginalExist = { doesPlainFileExistSync(it) },
+            commitDb = { p, binFile -> commitPlainRecycleBinDb(p, binFile, System.currentTimeMillis()) }
+        )
+        moved || (shouldRetryWithSdk30(path) && deleteChunkWithSdk30Sync(listOf(path), itemMap))
+    } else {
+        val deleted = deletePlainFileDirectlySync(item) && !doesPlainFileExistSync(path)
+        deleted || (shouldRetryWithSdk30(path) && deleteChunkWithSdk30Sync(listOf(path), itemMap))
+    }
+    if (ok) {
+        finalizeResumedPlainDelete(path, useRecycleBin)
+    }
+    return ok
+}
+
+private fun BaseSimpleActivity.finalizeResumedPlainDelete(path: String, useRecycleBin: Boolean) {
+    runCatching {
+        if (path.startsWith(recycleBinPath)) {
+            deleteDBPaths(listOf(path))
+        } else {
+            batchDeleteFromMediaStore(listOf(path))
+            if (!useRecycleBin) {
+                deleteDBPaths(listOf(path))
+            }
+        }
+    }
+}
+
 internal fun BaseSimpleActivity.finalizePlainMetadata(
     deletedPlainPaths: List<String>,
     deletedNormalBinPaths: List<String>,

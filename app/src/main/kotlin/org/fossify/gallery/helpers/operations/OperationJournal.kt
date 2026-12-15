@@ -31,6 +31,7 @@ object OperationJournal {
     const val KIND_MOVE = "MOVE"
     const val KIND_ENCRYPT = "ENCRYPT"
     const val KIND_DECRYPT = "DECRYPT"
+    const val KIND_DELETE = "DELETE"
 
     private val gson = Gson()
 
@@ -188,6 +189,8 @@ object OperationJournal {
         KIND_MOVE -> true
         KIND_ENCRYPT -> batch?.wipeSource ?: true
         KIND_DECRYPT -> batch?.deleteSource ?: true
+        // Deleting the source is the operation itself; there is no follow-up source cleanup.
+        KIND_DELETE -> false
         else -> batch?.isMove == true
     }
 

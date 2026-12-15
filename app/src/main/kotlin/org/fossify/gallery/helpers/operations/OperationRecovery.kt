@@ -325,9 +325,10 @@ object OperationRecovery {
                     }
                     !(isVaultUnlocked && OperationJournal.isEncryptPhase2Wipe(item, batch))
                 }
-                // Plain COPY/MOVE prompt on any app launch (no vault password needed to resume);
-                // encrypted `.bin` COPY/MOVE items prompt too — answering Yes requests the unlock.
-                OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE -> true
+                // Plain COPY/MOVE/DELETE prompt on any app launch (no vault password needed to
+                // resume); encrypted `.bin` items prompt too — answering Yes requests the unlock.
+                OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE,
+                OperationJournal.KIND_DELETE -> true
                 else -> false
             }
         }
@@ -395,6 +396,7 @@ object OperationRecovery {
                 OperationJournal.KIND_MOVE -> context.getString(R.string.resume_op_move)
                 OperationJournal.KIND_ENCRYPT -> context.getString(R.string.resume_op_encrypt)
                 OperationJournal.KIND_DECRYPT -> context.getString(R.string.resume_op_decrypt)
+                OperationJournal.KIND_DELETE -> context.getString(org.fossify.commons.R.string.delete)
                 else -> null
             }
         }.distinct()
@@ -519,7 +521,7 @@ object OperationRecovery {
                         .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
                             userAnswered = true
                             if (!selection.requiresVaultUnlock) {
-                                activity.startPlainCopyMoveResume(targetOpIds)
+                                activity.startPlainJournalResume(targetOpIds)
                                 return@setPositiveButton
                             }
                             activity.ensureVaultUnlocked(
@@ -733,11 +735,11 @@ object OperationRecovery {
 }
 
 /**
- * Plain COPY/MOVE resume after process death: no vault unlock and no fresh conflict scan —
- * recorded resolutions and the already-landed destination reuse in the executor apply, so
- * thousands of remaining files continue directly past the already-moved prefix.
+ * Plain COPY/MOVE/DELETE resume after process death: no vault unlock and no fresh conflict
+ * scan — recorded resolutions and the already-landed destination reuse in the executor apply,
+ * so thousands of remaining files continue directly past the already-moved prefix.
  */
-private fun BaseSimpleActivity.startPlainCopyMoveResume(targetOpIds: Set<String>) {
+private fun BaseSimpleActivity.startPlainJournalResume(targetOpIds: Set<String>) {
     ensureBackgroundThread {
         val remainingItems = OperationJournal.resumableItems()
             .filter { it.operationId in targetOpIds }
@@ -748,7 +750,7 @@ private fun BaseSimpleActivity.startPlainCopyMoveResume(targetOpIds: Set<String>
                 return@runOnUiThread
             }
             val progressDialog = CryptoProgressDialog(
-                activity = this@startPlainCopyMoveResume,
+                activity = this@startPlainJournalResume,
                 max = remainingItems.size,
                 titleId = R.string.resume_operations_title,
                 notificationChannelId = OperationNotificationCategory.CHANNEL_COPY_MOVE,
@@ -757,7 +759,7 @@ private fun BaseSimpleActivity.startPlainCopyMoveResume(targetOpIds: Set<String>
             var lastUiProgressMs = 0L
             ensureBackgroundThread {
                 OperationRecovery.resume(
-                    context = this@startPlainCopyMoveResume,
+                    context = this@startPlainJournalResume,
                     operationIds = targetOpIds,
                     conflictOverride = null,
                     onProgress = { current, total ->

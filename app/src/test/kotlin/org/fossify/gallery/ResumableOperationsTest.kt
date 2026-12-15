@@ -576,6 +576,55 @@ class ResumableOperationsTest {
     }
 
     @Test
+    fun deleteBatchPromptsAndResumesRemainingPlainFilesWithoutUnlock() {
+        val srcDir = File(tempRoot, "del_src").apply { mkdirs() }
+        val alreadyGone = File(srcDir, "gone.jpg")
+        val left = File(srcDir, "left.jpg").apply { writeBytes(ByteArray(300) { 2 }) }
+        val batch = BatchOperationInfo(recycleBin = false, wipeSource = true, deleteSource = true)
+        OperationJournal.beginBatch(
+            OperationContext("delete_crash", kind = OperationJournal.KIND_DELETE, batch = batch),
+            listOf(
+                JournalItem(alreadyGone.absolutePath, "", 0L, kind = OperationJournal.KIND_DELETE),
+                JournalItem(left.absolutePath, "", left.length(), kind = OperationJournal.KIND_DELETE)
+            )
+        )
+
+        // Plain DELETE prompts on any app launch, without requiring a vault unlock.
+        val selection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, selection.mode)
+        assertEquals(setOf("delete_crash"), selection.operationIds)
+        assertEquals(listOf(OperationJournal.KIND_DELETE), selection.distinctKinds)
+        assertFalse("Plain DELETE resume must not request the vault password", selection.requiresVaultUnlock)
+
+        // Reconcile keeps the unfinished delete rows for the prompt instead of clearing them.
+        assertEquals(1, OperationRecovery.reconcile(testContext))
+        assertEquals(2, OperationJournal.itemsFor("delete_crash").size)
+        assertTrue("Undeleted source must stay intact until resume", left.exists())
+
+        // Resume skips the already-deleted item and deletes exactly the remaining file.
+        var resumed = false
+        OperationRecovery.resume(testContext) { resumed = it }
+        assertTrue(resumed)
+        assertFalse("Remaining file must be deleted on resume", left.exists())
+        assertTrue("Journal must be drained after delete resume", OperationJournal.allItems().isEmpty())
+    }
+
+    @Test
+    fun encryptedDeleteSelectionRequiresVaultUnlock() {
+        val srcDir = File(tempRoot, "bin_del_src").apply { mkdirs() }
+        val srcBin = File(srcDir, "photo.jpg.bin").apply { writeBytes(ByteArray(200) { 7 }) }
+        val batch = BatchOperationInfo(recycleBin = true, wipeSource = false, deleteSource = true)
+        OperationJournal.beginBatch(
+            OperationContext("bin_delete_crash", kind = OperationJournal.KIND_DELETE, batch = batch),
+            listOf(JournalItem(srcBin.absolutePath, "", srcBin.length(), kind = OperationJournal.KIND_DELETE))
+        )
+
+        val selection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, selection.mode)
+        assertTrue("Encrypted .bin DELETE must unlock before resuming", selection.requiresVaultUnlock)
+    }
+
+    @Test
     fun foregroundRegistryKeepsProgressSnapshotOnlyWhileActive() {
         val result = ForegroundOperationRegistry.withOperation(testContext, "copy-move") {
             ForegroundOperationRegistry.updateProgress(

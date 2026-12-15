@@ -124,6 +124,14 @@ class LiveProgressReattachTest {
             simpleActivity.contains("this is VaultLockActivity")
         )
 
+        val deleteHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/DeleteOperationHelper.kt"
+        ).readText()
+        assertTrue(
+            "Delete batches must be journalled before execution so process death can resume them",
+            deleteHelper.contains("beginDeleteJournal") && deleteHelper.contains("OperationJournal.clear")
+        )
+
         val dialog = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/dialogs/CryptoProgressDialog.kt"
         ).readText()

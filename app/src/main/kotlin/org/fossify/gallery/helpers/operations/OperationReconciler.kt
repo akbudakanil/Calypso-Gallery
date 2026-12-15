@@ -218,9 +218,10 @@ internal object OperationReconciler {
                 if (ForegroundOperationRegistry.isActive) return 0
                 val isCrypto = item.kind == OperationJournal.KIND_ENCRYPT ||
                     item.kind == OperationJournal.KIND_DECRYPT
-                val isCopyMove = item.kind == OperationJournal.KIND_COPY ||
-                    item.kind == OperationJournal.KIND_MOVE
-                if (!isCrypto && !isCopyMove) return@forEach
+                val isCopyMoveOrDelete = item.kind == OperationJournal.KIND_COPY ||
+                    item.kind == OperationJournal.KIND_MOVE ||
+                    item.kind == OperationJournal.KIND_DELETE
+                if (!isCrypto && !isCopyMoveOrDelete) return@forEach
                 val shouldReset = if (isCrypto) {
                     item.state != OperationJournal.STATE_PENDING
                 } else {

@@ -203,6 +203,11 @@ internal object OperationResumeExecutor {
             return true
         }
 
+        // DELETE items are self-contained: the source disappearing is the goal state.
+        if (item.kind == OperationJournal.KIND_DELETE) {
+            return OperationDeleteResume.resumeDeleteItem(context, item, ctx, batch)
+        }
+
         val source = File(item.sourcePath)
         val dest = File(item.destPath)
         val destDir = dest.parentFile ?: return false

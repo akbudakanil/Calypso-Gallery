@@ -47,7 +47,11 @@ import org.fossify.gallery.extensions.isDownloadsFolder
 import org.fossify.gallery.extensions.isPathHiddenOrEncrypted
 import org.fossify.gallery.extensions.isVirtualAlbumPath
 import org.fossify.gallery.extensions.mediaDB
+import org.fossify.gallery.helpers.operations.BatchOperationInfo
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.JournalItem
+import org.fossify.gallery.helpers.operations.OperationContext
+import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.models.Medium
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -100,6 +104,49 @@ internal data class DeleteExecutionContext(
 )
 
 /**
+ * Records a delete batch in the ADR 0003 journal before the first file is touched so a process
+ * death mid-delete can resume exactly the remaining items. The batch is cleared as soon as the
+ * in-process execution finishes (success, failure, or cancellation); only an abrupt death
+ * leaves the rows behind for the resume prompt. Plain recycle-bin items also record their bin
+ * destination; encrypted and permanent items resume by source existence alone.
+ */
+private fun BaseSimpleActivity.beginDeleteJournal(
+    items: List<FileDirItem>,
+    useRecycleBin: Boolean,
+    currentDirectoryPath: String
+): String? {
+    if (items.isEmpty()) return null
+    val operationId = OperationJournal.newOperationId()
+    val batch = BatchOperationInfo(
+        wipeSource = !useRecycleBin,
+        deleteSource = true,
+        payload = currentDirectoryPath,
+        recycleBin = useRecycleBin
+    )
+    val journalItems = items.map { item ->
+        val destPath = if (useRecycleBin && isPlainRecycleDestItem(item)) {
+            File(recycleBinPath, item.path).absolutePath
+        } else {
+            ""
+        }
+        JournalItem(
+            sourcePath = item.path,
+            destPath = destPath,
+            sourceSize = item.size,
+            kind = OperationJournal.KIND_DELETE
+        )
+    }
+    val ctx = OperationContext(operationId, kind = OperationJournal.KIND_DELETE, batch = batch)
+    OperationJournal.beginBatch(ctx, journalItems)
+    return operationId
+}
+
+private fun BaseSimpleActivity.isPlainRecycleDestItem(item: FileDirItem): Boolean =
+    !item.path.startsWith(recycleBinPath) &&
+        !CryptoManager.isVaultRecycleBinPath(this, item.path) &&
+        !CryptoManager.isEncryptedFile(item.path)
+
+/**
  * Deletes the given [fileDirItems] (to the recycle bin or permanently) while always displaying a
  * [CryptoProgressDialog], keeping disk state, MediaStore, and Room DB consistent without
  * leaving duplicate copies on partial or failed runs.
@@ -143,7 +190,9 @@ fun BaseSimpleActivity.deleteMediaItemsWithProgress(
                 val tracker = DeleteProgressTracker(progressDialog, fileDirItems.size)
                 tracker.setAbsolute(0, force = true)
                 val execCtx = DeleteExecutionContext(useRecycleBin, currentDirectoryPath, tracker)
+                val deleteOpId = beginDeleteJournal(fileDirItems, useRecycleBin, currentDirectoryPath)
                 val res = executeDeleteMediaItems(fileDirItems, execCtx)
+                deleteOpId?.let { OperationJournal.clear(it) }
                 tracker.setAbsolute(fileDirItems.size, force = true)
                 res
             }
@@ -216,6 +265,7 @@ fun BaseSimpleActivity.deleteFoldersWithProgress(
                 progressDialog.updateProgress(0, collected.size)
 
                 val execCtx = DeleteExecutionContext(useRecycleBin, "", tracker)
+                val deleteOpId = beginDeleteJournal(collected, useRecycleBin, "")
                 val res = if (collected.isNotEmpty()) {
                     executeDeleteMediaItems(collected, execCtx)
                 } else {
@@ -225,6 +275,7 @@ fun BaseSimpleActivity.deleteFoldersWithProgress(
                 if (!res.cancelled) {
                     finalizeDeletedFolders(otherEncryptedAlbums, plainFolders, useRecycleBin)
                 }
+                deleteOpId?.let { OperationJournal.clear(it) }
                 MediaIndexCoordinator.markFoldersDirty(
                     folderPaths = folders.map { it.absolutePath },
                     includeRecycleBin = useRecycleBin && plainFolders.isNotEmpty()
