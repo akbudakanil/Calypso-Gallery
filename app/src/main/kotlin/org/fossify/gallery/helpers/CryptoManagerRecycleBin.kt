@@ -20,6 +20,14 @@ import java.nio.file.StandardCopyOption
 
 // ==================== VAULT RECYCLE BIN (MODE 2) ====================
 
+/**
+ * Separator inside a restore-map value: `parentPath <US> albumDisplayName`. The name is
+ * captured while the album folder still exists; recycling a whole album deletes the empty
+ * folder (including its `.meta`), so restore must recreate it from this record instead of
+ * falling back to whichever album happens to exist first. Legacy entries have no separator.
+ */
+private const val RESTORE_TARGET_SEPARATOR = "\u0001"
+
 fun CryptoManager.isVaultRecycleBin(folder: File): Boolean {
     if (vaultRecycleBinFolder != null && folder.absolutePath == vaultRecycleBinFolder?.absolutePath) {
         return true
@@ -252,6 +260,7 @@ private fun CryptoManager.moveSingleEncryptedFileToBin(
     val sourceFile = File(path)
     if (!sourceFile.exists() || !isEncryptedFile(sourceFile.name)) return false
     val parentPath = sourceFile.parent ?: return false
+    val albumName = getDecryptedRawFolderName(sourceFile.parentFile)
     if (parentPath == binFolder.absolutePath) return false
 
     var destFile = File(binFolder, sourceFile.name)
@@ -279,13 +288,74 @@ private fun CryptoManager.moveSingleEncryptedFileToBin(
     }
 
     if (moved) {
-        restoreMap[destFile.name] = parentPath
+        restoreMap[destFile.name] = parentPath + RESTORE_TARGET_SEPARATOR + albumName.orEmpty()
         context.updateVirtualAlbumItemPath(path, destPath)
         metadataCache.remove(path)?.let { meta ->
             metadataCache[destPath] = meta
         }
     }
     return moved
+}
+
+
+/**
+ * Resolves where a recycled `.bin` belongs. When the whole album was recycled its empty
+ * folder was cleaned up, so the recorded original folder is recreated (with its recorded
+ * display name, or the cached one for legacy entries) instead of falling back to an
+ * unrelated existing album. Only entries without any recorded folder use the fallback.
+ */
+private fun CryptoManager.resolveVaultRestoreTargetFolder(
+    context: Context,
+    vaultRoot: File,
+    restoreTarget: String?
+): File {
+    val (originalParentPath, recordedAlbumName) = parseVaultRestoreTarget(restoreTarget)
+    if (!originalParentPath.isNullOrEmpty()) {
+        recreateOriginalVaultAlbumFolder(context, File(originalParentPath), recordedAlbumName)?.let { return it }
+    }
+    return fallbackVaultRestoreFolder(context, vaultRoot)
+}
+
+/** Splits a restore-map value into (original parent path, recorded album name). */
+private fun parseVaultRestoreTarget(restoreTarget: String?): Pair<String?, String?> {
+    val separatorIndex = restoreTarget?.indexOf(RESTORE_TARGET_SEPARATOR) ?: -1
+    if (separatorIndex < 0) return restoreTarget to null
+    val path = restoreTarget?.substring(0, separatorIndex)
+    val name = restoreTarget?.substring(separatorIndex + RESTORE_TARGET_SEPARATOR.length)
+        ?.takeIf { it.isNotEmpty() }
+    return path to name
+}
+
+/** Returns the original album folder, recreating it (with its name) if it was cleaned up. */
+private fun CryptoManager.recreateOriginalVaultAlbumFolder(
+    context: Context,
+    originalFolder: File,
+    recordedAlbumName: String?
+): File? {
+    if (!originalFolder.exists()) {
+        val cachedAlbumName = getDecryptedRawFolderName(originalFolder)
+        if (originalFolder.mkdirs()) {
+            val albumName = recordedAlbumName ?: cachedAlbumName ?: "Restored"
+            writeEncryptedFolderMeta(context, originalFolder, albumName)
+            encryptedFolderCache[originalFolder.absolutePath] = true
+        }
+    }
+    return originalFolder.takeIf { it.isDirectory }
+}
+
+private fun CryptoManager.fallbackVaultRestoreFolder(context: Context, vaultRoot: File): File {
+    val existingFolders = vaultRoot.listFiles()?.filter {
+        it.isDirectory && !it.name.startsWith(".") && !isVaultRecycleBin(it)
+    }
+    return existingFolders?.firstOrNull() ?: run {
+        var newSub = File(vaultRoot, randomHex(6))
+        while (newSub.exists()) {
+            newSub = File(vaultRoot, randomHex(6))
+        }
+        newSub.mkdirs()
+        writeEncryptedFolderMeta(context, newSub, "Restored")
+        newSub
+    }
 }
 
 
@@ -314,23 +384,7 @@ fun CryptoManager.restoreVaultRecycleBinFiles(
                 continue
             }
 
-            val originalParentPath = restoreMap[binFile.name]
-            var targetFolder = if (!originalParentPath.isNullOrEmpty()) File(originalParentPath) else null
-
-            if (targetFolder == null || !targetFolder.exists() || !targetFolder.isDirectory) {
-                val existingFolders = vaultRoot.listFiles()?.filter {
-                    it.isDirectory && !it.name.startsWith(".") && !isVaultRecycleBin(it)
-                }
-                targetFolder = existingFolders?.firstOrNull() ?: run {
-                    var newSub = File(vaultRoot, randomHex(6))
-                    while (newSub.exists()) {
-                        newSub = File(vaultRoot, randomHex(6))
-                    }
-                    newSub.mkdirs()
-                    writeEncryptedFolderMeta(context, newSub, "Restored")
-                    newSub
-                }
-            }
+            val targetFolder = resolveVaultRestoreTargetFolder(context, vaultRoot, restoreMap[binFile.name])
 
             var targetFile = File(targetFolder, binFile.name)
             while (targetFile.exists()) {

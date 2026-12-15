@@ -36,7 +36,10 @@ import org.fossify.gallery.helpers.encryptStreamToDirectory
 import org.fossify.gallery.helpers.encryptStringForVault
 import org.fossify.gallery.helpers.exportEncryptedVault
 import org.fossify.gallery.helpers.getPendingWipeJournalFile
+import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
+import org.fossify.gallery.helpers.getDecryptedRawFolderName
 import org.fossify.gallery.helpers.getVaultRecycleBin
+import org.fossify.gallery.helpers.writeEncryptedFolderMeta
 import org.fossify.gallery.helpers.isCurrentVaultSecret
 import org.fossify.gallery.helpers.moveEncryptedFilesToVaultRecycleBin
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -414,6 +417,44 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
             assertTrue(stateTransitions[i])
             assertFalse(stateTransitions[i + 1])
         }
+    }
+
+    @Test
+    fun restoreRecreatesOriginalAlbumFolderWhenWholeAlbumWasRecycled() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        val albumDir = File(vaultDir, "album01").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.deleteEmptyFolders = true
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { 3 }, ByteArray(32) { 4 })
+        CryptoManager.writeEncryptedFolderMeta(testContext, albumDir, "Holiday")
+
+        val encFile = CryptoManager.encryptStreamToDirectory(
+            context = testContext,
+            inputStream = "photo".byteInputStream(Charsets.UTF_8),
+            targetDir = albumDir,
+            originalName = "photo.jpg",
+            contentLength = 5L,
+            onProgress = { _, _ -> }
+        )
+        assertNotNull(encFile)
+
+        // Recycle the album's only file, then run the empty-album cleanup that follows a
+        // whole-album recycle: the album folder (and its .meta) is gone at restore time.
+        assertTrue(CryptoManager.moveEncryptedFilesToVaultRecycleBin(testContext, listOf(encFile!!.absolutePath)))
+        CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, albumDir)
+        assertFalse(albumDir.exists())
+
+        val binDir = CryptoManager.getVaultRecycleBin(testContext)!!
+        val binnedFile = binDir.listFiles()?.firstOrNull { it.name.endsWith(".bin") }
+        assertNotNull(binnedFile)
+        assertEquals(1, CryptoManager.restoreVaultRecycleBinFiles(testContext, listOf(binnedFile!!.absolutePath)))
+
+        val restoredFile = albumDir.listFiles()?.firstOrNull { it.name.endsWith(".bin") }
+        assertNotNull(restoredFile)
+        assertEquals(albumDir.absolutePath, restoredFile!!.parentFile?.absolutePath)
+        assertEquals("Holiday", CryptoManager.getDecryptedRawFolderName(albumDir))
     }
 
     @Test
