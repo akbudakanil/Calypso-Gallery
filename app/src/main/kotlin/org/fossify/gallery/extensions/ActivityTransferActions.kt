@@ -16,6 +16,7 @@ import org.fossify.gallery.dialogs.EncryptConfirmationDialog
 import org.fossify.gallery.dialogs.PickDirectoryDialog
 import org.fossify.gallery.dialogs.PickVirtualAlbumDialog
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
+import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CopyMovePolicy
 import org.fossify.gallery.helpers.CryptoByteProgressScope
 import org.fossify.gallery.helpers.CryptoDualProgressTracker
@@ -260,6 +261,11 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                             val skippedDecryptFiles = ArrayList<File>()
                             val identicalEncryptTargetMap = HashMap<String, File>()
                             val identicalDecryptTargetMap = HashMap<String, File>()
+                            // Silent identical/same-folder skips that are not tracked in the
+                            // encrypt/decrypt maps above (copies, .bin-to-.bin, plain-to-plain);
+                            // reported once via the skipped-identical toast at completion.
+                            var silentIdenticalSkips = 0
+                            var sameFolderSkips = 0
                             var anyPlaintextWiped = false
                             var anyFavoriteUpdated = false
                             var lastUiProgressMs = 0L
@@ -343,6 +349,29 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 srcFile.parentFile?.let { sourceDirs.add(it) }
                                 val resolution = conflictResolutions[srcFile.absolutePath] ?: CONFLICT_KEEP_BOTH
 
+                                // Copying onto the file's own folder (e.g. from a virtual
+                                // album back to the original folder) is an already-arrived
+                                // no-op in every mode: skip it uniformly and report it via
+                                // the skipped-identical toast instead of silently doing
+                                // nothing (encrypted) or erroring out (plain entry points).
+                                val srcParentCanon = srcFile.parentFile?.let {
+                                    runCatching { it.canonicalPath }.getOrNull()
+                                }
+                                val destCanon = runCatching { destDir.canonicalPath }.getOrNull()
+                                if (srcParentCanon != null && srcParentCanon == destCanon) {
+                                    OperationJournal.markSkipped(itemOperation)
+                                    silentIdenticalSkips++
+                                    sameFolderSkips++
+                                    if (dualTracker != null) {
+                                        progressDialog.publishDualProgress(
+                                            dualTracker,
+                                            dualTracker.completeSkippedItem(srcBytes),
+                                            force = true
+                                        )
+                                    }
+                                    continue
+                                }
+
                                 val identicalTarget = findIdenticalTransferTarget(
                                     sourceFile = srcFile,
                                     targetDir = destDir,
@@ -371,7 +400,11 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                         } else if (!isDestEncrypted && CryptoManager.isEncryptedFile(srcFile.name)) {
                                             skippedDecryptFiles.add(srcFile)
                                             identicalDecryptTargetMap[srcFile.absolutePath] = identicalTarget
+                                        } else {
+                                            silentIdenticalSkips++
                                         }
+                                    } else {
+                                        silentIdenticalSkips++
                                     }
                                     continue
                                 }
@@ -580,8 +613,24 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                 }
                                 progressDialog.dismiss()
                                 showSkippedIdenticalToast(
-                                    identicalEncryptTargetMap.size + identicalDecryptTargetMap.size
+                                    identicalEncryptTargetMap.size + identicalDecryptTargetMap.size +
+                                        silentIdenticalSkips
                                 )
+                                // The helper above deliberately stays silent in Standard mode
+                                // (no content comparison there), but same-folder skips are
+                                // already-at-destination no-ops in every mode and still
+                                // deserve the same feedback.
+                                if (sameFolderSkips > 0 &&
+                                    config.conflictHandlingMode == CONFLICT_HANDLING_STANDARD_DIALOG
+                                ) {
+                                    toast(
+                                        resources.getQuantityString(
+                                            R.plurals.identical_files_skipped,
+                                            sameFolderSkips,
+                                            sameFolderSkips
+                                        )
+                                    )
+                                }
                                 resolveSkippedCryptoFiles(
                                     isEncrypt = true,
                                     skippedFiles = skippedEncryptFiles,

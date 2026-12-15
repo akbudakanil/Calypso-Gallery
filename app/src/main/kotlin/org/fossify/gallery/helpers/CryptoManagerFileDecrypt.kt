@@ -288,11 +288,17 @@ fun CryptoManager.renameEncryptedFile(
     val meta = readMetadata(encryptedFile, includeThumbnail = false) ?: return false
     if (meta.originalName == trimmedName) return true
 
+    val parentDir = encryptedFile.parentFile ?: return false
+    // Invariant: an encrypted album never holds two files with the same original name.
+    // Manual renames and internal renames alike must not create such a pair; callers that
+    // need an automatic alternative name compute one via TargetEncryptedIndex beforehand.
+    val nameTaken = TargetEncryptedIndex(parentDir).findExactEntries(trimmedName)
+        .any { it.first.absolutePath != encryptedFile.absolutePath }
+    if (nameTaken) return false
+
     if (!skipIntegrityCheck && meta.isMacAuthenticated && !verifyFileIntegrity(encryptedFile)) {
         return false
     }
-
-    val parentDir = encryptedFile.parentFile ?: return false
     val tempFile = File(parentDir, ".tmp_${randomHex(8)}$ENCRYPTED_BIN_EXT")
     val thumbBytes = readEmbeddedThumbnailBytes(encryptedFile) ?: ByteArray(0)
 

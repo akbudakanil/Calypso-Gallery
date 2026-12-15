@@ -280,9 +280,11 @@ private fun BaseSimpleActivity.deliverCryptoConflictOutcome(
 ) {
     when (outcome) {
         null -> {
+            // Safety net only (the scan retries on idle before reaching this): another
+            // operation owns the registry, which is exactly what the busy warning describes.
             progressDialog?.dismiss()
             if (!isFinishing && !isDestroyed) {
-                toast(org.fossify.commons.R.string.unknown_error_occurred)
+                ForegroundOperationRegistry.showOperationInProgressWarning(this)
             }
         }
         CryptoConflictScanOutcome.Cancelled -> progressDialog?.dismiss()
@@ -340,6 +342,26 @@ fun BaseSimpleActivity.resolveCryptoTransferConflicts(
             } else {
                 scanSmartCryptoConflicts(pairs, indexes, allowFastLargeCheck)
             }
+        }
+
+        if (outcome == null) {
+            // Registry was busy at scan time (e.g. startup recovery maintenance right after a
+            // cold start). Keep the progress dialog up and retry the scan once idle instead
+            // of failing the whole transfer with a generic error.
+            scheduleCryptoConflictScanRetry {
+                if (!isFinishing && !isDestroyed) {
+                    resolveCryptoTransferConflicts(
+                        allowFastLargeCheck = allowFastLargeCheck,
+                        progressDialog = progressDialog,
+                        operationOwner = operationOwner,
+                        buildPairs = buildPairs,
+                        onResolved = onResolved
+                    )
+                } else {
+                    progressDialog?.dismiss()
+                }
+            }
+            return@ensureBackgroundThread
         }
 
         runOnUiThread {

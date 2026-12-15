@@ -111,7 +111,16 @@ object VirtualAlbumConflictHelper {
 
                 else -> activity.runOnUiThread {
                     scanDialog.dismiss()
-                    askStandard(activity, conflicting, 0, resolutions) {
+                    // A reference that is already in the album (same path, hence identical)
+                    // is a no-op in every mode; Standard must not prompt against itself.
+                    val alreadyInAlbum = conflicting.filter {
+                        it.identical && it.conflict?.fullPath == it.item.path
+                    }
+                    alreadyInAlbum.forEach { resolutions[it.item.path] = CONFLICT_SKIP }
+                    val toAsk = conflicting.filterNot {
+                        it.identical && it.conflict?.fullPath == it.item.path
+                    }
+                    askStandard(activity, toAsk, 0, resolutions) {
                         apply(activity, albumId, pending, resolutions, forceMarkAlbumHidden, null, onComplete)
                     }
                 }

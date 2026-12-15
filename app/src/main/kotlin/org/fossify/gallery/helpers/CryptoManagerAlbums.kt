@@ -9,6 +9,7 @@ import org.fossify.gallery.helpers.CryptoManager.FOLDER_ORIGIN_PURPOSE
 import org.fossify.gallery.helpers.vault.VaultContainer.FOLDER_META_MAGIC
 import org.fossify.gallery.helpers.vault.VaultContainer.GCM_IV_LENGTH
 import java.io.*
+import java.util.Locale
 
 private const val ORIGIN_STORAGE_INTERNAL = "internal"
 private const val ORIGIN_STORAGE_EXTERNAL = "external"
@@ -563,4 +564,63 @@ internal fun CryptoManager.resolveValidOriginParentDir(context: Context, folder:
         }
     }
     return validParent
+}
+
+
+/**
+ * Enforces the album invariant that no folder holds two encrypted files with the same
+ * original name (case-insensitive). Duplicates created before this invariant existed (or
+ * by external manipulation of the vault folder) are renamed to the next collision-variant
+ * name; the oldest file keeps the original name. Physical .bin paths never change, so
+ * virtual album references and journal rows stay valid. Returns the number of renames.
+ */
+fun CryptoManager.repairDuplicateEncryptedFileNames(context: Context): Int {
+    if (!isVaultUnlocked) return 0
+    val vaultRoot = findVaultRoot(context) ?: return 0
+    val binFolder = getVaultRecycleBin(context)
+    val binPath = binFolder?.absolutePath
+
+    val byParent = vaultRoot.walkTopDown()
+        .onEnter { dir -> binPath == null || dir.absolutePath != binPath }
+        .filter { it.isFile && isEncryptedBinFile(it) }
+        .groupBy { it.parentFile }
+
+    var renamedCount = 0
+    byParent.forEach { (_, binFiles) ->
+        renamedCount += repairDuplicateNamesInFolder(binFiles)
+    }
+    return renamedCount
+}
+
+private fun CryptoManager.repairDuplicateNamesInFolder(binFiles: List<File>): Int {
+    val entries = binFiles.mapNotNull { file ->
+        readMetadata(file, includeThumbnail = false, cacheResult = false)?.let { file to it }
+    }
+    val byName = entries.groupBy { it.second.originalName.lowercase(Locale.ROOT) }
+    val takenNames = byName.keys.toMutableSet()
+    var renamedCount = 0
+    byName.values.forEach { duplicates ->
+        if (duplicates.size < 2) return@forEach
+        val sorted = duplicates.sortedWith(
+            compareBy({ it.second.lastModified }, { it.first.absolutePath })
+        )
+        sorted.drop(1).forEach { (binFile, meta) ->
+            val candidate = nextFreeCollisionName(meta.originalName, takenNames)
+            if (renameEncryptedFile(binFile, candidate)) {
+                takenNames.add(candidate.lowercase(Locale.ROOT))
+                renamedCount++
+            }
+        }
+    }
+    return renamedCount
+}
+
+private fun CryptoManager.nextFreeCollisionName(originalName: String, takenNames: Set<String>): String {
+    var copyIndex = 1
+    var candidate = formatCollisionFileName(originalName, copyIndex)
+    while (candidate.lowercase(Locale.ROOT) in takenNames) {
+        copyIndex++
+        candidate = formatCollisionFileName(originalName, copyIndex)
+    }
+    return candidate
 }

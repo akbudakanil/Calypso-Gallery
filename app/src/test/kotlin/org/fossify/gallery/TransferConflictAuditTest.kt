@@ -1,0 +1,74 @@
+package org.fossify.gallery
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Audit contracts for transfer conflict handling: same-folder copies and silent identical
+ * skips must end with user feedback in every mode, a busy registry at scan time must retry
+ * instead of failing with a generic error, and re-adding an existing virtual-album
+ * reference must never prompt against itself.
+ */
+class TransferConflictAuditTest {
+
+    private fun locateAppFile(relativePath: String): File {
+        val candidates = listOf(
+            File(relativePath),
+            File("app/$relativePath"),
+            File("../app/$relativePath")
+        )
+        return candidates.first { it.exists() }
+    }
+
+    @Test
+    fun sameFolderAndIdenticalCopySkipsAreReportedInEveryMode() {
+        val actions = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityTransferActions.kt"
+        ).readText()
+        assertTrue(
+            "Same-folder targets must be skipped uniformly before any transfer attempt",
+            actions.contains("srcParentCanon == destCanon")
+        )
+        assertTrue(
+            "Copy-mode identical skips must be counted for the completion toast",
+            actions.contains("silentIdenticalSkips++")
+        )
+        assertTrue(
+            "Standard mode must still report same-folder skips",
+            actions.contains("sameFolderSkips > 0") &&
+                actions.contains("CONFLICT_HANDLING_STANDARD_DIALOG")
+        )
+    }
+
+    @Test
+    fun conflictScanRetriesOnIdleInsteadOfFailingWithGenericError() {
+        val conflicts = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityTransferConflicts.kt"
+        ).readText()
+        val retry = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityTransferConflictRetry.kt"
+        ).readText()
+        assertTrue(
+            "A scan that loses the registry race must retry on idle, not abort the transfer",
+            conflicts.contains("scheduleCryptoConflictScanRetry") &&
+                retry.contains("ForegroundOperationRegistry.addIdleListener(listener)")
+        )
+        assertTrue(
+            "The unreachable null-outcome safety net must describe the busy registry accurately",
+            conflicts.contains("showOperationInProgressWarning")
+        )
+    }
+
+    @Test
+    fun addingExistingVirtualAlbumReferenceNeverPromptsAgainstItself() {
+        val helper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/VirtualAlbumConflictHelper.kt"
+        ).readText()
+        assertTrue(
+            "Same-path references must be skipped without a Standard-mode prompt",
+            helper.contains("it.conflict?.fullPath == it.item.path") &&
+                helper.contains("resolutions[it.item.path] = CONFLICT_SKIP")
+        )
+    }
+}

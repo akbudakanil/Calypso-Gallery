@@ -5,7 +5,12 @@ import org.fossify.gallery.helpers.CliBridgeManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.encryptStreamToDirectory
+import org.fossify.gallery.helpers.renameEncryptedFile
+import org.fossify.gallery.helpers.repairDuplicateEncryptedFileNames
+import org.fossify.gallery.helpers.writeEncryptedFolderMeta
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -116,4 +121,53 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
         val cryptoText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/CryptoManager.kt").readText()
         assertTrue(cryptoText.contains("ForegroundOperationRegistry.isActive"))
     }
+    @Test
+    fun encryptedAlbumNeverHoldsTwoFilesWithTheSameOriginalName() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        val albumDir = File(vaultDir, "album01").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { 3 }, ByteArray(32) { 4 })
+        CryptoManager.writeEncryptedFolderMeta(testContext, albumDir, "Holiday")
+
+        fun encryptNamed(name: String, content: String): File {
+            val file = CryptoManager.encryptStreamToDirectory(
+                context = testContext,
+                inputStream = content.byteInputStream(Charsets.UTF_8),
+                targetDir = albumDir,
+                originalName = name,
+                contentLength = content.length.toLong(),
+                onProgress = { _, _ -> }
+            )
+            assertNotNull(file)
+            return file!!
+        }
+
+        val first = encryptNamed("photo.jpg", "one")
+        val second = encryptNamed("other.jpg", "two")
+
+        // Manual rename onto an existing name in the same album is refused.
+        assertFalse(CryptoManager.renameEncryptedFile(second, "photo.jpg"))
+        assertEquals(
+            "other.jpg",
+            CryptoManager.readMetadata(second, includeThumbnail = false, cacheResult = false)?.originalName
+        )
+        assertTrue(CryptoManager.renameEncryptedFile(second, "renamed.jpg"))
+
+        // A pre-existing duplicate (e.g. copied in externally) is repaired by the sweep:
+        // the oldest file keeps the name, the duplicate gets the next collision variant.
+        val duplicateBin = File(albumDir, "duplicatecopy.bin")
+        first.copyTo(duplicateBin)
+        assertEquals(1, CryptoManager.repairDuplicateEncryptedFileNames(testContext))
+
+        val names = albumDir.listFiles()?.filter { it.name.endsWith(".bin") }
+            ?.mapNotNull { CryptoManager.readMetadata(it, includeThumbnail = false, cacheResult = false)?.originalName }
+            ?: emptyList()
+        assertEquals(names.size, names.map { it.lowercase() }.toSet().size)
+        assertTrue("photo.jpg" in names)
+        assertTrue("photo(1).jpg" in names)
+    }
+
+
 }

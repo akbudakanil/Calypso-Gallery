@@ -393,6 +393,19 @@ fun CryptoManager.restoreVaultRecycleBinFiles(
 
             val targetPath = targetFile.absolutePath
             if (binFile.renameTo(targetFile)) {
+                // An album never holds two files with the same original name: if the target
+                // album gained a same-named file while this one was in the bin, the restored
+                // file gets the next collision-variant name instead of duplicating it.
+                val restoredMeta = readMetadata(targetFile, includeThumbnail = false, cacheResult = false)
+                if (restoredMeta != null) {
+                    val targetIndex = CryptoManager.TargetEncryptedIndex(targetFolder)
+                    val hasDuplicateName = targetIndex.findExactEntries(restoredMeta.originalName)
+                        .any { it.first.absolutePath != targetPath }
+                    if (hasDuplicateName) {
+                        val alternativeName = targetIndex.getAlternativeOriginalName(restoredMeta.originalName)
+                        renameEncryptedFile(targetFile, alternativeName)
+                    }
+                }
                 restoreMap.remove(binFile.name)
                 context.updateVirtualAlbumItemPath(path, targetPath)
                 metadataCache.remove(path)?.let { meta ->
