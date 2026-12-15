@@ -207,6 +207,11 @@ class LiveProgressReattachTest {
             "Biometric negative button must cancel the prompt and refocus credential entry",
             authHelper.contains("ERROR_NEGATIVE_BUTTON") && authHelper.contains("cancelAuthentication")
         )
+        assertTrue(
+            "BIOMETRIC_STRONG-only PromptInfo must set a negative button or build() throws",
+            authHelper.contains("setNegativeButtonText(activity.getString(android.R.string.cancel))") &&
+                authHelper.contains("setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)")
+        )
 
         val dialog = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/dialogs/CryptoProgressDialog.kt"

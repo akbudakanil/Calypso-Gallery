@@ -514,12 +514,15 @@ class VaultAuthInputHelper(
     }
 
     private fun buildBiometricPromptInfo(): BiometricPrompt.PromptInfo {
-        // No negative button: with BIOMETRIC_STRONG only it is optional, and on some OEM
-        // firmwares it renders as a dead footer text. Back/cancel dismisses the prompt and
-        // the error handler refocuses the credential entry that is already behind it.
+        // BIOMETRIC_STRONG without DEVICE_CREDENTIAL requires a negative button:
+        // PromptInfo.Builder.build() throws IllegalArgumentException ("Negative text must
+        // be set and non-empty.") otherwise. A plain Cancel (like KeePassDX) dismisses the
+        // prompt back to the credential entry already behind it; onBiometricPromptError
+        // cancels explicitly and refocuses that entry.
         return BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.biometric_unlock_vault))
             .setSubtitle(activity.getString(R.string.biometric_unlock_prompt))
+            .setNegativeButtonText(activity.getString(android.R.string.cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
     }
@@ -528,7 +531,6 @@ class VaultAuthInputHelper(
         cipher: javax.crypto.Cipher,
         onAuthenticated: () -> Unit
     ) {
-        val promptInfo = buildBiometricPromptInfo()
         val biometricPrompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),
@@ -559,7 +561,9 @@ class VaultAuthInputHelper(
         activeBiometricPrompt = biometricPrompt
         biometricPromptInFlight = true
         try {
-            biometricPrompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
+            // PromptInfo is built inside the try so a validation failure degrades to a
+            // toast instead of crashing the vault entry flow.
+            biometricPrompt.authenticate(buildBiometricPromptInfo(), BiometricPrompt.CryptoObject(cipher))
         } catch (_: Throwable) {
             activeBiometricPrompt = null
             biometricPromptInFlight = false
@@ -572,7 +576,6 @@ class VaultAuthInputHelper(
             activity.toast(R.string.biometric_key_invalidated)
             return
         }
-        val promptInfo = buildBiometricPromptInfo()
         val biometricPrompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),
@@ -596,7 +599,7 @@ class VaultAuthInputHelper(
         activeBiometricPrompt = biometricPrompt
         biometricPromptInFlight = true
         try {
-            biometricPrompt.authenticate(promptInfo)
+            biometricPrompt.authenticate(buildBiometricPromptInfo())
         } catch (_: Throwable) {
             activeBiometricPrompt = null
             biometricPromptInFlight = false
