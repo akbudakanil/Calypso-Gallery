@@ -693,6 +693,8 @@
                             app:layout_constraintTop_toTopOf="parent" />
                     </androidx.constraintlayout.widget.ConstraintLayout>
 
+                    <include layout="@layout/item_vault_keyfile" />
+
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/settings_change_vault_password_holder"
                         style="@style/CalypsoCardRowStyle"
@@ -711,8 +713,6 @@
                             app:layout_constraintStart_toStartOf="parent"
                             app:layout_constraintTop_toTopOf="parent" />
                     </androidx.constraintlayout.widget.ConstraintLayout>
-
-                    <include layout="@layout/item_vault_keyfile" />
 
                     <include layout="@layout/item_vault_disconnect" />
 
