@@ -63,6 +63,13 @@ internal sealed class TopLevelResolution {
 /** A copied destination that still needs to be indexed by MediaScanner. */
 internal data class PendingRescan(val path: String, val lastModified: Long, val dateTaken: Long)
 
+/** A moved source file awaiting Android 11+ MediaStore delete confirmation. */
+internal data class PendingSdk30SourceDelete(
+    val source: FileDirItem,
+    val destPath: String,
+    val ctx: org.fossify.gallery.helpers.operations.OperationContext
+)
+
 /**
  * Executes unencrypted copy/move operations with both an in-app progress bar dialog and the
  * standard background notification progress bar.

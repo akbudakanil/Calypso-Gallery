@@ -10,6 +10,7 @@ import org.fossify.commons.extensions.getParentPath
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.favoritesDB
 import org.fossify.gallery.extensions.mediaDB
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import org.fossify.gallery.interfaces.FavoritesDao
 import org.fossify.gallery.models.ITEM_STATE_ENCRYPTED
 import org.fossify.gallery.models.ITEM_STATE_OK
@@ -179,14 +180,8 @@ object ReferenceBackupManager {
             }
 
             val target = getFavoritesBackupFile()
-            val temp = File(dir, "${target.name}.${System.currentTimeMillis()}.tmp")
-            temp.writeText(GsonBuilder().setPrettyPrinting().create().toJson(backup), Charsets.UTF_8)
-            if (temp.exists()) {
-                if (target.exists()) {
-                    target.delete()
-                }
-                temp.renameTo(target)
-            }
+            val payload = GsonBuilder().setPrettyPrinting().create().toJson(backup).toByteArray(Charsets.UTF_8)
+            writeBytesAtomically(target, payload)
         } catch (_: Exception) {
             // A failed backup must never crash the app.
         }

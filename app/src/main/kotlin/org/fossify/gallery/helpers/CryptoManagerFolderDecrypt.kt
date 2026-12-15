@@ -3,12 +3,10 @@ package org.fossify.gallery.helpers
 import android.content.ContentValues
 import android.content.Context
 import android.provider.MediaStore
-import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.extensions.deleteFileBg
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.rescanPaths
-import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.extensions.tryFastDocumentDelete
 import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
@@ -341,6 +339,16 @@ private object VaultFolderDecryptCleanup {
         CryptoManager.VAULT_RESTORE_INFO_FILE
     )
 
+    private fun isProtectedVaultAlbum(context: Context, folder: File): Boolean {
+        val vaultRoot = CryptoManager.findVaultRoot(context)
+        if (vaultRoot != null) {
+            val rootCanon = runCatching { vaultRoot.canonicalPath }.getOrDefault(vaultRoot.absolutePath)
+            val dirCanon = runCatching { folder.canonicalPath }.getOrDefault(folder.absolutePath)
+            if (rootCanon == dirCanon) return true
+        }
+        return CryptoManager.isVaultRecycleBin(folder) || CryptoManager.isDefaultHiddenAlbum(folder)
+    }
+
     fun cleanupSourceFolder(
         context: Context,
         folder: File,
@@ -348,25 +356,28 @@ private object VaultFolderDecryptCleanup {
         deletedEncPaths: List<String>
     ) {
         val folderChildren = folder.listFiles()
-        val remainingEnc = folderChildren == null ||
-            folderChildren.any { it.isFile && CryptoManager.isEncryptedFile(it.name) }
-        val hasUnexpectedRemaining = folderChildren != null &&
-            folderChildren.any { it.name !in metaNames }
-        if (remainingEnc || hasUnexpectedRemaining) {
+        val shouldKeepFolder = isProtectedVaultAlbum(context, folder) ||
+            folderChildren == null ||
+            folderChildren.any { it.isDirectory || it.name !in metaNames }
+        if (shouldKeepFolder) {
             runCatching { deletedEncPaths.forEach { context.mediaDB.deleteMediumPath(it) } }
             return
         }
+        val children = folderChildren ?: return
         val exactVaultFolderPaths = listOf(folder.absolutePath.trimEnd('/', '\\')) +
-            folderChildren.orEmpty().map { it.absolutePath }
+            children.map { it.absolutePath }
         runCatching { context.mediaDB.deleteMediaFromPath(folder.absolutePath.trimEnd('/')) }
-        runCatching {
-            if (!folder.deleteRecursively()) {
-                (context as? BaseSimpleActivity)?.deleteFileBg(
-                    folder.toFileDirItem(context),
-                    allowDeleteFolder = true,
-                    isDeletingMultipleFiles = false
-                )
+        val deleted = runCatching {
+            for (child in children) {
+                val ok = runCatching { child.delete() }.getOrDefault(false) ||
+                    runCatching { context.tryFastDocumentDelete(child.absolutePath, false) }.getOrDefault(false)
+                if (!ok && child.exists()) return@runCatching false
             }
+            folder.delete() ||
+                runCatching { context.tryFastDocumentDelete(folder.absolutePath, false) }.getOrDefault(false)
+        }.getOrDefault(false)
+        if (!deleted && folder.exists()) {
+            return
         }
         MediaStoreTracePurge.deleteExactPaths(context, exactVaultFolderPaths)
         CryptoManager.folderNameCache.remove(folder.absolutePath)

@@ -1289,7 +1289,7 @@ class DirectoryAdapter(
                                 if (CryptoManager.isEncryptedFolder(dir)) {
                                     CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(activity, dir)
                                 } else {
-                                    activity.cleanupEmptyPlaintextAlbumIfNeeded(dir, forceIfEmpty = true)
+                                    activity.cleanupEmptyPlaintextAlbumIfNeeded(dir, forceIfEmpty = false)
                                 }
                             }
                         }

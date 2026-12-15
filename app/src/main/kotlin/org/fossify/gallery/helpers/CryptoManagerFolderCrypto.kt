@@ -287,10 +287,8 @@ private fun CryptoManager.encryptFolderRegistered(
     }
 
     val anyEncryptedAdded = newlyCreatedBins.isNotEmpty() || wipedPaths.isNotEmpty()
-    if (!targetAlbumExistedBefore && !anyEncryptedAdded &&
-        subfolder.listFiles()?.none { isEncryptedFile(it.name) } == true
-    ) {
-        runCatching { subfolder.deleteRecursively() }
+    if (!targetAlbumExistedBefore && !anyEncryptedAdded) {
+        rollbackEmptyCreatedVaultSubfolder(subfolder)
         if (!operation.isJournalled) {
             batchOperation.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
         }
@@ -403,16 +401,74 @@ internal fun createFolderByteCallbacks(
     }
 }
 
-private fun CryptoManager.deletablePlaintextFolderChildren(context: Context, folder: File): Array<File>? {
+private val PROTECTED_TOP_LEVEL_MEDIA_DIRS = setOf(
+    "dcim",
+    "pictures",
+    "movies",
+    "music",
+    "download",
+    "downloads",
+    "documents",
+    "android"
+)
+
+private val ROLLBACK_VAULT_SUBFOLDER_META_NAMES = setOf(
+    VAULT_SUBFOLDER_META_FILE,
+    VAULT_SUBFOLDER_ORIGIN_FILE,
+    NOMEDIA
+)
+
+private fun rollbackEmptyCreatedVaultSubfolder(subfolder: File) {
+    val children = subfolder.listFiles() ?: return
+    if (children.any { it.isDirectory || it.name !in ROLLBACK_VAULT_SUBFOLDER_META_NAMES }) {
+        return
+    }
+    runCatching {
+        children.forEach { child -> runCatching { child.delete() } }
+        subfolder.delete()
+    }
+}
+
+internal fun CryptoManager.isProtectedPlaintextAlbumFolder(context: Context, folder: File): Boolean {
     val cleanPath = folder.absolutePath.trimEnd('/', '\\')
-    val internalRoot = runCatching { context.internalStoragePath.trimEnd('/', '\\') }.getOrDefault("")
-    val isProtected = !folder.isDirectory ||
-        cleanPath.isEmpty() ||
-        (internalRoot.isNotEmpty() && cleanPath.equals(internalRoot, ignoreCase = true)) ||
-        runCatching { cleanPath.isDownloadsFolder() }.getOrDefault(false)
-    if (isProtected) return null
+    val cipherRoot = getCipherRootDirectory().absolutePath.trimEnd('/', '\\')
+    val isDirectlyProtected = cleanPath.isEmpty() ||
+        runCatching { cleanPath.isDownloadsFolder() }.getOrDefault(false) ||
+        runCatching { context.isAStorageRootFolder(cleanPath) }.getOrDefault(false) ||
+        cleanPath.equals(cipherRoot, ignoreCase = true) ||
+        isEncryptedFolder(folder)
+    if (isDirectlyProtected) return true
+
+    val storageRoots = LinkedHashSet<String>()
+    fun addRoot(raw: String?) {
+        val trimmed = raw?.trim()?.trimEnd('/', '\\').orEmpty()
+        if (trimmed.isNotEmpty() &&
+            !trimmed.startsWith("otg:", ignoreCase = true) &&
+            !trimmed.startsWith("content://", ignoreCase = true)
+        ) {
+            storageRoots.add(trimmed)
+        }
+    }
+
+    addRoot(runCatching { context.internalStoragePath }.getOrNull())
+    addRoot(runCatching { getStorageRootDirectory().absolutePath }.getOrNull())
+    addRoot(runCatching { context.sdCardPath }.getOrNull())
+    addRoot(runCatching { context.otgPath }.getOrNull())
+    addRoot(runCatching { context.config.OTGPath }.getOrNull())
+    runCatching { listExternalStorageVolumeRoots(context) }.getOrNull()?.forEach { addRoot(it.absolutePath) }
+
+    val parentClean = folder.parentFile?.absolutePath?.trimEnd('/', '\\').orEmpty()
+    val isStorageRoot = storageRoots.any { cleanPath.equals(it, ignoreCase = true) }
+    val isTopLevelSystemDir = parentClean.isNotEmpty() &&
+        storageRoots.any { parentClean.equals(it, ignoreCase = true) } &&
+        folder.name.lowercase() in PROTECTED_TOP_LEVEL_MEDIA_DIRS
+    return isStorageRoot || isTopLevelSystemDir
+}
+
+private fun CryptoManager.deletablePlaintextFolderChildren(context: Context, folder: File): Array<File>? {
+    if (!folder.isDirectory || isProtectedPlaintextAlbumFolder(context, folder)) return null
     val children = folder.listFiles() ?: return null
-    val hasRemainingItems = children.any { it.name != NOMEDIA && (it.isFile || it.isDirectory) }
+    val hasRemainingItems = children.any { it.isDirectory || it.name != NOMEDIA }
     return if (hasRemainingItems) null else children
 }
 
@@ -421,10 +477,13 @@ private fun CryptoManager.deleteEmptiedSourceFolderIfAllowed(context: Context, f
     val cleanPath = folder.absolutePath.trimEnd('/', '\\')
     val exactFolderPaths = listOf(cleanPath, File(folder, NOMEDIA).absolutePath)
     runCatching {
-        children.forEach { child -> runCatching { child.delete() } }
+        for (child in children) {
+            val childDeleted = runCatching { child.delete() }.getOrDefault(false) ||
+                runCatching { context.tryFastDocumentDelete(child.absolutePath, false) }.getOrDefault(false)
+            if (!childDeleted && child.exists()) return
+        }
         val deletedDir = folder.delete() ||
-            folder.deleteRecursively() ||
-            runCatching { context.tryFastDocumentDelete(folder.absolutePath, true) }.getOrDefault(false)
+            runCatching { context.tryFastDocumentDelete(folder.absolutePath, false) }.getOrDefault(false)
         if (deletedDir || !folder.exists()) {
             MediaStoreTracePurge.deleteExactPaths(context, exactFolderPaths)
         }
@@ -447,4 +506,11 @@ private fun CryptoManager.purgeWipedSourcesForFolder(
         allSourceMediaGone = allSourceMediaGone,
         folderEmptiedCompletely = folderEmptiedCompletely
     )
+}
+
+fun CryptoManager.cleanupEmptyEncryptedParents(context: Context, sourceFilePaths: Iterable<String>) {
+    sourceFilePaths.asSequence()
+        .mapNotNull { File(it).parentFile }
+        .distinctBy { it.absolutePath }
+        .forEach { cleanupEmptyEncryptedAlbumIfNeeded(context, it) }
 }

@@ -407,7 +407,7 @@ class SettingsActivity : SimpleActivity() {
             val inputStream = contentResolver.openInputStream(resultData.data!!)
             parseFile(inputStream)
         } else if (requestCode == SELECT_EXPORT_FAVORITES_FILE_INTENT && resultCode == Activity.RESULT_OK && resultData != null && resultData.data != null) {
-            val outputStream = contentResolver.openOutputStream(resultData.data!!)
+            val outputStream = openTruncatingExportStream(resultData.data!!)
             exportFavoritesTo(outputStream)
         } else if (requestCode == SELECT_IMPORT_FAVORITES_FILE_INTENT && resultCode == Activity.RESULT_OK && resultData != null && resultData.data != null) {
             val inputStream = contentResolver.openInputStream(resultData.data!!)

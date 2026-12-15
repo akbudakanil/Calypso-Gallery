@@ -9,7 +9,10 @@ import org.fossify.gallery.helpers.CryptoManager.TargetEncryptedIndex
 import org.fossify.gallery.helpers.CryptoManager.VaultExportResult
 import org.fossify.gallery.helpers.CryptoManager.AlbumConflictPreview
 import org.fossify.gallery.helpers.CryptoManager.SyncPendingItem
+import org.fossify.gallery.helpers.operations.AtomicStaging
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.copyFileAtomically
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 
 /**
  * Extracted from [CryptoManager]. Feature group: CryptoManagerExportSync.
@@ -68,10 +71,7 @@ fun CryptoManager.exportEncryptedVault(
                 return@withOperation null
             }
             onProgress?.invoke(0, 1)
-            val copied = runCatching {
-                sourceVaultFile.copyTo(File(exportDir, ".vault"), overwrite = true)
-                true
-            }.getOrDefault(false)
+            val copied = copyFileAtomically(sourceVaultFile, File(exportDir, ".vault"))
             onProgress?.invoke(1, 1)
             return@withOperation if (copied) {
                 VaultExportResult(exportedFilesCount = 1, failedFilesCount = 0, exportDirectory = exportDir)
@@ -80,7 +80,7 @@ fun CryptoManager.exportEncryptedVault(
             }
         }
 
-        val allFiles = vaultRoot.walkTopDown().filter { it.isFile }.toList()
+        val allFiles = vaultRoot.walkTopDown().filter { it.isFile && !AtomicStaging.isStagingFile(it.name) }.toList()
         val total = allFiles.size
         onProgress?.invoke(0, total)
         var exportedCount = 0
@@ -90,13 +90,7 @@ fun CryptoManager.exportEncryptedVault(
             if (ForegroundOperationRegistry.isCancelled) break
             val relPath = srcFile.relativeTo(vaultRoot).path
             val destFile = File(exportDir, relPath)
-            val copied = runCatching {
-                destFile.parentFile?.let { parent ->
-                    if (!parent.exists()) parent.mkdirs()
-                }
-                srcFile.copyTo(destFile, overwrite = true)
-                true
-            }.getOrDefault(false)
+            val copied = copyFileAtomically(srcFile, destFile)
 
             if (copied) {
                 exportedCount++
@@ -138,28 +132,46 @@ fun CryptoManager.syncVaultFromExternalDirectory(
         val pendingItems = ArrayList<SyncPendingItem>()
         val pendingFile = File(effectiveSource, PENDING_SYNC_FILE_NAME)
         val manifestEntryByBinPath = HashMap<String, String>()
+        val failedManifestEntries = LinkedHashSet<String>()
+        var preScanFailedCount = 0
 
         if (requirePendingManifest) {
+            if (effectiveSource.listFiles() == null) {
+                return@withOperation null
+            }
             if (!pendingFile.isFile) {
                 return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
             }
             val effectiveCanonicalDir = runCatching { effectiveSource.canonicalFile }.getOrNull() ?: effectiveSource
-            val lines = runCatching { pendingFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+            val lines = try {
+                pendingFile.readLines(Charsets.UTF_8)
+            } catch (_: Exception) {
+                return@withOperation null
+            }
             for (rawLine in lines) {
                 if (ForegroundOperationRegistry.isCancelled) {
                     return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
+                }
+                if (!effectiveSource.isDirectory || effectiveSource.listFiles() == null) {
+                    return@withOperation null
                 }
                 ForegroundOperationRegistry.touchHeartbeat()
                 val rel = rawLine.trim().replace('\\', '/')
                 if (rel.isEmpty() || rel.startsWith("/") || rel.contains("..")) continue
                 val bin = File(effectiveSource, rel)
-                val binCanonical = runCatching { bin.canonicalFile }.getOrNull() ?: continue
-                if (!binCanonical.path.startsWith(effectiveCanonicalDir.path + File.separator) &&
-                    binCanonical.path != effectiveCanonicalDir.path
-                ) {
+                val binCanonical = runCatching { bin.canonicalFile }.getOrNull()
+                val withinRoot = binCanonical != null && (
+                    binCanonical.path.startsWith(effectiveCanonicalDir.path + File.separator) ||
+                        binCanonical.path == effectiveCanonicalDir.path
+                    )
+                if (!withinRoot) continue
+                if (!bin.exists() || !bin.isFile || !isEncryptedBinFile(bin)) {
+                    if (isEncryptedFile(rel)) {
+                        preScanFailedCount++
+                        failedManifestEntries.add(rel)
+                    }
                     continue
                 }
-                if (!bin.exists() || !bin.isFile || !isEncryptedBinFile(bin)) continue
 
                 val parentDir = bin.parentFile ?: continue
                 val parentCanonical = runCatching { parentDir.canonicalPath }.getOrDefault(parentDir.absolutePath)
@@ -177,8 +189,15 @@ fun CryptoManager.syncVaultFromExternalDirectory(
                 manifestEntryByBinPath[bin.absolutePath] = rel
             }
             if (pendingItems.isEmpty()) {
-                runCatching { pendingFile.delete() }
-                return@withOperation VaultSyncResult(0, 0, 0, 0, 0)
+                val sourceStillReadable = isReadableDirectory(effectiveSource)
+                if (failedManifestEntries.isEmpty() && sourceStillReadable) {
+                    runCatching { pendingFile.delete() }
+                } else if (failedManifestEntries.isNotEmpty() && sourceStillReadable) {
+                    val updatedBytes = (failedManifestEntries.joinToString("\n") + "\n")
+                        .toByteArray(Charsets.UTF_8)
+                    runCatching { writeBytesAtomically(pendingFile, updatedBytes) }
+                }
+                return@withOperation VaultSyncResult(0, 0, 0, preScanFailedCount, 0)
             }
         } else if (hasFolderMetaFile(effectiveSource)) {
             ForegroundOperationRegistry.touchHeartbeat()
@@ -229,8 +248,7 @@ fun CryptoManager.syncVaultFromExternalDirectory(
         var copiedCount = 0
         var renamedCount = 0
         var skippedDuplicateCount = 0
-        var failedCount = 0
-        val failedManifestEntries = LinkedHashSet<String>()
+        var failedCount = preScanFailedCount
         val touchedTargetAlbums = HashSet<String>()
 
         fun recordFailure(sourceBin: File) {
@@ -415,12 +433,15 @@ fun CryptoManager.syncVaultFromExternalDirectory(
         }
         }
 
-        if (requirePendingManifest && pendingFile.isFile) {
+        val canUpdateManifest = requirePendingManifest && pendingFile.isFile
+        if (canUpdateManifest && isReadableDirectory(effectiveSource)) {
             runCatching {
                 if (failedManifestEntries.isEmpty()) {
                     pendingFile.delete()
                 } else {
-                    pendingFile.writeText(failedManifestEntries.joinToString("\n") + "\n", Charsets.UTF_8)
+                    val updatedBytes = (failedManifestEntries.joinToString("\n") + "\n")
+                        .toByteArray(Charsets.UTF_8)
+                    writeBytesAtomically(pendingFile, updatedBytes)
                 }
             }
         }
@@ -445,6 +466,8 @@ fun CryptoManager.syncVaultFromExternalDirectory(
     }
 }
 
+
+private fun isReadableDirectory(dir: File): Boolean = dir.isDirectory && dir.listFiles() != null
 
 internal fun CryptoManager.resolveExistingEncryptTargetAlbum(vaultRoot: File, rawFolderName: String): File? {
     return if (rawFolderName.equals(VAULT_DEFAULT_ALBUM_NAME, ignoreCase = true)) {

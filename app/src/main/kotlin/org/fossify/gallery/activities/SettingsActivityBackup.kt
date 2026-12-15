@@ -590,3 +590,14 @@ internal fun SettingsActivity.parseFile(inputStream: InputStream?) {
         setupSettingItems()
     }
 }
+
+internal fun SettingsActivity.openTruncatingExportStream(uri: android.net.Uri): java.io.OutputStream? {
+    val truncating = try {
+        contentResolver.openOutputStream(uri, "wt")
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+    return truncating ?: contentResolver.openOutputStream(uri)
+}

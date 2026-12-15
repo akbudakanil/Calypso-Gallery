@@ -270,7 +270,12 @@ internal object OperationReconciler {
             runCatching {
                 root.walkTopDown()
                     .maxDepth(2)
-                    .filter { it.isFile && AtomicStaging.isStagingFile(it.name) }
+                    .filter {
+                        it.isFile && (
+                            AtomicStaging.isStagingFile(it.name) ||
+                                (it.name.startsWith(".sync_tmp_") && it.name.endsWith(".bin"))
+                            )
+                    }
                     .forEach { staging ->
                         AtomicStaging.discard(
                             staging = staging,

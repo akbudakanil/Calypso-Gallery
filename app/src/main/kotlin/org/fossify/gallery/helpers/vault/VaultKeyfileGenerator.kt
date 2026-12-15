@@ -71,7 +71,7 @@ object VaultKeyfileGenerator {
     private fun writeBytesToUri(context: Context, uri: Uri, xmlBytes: ByteArray): Boolean {
         return try {
             val resolver = context.contentResolver
-            val pfd = resolver.openFileDescriptor(uri, "wt") ?: resolver.openFileDescriptor(uri, "w")
+            val pfd = openTruncatingOrWriteDescriptor(resolver, uri)
             if (pfd != null) {
                 writeViaFileDescriptor(pfd, xmlBytes)
             } else {
@@ -90,6 +90,20 @@ object VaultKeyfileGenerator {
         }
     }
 
+    private fun openTruncatingOrWriteDescriptor(
+        resolver: android.content.ContentResolver,
+        uri: Uri
+    ): android.os.ParcelFileDescriptor? {
+        val truncating = try {
+            resolver.openFileDescriptor(uri, "wt")
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: UnsupportedOperationException) {
+            null
+        }
+        return truncating ?: resolver.openFileDescriptor(uri, "w")
+    }
+
     private fun writeViaFileDescriptor(
         pfd: android.os.ParcelFileDescriptor,
         xmlBytes: ByteArray
@@ -97,6 +111,7 @@ object VaultKeyfileGenerator {
         pfd.use { descriptor ->
             FileOutputStream(descriptor.fileDescriptor).use { out ->
                 out.write(xmlBytes)
+                runCatching { out.channel.truncate(xmlBytes.size.toLong()) }
                 out.flush()
                 runCatching { descriptor.fileDescriptor.sync() }
             }
@@ -109,7 +124,14 @@ object VaultKeyfileGenerator {
         uri: Uri,
         xmlBytes: ByteArray
     ): Boolean {
-        val stream = resolver.openOutputStream(uri, "wt") ?: resolver.openOutputStream(uri) ?: return false
+        val truncating = try {
+            resolver.openOutputStream(uri, "wt")
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: UnsupportedOperationException) {
+            null
+        }
+        val stream = truncating ?: resolver.openOutputStream(uri) ?: return false
         stream.use { out ->
             out.write(xmlBytes)
             out.flush()

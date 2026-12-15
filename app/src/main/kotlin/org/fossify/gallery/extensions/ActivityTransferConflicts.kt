@@ -20,6 +20,7 @@ import org.fossify.gallery.helpers.deletePlainFileDirectlySync
 import org.fossify.gallery.helpers.getCipherRootDirectory
 import org.fossify.gallery.helpers.inspectStandardFilenameConflict
 import org.fossify.gallery.helpers.inspectTransferConflict
+import org.fossify.gallery.helpers.isProtectedPlaintextAlbumFolder
 import org.fossify.gallery.helpers.isEncryptedFolder
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import java.io.File
@@ -437,14 +438,7 @@ fun BaseSimpleActivity.resolveSmartContentConflicts(
 }
 
 private fun BaseSimpleActivity.isProtectedEmptyPlaintextRoot(folder: File): Boolean {
-    val cleanPath = folder.absolutePath.trimEnd('/')
-    val internalRoot = internalStoragePath.trimEnd('/')
-    val cipherRoot = CryptoManager.getCipherRootDirectory().absolutePath.trimEnd('/')
-    return cleanPath.isEmpty() ||
-        cleanPath.equals(internalRoot, ignoreCase = true) ||
-        cleanPath.isDownloadsFolder() ||
-        cleanPath.equals(cipherRoot, ignoreCase = true) ||
-        CryptoManager.isEncryptedFolder(folder)
+    return CryptoManager.isProtectedPlaintextAlbumFolder(this, folder)
 }
 
 fun BaseSimpleActivity.cleanupEmptyPlaintextAlbumIfNeeded(

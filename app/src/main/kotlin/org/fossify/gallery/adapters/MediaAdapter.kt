@@ -142,7 +142,7 @@ import org.fossify.gallery.models.Favorite
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailItem
 import org.fossify.gallery.models.ThumbnailSection
-import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
+import org.fossify.gallery.helpers.cleanupEmptyEncryptedParents
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.decryptFileToDirectory
 import org.fossify.gallery.helpers.encryptFileToDirectory
@@ -991,6 +991,7 @@ class MediaAdapter(
                         }
 
                         batchOp.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
+                        CryptoManager.cleanupEmptyEncryptedParents(activity, selectedMedia.map { it.path })
                         CryptoManager.clearAppImageCaches(activity)
                         org.fossify.gallery.helpers.MediaIndexCoordinator.markFoldersDirty(
                             selectedMedia.mapNotNull { File(it.path).parent } + targetIndexes.keys
@@ -1287,15 +1288,8 @@ class MediaAdapter(
 
             if (!isCopyOperation) {
                 ensureBackgroundThread {
-                    val srcDirs = fileDirItems.mapNotNull { File(it.path).parentFile }.distinctBy { it.absolutePath }
-                    srcDirs.forEach { srcDir ->
-                        if (CryptoManager.isEncryptedFolder(srcDir)) {
-                            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(activity, srcDir)
-                        }
-                    }
-                    activity.runOnUiThread {
-                        listener?.refreshItems()
-                    }
+                    CryptoManager.cleanupEmptyEncryptedParents(activity, fileDirItems.map { it.path })
+                    activity.runOnUiThread { listener?.refreshItems() }
                 }
             } else if (destinationPath == path) {
                 listener?.refreshItems()

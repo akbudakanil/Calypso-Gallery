@@ -10,6 +10,7 @@ import org.fossify.commons.extensions.getParentPath
 import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.virtualAlbumsDB
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import org.fossify.gallery.interfaces.VirtualAlbumsDao
 import org.fossify.gallery.models.ITEM_STATE_DECRYPTED
 import org.fossify.gallery.models.ITEM_STATE_ENCRYPTED
@@ -345,30 +346,15 @@ internal object VirtualAlbumBackupStorage {
                 )
                 val targetDir = getVaultStorageDir(context)
                 val targetFile = File(targetDir, getHiddenAlbumFileName(album.name))
-                val tempFile = File(targetDir, "${targetFile.name}.${System.currentTimeMillis()}.tmp")
-
-                tempFile.writeText(gson.toJson(outerBackup), Charsets.UTF_8)
-                if (tempFile.exists()) {
-                    if (targetFile.exists()) {
-                        targetFile.delete()
-                    }
-                    tempFile.renameTo(targetFile)
-                }
+                val payload = gson.toJson(outerBackup).toByteArray(Charsets.UTF_8)
+                writeBytesAtomically(targetFile, payload)
             } else {
                 // Normal (Non-hidden) Virtual Album:
                 val targetDir = ensurePublicStorageDirExists()
                 val targetFile = File(targetDir, getPublicAlbumFileName(album.name, album.id))
-                val tempFile = File(targetDir, "${targetFile.name}.${System.currentTimeMillis()}.tmp")
-
                 val backup = buildPublicAlbumBackup(album, items)
-
-                tempFile.writeText(gson.toJson(backup), Charsets.UTF_8)
-                if (tempFile.exists()) {
-                    if (targetFile.exists()) {
-                        targetFile.delete()
-                    }
-                    tempFile.renameTo(targetFile)
-                }
+                val payload = gson.toJson(backup).toByteArray(Charsets.UTF_8)
+                writeBytesAtomically(targetFile, payload)
             }
         } catch (_: Exception) {
             // Failure to write backup should not crash the app

@@ -442,6 +442,9 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
                             }
                         }
                         val resultPath = encryptedFile?.absolutePath ?: oldPath
+                        if (encryptedFile != null && encryptedFile.exists() && !srcFile.exists()) {
+                            srcFile.parentFile?.let { cleanupEmptyPlaintextAlbumIfNeeded(it, forceIfEmpty = false) }
+                        }
                         MediaIndexCoordinator.markFoldersDirty(listOfNotNull(srcFile.parent, targetDir.absolutePath))
                         runOnUiThread {
                             progressDialog.dismiss()
@@ -634,6 +637,9 @@ private fun BaseSimpleActivity.executeMediaAlbumEncryptionBatch(
         }
 
         batchOp.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
+        selectedMedia.mapNotNull { File(it.path).parentFile }
+            .distinctBy { it.absolutePath }
+            .forEach { cleanupEmptyPlaintextAlbumIfNeeded(it, forceIfEmpty = false) }
         CryptoManager.clearAppImageCaches(this)
         MediaIndexCoordinator.markPathsDirty(
             filePaths = selectedMedia.map { it.path },

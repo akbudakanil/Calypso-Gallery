@@ -124,20 +124,27 @@ internal fun CopyMoveRunner.finalizeTransferredSourcesAndMediaStore(cancelled: B
     }
 
     if (!cancelled && pendingSdk30Deletes.isNotEmpty()) {
-        val ctxByPath = pendingSdk30Deletes.associate { it.first.path to it.second }
-        val itemMap = pendingSdk30Deletes.associate { it.first.path to it.first }
+        val pendingByPath = pendingSdk30Deletes.associateBy { it.source.path }
+        val itemMap = pendingSdk30Deletes.associate { it.source.path to it.source }
         val sdkRes = DeleteOperationEngine.deleteFilesPermanentlyChunked(
-            sourcePaths = pendingSdk30Deletes.map { it.first.path },
+            sourcePaths = pendingSdk30Deletes.map { it.source.path },
             isCancelled = { ForegroundOperationRegistry.isCancelled },
             deleteChunkOriginals = { chunkPaths -> activity.deleteChunkWithSdk30Sync(chunkPaths, itemMap) },
             doesOriginalExist = { path -> activity.doesPlainFileExistSync(path) },
             onItemDeleted = { path ->
-                ctxByPath[path]?.let { OperationJournal.markSourceDeleted(it) }
+                pendingByPath[path]?.let { pending ->
+                    runCatching { activity.updateDBMediaPath(path, pending.destPath) }
+                    OperationJournal.markSourceDeleted(pending.ctx)
+                }
             },
             onItemProgress = {}
         )
         if (sdkRes.deletedPaths.isNotEmpty()) {
             activity.batchDeleteFromMediaStore(sdkRes.deletedPaths)
+            sdkRes.deletedPaths
+                .mapNotNull { File(it).parentFile }
+                .distinctBy { it.absolutePath }
+                .forEach { activity.cleanupEmptyPlaintextAlbumIfNeeded(it, forceIfEmpty = false) }
         }
     }
 

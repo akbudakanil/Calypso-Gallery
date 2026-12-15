@@ -56,7 +56,7 @@ internal class CopyMoveRunner(
     private val progressDialog: CryptoProgressDialog
 ) {
     private val transferredFiles = ArrayList<FileDirItem>()
-    internal val pendingSdk30Deletes = ArrayList<Pair<FileDirItem, OperationContext>>()
+    internal val pendingSdk30Deletes = ArrayList<PendingSdk30SourceDelete>()
     internal val deletedDirectSourcePaths = ArrayList<String>()
     internal val movedPathsToRescan = ArrayList<String>()
     // Stream-copied files are collected here and indexed in one bulk pass at the end instead of
@@ -594,7 +594,6 @@ internal class CopyMoveRunner(
         transferredFiles.add(source)
         finalizeCopiedFile(dest, capturedLastModified, capturedDateTaken)
         if (!config.isCopyOperation) {
-            runCatching { activity.updateDBMediaPath(source.path, dest.path) }
             if (activity.baseConfig.keepLastModified && capturedDateTaken > 0L) {
                 CryptoManager.persistDecryptedDateTaken(
                     context = activity.applicationContext,
@@ -603,8 +602,10 @@ internal class CopyMoveRunner(
                     lastModified = capturedLastModified
                 )
             }
-            deleteSourceFile(source, itemContext)
-            sourceFile.parentFile?.let { activity.cleanupEmptyPlaintextAlbumIfNeeded(it, forceIfEmpty = false) }
+            if (deleteSourceFile(source, dest.path, itemContext)) {
+                runCatching { activity.updateDBMediaPath(source.path, dest.path) }
+                sourceFile.parentFile?.let { activity.cleanupEmptyPlaintextAlbumIfNeeded(it, forceIfEmpty = false) }
+            }
         }
     }
 
@@ -617,20 +618,27 @@ internal class CopyMoveRunner(
         copiedPathsToRescan.add(PendingRescan(dest.path, lastModified, dateTaken))
     }
 
-    private fun deleteSourceFile(source: FileDirItem, itemContext: OperationContext) {
+    private fun deleteSourceFile(
+        source: FileDirItem,
+        destPath: String,
+        itemContext: OperationContext
+    ): Boolean {
         val path = source.path
         if (activity.isRestrictedWithSAFSdk30(path) && !activity.canManageMedia() && !isExternalStorageManager()) {
-            pendingSdk30Deletes.add(source to itemContext)
-            return
+            pendingSdk30Deletes.add(PendingSdk30SourceDelete(source, destPath, itemContext))
+            return false
         }
         val deleted = activity.deletePlainFileDirectlySync(source, allowDeleteFolder = false) &&
             !activity.doesPlainFileExistSync(path)
         if (deleted) {
             deletedDirectSourcePaths.add(path)
             OperationJournal.markSourceDeleted(itemContext)
-        } else if (isRPlus() && !activity.isPathOnOTG(path) && !activity.isRestrictedSAFOnlyRoot(path)) {
-            pendingSdk30Deletes.add(source to itemContext)
+            return true
         }
+        if (isRPlus() && !activity.isPathOnOTG(path) && !activity.isRestrictedSAFOnlyRoot(path)) {
+            pendingSdk30Deletes.add(PendingSdk30SourceDelete(source, destPath, itemContext))
+        }
+        return false
     }
 
     private fun publishProgress(forceUi: Boolean, filename: String) {

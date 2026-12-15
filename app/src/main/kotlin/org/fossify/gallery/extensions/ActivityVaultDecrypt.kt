@@ -250,7 +250,7 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                             } else {
                                                 exactTarget
                                             }
-                                            if (moveFileReplacingSafely(srcFile, target)) {
+                                            if (moveFileReplacingSafely(srcFile, target, this)) {
                                                 execPlainIndex.removeFile(target)
                                                 execPlainIndex.recordFile(target)
                                                 updateDBMediaPath(srcFile.absolutePath, target.absolutePath)

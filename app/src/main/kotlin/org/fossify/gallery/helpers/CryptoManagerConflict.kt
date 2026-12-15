@@ -624,16 +624,7 @@ fun CryptoManager.copyOrMoveEncryptedFileToDirectory(
 
 
 fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir: File): Boolean {
-    if (!albumDir.exists() || !albumDir.isDirectory || !isEncryptedFolder(albumDir)) return false
-    val vaultRoot = findVaultRoot(context)
-    if (vaultRoot != null) {
-        val rootCanon = runCatching { vaultRoot.canonicalPath }.getOrDefault(vaultRoot.absolutePath)
-        val dirCanon = runCatching { albumDir.canonicalPath }.getOrDefault(albumDir.absolutePath)
-        if (rootCanon == dirCanon) return false
-    }
-    if (isVaultRecycleBin(albumDir) || isDefaultHiddenAlbum(albumDir)) {
-        return false
-    }
+    if (!EncryptedAlbumEmptyCleanup.canCleanup(context, albumDir)) return false
     val metaNames = setOf(
         VAULT_SUBFOLDER_META_FILE,
         VAULT_SUBFOLDER_ORIGIN_FILE,
@@ -644,10 +635,7 @@ fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir:
     if (remaining.any { it.isDirectory || it.name !in metaNames }) {
         return false
     }
-    val deleted = runCatching {
-        remaining.forEach { child -> runCatching { child.delete() } }
-        albumDir.delete()
-    }.getOrDefault(false)
+    val deleted = EncryptedAlbumEmptyCleanup.deleteMetaAndDir(context, albumDir, remaining)
     if (deleted || !albumDir.exists()) {
         folderNameCache.remove(albumDir.absolutePath)
         encryptedFolderCache[albumDir.absolutePath] = false
@@ -656,4 +644,31 @@ fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir:
         return true
     }
     return false
+}
+
+private object EncryptedAlbumEmptyCleanup {
+    fun canCleanup(context: Context, albumDir: File): Boolean {
+        if (!albumDir.exists() || !albumDir.isDirectory || !CryptoManager.isEncryptedFolder(albumDir)) {
+            return false
+        }
+        val vaultRoot = CryptoManager.findVaultRoot(context)
+        val isVaultRoot = vaultRoot != null &&
+            runCatching { vaultRoot.canonicalPath }.getOrDefault(vaultRoot.absolutePath) ==
+            runCatching { albumDir.canonicalPath }.getOrDefault(albumDir.absolutePath)
+        return !isVaultRoot &&
+            !CryptoManager.isVaultRecycleBin(albumDir) &&
+            !CryptoManager.isDefaultHiddenAlbum(albumDir)
+    }
+
+    fun deleteMetaAndDir(context: Context, albumDir: File, remaining: Array<File>): Boolean {
+        return runCatching {
+            for (child in remaining) {
+                val ok = runCatching { child.delete() }.getOrDefault(false) ||
+                    runCatching { context.tryFastDocumentDelete(child.absolutePath, false) }.getOrDefault(false)
+                if (!ok && child.exists()) return@runCatching false
+            }
+            albumDir.delete() ||
+                runCatching { context.tryFastDocumentDelete(albumDir.absolutePath, false) }.getOrDefault(false)
+        }.getOrDefault(false)
+    }
 }
