@@ -174,6 +174,13 @@ class LiveProgressReattachTest {
             "Delete and vault restore/empty entry points must all warn when busy (found $busyChecks)",
             busyChecks >= 4
         )
+        val spaceConfirmation = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/SpaceConfirmation.kt"
+        ).readText()
+        assertTrue(
+            "Blocking space confirmation must abort promptly when its host Activity dies",
+            spaceConfirmation.contains("isDestroyed") && spaceConfirmation.contains("TimeUnit.MILLISECONDS")
+        )
         val skippedDialog = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/dialogs/SkippedCryptoFilesDialog.kt"
         ).readText()

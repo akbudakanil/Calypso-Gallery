@@ -19,6 +19,9 @@ import java.util.concurrent.TimeUnit
  */
 object SpaceConfirmation {
 
+    private const val CONFIRM_TIMEOUT_MINUTES = 5L
+    private const val CONFIRM_POLL_MS = 200L
+
     /** Non-blocking variant for flows that already have an async callback. */
     fun askAsync(
         context: Context,
@@ -64,8 +67,26 @@ object SpaceConfirmation {
                 onRejected = { latch.countDown() }
             )
         }
-        runCatching { latch.await(5, TimeUnit.MINUTES) }
-        return approved
+        // Poll in short slices so a destroyed host Activity aborts promptly instead of leaving
+        // the operation thread (and the registry lock) parked until the outer timeout.
+        val hostActivity = context as? Activity
+        val deadlineNanos = System.nanoTime() + TimeUnit.MINUTES.toNanos(CONFIRM_TIMEOUT_MINUTES)
+        var confirmed = false
+        var aborted = false
+        while (!confirmed && !aborted && System.nanoTime() < deadlineNanos) {
+            val countedDown = try {
+                latch.await(CONFIRM_POLL_MS, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                aborted = true
+                false
+            }
+            if (countedDown) {
+                confirmed = true
+            } else if (hostActivity != null && (hostActivity.isFinishing || hostActivity.isDestroyed)) {
+                aborted = true
+            }
+        }
+        return confirmed && approved
     }
 
     private fun showConfirmationDialog(
