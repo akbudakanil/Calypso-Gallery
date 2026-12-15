@@ -55,6 +55,24 @@ class RenameCustomFontMetricsTest {
     }
 
     @Test
+    fun commonsSingleRenameLayoutOverrideKeepsBindingContractAndBounds() {
+        val overrideLayout = locateAppFile("src/main/res/layout/dialog_rename_item.xml").readText()
+        val bindingIds = listOf(
+            "rename_item_holder",
+            "rename_item_title_hint",
+            "rename_item_name",
+            "rename_item_extension_hint",
+            "rename_item_extension",
+        )
+        assertTrue(
+            "commons rename override must keep DialogRenameItemBinding ids and bound both fields",
+            bindingIds.all { id -> overrideLayout.contains("android:id=\"@+id/$id\"") } &&
+                overrideLayout.contains("android:includeFontPadding=\"false\"") &&
+                overrideLayout.contains("android:lineHeight=\"17.5sp\""),
+        )
+    }
+
+    @Test
     fun plainMultiRenameNormalizesCommonsDialogFields() {
         val adapter = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/adapters/MediaAdapter.kt",

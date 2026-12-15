@@ -11,7 +11,8 @@ import org.fossify.commons.dialogs.RenameDialog
  * carry the XML bounds, and the dialog exposes its window only via [RenameDialog.getDialog];
  * normalize the fields present at show time and once more after attach so pager pages created
  * during the first layout pass are covered too. The single-file Commons rename dialog exposes
- * no window handle, so its fields cannot be reached this way.
+ * no window handle, so its fields are bounded by the app's `dialog_rename_item.xml` override
+ * instead.
  */
 fun RenameDialog.normalizeCustomFontMetrics() {
     val decorView = dialog?.window?.decorView ?: return
