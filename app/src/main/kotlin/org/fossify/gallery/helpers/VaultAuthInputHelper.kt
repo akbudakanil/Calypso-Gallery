@@ -57,6 +57,7 @@ class VaultAuthInputHelper(
     private var isBusy = false
     private var biometricKeyInvalidated = false
     private var biometricPromptInFlight = false
+    private var activeBiometricPrompt: BiometricPrompt? = null
 
     /** Notified whenever the entered PIN changes (used by the strength meter in setup mode). */
     var onPinChanged: ((CharArray) -> Unit)? = null
@@ -438,6 +439,34 @@ class VaultAuthInputHelper(
 
     fun resetBiometricPromptState() {
         biometricPromptInFlight = false
+        activeBiometricPrompt = null
+    }
+
+    /**
+     * The user dismissed the system prompt via its negative button (or cancel gestures).
+     * Cancel explicitly so OEM prompts cannot linger, then bring the credential entry the
+     * prompt came from back into focus instead of leaving the user on a dead screen.
+     */
+    private fun onBiometricPromptDismissedByUser() {
+        activeBiometricPrompt?.cancelAuthentication()
+        activeBiometricPrompt = null
+        biometricPromptInFlight = false
+        if (binding.vaultPasswordHolder.visibility == View.VISIBLE) {
+            binding.vaultPasswordInput.requestFocus()
+            activity.showKeyboard(binding.vaultPasswordInput)
+        }
+    }
+
+    private fun onBiometricPromptError(errorCode: Int) {
+        when (errorCode) {
+            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+            BiometricPrompt.ERROR_USER_CANCELED,
+            BiometricPrompt.ERROR_CANCELED -> onBiometricPromptDismissedByUser()
+            else -> {
+                activeBiometricPrompt = null
+                biometricPromptInFlight = false
+            }
+        }
     }
 
     fun promptBiometricUnlock(
@@ -503,6 +532,7 @@ class VaultAuthInputHelper(
             ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    activeBiometricPrompt = null
                     biometricPromptInFlight = false
                     val authCipher = result.cryptoObject?.cipher
                     if (authCipher != null && CryptoManager.completeBiometricUnlock(activity, authCipher)) {
@@ -515,8 +545,8 @@ class VaultAuthInputHelper(
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    biometricPromptInFlight = false
-                    // User stays on PIN/password screen and can retry via the biometric button
+                    // Negative button / cancel: dismiss explicitly and refocus credential entry.
+                    onBiometricPromptError(errorCode)
                 }
 
                 override fun onAuthenticationFailed() {
@@ -524,10 +554,12 @@ class VaultAuthInputHelper(
                 }
             }
         )
+        activeBiometricPrompt = biometricPrompt
         biometricPromptInFlight = true
         try {
             biometricPrompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
         } catch (_: Throwable) {
+            activeBiometricPrompt = null
             biometricPromptInFlight = false
             activity.toast(org.fossify.commons.R.string.an_error_occurred)
         }
@@ -544,13 +576,14 @@ class VaultAuthInputHelper(
             ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    activeBiometricPrompt = null
                     biometricPromptInFlight = false
                     // The hardware key was permanently invalidated by Android; never unlock without a valid CryptoObject.
                     activity.toast(R.string.biometric_key_invalidated)
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    biometricPromptInFlight = false
+                    onBiometricPromptError(errorCode)
                 }
 
                 override fun onAuthenticationFailed() {
@@ -558,10 +591,12 @@ class VaultAuthInputHelper(
                 }
             }
         )
+        activeBiometricPrompt = biometricPrompt
         biometricPromptInFlight = true
         try {
             biometricPrompt.authenticate(promptInfo)
         } catch (_: Throwable) {
+            activeBiometricPrompt = null
             biometricPromptInFlight = false
             activity.toast(R.string.biometric_key_invalidated)
         }
