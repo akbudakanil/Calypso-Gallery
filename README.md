@@ -70,6 +70,10 @@ All still-image decoding runs inside the `isolatedProcess="true"` `:media_decode
 
 Bundled Rust decoders live in [`rust/calypso-media/`](rust/calypso-media/Cargo.toml) (`gif`, `png`, `image-webp`, `jxl`, `resvg`, `crabby-avif` with the meson-built `dav1d`, `jni-sys`); versions are pinned in its `Cargo.lock` and the `third_party/` submodules.
 
+## Disclaimer and backups
+
+Calypso Gallery is provided "as is", without warranty of any kind, under the terms of the [GNU GPL v3](LICENSE) (Sections 15 and 16). Because the app operates entirely offline and performs direct file operations (such as moving, deleting, scrubbing metadata, and encrypting media in a local vault), unexpected software bugs, device issues, or user error can result in permanent data loss. Always maintain independent backups of your important media, vault archives, and any keyfiles.
+
 ## License and attribution
 
 Calypso Gallery is free and open source software licensed under the **GNU General Public License, version 3**. The full text is in [LICENSE](LICENSE) and bundled in the app under **About → Read the GNU GPL v3 license**. The complete corresponding source for every release is available in this repository and in the source archives attached to each release.

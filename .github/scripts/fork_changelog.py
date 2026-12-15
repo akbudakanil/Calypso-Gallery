@@ -22,6 +22,13 @@ RELEASE_MARKER_PATH = Path(".fossify/release-marker.txt")
 DEFAULT_REPOSITORY = "akbudakanil/Calypso-Gallery"
 MAX_FASTLANE_NOTE_LENGTH = 500
 FASTLANE_SUMMARY_LENGTH = 160
+GITHUB_RELEASE_DISCLAIMER = (
+    '> **Disclaimer:** Calypso Gallery is provided "as is", without warranty of any kind, '
+    "under the GNU GPL v3. Because it runs entirely offline and performs direct file and "
+    "encrypted vault operations, unexpected bugs, device issues, or user error may cause "
+    "permanent data loss. Always keep independent backups of important media, vault data, "
+    "and keyfiles."
+)
 
 RELEASE_HEADING_RE = re.compile(r"^## \[([^\]]+)\](?:\s+-\s+.*)?\s*$")
 SECTION_HEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
@@ -228,7 +235,8 @@ def format_github(release: Release, repository: str, releases: list[Release]) ->
         "**Corresponding source archive:** "
         f"https://github.com/{repository}/archive/refs/tags/{release.version}.tar.gz\n"
         f"**Source repository:** https://github.com/{repository}\n"
-        "**License:** GNU General Public License version 3\n"
+        "**License:** GNU General Public License version 3\n\n"
+        f"{GITHUB_RELEASE_DISCLAIMER}\n"
     )
 
 

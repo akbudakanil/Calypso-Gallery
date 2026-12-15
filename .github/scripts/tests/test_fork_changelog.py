@@ -49,6 +49,15 @@ class ForkChangelogTests(unittest.TestCase):
             notes,
         )
         self.assertIn("GNU General Public License version 3", notes)
+        self.assertIn(fork_changelog.GITHUB_RELEASE_DISCLAIMER, notes)
+
+    def test_readme_includes_disclaimer_and_backups_section(self):
+        readme = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
+
+        self.assertIn("## Disclaimer and backups", readme)
+        self.assertIn('provided "as is", without warranty of any kind', readme)
+        self.assertIn("permanent data loss", readme)
+        self.assertIn("independent backups", readme)
 
     def test_next_fork_version_bumps_the_numeric_base(self):
         self.assertEqual(
