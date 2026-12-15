@@ -16,6 +16,7 @@ import org.fossify.gallery.helpers.CryptoManager.TransferConflictCheck
 import org.fossify.gallery.helpers.CryptoManager.SmartConflictDifference
 import org.fossify.gallery.helpers.CryptoManager.SmartConflictComparison
 import org.fossify.gallery.helpers.operations.AtomicStaging
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.OperationContext
 import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.helpers.operations.TransientOperationWaiter
@@ -623,8 +624,13 @@ fun CryptoManager.copyOrMoveEncryptedFileToDirectory(
 }
 
 
-fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir: File): Boolean {
-    if (!EncryptedAlbumEmptyCleanup.canCleanup(context, albumDir)) return false
+fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(
+    context: Context,
+    albumDir: File,
+    deleteEmptyOverride: Boolean? = null
+): Boolean {
+    val shouldDelete = deleteEmptyOverride ?: runCatching { context.config.deleteEmptyFolders }.getOrDefault(false)
+    if (!shouldDelete || !EncryptedAlbumEmptyCleanup.canCleanup(context, albumDir)) return false
     val metaNames = setOf(
         VAULT_SUBFOLDER_META_FILE,
         VAULT_SUBFOLDER_ORIGIN_FILE,
@@ -636,14 +642,39 @@ fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir:
         return false
     }
     val deleted = EncryptedAlbumEmptyCleanup.deleteMetaAndDir(context, albumDir, remaining)
-    if (deleted || !albumDir.exists()) {
+    val cleaned = deleted || !albumDir.exists()
+    if (cleaned) {
         folderNameCache.remove(albumDir.absolutePath)
         encryptedFolderCache[albumDir.absolutePath] = false
         runCatching { context.config.removeEncryptedFolder(albumDir.absolutePath) }
         runCatching { context.directoryDB.deleteDirPath(albumDir.absolutePath) }
-        return true
     }
-    return false
+    return cleaned
+}
+
+/**
+ * Unlock-time backstop for vault albums emptied outside the app (e.g. `.bin` files removed via a
+ * file manager), which left only metadata behind. Candidates are depth-1 album directories under
+ * the vault root plus scoped registered folders; each candidate goes through
+ * [cleanupEmptyEncryptedAlbumIfNeeded], whose allowlist predicate (only `.meta`/`.origin`/
+ * `.nomedia`/`.restore_info` files, no directories, unreadable listing = keep) and root/default/
+ * recycle-bin protections are the only deletion criteria. No recursive walk, no plaintext scan.
+ */
+fun CryptoManager.sweepEmptyEncryptedAlbums(context: Context): Int {
+    val enabled = runCatching { context.config.deleteEmptyFolders }.getOrDefault(false)
+    val maySweep = enabled && isVaultUnlocked && !ForegroundOperationRegistry.isActive
+    val vaultRoot = if (maySweep) findVaultRoot(context) else null
+    if (vaultRoot == null) return 0
+    val candidates = LinkedHashSet<String>()
+    vaultRoot.listFiles()?.filter { it.isDirectory }?.forEach { candidates.add(it.absolutePath) }
+    getScopedEncryptedFolders(context, vaultRoot).forEach { candidates.add(it.absolutePath) }
+    var swept = 0
+    candidates.forEach { path ->
+        if (cleanupEmptyEncryptedAlbumIfNeeded(context, File(path), deleteEmptyOverride = true)) {
+            swept++
+        }
+    }
+    return swept
 }
 
 private object EncryptedAlbumEmptyCleanup {

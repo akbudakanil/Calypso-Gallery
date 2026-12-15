@@ -508,9 +508,13 @@ private fun CryptoManager.purgeWipedSourcesForFolder(
     )
 }
 
-fun CryptoManager.cleanupEmptyEncryptedParents(context: Context, sourceFilePaths: Iterable<String>) {
+fun CryptoManager.cleanupEmptyEncryptedParents(
+    context: Context,
+    sourceFilePaths: Iterable<String>,
+    deleteEmptyOverride: Boolean? = null
+) {
     sourceFilePaths.asSequence()
         .mapNotNull { File(it).parentFile }
         .distinctBy { it.absolutePath }
-        .forEach { cleanupEmptyEncryptedAlbumIfNeeded(context, it) }
+        .forEach { cleanupEmptyEncryptedAlbumIfNeeded(context, it, deleteEmptyOverride) }
 }

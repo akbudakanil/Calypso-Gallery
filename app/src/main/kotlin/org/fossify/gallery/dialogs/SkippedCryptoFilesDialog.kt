@@ -149,7 +149,7 @@ internal fun deleteSkippedCryptoSourcesBlocking(
     deletedPaths.takeIf { it.isNotEmpty() }?.let { runCatching { context.deleteDBPaths(it) } }
     sourceDirs.forEach { dir ->
         if (CryptoManager.isEncryptedFolder(dir)) {
-            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context, dir)
+            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context, dir, deleteEmptyAlbumOverride)
         } else {
             (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(
                 folder = dir,

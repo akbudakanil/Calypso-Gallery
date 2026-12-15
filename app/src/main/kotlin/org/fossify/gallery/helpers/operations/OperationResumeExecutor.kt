@@ -175,7 +175,11 @@ internal object OperationResumeExecutor {
         if (!sourceDir.isDirectory) return
         runCatching {
             val cleaned = if (CryptoManager.isEncryptedFolder(sourceDir)) {
-                CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context, sourceDir)
+                CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(
+                    context,
+                    sourceDir,
+                    batch.deleteEmptySourceFolder
+                )
             } else {
                 (context as? BaseSimpleActivity)?.cleanupEmptyPlaintextAlbumIfNeeded(
                     folder = sourceDir,

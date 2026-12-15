@@ -336,6 +336,8 @@ fun CryptoManager.completeBiometricUnlock(context: Context, cipher: Cipher): Boo
         context.config.isHiddenPasswordProtectionOn = true
         context.config.vaultRootPath = vaultRoot.absolutePath
         cachedVaultRoot = vaultRoot
+        val appContext = context.applicationContext
+        runCatching { ensureBackgroundThread { runCatching { sweepEmptyEncryptedAlbums(appContext) } } }
         true
     } catch (_: Throwable) {
         false

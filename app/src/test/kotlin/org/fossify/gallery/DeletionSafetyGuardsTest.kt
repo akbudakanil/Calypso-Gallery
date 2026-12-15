@@ -5,8 +5,10 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.SECRETS_DIR_NAME
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
+import org.fossify.gallery.helpers.VAULT_DEFAULT_ALBUM_NAME
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
+import org.fossify.gallery.helpers.sweepEmptyEncryptedAlbums
 import org.fossify.gallery.helpers.decryptFolder
 import org.fossify.gallery.helpers.encryptFolder
 import org.fossify.gallery.helpers.exportEncryptedVault
@@ -53,6 +55,7 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
     @Test
     fun cleanupEmptyEncryptedAlbumIfNeeded_preservesAlbumWhenListFilesReturnsNull() {
         initTestVault("NullListVault")
+        testContext.config.deleteEmptyFolders = true
         val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "UnreadableAlbum")!!
         testContext.config.addEncryptedFolder(album.absolutePath)
 
@@ -67,6 +70,7 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
     @Test
     fun cleanupEmptyEncryptedAlbumIfNeeded_preservesAlbumWithSubfolderNamedLikeMetadata() {
         initTestVault("SubfolderMetaVault")
+        testContext.config.deleteEmptyFolders = true
         val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "SubfolderAlbum")!!
         testContext.config.addEncryptedFolder(album.absolutePath)
 
@@ -76,6 +80,89 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
         assertFalse(CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, album))
         assertTrue(album.exists())
         assertTrue(nestedDoc.exists())
+    }
+
+    @Test
+    fun cleanupEmptyEncryptedAlbumIfNeeded_respectsSettingAndOverride() {
+        initTestVault("CleanupGateVault")
+
+        val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "GatedAlbum")!!
+        testContext.config.deleteEmptyFolders = false
+        assertFalse(
+            "Meta-only album must survive when deleteEmptyFolders is off",
+            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, album)
+        )
+        assertTrue(album.exists())
+        assertTrue(
+            "Explicit override must delete even when the setting is off",
+            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, album, deleteEmptyOverride = true)
+        )
+        assertFalse(album.exists())
+
+        val album2 = CryptoManager.createHiddenPhysicalAlbum(testContext, "GatedAlbum2")!!
+        testContext.config.deleteEmptyFolders = true
+        assertFalse(
+            "Explicit override false must keep the album even when the setting is on",
+            CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, album2, deleteEmptyOverride = false)
+        )
+        assertTrue(album2.exists())
+        assertTrue(CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, album2))
+        assertFalse(album2.exists())
+    }
+
+    @Test
+    fun sweepEmptyEncryptedAlbums_onlyDeletesMetaOnlyAlbumsWhenSettingOn() {
+        initTestVault("SweepVault")
+        testContext.config.deleteEmptyFolders = true
+
+        val metaOnly = CryptoManager.createHiddenPhysicalAlbum(testContext, "SweepMetaOnly")!!
+        val defaultAlbum = CryptoManager.createHiddenPhysicalAlbum(testContext, VAULT_DEFAULT_ALBUM_NAME)!!
+        val withEmptyUserFile = CryptoManager.createHiddenPhysicalAlbum(testContext, "SweepUserFile")!!
+        File(withEmptyUserFile, "notes.txt").apply { writeBytes(ByteArray(0)) }
+        val withEmptySubdir = CryptoManager.createHiddenPhysicalAlbum(testContext, "SweepEmptySubdir")!!
+        File(withEmptySubdir, "empty-dir").apply { mkdirs() }
+
+        assertEquals(1, CryptoManager.sweepEmptyEncryptedAlbums(testContext))
+        assertFalse("Meta-only album must be swept", metaOnly.exists())
+        assertTrue("Default album must never be swept", defaultAlbum.exists())
+        assertTrue("Empty non-exception file must block the sweep", withEmptyUserFile.exists())
+        assertTrue(File(withEmptyUserFile, "notes.txt").exists())
+        assertTrue("Empty subfolder must block the sweep", withEmptySubdir.exists())
+
+        val keptWhenOff = CryptoManager.createHiddenPhysicalAlbum(testContext, "SweepKeptWhenOff")!!
+        testContext.config.deleteEmptyFolders = false
+        assertEquals(0, CryptoManager.sweepEmptyEncryptedAlbums(testContext))
+        assertTrue("Sweep must be a no-op while deleteEmptyFolders is off", keptWhenOff.exists())
+    }
+
+    @Test
+    fun decryptFolder_sourceAlbumCleanupRespectsSettingAndOverride() {
+        initTestVault("DecryptGateVault")
+
+        val plainA = File(tempRoot, "DecryptGateA").apply { mkdirs() }
+        File(plainA, "a.jpg").apply { writeBytes(ByteArray(SAMPLE_MEDIA_BYTES) { 0x11 }) }
+        testContext.config.deleteEmptyFolders = false
+        val encA = File(CryptoManager.encryptFolder(testContext, plainA.absolutePath)!!)
+        val outA = File(tempRoot, "DecryptGateA-out")
+        assertNotNull(
+            CryptoManager.decryptFolder(testContext, encA.absolutePath, targetFolderOverride = outA)
+        )
+        assertTrue(File(outA, "a.jpg").exists())
+        assertTrue("Source album must stay when deleteEmptyFolders is off", encA.exists())
+
+        val plainB = File(tempRoot, "DecryptGateB").apply { mkdirs() }
+        File(plainB, "b.jpg").apply { writeBytes(ByteArray(SAMPLE_MEDIA_BYTES) { 0x22 }) }
+        val encB = File(CryptoManager.encryptFolder(testContext, plainB.absolutePath)!!)
+        val outB = File(tempRoot, "DecryptGateB-out")
+        assertNotNull(
+            CryptoManager.decryptFolder(
+                testContext,
+                encB.absolutePath,
+                targetFolderOverride = outB,
+                options = CryptoManager.AlbumCryptoOptions(deleteEmptySourceFolder = true)
+            )
+        )
+        assertFalse("Override true must remove the emptied source album", encB.exists())
     }
 
     @Test

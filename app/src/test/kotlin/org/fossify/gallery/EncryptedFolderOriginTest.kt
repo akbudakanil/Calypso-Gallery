@@ -385,6 +385,7 @@ class EncryptedFolderOriginTest {
     fun cleanupEmptyAlbum_deletesOriginMetadataAndReunitesUnsupportedFiles() {
         val random = SecureRandom()
         val payload = ByteArray(2048).also { random.nextBytes(it) }
+        testContext.config.deleteEmptyFolders = true
 
         // 1. Empty album with .meta, .origin, and .nomedia is cleaned up
         val emptyEncAlbum = CryptoManager.createHiddenPhysicalAlbum(testContext, "EmptyWithOrigin")!!

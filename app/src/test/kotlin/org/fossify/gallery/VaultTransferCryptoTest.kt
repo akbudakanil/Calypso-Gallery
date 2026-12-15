@@ -423,6 +423,7 @@ class VaultTransferCryptoTest : VaultTestBase() {
         val defaultAlbum = CryptoManager.createHiddenPhysicalAlbum(testContext, VAULT_DEFAULT_ALBUM_NAME)!!
         val customAlbum = CryptoManager.createHiddenPhysicalAlbum(testContext, "TempAlbum")!!
         testContext.config.addEncryptedFolder(customAlbum.absolutePath)
+        testContext.config.deleteEmptyFolders = true
 
         val item = encryptBytesForTest(customAlbum, "one.jpg", ByteArray(512) { 0x2A })
         assertFalse(CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(testContext, customAlbum))

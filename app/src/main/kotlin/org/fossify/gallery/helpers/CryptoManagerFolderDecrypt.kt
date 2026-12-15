@@ -125,7 +125,7 @@ private fun CryptoManager.decryptFolderRegistered(
         return null
     }
 
-    finalizeDecryptedTargetAndSource(context, folder, targetFolder, hadNoMedia, state)
+    finalizeDecryptedTargetAndSource(context, folder, targetFolder, hadNoMedia, state, options)
     finishDecryptJournal(operation, batchOperation, options, targetExistedBefore, folderPath, state.failed)
     MediaIndexCoordinator.markFoldersDirty(listOf(folder.absolutePath, targetFolder.absolutePath))
     return if (state.failed) null else targetFolder.absolutePath
@@ -349,17 +349,27 @@ private object VaultFolderDecryptCleanup {
         return CryptoManager.isVaultRecycleBin(folder) || CryptoManager.isDefaultHiddenAlbum(folder)
     }
 
+    private fun shouldKeepFolder(
+        context: Context,
+        folder: File,
+        shouldDelete: Boolean,
+        folderChildren: Array<File>?
+    ): Boolean {
+        return !shouldDelete || isProtectedVaultAlbum(context, folder) || folderChildren == null ||
+            folderChildren.any { it.isDirectory || it.name !in metaNames }
+    }
+
     fun cleanupSourceFolder(
         context: Context,
         folder: File,
         targetFolder: File,
-        deletedEncPaths: List<String>
+        deletedEncPaths: List<String>,
+        deleteEmptyOverride: Boolean? = null
     ) {
+        val shouldDelete = deleteEmptyOverride ?:
+            runCatching { context.config.deleteEmptyFolders }.getOrDefault(false)
         val folderChildren = folder.listFiles()
-        val shouldKeepFolder = isProtectedVaultAlbum(context, folder) ||
-            folderChildren == null ||
-            folderChildren.any { it.isDirectory || it.name !in metaNames }
-        if (shouldKeepFolder) {
+        if (shouldKeepFolder(context, folder, shouldDelete, folderChildren)) {
             runCatching { deletedEncPaths.forEach { context.mediaDB.deleteMediumPath(it) } }
             return
         }
@@ -393,7 +403,8 @@ private fun CryptoManager.finalizeDecryptedTargetAndSource(
     folder: File,
     targetFolder: File,
     hadNoMedia: Boolean,
-    state: FolderDecryptRunState
+    state: FolderDecryptRunState,
+    options: AlbumCryptoOptions
 ) {
     state.touchedAlbumIds.forEach { albumId ->
         runCatching { VirtualAlbumSyncManager.saveAlbumToFile(context, albumId) }
@@ -402,7 +413,13 @@ private fun CryptoManager.finalizeDecryptedTargetAndSource(
         runCatching { ReferenceBackupManager.saveFavorites(context) }
     }
 
-    VaultFolderDecryptCleanup.cleanupSourceFolder(context, folder, targetFolder, state.deletedEncPaths)
+    VaultFolderDecryptCleanup.cleanupSourceFolder(
+        context,
+        folder,
+        targetFolder,
+        state.deletedEncPaths,
+        options.deleteEmptySourceFolder
+    )
     encryptedFolderCache[targetFolder.absolutePath] = false
 
     if (hadNoMedia) {

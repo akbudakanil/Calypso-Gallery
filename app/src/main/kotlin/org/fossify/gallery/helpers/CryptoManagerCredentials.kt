@@ -212,6 +212,8 @@ fun CryptoManager.unlockWithSecret(
     if (unlocked) {
         context.config.vaultRootPath = vaultRoot.absolutePath
         cachedVaultRoot = vaultRoot
+        val appContext = context.applicationContext
+        runCatching { ensureBackgroundThread { runCatching { sweepEmptyEncryptedAlbums(appContext) } } }
     }
     return unlocked
 }
