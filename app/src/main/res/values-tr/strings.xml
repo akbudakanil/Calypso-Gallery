@@ -14,6 +14,8 @@
     <string name="resume_op_move">Taşıma</string>
     <string name="resume_op_encrypt">Şifreleme</string>
     <string name="resume_op_decrypt">Şifre çözme</string>
+    <string name="resume_op_delete">Silme</string>
+    <string name="resume_op_restore">Geri yükleme</string>
     <string name="resume_operation_interrupted_message">%1$s işlemi yarıda kaldı (%2$d kalan öğe). Veri kaybı yok. Devam etmek istiyor musunuz?</string>
     <string name="resume_operation_aborted_message">%1$s işlemi yarıda bırakıldı. Önceden tamamlanan dosyalar korundu.</string>
     <string name="waiting_for_free_space_or_storage">Boş alan veya hedef depolama bekleniyor…</string>

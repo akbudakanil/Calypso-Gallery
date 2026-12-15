@@ -32,6 +32,7 @@ object OperationJournal {
     const val KIND_ENCRYPT = "ENCRYPT"
     const val KIND_DECRYPT = "DECRYPT"
     const val KIND_DELETE = "DELETE"
+    const val KIND_RESTORE = "RESTORE"
 
     private val gson = Gson()
 
@@ -191,6 +192,8 @@ object OperationJournal {
         KIND_DECRYPT -> batch?.deleteSource ?: true
         // Deleting the source is the operation itself; there is no follow-up source cleanup.
         KIND_DELETE -> false
+        // Restoring moves the bin copy back, so the bin source is deleted after verification.
+        KIND_RESTORE -> true
         else -> batch?.isMove == true
     }
 

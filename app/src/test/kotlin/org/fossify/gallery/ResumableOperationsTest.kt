@@ -35,6 +35,7 @@ import org.fossify.gallery.helpers.verifyFileIntegrity
 import org.fossify.gallery.interfaces.PendingOperationsDao
 import org.fossify.gallery.models.PendingOperation
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -652,6 +653,61 @@ class ResumableOperationsTest {
         assertTrue(resumed)
         assertFalse("Remaining file must be deleted on resume", left.exists())
         assertTrue("Journal must be drained after delete resume", OperationJournal.allItems().isEmpty())
+    }
+
+    @Test
+    fun resumeRestoreCompletesRemainingFilesAndSkipsAlreadyRestored() {
+        val binDir = File(tempRoot, "restore_bin").apply { mkdirs() }
+        val outDir = File(tempRoot, "restore_out").apply { mkdirs() }
+
+        // Item 1 was already restored before the death: bin copy gone, destination identical.
+        val destDone = File(outDir, "done.jpg").apply { writeBytes(ByteArray(900) { 1 }) }
+        val binDone = File(binDir, "done.jpg")
+        // Item 2 is still in the bin and remains to be restored.
+        val binLeft = File(binDir, "left.jpg").apply { writeBytes(ByteArray(1100) { 2 }) }
+        val destLeft = File(outDir, "left.jpg")
+
+        val batch = BatchOperationInfo(isMove = true, wipeSource = false, deleteSource = true)
+        OperationJournal.beginBatch(
+            OperationContext("restore_op", kind = OperationJournal.KIND_RESTORE, batch = batch),
+            listOf(
+                JournalItem(
+                    sourcePath = binDone.absolutePath,
+                    destPath = destDone.absolutePath,
+                    sourceSize = destDone.length(),
+                    resolvedDestName = "done.jpg",
+                    kind = OperationJournal.KIND_RESTORE,
+                    conflictResolution = CONFLICT_KEEP_BOTH.toString()
+                ),
+                JournalItem(
+                    sourcePath = binLeft.absolutePath,
+                    destPath = destLeft.absolutePath,
+                    sourceSize = binLeft.length(),
+                    sourceFingerprint = MediaIdentity.computeFingerprint(binLeft),
+                    resolvedDestName = "left.jpg",
+                    kind = OperationJournal.KIND_RESTORE,
+                    conflictResolution = CONFLICT_KEEP_BOTH.toString()
+                )
+            )
+        )
+
+        val selection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, selection.mode)
+        assertEquals(setOf("restore_op"), selection.operationIds)
+        assertFalse("Plain RESTORE resume must not request the vault password", selection.requiresVaultUnlock)
+
+        var resumed = false
+        OperationRecovery.resume(testContext) { resumed = it }
+
+        assertTrue(resumed)
+        assertArrayEquals(ByteArray(1100) { 2 }, destLeft.readBytes())
+        assertFalse("Restored bin source must be deleted after verification", binLeft.exists())
+        assertArrayEquals(ByteArray(900) { 1 }, destDone.readBytes())
+        assertTrue(
+            "No staging orphan may remain in the destination folder",
+            outDir.listFiles()?.none { it.name.startsWith(".stage_") } == true
+        )
+        assertTrue(OperationJournal.allItems().isEmpty())
     }
 
     @Test

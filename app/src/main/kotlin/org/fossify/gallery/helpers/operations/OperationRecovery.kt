@@ -326,7 +326,8 @@ object OperationRecovery {
                 // Plain COPY/MOVE/DELETE prompt on any app launch (no vault password needed to
                 // resume); encrypted `.bin` items prompt too — answering Yes requests the unlock.
                 OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE,
-                OperationJournal.KIND_DELETE -> true
+                OperationJournal.KIND_DELETE,
+                OperationJournal.KIND_RESTORE -> true
                 else -> false
             }
         }
@@ -394,7 +395,8 @@ object OperationRecovery {
                 OperationJournal.KIND_MOVE -> context.getString(R.string.resume_op_move)
                 OperationJournal.KIND_ENCRYPT -> context.getString(R.string.resume_op_encrypt)
                 OperationJournal.KIND_DECRYPT -> context.getString(R.string.resume_op_decrypt)
-                OperationJournal.KIND_DELETE -> context.getString(org.fossify.commons.R.string.delete)
+                OperationJournal.KIND_DELETE -> context.getString(R.string.resume_op_delete)
+                OperationJournal.KIND_RESTORE -> context.getString(R.string.resume_op_restore)
                 else -> null
             }
         }.distinct()

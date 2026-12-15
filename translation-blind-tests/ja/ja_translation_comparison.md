@@ -1624,3 +1624,12 @@ Added 2 new fork-only FAQ keys (`faq_vault_timeout_title`, `faq_vault_timeout_te
 | :--- | :--- | :--- | :--- |
 | `faq_vault_timeout_title` | What happens if I switch apps or turn off the screen while inside the Encrypted Vault? | 暗号化された保管庫を開いたまま別のアプリに切り替えたり、画面をオフにしたりするとどうなりますか？ | FAQ question title explaining vault backgrounding, screen-off, and 30-minute expiry behavior |
 | `faq_vault_timeout_text` | Whenever you leave the app or turn off the screen while inside the Encrypted Vault, the encryption keys and viewing caches are wiped from memory immediately. (If a vault file operation is actively running, only the keys needed to finish that transfer stay in memory until it completes, while viewing caches are still cleared right away.)\n\n• Returning within 30 minutes: After unlocking on the full-screen lock gate with your password, PIN, or biometrics, you can continue right where you left off.\n\n• Returning after more than 30 minutes (or after the system stops the background process): For security and privacy, the vault session closes completely and takes you straight back to the normal gallery home screen without even showing a vault unlock screen. You can open the Encrypted Vault again from the normal gallery whenever you need it. | 暗号化された保管庫を開いている状態でアプリを離れるか画面をオフにすると、暗号鍵と表示キャッシュは直ちにメモリから消去されます。（保管庫のファイル処理が実行中の場合は完了まで必要な鍵のみ保持されますが、表示キャッシュは同様に即座に消去されます。）\n\n• 30分以内に戻った場合：全画面のロック画面でパスワード、PIN、または生体認証を解除すると、先ほど見ていた場所からそのまま再開できます。\n\n• 30分以上経過した後（またはシステムがバックグラウンドプロセスを終了した後）に戻った場合：セキュリティとプライバシー保護のため、保管庫のセッションは完全に終了し、保管庫のロック解除画面すら表示せずに通常のギャラリーのホーム画面へ戻ります。必要なときは通常のギャラリーから暗号化された保管庫をもう一度開いてください。 | FAQ answer covering immediate RAM wipe, 30-minute lock-gate resume, and >30-minute/process-death redirect to the normal gallery |
+
+## Resume operation labels (this revision)
+
+Added 2 new fork-only resume-prompt label keys (`resume_op_delete`, `resume_op_restore`) across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). The labels name the interrupted operation kind in the resume prompt (for example the Turkish deletion label reads as the noun "Silme" so the message reads naturally).
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `resume_op_delete` | Deletion | 削除 | Operation-type label in the interrupted-operation prompt for DELETE batches. |
+| `resume_op_restore` | Restore | 復元 | Operation-type label in the interrupted-operation prompt for recycle-bin RESTORE batches. |

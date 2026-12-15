@@ -148,7 +148,8 @@ internal object OperationReconciler {
         grouped.forEach { (operationId, items) ->
             if (operationId.isBlank()) return@forEach
             val isCopyMoveOp = items.all {
-                it.kind == OperationJournal.KIND_COPY || it.kind == OperationJournal.KIND_MOVE
+                it.kind == OperationJournal.KIND_COPY || it.kind == OperationJournal.KIND_MOVE ||
+                    it.kind == OperationJournal.KIND_RESTORE
             }
             if (!isCopyMoveOp) return@forEach
 
@@ -220,7 +221,8 @@ internal object OperationReconciler {
                     item.kind == OperationJournal.KIND_DECRYPT
                 val isCopyMoveOrDelete = item.kind == OperationJournal.KIND_COPY ||
                     item.kind == OperationJournal.KIND_MOVE ||
-                    item.kind == OperationJournal.KIND_DELETE
+                    item.kind == OperationJournal.KIND_DELETE ||
+                    item.kind == OperationJournal.KIND_RESTORE
                 if (!isCrypto && !isCopyMoveOrDelete) return@forEach
                 val shouldReset = if (isCrypto) {
                     item.state != OperationJournal.STATE_PENDING

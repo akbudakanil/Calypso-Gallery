@@ -20,6 +20,7 @@ import org.fossify.commons.extensions.recycleBinPath
 import org.fossify.commons.extensions.rescanPaths
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.R
@@ -32,7 +33,14 @@ import org.fossify.gallery.helpers.MediaIndexCoordinator
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.ensureNotificationPermissionThenRun
+import org.fossify.gallery.helpers.MediaIdentity
+import org.fossify.gallery.helpers.operations.AtomicStaging
+import org.fossify.gallery.helpers.operations.BatchOperationInfo
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.JournalItem
+import org.fossify.gallery.helpers.operations.OperationContext
+import org.fossify.gallery.helpers.operations.OperationJournal
+import org.fossify.gallery.helpers.resolvePlainMediaType
 import org.fossify.gallery.models.Medium
 import java.io.File
 import java.io.InputStream
@@ -74,6 +82,9 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
         titleId = R.string.restoring_files_progress,
         max = paths.size
     )
+    // Precompute destinations with the same redirect/alternative rules the loop used, so the
+    // restore batch can be journalled before the first byte moves (ADR 0003 resume support).
+    val plannedDestinations = planRecycleRestoreDestinations(paths)
     ensureNotificationPermissionThenRun {
         if (isFinishing || isDestroyed) {
             progressDialog?.dismiss()
@@ -82,103 +93,84 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
         }
         ensureBackgroundThread {
             ForegroundOperationRegistry.withOperation(this, "recycle-restore") {
-                val newPaths = ArrayList<String>()
-                val restoredPairs = ArrayList<Pair<String, String>>()
-                val binRoot = File(recycleBinPath)
-                var shownRestoringToPictures = false
-                var lastUpdateMs = 0L
-                val total = paths.size
-                progressDialog?.updateProgress(0, total)
+                val (restoreOpId, restoreBatch) = beginRestoreJournal(paths, plannedDestinations)
+                try {
+                    val newPaths = ArrayList<String>()
+                    val restoredPairs = ArrayList<Pair<String, String>>()
+                    val binRoot = File(recycleBinPath)
+                    var lastUpdateMs = 0L
+                    val total = paths.size
+                    progressDialog?.updateProgress(0, total)
 
-                for ((index, source) in paths.withIndex()) {
-                    if (ForegroundOperationRegistry.isCancelled) {
-                        break
-                    }
-                    val sourceFile = File(source)
-                    if (!sourceFile.exists()) {
-                        deleteDBPath(source)
-                        continue
-                    }
-
-                    val origPath = source.removePrefix(recycleBinPath)
-                    var destination = origPath
-
-                    val destinationParent = destination.getParentPath()
-                    if (isRestrictedWithSAFSdk30(destinationParent) && !isInDownloadDir(destinationParent)) {
-                        // if the file is not writeable on SDK30+, change it to Pictures
-                        val picturesDirectory = getPicturesDirectoryPath(destination)
-                        destination = File(picturesDirectory, destination.getFilenameFromPath()).path
-                        if (!shownRestoringToPictures) {
-                            toast(getString(R.string.restore_to_path, humanizePath(picturesDirectory)))
-                            shownRestoringToPictures = true
+                    for ((index, source) in paths.withIndex()) {
+                        if (ForegroundOperationRegistry.isCancelled) {
+                            break
                         }
-                    }
+                        val sourceFile = File(source)
+                        if (!sourceFile.exists()) {
+                            deleteDBPath(source)
+                            continue
+                        }
 
-                    val lastModified = sourceFile.lastModified()
+                        val origPath = source.removePrefix(recycleBinPath)
+                        val destination = plannedDestinations[index]
+                        val lastModified = sourceFile.lastModified()
 
-                    val isShowingSAF = handleSAFDialog(destination) {}
-                    if (isShowingSAF) {
-                        runOnUiThread { progressDialog?.dismiss() }
-                        return@withOperation
-                    }
+                        val isShowingSAF = handleSAFDialog(destination) {}
+                        if (isShowingSAF) {
+                            runOnUiThread { progressDialog?.dismiss() }
+                            return@withOperation
+                        }
 
-                    val isShowingSAFSdk30 = handleSAFDialogSdk30(destination) {}
-                    if (isShowingSAFSdk30) {
-                        runOnUiThread { progressDialog?.dismiss() }
-                        return@withOperation
-                    }
+                        val isShowingSAFSdk30 = handleSAFDialogSdk30(destination) {}
+                        if (isShowingSAFSdk30) {
+                            runOnUiThread { progressDialog?.dismiss() }
+                            return@withOperation
+                        }
 
-                    if (getDoesFilePathExist(destination)) {
-                        val newFile = getAlternativeFile(File(destination))
-                        destination = newFile.path
-                    }
-
-                    val expectedSize = sourceFile.length()
-                    val restored = DeleteOperationEngine.restoreFileFromRecycleBinAtomically(
-                        binFile = sourceFile,
-                        recycleBinRoot = binRoot,
-                        copyToDest = {
-                            copyRecycleFileToDestination(source, destination, expectedSize, lastModified)
-                        },
-                        verifyDestExists = { getDoesFilePathExist(destination) },
-                        commitDb = {
-                            mediaDB.updateDeleted(
-                                destination.removePrefix(recycleBinPath),
-                                0,
-                                "$RECYCLE_BIN${source.removePrefix(recycleBinPath)}"
-                            )
+                        val itemCtx = OperationContext(restoreOpId, index, OperationJournal.KIND_RESTORE, restoreBatch)
+                        val restored = restoreSingleBinFile(
+                            source = source,
+                            destination = destination,
+                            itemCtx = itemCtx,
+                            binRoot = binRoot
+                        ) {
                             restoredPairs.add(origPath to destination)
                             newPaths.add(destination)
                         }
-                    )
-                    if (!restored) {
-                        toast(org.fossify.commons.R.string.unknown_error_occurred)
+                        if (!restored) {
+                            toast(org.fossify.commons.R.string.unknown_error_occurred)
+                        }
+
+                        val current = index + 1
+                        val now = System.currentTimeMillis()
+                        if (current == total || now - lastUpdateMs >= DELETE_UI_PROGRESS_INTERVAL_MS) {
+                            lastUpdateMs = now
+                            progressDialog?.updateProgress(current, total)
+                        }
                     }
 
-                    val current = index + 1
-                    val now = System.currentTimeMillis()
-                    if (current == total || now - lastUpdateMs >= DELETE_UI_PROGRESS_INTERVAL_MS) {
-                        lastUpdateMs = now
-                        progressDialog?.updateProgress(current, total)
+                    if (restoredPairs.isNotEmpty()) {
+                        restoreReferencesAfterRecycleBinRestore(restoredPairs)
                     }
-                }
-
-                if (restoredPairs.isNotEmpty()) {
-                    restoreReferencesAfterRecycleBinRestore(restoredPairs)
-                }
-                if (newPaths.isNotEmpty()) {
-                    MediaIndexCoordinator.markPathsDirty(newPaths, includeRecycleBin = true)
-                }
-
-                runOnUiThread {
-                    progressDialog?.dismiss()
-                    callback()
-                }
-
-                if (newPaths.isNotEmpty()) {
-                    rescanPaths(newPaths) {
-                        fixDateTaken(newPaths, false)
+                    if (newPaths.isNotEmpty()) {
+                        MediaIndexCoordinator.markPathsDirty(newPaths, includeRecycleBin = true)
                     }
+
+                    runOnUiThread {
+                        progressDialog?.dismiss()
+                        callback()
+                    }
+
+                    if (newPaths.isNotEmpty()) {
+                        rescanPaths(newPaths) {
+                            fixDateTaken(newPaths, false)
+                        }
+                    }
+                } finally {
+                    // Reached only when the process stayed alive to this point. A process death
+                    // mid-restore leaves the rows behind for the resume prompt instead.
+                    OperationJournal.clear(restoreOpId)
                 }
             } ?: runOnUiThread {
                 progressDialog?.dismiss()
@@ -186,6 +178,132 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
             }
         }
     }
+}
+
+private fun BaseSimpleActivity.planRecycleRestoreDestinations(paths: List<String>): List<String> {
+    val planned = ArrayList<String>(paths.size)
+    val plannedSet = HashSet<String>()
+    var shownRestoringToPictures = false
+    for (source in paths) {
+        var destination = source.removePrefix(recycleBinPath)
+        val destinationParent = destination.getParentPath()
+        if (isRestrictedWithSAFSdk30(destinationParent) && !isInDownloadDir(destinationParent)) {
+            val picturesDirectory = getPicturesDirectoryPath(destination)
+            destination = File(picturesDirectory, destination.getFilenameFromPath()).path
+            if (!shownRestoringToPictures) {
+                toast(getString(R.string.restore_to_path, humanizePath(picturesDirectory)))
+                shownRestoringToPictures = true
+            }
+        }
+        var candidate = destination
+        while (File(candidate).exists() || candidate in plannedSet) {
+            candidate = getAlternativeFile(File(candidate)).path
+        }
+        planned.add(candidate)
+        plannedSet.add(candidate)
+    }
+    return planned
+}
+
+private fun beginRestoreJournal(
+    paths: List<String>,
+    destinations: List<String>
+): Pair<String, BatchOperationInfo> {
+    val operationId = OperationJournal.newOperationId()
+    val batch = BatchOperationInfo(isMove = true, wipeSource = false, deleteSource = true)
+    val items = paths.mapIndexed { index, source ->
+        val sourceFile = File(source)
+        JournalItem(
+            sourcePath = source,
+            destPath = destinations[index],
+            sourceSize = sourceFile.length(),
+            sourceFingerprint = runCatching { MediaIdentity.computeFingerprint(sourceFile) }.getOrDefault(""),
+            resolvedDestName = File(destinations[index]).name,
+            kind = OperationJournal.KIND_RESTORE,
+            conflictResolution = CONFLICT_KEEP_BOTH.toString()
+        )
+    }
+    val ctx = OperationContext(operationId, kind = OperationJournal.KIND_RESTORE, batch = batch)
+    OperationJournal.beginBatch(ctx, items)
+    return operationId to batch
+}
+
+private fun BaseSimpleActivity.restoreSingleBinFile(
+    source: String,
+    destination: String,
+    itemCtx: OperationContext,
+    binRoot: File,
+    onRestored: () -> Unit
+): Boolean {
+    val sourceFile = File(source)
+    val staging = AtomicStaging.fileFor(File(destination), itemCtx)
+    val expectedSize = sourceFile.length()
+    val lastModified = sourceFile.lastModified()
+    val sourceFingerprint = runCatching { MediaIdentity.computeFingerprint(sourceFile) }.getOrDefault("")
+    OperationJournal.markInFlight(
+        itemCtx,
+        staging.absolutePath,
+        resolvedDestName = File(destination).name,
+        actualDestPath = destination,
+        sourceFingerprint = sourceFingerprint
+    )
+    val restored = DeleteOperationEngine.restoreFileFromRecycleBinAtomically(
+        binFile = sourceFile,
+        recycleBinRoot = binRoot,
+        copyToDest = {
+            // Stage first, then atomically commit: a process death mid-copy can only leave a
+            // hidden .stage_* orphan, never a corrupt file under the final destination name.
+            val copiedToStaging = copyRecycleFileToDestination(source, staging.absolutePath, expectedSize, lastModified)
+            val committed = copiedToStaging && (
+                runCatching { AtomicStaging.commit(staging, File(destination)) }.isSuccess ||
+                    runCatching {
+                        File(destination).delete()
+                        staging.renameTo(File(destination))
+                    }.getOrDefault(false) ||
+                    copyRecycleFileToDestination(staging.absolutePath, destination, expectedSize, lastModified)
+                )
+            if (!committed) {
+                AtomicStaging.discard(staging, containsPlaintext = true, context = applicationContext)
+            }
+            committed
+        },
+        verifyDestExists = { getDoesFilePathExist(destination) && File(destination).length() == expectedSize },
+        commitDb = {
+            val updated = mediaDB.updateDeleted(
+                destination.removePrefix(recycleBinPath),
+                0,
+                "$RECYCLE_BIN${source.removePrefix(recycleBinPath)}"
+            )
+            if (updated == 0) {
+                runCatching { mediaDB.insert(restoredMedium(destination)) }
+            }
+            onRestored()
+        }
+    )
+    if (restored) {
+        val destFingerprint = runCatching { MediaIdentity.computeFingerprint(File(destination)) }.getOrDefault("")
+        OperationJournal.markVerified(itemCtx, destFingerprint, destination)
+        OperationJournal.markSourceDeleted(itemCtx)
+    }
+    return restored
+}
+
+private fun BaseSimpleActivity.restoredMedium(destination: String): Medium {
+    val destFile = File(destination)
+    return Medium(
+        id = null,
+        name = destination.getFilenameFromPath(),
+        path = destination,
+        parentPath = destination.getParentPath(),
+        modified = destFile.lastModified(),
+        taken = destFile.lastModified(),
+        size = destFile.length(),
+        type = resolvePlainMediaType(destination),
+        videoDuration = 0,
+        isFavorite = false,
+        deletedTS = 0,
+        mediaStoreId = 0L
+    )
 }
 
 private fun BaseSimpleActivity.copyRecycleFileToDestination(

@@ -344,13 +344,15 @@ internal object OperationResumeExecutor {
                 forcedDestName = pinnedName
             ) != null
 
-            OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE -> {
+            OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE,
+            OperationJournal.KIND_RESTORE -> {
                 if (source.name.endsWith(".bin") || dest.name.endsWith(".bin")) {
                     CryptoManager.copyOrMoveEncryptedFileToDirectory(
                         context = context,
                         sourceBin = source,
                         targetDir = destDir,
-                        isMove = item.kind == OperationJournal.KIND_MOVE || batch?.isMove == true,
+                        isMove = item.kind == OperationJournal.KIND_MOVE ||
+                            item.kind == OperationJournal.KIND_RESTORE || batch?.isMove == true,
                         conflictResolution = conflictResolution,
                         skipDuplicateCheck = skipDupCheck,
                         operation = ctx,
@@ -461,11 +463,51 @@ internal object OperationResumeExecutor {
                 deleted
             }
 
+            OperationJournal.KIND_RESTORE -> {
+                val deleted = !source.exists() || source.delete()
+                if (deleted) {
+                    runCatching { restoreRecycleBinDbEntry(context, source.absolutePath, dest.absolutePath) }
+                    OperationJournal.markSourceDeleted(ctx)
+                } else {
+                    OperationJournal.markFailed(ctx, "recycle bin source delete failed")
+                }
+                deleted
+            }
+
             else -> {
                 OperationJournal.markSourceDeleted(ctx)
                 true
             }
         }
+    }
+
+    /**
+     * Restores the Room row of a recycled file after a resumed restore: un-deletes the bin row
+     * when present, otherwise inserts a fresh row so album counts match the files on disk.
+     */
+    private fun restoreRecycleBinDbEntry(context: Context, binPath: String, destPath: String): Boolean {
+        val recycledKey = "$RECYCLE_BIN${binPath.removePrefix(context.recycleBinPath)}"
+        val updated = runCatching { context.mediaDB.updateDeleted(destPath, 0, recycledKey) }.getOrDefault(0)
+        if (updated > 0) return true
+        val destFile = File(destPath)
+        return runCatching {
+            context.mediaDB.insert(
+                Medium(
+                    id = null,
+                    name = destPath.getFilenameFromPath(),
+                    path = destPath,
+                    parentPath = destPath.getParentPath(),
+                    modified = destFile.lastModified(),
+                    taken = destFile.lastModified(),
+                    size = destFile.length(),
+                    type = resolvePlainMediaType(destPath),
+                    videoDuration = 0,
+                    isFavorite = false,
+                    deletedTS = 0,
+                    mediaStoreId = 0L
+                )
+            )
+        }.isSuccess
     }
 
     private fun resumePlainCopy(
@@ -514,7 +556,11 @@ internal object OperationResumeExecutor {
                 throw java.io.IOException("resume plain copy verification failed")
             }
             OperationJournal.markVerified(ctx, destFingerprint, dest.absolutePath)
-            if (batch?.isMove == true || item.kind == OperationJournal.KIND_MOVE) {
+            if (item.kind == OperationJournal.KIND_RESTORE) {
+                runCatching { restoreRecycleBinDbEntry(context, source.absolutePath, dest.absolutePath) }
+                source.delete()
+                OperationJournal.markSourceDeleted(ctx)
+            } else if (batch?.isMove == true || item.kind == OperationJournal.KIND_MOVE) {
                 runCatching { context.updateDBMediaPath(source.absolutePath, dest.absolutePath) }
                 source.delete()
                 OperationJournal.markSourceDeleted(ctx)

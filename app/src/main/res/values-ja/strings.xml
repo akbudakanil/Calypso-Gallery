@@ -14,6 +14,8 @@
     <string name="resume_op_move">移動</string>
     <string name="resume_op_encrypt">暗号化</string>
     <string name="resume_op_decrypt">復号</string>
+    <string name="resume_op_delete">削除</string>
+    <string name="resume_op_restore">復元</string>
     <string name="resume_operation_interrupted_message">%1$s 操作が中断されました（残り %2$d 件）。データは失われていません。続行しますか？</string>
     <string name="resume_operation_aborted_message">%1$s 操作は中止されました。完了済みのファイルは保持されています。</string>
     <string name="waiting_for_free_space_or_storage">空き領域または保存先ストレージを待機しています…</string>

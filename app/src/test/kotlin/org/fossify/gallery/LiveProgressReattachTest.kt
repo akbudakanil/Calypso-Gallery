@@ -148,6 +148,33 @@ class LiveProgressReattachTest {
             deleteHelper.contains("beginDeleteJournal") && deleteHelper.contains("OperationJournal.clear")
         )
 
+        val recycleBin = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/ActivityRecycleBin.kt"
+        ).readText()
+        assertTrue(
+            "Restore must be journalled and staged atomically so a kill cannot corrupt destinations",
+            recycleBin.contains("KIND_RESTORE") && recycleBin.contains("AtomicStaging.commit")
+        )
+
+        assertTrue(
+            "Config changes must defer recreation while an operation is active",
+            simpleActivity.contains("onConfigurationChanged") &&
+                simpleActivity.contains("pendingConfigRecreate")
+        )
+        val manifest = locateAppFile("src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "Theme and split-screen changes must be handled without recreating busy activities",
+            manifest.contains("uiMode") && manifest.contains("screenLayout")
+        )
+
+        val authHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultAuthInputHelper.kt"
+        ).readText()
+        assertTrue(
+            "Biometric negative button must cancel the prompt and refocus credential entry",
+            authHelper.contains("ERROR_NEGATIVE_BUTTON") && authHelper.contains("cancelAuthentication")
+        )
+
         val dialog = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/dialogs/CryptoProgressDialog.kt"
         ).readText()
