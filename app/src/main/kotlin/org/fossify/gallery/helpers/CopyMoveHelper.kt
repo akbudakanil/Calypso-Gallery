@@ -95,6 +95,9 @@ fun BaseSimpleActivity.copyMoveFilesWithProgress(
         toast(org.fossify.commons.R.string.invalid_destination)
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        return
+    }
 
     handleSAFDialog(destination) { safGranted ->
         if (!safGranted) {
@@ -458,7 +461,7 @@ private fun <T : Any> BaseSimpleActivity.runCopyMovePreflight(
             if (result == null) {
                 progressDialog.dismiss()
                 if (!cancelled) {
-                    toast(org.fossify.commons.R.string.copy_move_failed)
+                    ForegroundOperationRegistry.showOperationInProgressWarning(this)
                 }
                 return@runOnUiThread
             }
@@ -503,7 +506,7 @@ private fun BaseSimpleActivity.executeCopyMoveWithProgress(
         if (result == null) {
             runOnUiThread {
                 progressDialog.dismiss()
-                toast(org.fossify.commons.R.string.copy_move_failed)
+                ForegroundOperationRegistry.showOperationInProgressWarning(this)
             }
             return@ensureBackgroundThread
         }

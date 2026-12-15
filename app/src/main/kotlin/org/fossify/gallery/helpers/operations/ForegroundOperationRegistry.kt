@@ -2,6 +2,8 @@ package org.fossify.gallery.helpers.operations
 
 import android.content.Context
 import android.os.SystemClock
+import android.widget.Toast
+import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.OperationNotificationCategory
 import java.util.concurrent.CopyOnWriteArraySet
@@ -119,6 +121,27 @@ object ForegroundOperationRegistry {
 
     fun requestCancel() {
         cancelRequested = true
+    }
+
+    /**
+     * User-facing explanation shown instead of a generic failure when a second file operation
+     * is rejected because one is already running. Callers must invoke this on the main thread.
+     */
+    fun showOperationInProgressWarning(context: Context) {
+        runCatching {
+            Toast.makeText(context.applicationContext, R.string.file_operation_generic, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Entry-point guard: returns true (after showing the in-progress warning) when another
+     * foreground operation already owns the registry, so callers can bail out before showing
+     * confirmation dialogs or writing anything.
+     */
+    fun warnIfOperationActive(context: Context): Boolean {
+        if (!isActive) return false
+        showOperationInProgressWarning(context)
+        return true
     }
 
     /** Records forward I/O progress so the stalled-operation watchdog knows the transfer is alive. */

@@ -62,6 +62,7 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
         toast(org.fossify.commons.R.string.unknown_error_occurred)
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
 
     ensureVaultUnlocked {
         val source = currentDirectoryPath.ifEmpty { fileDirItems[0].getParentPath() }
@@ -112,7 +113,7 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                             if (!acquired) {
                                 runOnUiThread {
                                     try { progressDialog.dismiss() } catch (_: Exception) {}
-                                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                                    ForegroundOperationRegistry.showOperationInProgressWarning(this)
                                 }
                                 return@ensureBackgroundThread
                             }
@@ -367,6 +368,7 @@ fun BaseSimpleActivity.tryDecryptFolders(
         toast(org.fossify.commons.R.string.unknown_error_occurred)
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
 
     ensureVaultUnlocked {
         val singlePath = folderPaths.singleOrNull()
@@ -409,6 +411,7 @@ fun BaseSimpleActivity.tryDecryptFoldersTo(
         toast(org.fossify.commons.R.string.unknown_error_occurred)
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
 
     ensureVaultUnlocked {
         openDecryptFolderPickerWithConfirmation(folderPaths, callback)
@@ -594,7 +597,7 @@ private fun BaseSimpleActivity.executeFolderDecryption(
                     if (!acquired) {
                         runOnUiThread {
                             try { progressDialog.dismiss() } catch (_: Exception) {}
-                            toast(org.fossify.commons.R.string.unknown_error_occurred)
+                            ForegroundOperationRegistry.showOperationInProgressWarning(this)
                         }
                         return@ensureBackgroundThread
                     }

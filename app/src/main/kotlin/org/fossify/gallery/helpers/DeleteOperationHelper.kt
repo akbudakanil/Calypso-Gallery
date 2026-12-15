@@ -161,6 +161,10 @@ fun BaseSimpleActivity.deleteMediaItemsWithProgress(
         onComplete(DeleteBatchResult(emptyList(), emptyList(), false))
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        onComplete(DeleteBatchResult(emptyList(), fileDirItems.map { it.path }, false))
+        return
+    }
 
     val useRecycleBin = config.useRecycleBin && !skipRecycleBin
     val allAlreadyInBin = fileDirItems.all {
@@ -200,7 +204,7 @@ fun BaseSimpleActivity.deleteMediaItemsWithProgress(
             runOnUiThread {
                 progressDialog.dismiss()
                 if (result == null) {
-                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                    ForegroundOperationRegistry.showOperationInProgressWarning(this)
                     onComplete(DeleteBatchResult(emptyList(), fileDirItems.map { it.path }, false))
                 } else {
                     if (result.failedPaths.isNotEmpty() && !result.cancelled) {
@@ -224,6 +228,10 @@ fun BaseSimpleActivity.deleteFoldersWithProgress(
 ) {
     if (folders.isEmpty()) {
         onComplete(DeleteBatchResult(emptyList(), emptyList(), false))
+        return
+    }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        onComplete(DeleteBatchResult(emptyList(), folders.map { it.absolutePath }, false))
         return
     }
 
@@ -287,7 +295,7 @@ fun BaseSimpleActivity.deleteFoldersWithProgress(
             runOnUiThread {
                 progressDialog.dismiss()
                 if (result == null) {
-                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                    ForegroundOperationRegistry.showOperationInProgressWarning(this)
                     onComplete(DeleteBatchResult(emptyList(), emptyList(), false))
                 } else {
                     if (result.failedPaths.isNotEmpty() && !result.cancelled) {

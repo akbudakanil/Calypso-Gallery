@@ -847,7 +847,7 @@ class MediaAdapter(
                         if (!acquired) {
                             activity.runOnUiThread {
                                 try { progressDialog.dismiss() } catch (_: Exception) {}
-                                activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
+                                ForegroundOperationRegistry.showOperationInProgressWarning(activity)
                                 VaultSessionManager.lockVaultIfOutsideSession(activity)
                             }
                             return@ensureBackgroundThread

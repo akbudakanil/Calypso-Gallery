@@ -78,6 +78,10 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
         callback()
         return
     }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        callback()
+        return
+    }
     val progressDialog = createRecycleProgressDialog(
         titleId = R.string.restoring_files_progress,
         max = paths.size

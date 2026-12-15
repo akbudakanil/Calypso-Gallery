@@ -155,6 +155,17 @@ class LiveProgressReattachTest {
             "Restore must be journalled and staged atomically so a kill cannot corrupt destinations",
             recycleBin.contains("KIND_RESTORE") && recycleBin.contains("AtomicStaging.commit")
         )
+        assertTrue(
+            "Entry points must warn instead of failing generically when an operation is active",
+            recycleBin.contains("warnIfOperationActive")
+        )
+        val registry = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/ForegroundOperationRegistry.kt"
+        ).readText()
+        assertTrue(
+            "Registry must expose the in-progress warning used by busy entry points",
+            registry.contains("showOperationInProgressWarning") && registry.contains("warnIfOperationActive")
+        )
 
         assertTrue(
             "Config changes must defer recreation while an operation is active",

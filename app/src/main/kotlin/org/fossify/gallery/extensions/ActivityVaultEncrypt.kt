@@ -126,7 +126,7 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
                         if (!acquired) {
                             runOnUiThread {
                                 progressDialog.dismiss()
-                                toast(org.fossify.commons.R.string.unknown_error_occurred)
+                                ForegroundOperationRegistry.showOperationInProgressWarning(this)
                                 callback?.invoke(oldPath)
                             }
                             return@ensureBackgroundThread
@@ -284,6 +284,10 @@ fun BaseSimpleActivity.toggleFileVisibility(oldPath: String, hide: Boolean, call
  * unlocked before the file can be encrypted.
  */
 private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((newPath: String) -> Unit)? = null) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        callback?.invoke(oldPath)
+        return
+    }
     val srcFile = File(oldPath)
 
     if (!hasVaultCreated()) {
@@ -355,7 +359,7 @@ private fun BaseSimpleActivity.encryptFileToVault(oldPath: String, callback: ((n
                     if (!acquired) {
                         runOnUiThread {
                             progressDialog.dismiss()
-                            toast(org.fossify.commons.R.string.unknown_error_occurred)
+                            ForegroundOperationRegistry.showOperationInProgressWarning(this)
                             VaultSessionManager.lockVaultIfOutsideSession(this)
                             callback?.invoke(oldPath)
                         }
@@ -535,6 +539,7 @@ fun BaseSimpleActivity.encryptMediaFilesToAlbum(
     selectedMedia: List<Medium>,
     onFinished: () -> Unit
 ) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
     pickEncryptionDestinationAlbum(
         onCancel = { VaultSessionManager.lockVaultIfOutsideSession(this) }
     ) { targetDir, albumName ->
@@ -602,7 +607,7 @@ private fun BaseSimpleActivity.executeMediaAlbumEncryptionBatch(
     if (!acquired) {
         runOnUiThread {
             try { progressDialog.dismiss() } catch (_: Exception) {}
-            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            ForegroundOperationRegistry.showOperationInProgressWarning(this)
             VaultSessionManager.lockVaultIfOutsideSession(this)
         }
         return

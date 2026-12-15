@@ -32,6 +32,7 @@ internal fun BaseSimpleActivity.encryptVaultFolders(
     deleteEmptyFolder: Boolean = config.deleteEmptyFolders,
     onFinished: () -> Unit
 ) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
     if (!hasVaultCreated()) {
         promptCreateVault(onCreated = { encryptVaultFolders(paths, deleteEmptyFolder, onFinished) })
         return
@@ -129,7 +130,7 @@ private fun BaseSimpleActivity.executeFolderEncryptBatch(
     if (!ForegroundOperationRegistry.acquire(this, "album-encrypt")) {
         runOnUiThread {
             runCatching { progressDialog.dismiss() }
-            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            ForegroundOperationRegistry.showOperationInProgressWarning(this)
             VaultSessionManager.lockVaultIfOutsideSession(this)
         }
         return
