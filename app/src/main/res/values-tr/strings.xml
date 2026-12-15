@@ -5,7 +5,7 @@
     <string name="space_unverified_title">Boş alan doğrulanamadı</string>
     <string name="space_continue_anyway">Yine de devam et</string>
     <string name="resume_operations_title">Yarım kalan işlemler</string>
-    <string name="resume_operations_message">%1$d işlem yarıda kaldı. Veri kaybı yok; kaldığınız yerden devam edilsin mi?</string>
+    <string name="resume_operations_message">%1$d işlem yarıda kaldı. Veri kaybı yok. Kaldığınız yerden devam edilsin mi?</string>
     <string name="resume_continue">Devam et</string>
     <string name="resume_later">Şimdi değil</string>
     <string name="resume_done">İşlemler tamamlandı.</string>
@@ -14,7 +14,7 @@
     <string name="resume_op_move">Taşıma</string>
     <string name="resume_op_encrypt">Şifreleme</string>
     <string name="resume_op_decrypt">Şifre çözme</string>
-    <string name="resume_operation_interrupted_message">%1$s işlemi yarıda kaldı (%2$d kalan öğe). Veri kaybı yok; devam etmek istiyor musunuz?</string>
+    <string name="resume_operation_interrupted_message">%1$s işlemi yarıda kaldı (%2$d kalan öğe). Veri kaybı yok. Devam etmek istiyor musunuz?</string>
     <string name="resume_operation_aborted_message">%1$s işlemi yarıda bırakıldı. Önceden tamamlanan dosyalar korundu.</string>
     <string name="waiting_for_free_space_or_storage">Boş alan veya hedef depolama bekleniyor…</string>
     <string name="appearance_title">Görünüm</string>
