@@ -710,7 +710,7 @@ class MediaFetcher(val context: Context, var isSecretVaultView: Boolean = false)
             }
 
             var path = file.absolutePath
-            if (CryptoManager.isEncryptedFile(file.name)) {
+            if (!file.name.startsWith(".") && CryptoManager.isEncryptedFile(file.name)) {
                 if (!showHidden || !CryptoManager.isVaultUnlocked) {
                     continue
                 }

@@ -12,6 +12,33 @@ import java.io.File
  */
 class TransferConflictAuditTest {
 
+    @Test
+    fun renameRewriteTempNeverListsAsACopy() {
+        val fetcher = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/MediaFetcher.kt"
+        ).readText()
+        assertTrue(
+            "Dot-prefixed rewrite temps must not be listed as encrypted media",
+            fetcher.contains("!file.name.startsWith(\".\") && CryptoManager.isEncryptedFile(file.name)")
+        )
+
+        val reconciler = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/OperationReconciler.kt"
+        ).readText()
+        assertTrue(
+            "Orphaned rename temps from a killed mid-rename process must be cleaned at startup",
+            reconciler.contains("it.name.startsWith(\".tmp_\")")
+        )
+
+        val decrypt = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerFileDecrypt.kt"
+        ).readText()
+        assertTrue(
+            "A rename rewrite temp that never moved over the destination must be deleted",
+            decrypt.contains("if (!movedToDest && tempFile.exists())")
+        )
+    }
+
     private fun locateAppFile(relativePath: String): File {
         val candidates = listOf(
             File(relativePath),

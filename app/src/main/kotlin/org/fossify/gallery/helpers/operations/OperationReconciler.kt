@@ -313,7 +313,11 @@ internal object OperationReconciler {
                     .filter {
                         it.isFile && (
                             AtomicStaging.isStagingFile(it.name) ||
-                                (it.name.startsWith(".sync_tmp_") && it.name.endsWith(".bin"))
+                                (it.name.startsWith(".sync_tmp_") && it.name.endsWith(".bin")) ||
+                                // Orphaned rename rewrite temps (".tmp_*.bin" in vault albums):
+                                // if the process died mid-rename the temp carries the new
+                                // name in its header and would otherwise list as a copy.
+                                (it.name.startsWith(".tmp_") && it.name.endsWith(".bin", ignoreCase = true))
                             )
                     }
                     .forEach { staging ->

@@ -24,6 +24,7 @@ import org.fossify.gallery.databinding.DialogRenameEncryptedItemBinding
 import org.fossify.gallery.helpers.CryptoManager
 import java.io.File
 import org.fossify.gallery.helpers.getDisplayName
+import org.fossify.gallery.helpers.hasEncryptedNameCollision
 import org.fossify.gallery.helpers.renameEncryptedFile
 import org.fossify.gallery.helpers.renameEncryptedFolder
 
@@ -75,11 +76,15 @@ class RenameEncryptedItemDialog(
                         }
 
                         ensureBackgroundThread {
-                            val renamed = CryptoManager.renameEncryptedFile(File(path), updatedName)
+                            val sourceFile = File(path)
+                            val nameCollision = CryptoManager.hasEncryptedNameCollision(sourceFile, updatedName)
+                            val renamed = !nameCollision && CryptoManager.renameEncryptedFile(sourceFile, updatedName)
                             activity.runOnUiThread {
                                 if (renamed) {
                                     alertDialog.dismiss()
                                     callback(updatedName)
+                                } else if (nameCollision) {
+                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
                                 } else {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
@@ -132,6 +137,7 @@ class RenameEncryptedItemsDialog(
 
                         ensureBackgroundThread {
                             var allSuccess = true
+                            var nameCollision = false
                             paths.forEachIndexed { index, itemPath ->
                                 val currentName = CryptoManager.getDisplayName(itemPath)
                                 val dotAt = currentName.lastIndexOf('.')
@@ -141,12 +147,18 @@ class RenameEncryptedItemsDialog(
                                 } else {
                                     "${baseName}_${index + 1}"
                                 }
-                                if (!CryptoManager.renameEncryptedFile(File(itemPath), indexedName)) {
+                                val sourceFile = File(itemPath)
+                                if (CryptoManager.hasEncryptedNameCollision(sourceFile, indexedName)) {
+                                    nameCollision = true
+                                    allSuccess = false
+                                } else if (!CryptoManager.renameEncryptedFile(sourceFile, indexedName)) {
                                     allSuccess = false
                                 }
                             }
                             activity.runOnUiThread {
-                                if (!allSuccess) {
+                                if (nameCollision) {
+                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
+                                } else if (!allSuccess) {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
                                 alertDialog.dismiss()

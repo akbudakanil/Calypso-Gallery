@@ -274,6 +274,20 @@ fun CryptoManager.moveMetadataCacheEntry(oldPath: String, newPath: String) {
  * The .bin filename on disk remains completely unrelated (random hex).
  * Re-encrypts only the header and shifts the authenticated payload without re-encrypting media bytes.
  */
+/**
+ * True when another encrypted file in the same folder already carries [newOriginalName]
+ * (case-insensitive), i.e. renaming would break the unique-name-per-album invariant.
+ * Lets rename UI show the plain-side "already exists" message instead of a generic error.
+ */
+fun CryptoManager.hasEncryptedNameCollision(encryptedFile: File, newOriginalName: String): Boolean {
+    val parentDir = encryptedFile.parentFile ?: return false
+    val trimmedName = newOriginalName.trim()
+    if (trimmedName.isEmpty()) return false
+    return CryptoManager.TargetEncryptedIndex(parentDir).findExactEntries(trimmedName)
+        .any { it.first.absolutePath != encryptedFile.absolutePath }
+}
+
+
 fun CryptoManager.renameEncryptedFile(
     encryptedFile: File,
     newOriginalName: String,
@@ -301,6 +315,7 @@ fun CryptoManager.renameEncryptedFile(
     }
     val tempFile = File(parentDir, ".tmp_${randomHex(8)}$ENCRYPTED_BIN_EXT")
     val thumbBytes = readEmbeddedThumbnailBytes(encryptedFile) ?: ByteArray(0)
+    var movedToDest = false
 
     return try {
         val newExt = trimmedName.substringAfterLast('.', "")
@@ -341,6 +356,7 @@ fun CryptoManager.renameEncryptedFile(
             encryptedFile.toPath(),
             java.nio.file.StandardCopyOption.REPLACE_EXISTING
         )
+        movedToDest = true
 
         encryptedFile.setLastModified(meta.lastModified)
         if (syncParentDir) {
@@ -358,6 +374,11 @@ fun CryptoManager.renameEncryptedFile(
         tempFile.delete()
         false
     } finally {
+        // A rewrite temp that never moved over the destination must not survive: it carries
+        // the new name in its header and would list as a phantom copy of the file.
+        if (!movedToDest && tempFile.exists()) {
+            tempFile.delete()
+        }
         thumbBytes.fill(0)
     }
 }

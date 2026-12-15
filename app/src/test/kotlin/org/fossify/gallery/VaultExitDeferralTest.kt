@@ -6,6 +6,7 @@ import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.encryptStreamToDirectory
+import org.fossify.gallery.helpers.hasEncryptedNameCollision
 import org.fossify.gallery.helpers.renameEncryptedFile
 import org.fossify.gallery.helpers.repairDuplicateEncryptedFileNames
 import org.fossify.gallery.helpers.writeEncryptedFolderMeta
@@ -147,7 +148,11 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
         val first = encryptNamed("photo.jpg", "one")
         val second = encryptNamed("other.jpg", "two")
 
-        // Manual rename onto an existing name in the same album is refused.
+        // Manual rename onto an existing name in the same album is refused, and the UI can
+        // detect that case up front to show the plain-side "already exists" message.
+        assertTrue(CryptoManager.hasEncryptedNameCollision(second, "photo.jpg"))
+        assertFalse(CryptoManager.hasEncryptedNameCollision(second, "free-name.jpg"))
+        assertFalse(CryptoManager.hasEncryptedNameCollision(first, "photo.jpg"))
         assertFalse(CryptoManager.renameEncryptedFile(second, "photo.jpg"))
         assertEquals(
             "other.jpg",
