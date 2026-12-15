@@ -370,8 +370,16 @@ object OperationRecovery {
         }
     }
 
+    /**
+     * The user explicitly aborted the whole interrupted operation at the resume prompt, so
+     * every journal row goes away for good — including `VERIFIED` rows whose source deletion
+     * is still pending. Sources stay exactly where they are (already-committed destinations
+     * stay too), and the prompt must never repeat for this operation on a later launch.
+     * This deliberately differs from live-operation cancellation, which preserves verified
+     * rows so their pending source cleanup can finish silently.
+     */
     internal fun discardOperations(operationIds: Set<String>) {
-        operationIds.forEach { OperationJournal.clearAfterCompletionOrCancel(it) }
+        operationIds.forEach { OperationJournal.clear(it) }
     }
 
     private fun formatOperationKindsLabel(context: Context, kinds: List<String>): String {

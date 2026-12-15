@@ -283,6 +283,37 @@ class OperationRecoveryLifecycleTest {
     }
 
     @Test
+    fun discardOperationsClearsVerifiedRowsSoPromptNeverRepeats() {
+        val batch = BatchOperationInfo(isMove = true, wipeSource = true, deleteSource = true)
+        val ctx = OperationContext("enc_aborted", kind = OperationJournal.KIND_ENCRYPT, batch = batch)
+        OperationJournal.beginBatch(
+            ctx,
+            listOf(
+                JournalItem("/src/done.jpg", "/vault/done.jpg.bin", 1L, kind = OperationJournal.KIND_ENCRYPT),
+                JournalItem("/src/left.jpg", "/vault/left.jpg.bin", 1L, kind = OperationJournal.KIND_ENCRYPT)
+            )
+        )
+        OperationJournal.markVerified(ctx.copy(itemIndex = 0), "fp", "/vault/done.jpg.bin")
+
+        assertEquals(
+            PromptMode.STANDARD,
+            OperationRecovery.selectPromptBatch(isVaultUnlocked = false).mode
+        )
+
+        OperationRecovery.discardOperations(setOf("enc_aborted"))
+
+        assertTrue(OperationJournal.allItems().isEmpty())
+        assertEquals(
+            PromptMode.NONE,
+            OperationRecovery.selectPromptBatch(isVaultUnlocked = false).mode
+        )
+        assertEquals(
+            PromptMode.NONE,
+            OperationRecovery.selectPromptBatch(isVaultUnlocked = true).mode
+        )
+    }
+
+    @Test
     fun promptIsTriggeredCentrallyFromSimpleActivityOnResume() {
         val simpleActivity = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt"
