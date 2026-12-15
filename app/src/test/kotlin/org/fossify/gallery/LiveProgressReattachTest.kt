@@ -130,6 +130,21 @@ class LiveProgressReattachTest {
             simpleActivity.contains("isExternalContentActivity = isExternalContentIntent()")
         )
 
+        val reattacherText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/LiveProgressReattacher.kt"
+        ).readText()
+        assertTrue(
+            "onResume dispatch still reports STARTED; re-attach must accept it or it never runs",
+            reattacherText.contains("isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)")
+        )
+        val progressDialog = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/CryptoProgressDialog.kt"
+        ).readText()
+        assertTrue(
+            "A paused host's dialog is not visible to the user and must not block re-attach",
+            progressDialog.contains("isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)")
+        )
+
         val mediaActivity = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt"
         ).readText()

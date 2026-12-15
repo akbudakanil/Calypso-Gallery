@@ -206,7 +206,13 @@ internal object LiveProgressReattacher {
         return vaultReauth
     }
 
+    /**
+     * This is only called from `onResume`, where the lifecycle is still reported as STARTED
+     * (the RESUMED event is dispatched after the `onResume` callback begins). Accepting only
+     * RESUMED here made re-attach silently never happen on the resume that mattered, e.g.
+     * when the vault lock screen exits to the plain gallery home during a decrypt.
+     */
     private fun isActivityResumed(activity: Activity): Boolean =
         (activity as? androidx.lifecycle.LifecycleOwner)
-            ?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
+            ?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ?: true
 }

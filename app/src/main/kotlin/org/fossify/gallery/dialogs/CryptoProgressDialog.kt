@@ -183,8 +183,17 @@ class CryptoProgressDialog(
 
     internal fun hostActivity(): Activity = activity
 
-    internal fun isShowingOnHost(): Boolean =
-        dialog?.isShowing == true && !activity.isFinishing && !activity.isDestroyed
+    /**
+     * True only while the dialog is actually visible to the user: a paused host underneath a
+     * newly opened external/shortcut screen still reports `isShowing`, but its window is not
+     * seen. The current-host case is handled by the caller's host-identity check, and during
+     * the host's own `onResume` dispatch the lifecycle is still STARTED, hence RESUMED here.
+     */
+    internal fun isShowingOnHost(): Boolean {
+        if (dialog?.isShowing != true || activity.isFinishing || activity.isDestroyed) return false
+        val state = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState ?: return true
+        return state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    }
 
     private fun applyProgress(
         current: Int,
