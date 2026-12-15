@@ -46,6 +46,22 @@ internal fun FragmentActivity.verifyDeviceOwner(
     }
 }
 
+/**
+ * Label for the biometric prompt's fallback button. Prefer the system credential
+ * button label (short, adapted to the configured PIN/pattern/password); the system
+ * prompt layout alone decides the button's position, so a long custom label only
+ * makes it wrap/look irregular. Falls back to the app string when unavailable.
+ */
+private fun FragmentActivity.deviceCredentialButtonLabel(): CharSequence = try {
+    BiometricManager.from(this)
+        .getStrings(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        ?.buttonLabel
+        ?.takeIf { it.isNotBlank() }
+        ?: getString(R.string.device_owner_use_screen_lock)
+} catch (_: Throwable) {
+    getString(R.string.device_owner_use_screen_lock)
+}
+
 private fun FragmentActivity.canAuthenticateWeakBiometric(): Boolean = try {
     BiometricManager.from(this)
         .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
@@ -62,7 +78,7 @@ private fun FragmentActivity.showWeakBiometricPrompt(
     val promptInfo = BiometricPrompt.PromptInfo.Builder()
         .setTitle(getString(titleRes))
         .setSubtitle(getString(subtitleRes))
-        .setNegativeButtonText(getString(R.string.device_owner_use_screen_lock))
+        .setNegativeButtonText(deviceCredentialButtonLabel())
         .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
         .build()
     BiometricPrompt(

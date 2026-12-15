@@ -190,7 +190,8 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             "Device-owner prompt must offer a biometric-only weak prompt first, then fall back to credential",
             deviceOwnerVerification.contains("canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
                 weakPromptBody.contains("setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
-                weakPromptBody.contains("device_owner_use_screen_lock") &&
+                weakPromptBody.contains("deviceCredentialButtonLabel()") &&
+                deviceOwnerVerification.contains("getStrings(BiometricManager.Authenticators.DEVICE_CREDENTIAL)") &&
                 weakPromptBody.contains("showDeviceCredentialPrompt(titleRes, subtitleRes, onConfirmed)") &&
                 credentialPromptBody.contains("DEVICE_CREDENTIAL") &&
                 credentialPromptBody.contains("setAllowedAuthenticators(authenticators)") &&
