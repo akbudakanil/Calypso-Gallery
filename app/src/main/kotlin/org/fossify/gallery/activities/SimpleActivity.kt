@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.app.assist.AssistContent
 import android.content.Intent
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
@@ -39,6 +40,7 @@ import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.ScreenshotFolderObserver
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.getPermissionsToRequest
 
 open class SimpleActivity : BaseSimpleActivity() {
@@ -99,6 +101,60 @@ open class SimpleActivity : BaseSimpleActivity() {
             AppearancePalette.VIOLET -> R.style.CalypsoThemeOverrides_Violet
             AppearancePalette.CORAL -> R.style.CalypsoThemeOverrides_Coral
             else -> R.style.CalypsoThemeOverrides
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        captureConfigSnapshot(resources.configuration)
+    }
+
+    private var storedUiMode = -1
+    private var storedScreenLayout = -1
+    private var storedDensityDpi = -1
+
+    @Volatile
+    private var pendingConfigRecreate = false
+
+    private val configRecreateIdleListener: () -> Unit = {
+        runOnUiThread {
+            if (pendingConfigRecreate && !isFinishing && !isDestroyed) {
+                pendingConfigRecreate = false
+                ForegroundOperationRegistry.removeIdleListener(configRecreateIdleListener)
+                recreate()
+            }
+        }
+    }
+
+    private fun captureConfigSnapshot(config: Configuration) {
+        storedUiMode = config.uiMode
+        storedScreenLayout = config.screenLayout
+        storedDensityDpi = config.densityDpi
+    }
+
+    /**
+     * Theme (uiMode), split-screen/fold (screenLayout/smallestScreenSize) and density changes
+     * are handled via configChanges so a running file operation never loses its host Activity
+     * mid-transfer. When no operation is running the Activity recreates immediately, exactly
+     * as the system would have done. While an operation is active the recreation is deferred
+     * until the operation registry goes idle and then applied once.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val needsRecreate = storedUiMode != -1 && (
+            newConfig.uiMode != storedUiMode ||
+                newConfig.screenLayout != storedScreenLayout ||
+                newConfig.densityDpi != storedDensityDpi
+            )
+        captureConfigSnapshot(newConfig)
+        if (!needsRecreate) return
+        if (ForegroundOperationRegistry.isActive) {
+            if (!pendingConfigRecreate) {
+                pendingConfigRecreate = true
+                ForegroundOperationRegistry.addIdleListener(configRecreateIdleListener)
+            }
+        } else {
+            recreate()
         }
     }
 
@@ -164,6 +220,8 @@ open class SimpleActivity : BaseSimpleActivity() {
     }
 
     override fun onDestroy() {
+        pendingConfigRecreate = false
+        ForegroundOperationRegistry.removeIdleListener(configRecreateIdleListener)
         val pendingCallback = pendingSdk30DeleteCallback
         pendingSdk30DeleteCallback = null
         pendingCallback?.invoke(false)
