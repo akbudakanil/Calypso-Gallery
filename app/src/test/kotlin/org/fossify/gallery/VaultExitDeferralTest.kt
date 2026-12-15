@@ -5,7 +5,12 @@ import org.fossify.gallery.helpers.CliBridgeManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
 import org.fossify.gallery.helpers.encryptStreamToDirectory
+import org.fossify.gallery.helpers.getDecryptedRawFolderName
+import org.fossify.gallery.helpers.hasEncryptedAlbumNameCollision
+import org.fossify.gallery.helpers.renameEncryptedFolder
+import org.fossify.gallery.helpers.repairDuplicateEncryptedAlbumNames
 import org.fossify.gallery.helpers.hasEncryptedNameCollision
 import org.fossify.gallery.helpers.renameEncryptedFile
 import org.fossify.gallery.helpers.repairDuplicateEncryptedFileNames
@@ -98,6 +103,40 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
     }
 
     @Test
+    fun encryptedAlbumNamesStayUniqueAndDuplicatesAreRepaired() {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { 7 }, ByteArray(32) { 8 })
+
+        val albumA = File(vaultDir, "aaaa01").apply { mkdirs() }
+        val albumB = File(vaultDir, "bbbb02").apply { mkdirs() }
+        CryptoManager.writeEncryptedFolderMeta(testContext, albumA, "Holiday")
+        CryptoManager.writeEncryptedFolderMeta(testContext, albumB, "Other")
+
+        // Manual rename onto a sibling album name is refused and detectable up front.
+        assertTrue(CryptoManager.hasEncryptedAlbumNameCollision(albumB, "holiday"))
+        assertFalse(CryptoManager.renameEncryptedFolder(testContext, albumB, "Holiday"))
+        assertTrue(CryptoManager.renameEncryptedFolder(testContext, albumB, "Trips"))
+
+        // New albums never reuse a taken display name.
+        val created = CryptoManager.createHiddenPhysicalAlbum(testContext, "Holiday")
+        assertNotNull(created)
+        assertEquals("Holiday(1)", CryptoManager.getDecryptedRawFolderName(created!!))
+
+        // A pre-existing duplicate (written directly, bypassing the guards) is repaired:
+        // the first album keeps the name, the duplicate gets the next free variant.
+        CryptoManager.writeEncryptedFolderMeta(testContext, albumB, "Holiday")
+        assertEquals(1, CryptoManager.repairDuplicateEncryptedAlbumNames(testContext))
+        val names = listOf(albumA, albumB, created).mapNotNull { CryptoManager.getDecryptedRawFolderName(it) }
+        assertEquals(names.size, names.map { it.lowercase() }.toSet().size)
+        assertTrue("Holiday" in names)
+        assertTrue("Holiday(1)" in names)
+        assertTrue("Holiday(2)" in names)
+    }
+
+    @Test
     fun vaultExitPathsDelegateToSessionCoordinatorInsteadOfWipingKeysInline() {
         val mainText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt").readText()
         val mainDestroy = mainText.substringAfter("override fun onDestroy()")
@@ -172,6 +211,50 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
         assertEquals(names.size, names.map { it.lowercase() }.toSet().size)
         assertTrue("photo.jpg" in names)
         assertTrue("photo(1).jpg" in names)
+    }
+
+
+    @Test
+    fun foregroundOperationRegistryReclaimsTokenFromDeadOwnerThread() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val deadOwner = Thread {
+            assertTrue(ForegroundOperationRegistry.acquire(testContext, "album-decrypt"))
+            started.countDown()
+            // Thread exits without releasing, like a killed mid-operation worker.
+        }
+        deadOwner.start()
+        assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        deadOwner.join(5_000L)
+        assertFalse(deadOwner.isAlive)
+
+        // The next operation must reclaim the token instead of failing busy all session.
+        val result = ForegroundOperationRegistry.withOperation(testContext, "copy-move") { "ok" }
+        assertEquals("ok", result)
+        assertFalse(ForegroundOperationRegistry.isActive)
+    }
+
+    @Test
+    fun foregroundOperationRegistryForceReleasesDepthOneHoldFromAnotherThread() {
+        val acquiredLatch = java.util.concurrent.CountDownLatch(1)
+        val releaseLatch = java.util.concurrent.CountDownLatch(1)
+        val owner = Thread {
+            assertTrue(ForegroundOperationRegistry.acquire(testContext, "album-decrypt"))
+            acquiredLatch.countDown()
+            releaseLatch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            ForegroundOperationRegistry.release(testContext, "album-decrypt")
+        }
+        owner.start()
+        assertTrue(acquiredLatch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(ForegroundOperationRegistry.isActive)
+
+        // A depth-1 hold released from a non-owner thread (its operation obviously ended)
+        // must clear instead of wedging the registry for the rest of the session.
+        ForegroundOperationRegistry.release(testContext, "album-decrypt")
+        assertFalse(ForegroundOperationRegistry.isActive)
+
+        releaseLatch.countDown()
+        owner.join(5_000L)
+        assertFalse(ForegroundOperationRegistry.isActive)
     }
 
 

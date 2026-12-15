@@ -88,6 +88,27 @@ class TransferConflictAuditTest {
     }
 
     @Test
+    fun encryptedVirtualAlbumConflictsKeyOnDisplayNameAndContent() {
+        val helper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/VirtualAlbumConflictHelper.kt"
+        ).readText()
+        assertTrue(
+            "Encrypted virtual items must conflict by display name, not physical .bin name",
+            helper.contains("existingDisplayName(it)") &&
+                helper.contains("areEncryptedFilesIdenticalContent")
+        )
+
+        val sync = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VirtualAlbumSyncManager.kt"
+        ).readText()
+        assertTrue(
+            "Unlocked sync must not be throttled away while hidden albums are still missing",
+            sync.contains("hiddenAlbumsMissing") &&
+                sync.contains("dao.getAllAlbums().none { it.isHidden }")
+        )
+    }
+
+    @Test
     fun addingExistingVirtualAlbumReferenceNeverPromptsAgainstItself() {
         val helper = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/extensions/VirtualAlbumConflictHelper.kt"

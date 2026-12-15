@@ -14,6 +14,12 @@ import java.util.Locale
 private const val ORIGIN_STORAGE_INTERNAL = "internal"
 private const val ORIGIN_STORAGE_EXTERNAL = "external"
 
+/** Vault roots whose duplicate-name repair sweep already ran in this process. */
+private val duplicateRepairDoneRoots = java.util.Collections.synchronizedSet(HashSet<String>())
+
+/** Vault roots whose duplicate album-name repair sweep already ran in this process. */
+private val duplicateAlbumRepairDoneRoots = java.util.Collections.synchronizedSet(HashSet<String>())
+
 internal data class EncryptedFolderOrigin(
     val storageType: String,
     val parentPath: String
@@ -47,11 +53,49 @@ internal fun CryptoManager.writeEncryptedFolderMeta(context: Context, folder: Fi
 }
 
 
+/**
+ * Album display names are unique per parent folder (case-insensitive), mirroring the
+ * filesystem rule the plain side gets for free and the unique-original-name rule for
+ * files. Returns [desiredName] unchanged when free, else the next collision variant.
+ */
+internal fun CryptoManager.resolveUniqueEncryptedAlbumName(
+    parentDir: File,
+    desiredName: String,
+    excludeFolder: File? = null
+): String {
+    val takenNames = parentDir.listFiles()
+        ?.filter { it.isDirectory && !isVaultRecycleBin(it) && it.absolutePath != excludeFolder?.absolutePath }
+        ?.mapNotNull { getDecryptedRawFolderName(it)?.lowercase(Locale.ROOT) }
+        ?.toSet()
+        ?: emptySet()
+    if (desiredName.lowercase(Locale.ROOT) !in takenNames) return desiredName
+    var copyIndex = 1
+    var candidate = formatCollisionFileName(desiredName, copyIndex)
+    while (candidate.lowercase(Locale.ROOT) in takenNames) {
+        copyIndex++
+        candidate = formatCollisionFileName(desiredName, copyIndex)
+    }
+    return candidate
+}
+
+/** True when another album folder under the same parent already carries [newName]. */
+internal fun CryptoManager.hasEncryptedAlbumNameCollision(
+    folder: File,
+    newName: String
+): Boolean {
+    val parentDir = folder.parentFile ?: return false
+    val trimmed = newName.trim()
+    if (trimmed.isEmpty()) return false
+    return resolveUniqueEncryptedAlbumName(parentDir, trimmed, excludeFolder = folder) != trimmed
+}
+
+
 fun CryptoManager.createHiddenPhysicalAlbum(context: Context, originalName: String): File? {
     if (!isVaultUnlocked) {
         return null
     }
     val vaultRoot = findVaultRoot(context) ?: return null
+    val originalName = resolveUniqueEncryptedAlbumName(vaultRoot, originalName)
     val vaultNoMedia = File(vaultRoot, NOMEDIA)
     if (!vaultNoMedia.exists()) {
         try { vaultNoMedia.createNewFile() } catch (_: Exception) {}
@@ -203,7 +247,7 @@ fun CryptoManager.renameEncryptedFolder(context: Context, folder: File, newName:
     val trimmed = newName.trim()
     if (trimmed.isEmpty() || !folder.exists() || !folder.isDirectory) return false
     if (!isEncryptedFolder(folder) || isVaultRecycleBin(folder) || isDefaultHiddenAlbum(folder)) return false
-    if (!isVaultUnlocked) return false
+    if (!isVaultUnlocked || hasEncryptedAlbumNameCollision(folder, trimmed)) return false
     return try {
         writeEncryptedFolderMeta(context, folder, trimmed)
         true
@@ -577,6 +621,10 @@ internal fun CryptoManager.resolveValidOriginParentDir(context: Context, folder:
 fun CryptoManager.repairDuplicateEncryptedFileNames(context: Context): Int {
     if (!isVaultUnlocked) return 0
     val vaultRoot = findVaultRoot(context) ?: return 0
+    // The sweep reads every .bin header in the vault; run it once per vault per process
+    // (new duplicates can only appear via entry paths that now prevent them, or via
+    // external manipulation, which the next process start will repair).
+    if (!duplicateRepairDoneRoots.add(vaultRoot.absolutePath)) return 0
     val binFolder = getVaultRecycleBin(context)
     val binPath = binFolder?.absolutePath
 
@@ -623,4 +671,58 @@ private fun CryptoManager.nextFreeCollisionName(originalName: String, takenNames
         candidate = formatCollisionFileName(originalName, copyIndex)
     }
     return candidate
+}
+
+/**
+ * Enforces unique album display names among sibling folders under the vault, mirroring
+ * the plain-filesystem rule and the unique-original-name rule for files. Pre-existing
+ * duplicates (e.g. two albums encrypted from same-named plain folders without merging)
+ * are renamed to the next collision variant; the default album always keeps its name.
+ * Runs once per vault per process, from unlock-time reconciliation. Returns rename count.
+ */
+fun CryptoManager.repairDuplicateEncryptedAlbumNames(context: Context): Int {
+    if (!isVaultUnlocked) return 0
+    val vaultRoot = findVaultRoot(context) ?: return 0
+    if (!duplicateAlbumRepairDoneRoots.add(vaultRoot.absolutePath)) return 0
+    val binPath = getVaultRecycleBin(context)?.absolutePath
+
+    val foldersByParent = vaultRoot.walkTopDown()
+        .onEnter { dir -> binPath == null || dir.absolutePath != binPath }
+        .filter { it.isDirectory && it.absolutePath != vaultRoot.absolutePath }
+        .groupBy { it.parentFile }
+
+    var renamedCount = 0
+    foldersByParent.forEach { (parentDir, childDirs) ->
+        if (parentDir == null) return@forEach
+        renamedCount += repairDuplicateAlbumNamesIn(context, childDirs)
+    }
+    return renamedCount
+}
+
+private fun CryptoManager.repairDuplicateAlbumNamesIn(
+    context: Context,
+    childDirs: List<File>
+): Int {
+    val entries = childDirs.mapNotNull { dir ->
+        getDecryptedRawFolderName(dir)?.let { dir to it }
+    }.filter { (dir, _) -> !isVaultRecycleBin(dir) }
+    val byName = entries.groupBy { it.second.lowercase(Locale.ROOT) }
+    val takenNames = byName.keys.toMutableSet()
+    var renamedCount = 0
+    byName.values.forEach { duplicates ->
+        if (duplicates.size < 2) return@forEach
+        val sorted = duplicates.sortedWith(
+            compareByDescending<Pair<File, String>> { isDefaultAlbumRawName(it.second) }
+                .thenBy { it.first.absolutePath }
+        )
+        sorted.drop(1).forEach { (folder, displayName) ->
+            val candidate = nextFreeCollisionName(displayName, takenNames)
+            runCatching { writeEncryptedFolderMeta(context, folder, candidate) }
+                .onSuccess {
+                    takenNames.add(candidate.lowercase(Locale.ROOT))
+                    renamedCount++
+                }
+        }
+    }
+    return renamedCount
 }

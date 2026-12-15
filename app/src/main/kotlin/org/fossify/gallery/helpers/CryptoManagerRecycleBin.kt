@@ -336,7 +336,12 @@ private fun CryptoManager.recreateOriginalVaultAlbumFolder(
         val cachedAlbumName = getDecryptedRawFolderName(originalFolder)
         if (originalFolder.mkdirs()) {
             val albumName = recordedAlbumName ?: cachedAlbumName ?: "Restored"
-            writeEncryptedFolderMeta(context, originalFolder, albumName)
+            val resolvedName = resolveUniqueEncryptedAlbumName(
+                parentDir = originalFolder.parentFile ?: originalFolder,
+                desiredName = albumName,
+                excludeFolder = originalFolder
+            )
+            writeEncryptedFolderMeta(context, originalFolder, resolvedName)
             encryptedFolderCache[originalFolder.absolutePath] = true
         }
     }

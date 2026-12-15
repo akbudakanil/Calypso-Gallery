@@ -51,6 +51,7 @@ import org.fossify.gallery.helpers.findVaultRoot
 import org.fossify.gallery.helpers.isEncryptedFolder
 import org.fossify.gallery.helpers.purgeMediaTracesPreservingReferences
 import org.fossify.gallery.helpers.reconcileVaultRecycleBin
+import org.fossify.gallery.helpers.repairDuplicateEncryptedAlbumNames
 import org.fossify.gallery.helpers.repairDuplicateEncryptedFileNames
 import org.fossify.gallery.helpers.resolvePlainMediaType
 import org.fossify.gallery.helpers.secureWipeAndDeleteFile
@@ -108,6 +109,7 @@ internal object OperationReconciler {
         // Albums must never contain two files with the same original name; repair any
         // duplicates created before that invariant was enforced on every entry path.
         runCatching { CryptoManager.repairDuplicateEncryptedFileNames(context) }
+        runCatching { CryptoManager.repairDuplicateEncryptedAlbumNames(context) }
     }
 
     /**

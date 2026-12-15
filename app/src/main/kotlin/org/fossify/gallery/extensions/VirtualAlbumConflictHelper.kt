@@ -16,7 +16,9 @@ import org.fossify.gallery.helpers.CONFLICT_HANDLING_AUTO
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_SMART_DIALOG
 import org.fossify.gallery.helpers.FolderIdentity
 import org.fossify.gallery.helpers.MediaIdentity
+import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.OperationNotificationCategory
+import org.fossify.gallery.helpers.areEncryptedFilesIdenticalContent
 import org.fossify.gallery.helpers.VirtualAlbumSyncManager
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.models.VirtualAlbumItem
@@ -53,17 +55,21 @@ object VirtualAlbumConflictHelper {
 
         ensureBackgroundThread {
             val existing = activity.virtualAlbumsDB.getItems(albumId)
-            val byName = existing.groupBy { it.filename.lowercase() }
+            // Stored filenames of encrypted items are physical .bin names; conflict
+            // detection must key on the display name or it never matches incoming items.
+            val byName = existing.groupBy { existingDisplayName(it).lowercase() }
             val session = FolderIdentity.CaptureSession()
 
             val pending = valid.map { item ->
                 val conflict = byName[item.name.lowercase()]?.firstOrNull()
                 val identical = if (conflict != null) {
-                    val identity = MediaIdentity.ofWithFolder(activity, File(item.path), item.mediaStoreId, session)
-                    if (conflict.fingerprint.isNotEmpty() && identity.fingerprint.isNotEmpty()) {
-                        conflict.fingerprint == identity.fingerprint
-                    } else {
-                        conflict.fileSize == identity.size && conflict.lastModified == identity.lastModified
+                    encryptedContentIdentical(item.path, conflict) ?: run {
+                        val identity = MediaIdentity.ofWithFolder(activity, File(item.path), item.mediaStoreId, session)
+                        if (conflict.fingerprint.isNotEmpty() && identity.fingerprint.isNotEmpty()) {
+                            conflict.fingerprint == identity.fingerprint
+                        } else {
+                            conflict.fileSize == identity.size && conflict.lastModified == identity.lastModified
+                        }
                     }
                 } else {
                     false
@@ -126,6 +132,40 @@ object VirtualAlbumConflictHelper {
                 }
             }
         }
+    }
+
+    /** Display name of an existing virtual album item (header name for encrypted files). */
+    private fun existingDisplayName(item: VirtualAlbumItem): String {
+        if (CryptoManager.isEncryptedFile(item.fullPath)) {
+            val meta = CryptoManager.readMetadata(
+                File(item.fullPath), includeThumbnail = false, cacheResult = false
+            )
+            if (meta != null) return meta.originalName
+        }
+        return item.filename
+    }
+
+    /**
+     * Bit-for-bit decrypted-content comparison for encrypted pairs, or null when either
+     * side is not an encrypted file (caller falls back to fingerprint/size identity).
+     * Re-encrypted copies of the same plaintext have different .bin fingerprints, so the
+     * plain identity check alone would miss them.
+     */
+    private fun encryptedContentIdentical(incomingPath: String, existing: VirtualAlbumItem): Boolean? {
+        val incomingFile = File(incomingPath)
+        val existingFile = File(existing.fullPath)
+        if (!CryptoManager.isEncryptedFile(incomingFile.name) ||
+            !CryptoManager.isEncryptedFile(existingFile.name)
+        ) {
+            return null
+        }
+        val incomingMeta = CryptoManager.readMetadata(incomingFile, includeThumbnail = false, cacheResult = false)
+            ?: return null
+        val existingMeta = CryptoManager.readMetadata(existingFile, includeThumbnail = false, cacheResult = false)
+            ?: return null
+        return CryptoManager.areEncryptedFilesIdenticalContent(
+            incomingFile, incomingMeta, existingFile, existingMeta
+        )
     }
 
     private fun askStandard(

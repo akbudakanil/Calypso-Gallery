@@ -207,15 +207,19 @@ object VirtualAlbumSyncManager {
     fun syncVirtualAlbums(context: Context, force: Boolean = false): Boolean {
         val canReadSharedStorage = canAccessSharedStorage()
         val now = System.currentTimeMillis()
-        if (!force && now - lastSyncTs < 30_000L) {
+        val dao = getDao(context)
+        // Encrypted backups are only readable while unlocked, and a cold-start sync while
+        // locked leaves them pending; don't let the 30s throttle hide them after unlock
+        // when no hidden album has made it into the DB yet (e.g. after app-data clear).
+        val hiddenAlbumsMissing = CryptoManager.isVaultUnlocked &&
+            runCatching { dao.getAllAlbums().none { it.isHidden } }.getOrDefault(false)
+        if (!force && !hiddenAlbumsMissing && now - lastSyncTs < 30_000L) {
             return false
         }
         if (canReadSharedStorage) {
             lastSyncTs = now
         }
         var anyDbChange = false
-
-        val dao = getDao(context)
         val publicDir = getVirtualAlbumsStorageDir()
 
         val gson = Gson()

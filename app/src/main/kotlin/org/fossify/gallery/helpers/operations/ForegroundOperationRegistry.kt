@@ -123,6 +123,12 @@ object ForegroundOperationRegistry {
     @Synchronized
     fun acquire(context: Context, owner: String): Boolean {
         val thread = Thread.currentThread()
+        if (currentOwner != null && ownerThread !== thread && ownerThread?.isAlive == false) {
+            // The owning thread died without releasing (killed mid-operation, thread
+            // interrupted past its finally): reclaim the token instead of wedging the
+            // whole session behind a phantom owner until process death.
+            clearOwnerLocked(context)
+        }
         if (currentOwner != null) {
             if (ownerThread === thread) {
                 depth++
@@ -268,23 +274,39 @@ object ForegroundOperationRegistry {
     @Synchronized
     fun release(context: Context, owner: String) {
         val thread = Thread.currentThread()
+        if (currentOwner != null && ownerThread !== thread) {
+            // A release from a non-owner thread at depth 1 means the operation's own
+            // finally block is running on a different thread than its acquire was (or the
+            // owner thread died and a watchdog is cleaning up). Force-clearing a depth-1
+            // hold here prevents a permanently stuck registry; deeper holds still belong
+            // to a running nested operation on the owner thread and are left alone.
+            if (depth == 1) {
+                clearOwnerLocked(context)
+            }
+            return
+        }
         if (currentOwner != null && ownerThread === thread) {
             if (depth > 1) {
                 depth--
                 return
             }
-            currentOwner = null
-            ownerThread = null
-            depth = 0
-            cancelRequested = false
-            currentProgress = null
-            livePresentation = null
-            lastHeartbeatElapsedMs = 0L
-            FileOperationService.stop(context)
-            runCatching { onStateChanged?.invoke(false) }
-            idleListeners.forEach { listener -> runCatching { listener.invoke() } }
-            org.fossify.gallery.helpers.VaultSessionManager.onForegroundOperationEnded(context)
+            clearOwnerLocked(context)
         }
+    }
+
+    /** Clears the current hold and notifies listeners. Caller must hold the registry lock. */
+    private fun clearOwnerLocked(context: Context) {
+        currentOwner = null
+        ownerThread = null
+        depth = 0
+        cancelRequested = false
+        currentProgress = null
+        livePresentation = null
+        lastHeartbeatElapsedMs = 0L
+        FileOperationService.stop(context)
+        runCatching { onStateChanged?.invoke(false) }
+        idleListeners.forEach { listener -> runCatching { listener.invoke() } }
+        org.fossify.gallery.helpers.VaultSessionManager.onForegroundOperationEnded(context)
     }
 
     /** Runs [block] under the registry token, releasing it in every exit path. */

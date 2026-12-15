@@ -24,6 +24,7 @@ import org.fossify.gallery.databinding.DialogRenameEncryptedItemBinding
 import org.fossify.gallery.helpers.CryptoManager
 import java.io.File
 import org.fossify.gallery.helpers.getDisplayName
+import org.fossify.gallery.helpers.hasEncryptedAlbumNameCollision
 import org.fossify.gallery.helpers.hasEncryptedNameCollision
 import org.fossify.gallery.helpers.renameEncryptedFile
 import org.fossify.gallery.helpers.renameEncryptedFolder
@@ -211,11 +212,15 @@ class RenameEncryptedFolderDialog(
                         }
 
                         ensureBackgroundThread {
-                            val renamed = CryptoManager.renameEncryptedFolder(activity, folder, newName)
+                            val nameCollision = CryptoManager.hasEncryptedAlbumNameCollision(folder, newName)
+                            val renamed = !nameCollision &&
+                                CryptoManager.renameEncryptedFolder(activity, folder, newName)
                             activity.runOnUiThread {
                                 if (renamed) {
                                     alertDialog.dismiss()
                                     callback(newName)
+                                } else if (nameCollision) {
+                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
                                 } else {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
