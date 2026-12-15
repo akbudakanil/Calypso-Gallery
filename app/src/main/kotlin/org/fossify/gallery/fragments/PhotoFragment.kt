@@ -617,7 +617,6 @@ class PhotoFragment : ViewPagerFragment() {
         mLastGlidePriority = priority
         val isEncrypted = CryptoManager.isEncryptedFile(path)
         val includeGainmap = ColorModeHelper.isGainmapSupported() && (context?.config?.ultraHdrRendering ?: true)
-        val existingDrawable = binding.gesturesView.drawable
         val options = RequestOptions()
             .signature(mMedium.getKey())
             .format(DecodeFormat.PREFER_ARGB_8888)
@@ -626,9 +625,6 @@ class PhotoFragment : ViewPagerFragment() {
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .skipMemoryCache(isEncrypted)
             .fitCenter()
-            .let {
-                if (existingDrawable != null) it.placeholder(existingDrawable) else it
-            }
             .run {
                 PhotoSwipeOptimizer.resolveGlideTargetDimensions(
                     mScreenWidth,

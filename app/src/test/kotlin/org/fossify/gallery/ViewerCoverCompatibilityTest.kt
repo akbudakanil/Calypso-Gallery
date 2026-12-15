@@ -38,4 +38,31 @@ class ViewerCoverCompatibilityTest {
         val optionsIndex = body.indexOf("buildGridMatchingOptions(")
         assertTrue(checkIndex in 0 until optionsIndex)
     }
+
+    @Test
+    fun fullscreenViewerGlideLoadsNeverReuseViewDrawableAsPlaceholder() {
+        val photoSource = readAppSource("src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt")
+            .substringAfter("private fun loadWithGlide(")
+            .substringBefore("private fun shouldAttachAfterGlide(")
+        assertFalse(
+            "PhotoFragment must not pass gesturesView.drawable to Glide .placeholder(); " +
+                "clearing the prior skipMemoryCache request can recycle the bitmap",
+            photoSource.contains(".placeholder("),
+        )
+
+        val videoSource = readAppSource("src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt")
+            .substringAfter("private fun loadVideoPreview(")
+            .substringBefore("private fun attachPublicVideoCacheThumbnail(")
+        assertFalse(
+            "VideoFragment must not pass videoPreview.drawable to Glide .placeholder(); " +
+                "clearing the prior skipMemoryCache request can recycle the bitmap",
+            videoSource.contains(".placeholder("),
+        )
+    }
+
+    private fun readAppSource(relativePath: String): String {
+        val direct = File(relativePath)
+        val file = if (direct.exists()) direct else File("app", relativePath)
+        return file.readText()
+    }
 }

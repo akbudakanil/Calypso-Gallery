@@ -1073,7 +1073,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val metrics = resources.displayMetrics
         val previewSize = VideoPlaybackUtils.resolvePreviewTargetDimensions(metrics.widthPixels, metrics.heightPixels)
         val priority = if (mIsFragmentVisible) Priority.IMMEDIATE else Priority.HIGH
-        val existingPreview = binding.videoPreview.drawable
         mIsShowingDefaultPreview = true
         binding.videoPreview.alpha = 1f
         binding.videoPreview.beVisible()
@@ -1083,8 +1082,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             .skipMemoryCache(isEncrypted)
             .priority(priority)
             .let { builder ->
-                val withPlaceholder = applyExistingPreviewPlaceholder(builder, existingPreview)
-                val sized = previewSize?.let { (w, h) -> withPlaceholder.override(w, h) } ?: withPlaceholder
+                val sized = previewSize?.let { (w, h) -> builder.override(w, h) } ?: builder
                 if (isEncrypted) {
                     val thumbPx = VideoPlaybackUtils.ENCRYPTED_VIDEO_THUMB_SIZE_PX
                     sized.apply(RequestOptions().set(EncryptedGlideOptions.PREFER_FULL_DECRYPTED_CONTENT, true))
@@ -1107,13 +1105,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             }
             .listener(createPreviewRequestListener(isEncrypted))
             .into(binding.videoPreview)
-    }
-
-    private fun applyExistingPreviewPlaceholder(
-        builder: com.bumptech.glide.RequestBuilder<Drawable>,
-        existingPreview: Drawable?,
-    ): com.bumptech.glide.RequestBuilder<Drawable> {
-        return if (existingPreview != null) builder.placeholder(existingPreview) else builder
     }
 
     private fun attachPublicVideoCacheThumbnail(

@@ -288,7 +288,7 @@ class IsolatedSwipeOptimizationTest {
             "app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt",
         ).readText()
         assertTrue(photoFragmentText.contains("mZoomableViewRunnable"))
-        assertTrue(photoFragmentText.contains("if (existingDrawable != null) it.placeholder(existingDrawable)"))
+        assertFalse(photoFragmentText.contains(".placeholder(existingDrawable)"))
 
         val serviceText = locateRepoFile(
             "app/src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedMediaDecoderService.kt",
