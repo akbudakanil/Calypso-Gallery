@@ -5,7 +5,6 @@ import org.fossify.gallery.helpers.CliBridgeManager
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
 import org.fossify.gallery.helpers.VaultSessionManager
-import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
 import org.fossify.gallery.helpers.encryptStreamToDirectory
 import org.fossify.gallery.helpers.getDecryptedRawFolderName
 import org.fossify.gallery.helpers.hasEncryptedAlbumNameCollision
@@ -120,20 +119,20 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
         assertFalse(CryptoManager.renameEncryptedFolder(testContext, albumB, "Holiday"))
         assertTrue(CryptoManager.renameEncryptedFolder(testContext, albumB, "Trips"))
 
-        // New albums never reuse a taken display name.
-        val created = CryptoManager.createHiddenPhysicalAlbum(testContext, "Holiday")
-        assertNotNull(created)
-        assertEquals("Holiday(1)", CryptoManager.getDecryptedRawFolderName(created!!))
+        // A prospective album folder with a taken name is detectable up front (creation
+        // dialogs refuse it with the already-exists message).
+        assertTrue(
+            CryptoManager.hasEncryptedAlbumNameCollision(File(vaultDir, "Holiday"), "Holiday")
+        )
 
         // A pre-existing duplicate (written directly, bypassing the guards) is repaired:
         // the first album keeps the name, the duplicate gets the next free variant.
         CryptoManager.writeEncryptedFolderMeta(testContext, albumB, "Holiday")
         assertEquals(1, CryptoManager.repairDuplicateEncryptedAlbumNames(testContext))
-        val names = listOf(albumA, albumB, created).mapNotNull { CryptoManager.getDecryptedRawFolderName(it) }
+        val names = listOf(albumA, albumB).mapNotNull { CryptoManager.getDecryptedRawFolderName(it) }
         assertEquals(names.size, names.map { it.lowercase() }.toSet().size)
         assertTrue("Holiday" in names)
         assertTrue("Holiday(1)" in names)
-        assertTrue("Holiday(2)" in names)
     }
 
     @Test

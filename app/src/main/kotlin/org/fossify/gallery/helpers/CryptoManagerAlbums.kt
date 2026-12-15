@@ -95,7 +95,9 @@ fun CryptoManager.createHiddenPhysicalAlbum(context: Context, originalName: Stri
         return null
     }
     val vaultRoot = findVaultRoot(context) ?: return null
-    val originalName = resolveUniqueEncryptedAlbumName(vaultRoot, originalName)
+    // Callers that create user-named albums pre-check name collisions (dialogs show the
+    // already-exists message); the default album and sync imports rely on find-by-name
+    // matching instead of silent renaming here.
     val vaultNoMedia = File(vaultRoot, NOMEDIA)
     if (!vaultNoMedia.exists()) {
         try { vaultNoMedia.createNewFile() } catch (_: Exception) {}

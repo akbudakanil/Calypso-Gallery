@@ -21,6 +21,8 @@ import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.CryptoManager
 import java.io.File
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
+import org.fossify.gallery.helpers.findVaultRoot
+import org.fossify.gallery.helpers.hasEncryptedAlbumNameCollision
 
 /**
  * Prompts the user for a name and creates a new encrypted physical album in the vault.
@@ -92,10 +94,20 @@ class CreateEncryptedAlbumDialog(
                         }
 
                         ensureBackgroundThread {
-                            val newFolder = CryptoManager.createHiddenPhysicalAlbum(activity, name)
+                            val vaultRoot = CryptoManager.findVaultRoot(activity)
+                            val nameCollision = vaultRoot != null &&
+                                CryptoManager.hasEncryptedAlbumNameCollision(File(vaultRoot, name), name)
+                            val newFolder = if (nameCollision) {
+                                null
+                            } else {
+                                CryptoManager.createHiddenPhysicalAlbum(activity, name)
+                            }
                             activity.runOnUiThread {
                                 if (newFolder == null) {
-                                    activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
+                                    activity.toast(
+                                        org.fossify.commons.R.string.file_already_exists.takeIf { nameCollision }
+                                            ?: org.fossify.commons.R.string.unknown_error_occurred
+                                    )
                                 } else {
                                     handled = true
                                     vaultLockReg?.unregister()

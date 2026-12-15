@@ -591,7 +591,14 @@ fun CryptoManager.copyOrMoveEncryptedFileToDirectory(
             if (!verifyFileIntegrity(destBin, sourceMeta)) {
                 throw IOException("Copied container failed read-back verification")
             }
-            if (needsRename && !renameEncryptedFile(destBin, desiredName, skipIntegrityCheck = true, syncParentDir = false)) {
+            if (needsRename && !renameEncryptedFileInternal(
+                    destBin,
+                    desiredName,
+                    skipIntegrityCheck = true,
+                    syncParentDir = false,
+                    allowNameCollision = conflictResolution == CONFLICT_OVERWRITE
+                )
+            ) {
                 destBin.delete()
                 OperationJournal.markFailed(operation, "encrypted rename failed")
                 return null

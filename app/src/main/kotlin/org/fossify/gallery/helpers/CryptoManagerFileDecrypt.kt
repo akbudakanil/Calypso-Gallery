@@ -293,83 +293,58 @@ fun CryptoManager.renameEncryptedFile(
     newOriginalName: String,
     skipIntegrityCheck: Boolean = false,
     syncParentDir: Boolean = true
-): Boolean {
-    if (!encryptedFile.exists() || !encryptedFile.isFile || !isEncryptedFile(encryptedFile.name)) return false
-    val trimmedName = newOriginalName.trim()
-    if (trimmedName.isEmpty()) return false
-    if (!isVaultUnlocked) return false
+): Boolean = renameEncryptedFileInternal(
+    encryptedFile = encryptedFile,
+    newOriginalName = newOriginalName,
+    skipIntegrityCheck = skipIntegrityCheck,
+    syncParentDir = syncParentDir,
+    allowNameCollision = false
+)
 
-    val meta = readMetadata(encryptedFile, includeThumbnail = false) ?: return false
+internal fun CryptoManager.renameEncryptedFileInternal(
+    encryptedFile: File,
+    newOriginalName: String,
+    skipIntegrityCheck: Boolean = false,
+    syncParentDir: Boolean = true,
+    allowNameCollision: Boolean = false
+): Boolean {
+    val trimmedName = newOriginalName.trim()
+    val meta = validatedMetaForRename(encryptedFile, trimmedName, skipIntegrityCheck, allowNameCollision)
+        ?: return false
     if (meta.originalName == trimmedName) return true
 
-    val parentDir = encryptedFile.parentFile ?: return false
-    // Invariant: an encrypted album never holds two files with the same original name.
-    // Manual renames and internal renames alike must not create such a pair; callers that
-    // need an automatic alternative name compute one via TargetEncryptedIndex beforehand.
-    val nameTaken = TargetEncryptedIndex(parentDir).findExactEntries(trimmedName)
-        .any { it.first.absolutePath != encryptedFile.absolutePath }
-    if (nameTaken) return false
-
-    if (!skipIntegrityCheck && meta.isMacAuthenticated && !verifyFileIntegrity(encryptedFile)) {
-        return false
-    }
+    val parentDir = encryptedFile.parentFile!!
     val tempFile = File(parentDir, ".tmp_${randomHex(8)}$ENCRYPTED_BIN_EXT")
     val thumbBytes = readEmbeddedThumbnailBytes(encryptedFile) ?: ByteArray(0)
     var movedToDest = false
 
     return try {
-        val newExt = trimmedName.substringAfterLast('.', "")
-        val updatedMediaType = if (newExt.isNotEmpty() && (
-                trimmedName.isImageFast() || trimmedName.isVideoFast() ||
-                    trimmedName.isGif() || trimmedName.isRawFast() || trimmedName.isSvg()
-            )
-        ) {
-            getMediaTypeForName(trimmedName)
+        val newPayloadOffset = rewriteRenamedContainer(
+            encryptedFile, tempFile, meta, trimmedName, thumbBytes, syncParentDir
+        )
+        if (newPayloadOffset == null) {
+            false
         } else {
-            meta.mediaType
-        }
+            java.nio.file.Files.move(
+                tempFile.toPath(),
+                encryptedFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+            movedToDest = true
 
-        val fileId = meta.fileId ?: return false
-        val newPayloadOffset = VaultContainerWriter.rewriteContainer(
-            source = encryptedFile,
-            target = tempFile,
-            keyId = meta.keyId,
-            fileId = fileId,
-            version = meta.version,
-            sourcePayloadOffset = meta.payloadOffset,
-            ciphertextLength = meta.ciphertextLength,
-            segmentSize = meta.segmentSize,
-            metadata = VaultContainerWriter.ContainerMetadataFields(
+            encryptedFile.setLastModified(meta.lastModified)
+            if (syncParentDir) {
+                syncDir(parentDir)
+            }
+
+            metadataCache[encryptedFile.absolutePath] = meta.copy(
                 originalName = trimmedName,
-                lastModified = meta.lastModified,
-                dateTaken = meta.dateTaken,
-                originalSize = meta.originalSize,
-                mediaType = updatedMediaType,
-                videoDuration = meta.videoDuration,
-                thumbnail = if (thumbBytes.isNotEmpty()) thumbBytes else null
-            ),
-            syncFile = syncParentDir
-        )
-
-        java.nio.file.Files.move(
-            tempFile.toPath(),
-            encryptedFile.toPath(),
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING
-        )
-        movedToDest = true
-
-        encryptedFile.setLastModified(meta.lastModified)
-        if (syncParentDir) {
-            syncDir(parentDir)
+                mediaType = updatedMediaTypeForRename(meta, trimmedName),
+                payloadOffset = newPayloadOffset,
+                thumbnailBytes = null
+            )
+            true
         }
-
-        metadataCache[encryptedFile.absolutePath] = meta.copy(
-            originalName = trimmedName,
-            mediaType = updatedMediaType,
-            payloadOffset = newPayloadOffset,
-            thumbnailBytes = null
-        )
-        true
     } catch (e: Exception) {
         tempFile.delete()
         false
@@ -381,6 +356,13 @@ fun CryptoManager.renameEncryptedFile(
         }
         thumbBytes.fill(0)
     }
+}
+
+internal fun CryptoManager.updatedMediaTypeForRename(meta: EncryptedFileMetadata, trimmedName: String): Int {
+    val newExt = trimmedName.substringAfterLast('.', "")
+    val knownMediaExt = trimmedName.isImageFast() || trimmedName.isVideoFast() ||
+        trimmedName.isGif() || trimmedName.isRawFast() || trimmedName.isSvg()
+    return if (newExt.isNotEmpty() && knownMediaExt) getMediaTypeForName(trimmedName) else meta.mediaType
 }
 
 
