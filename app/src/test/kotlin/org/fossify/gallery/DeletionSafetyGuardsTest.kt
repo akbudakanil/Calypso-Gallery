@@ -7,6 +7,7 @@ import org.fossify.gallery.helpers.SECRETS_DIR_NAME
 import org.fossify.gallery.helpers.VAULT_HEADER_FILE
 import org.fossify.gallery.helpers.VAULT_DEFAULT_ALBUM_NAME
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
+import org.fossify.gallery.helpers.cleanupEmptyEncryptedParents
 import org.fossify.gallery.helpers.createHiddenPhysicalAlbum
 import org.fossify.gallery.helpers.sweepEmptyEncryptedAlbums
 import org.fossify.gallery.helpers.decryptFolder
@@ -111,6 +112,22 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
     }
 
     @Test
+    fun cleanupEmptyEncryptedParents_removesEmptiedAlbumOnlyWhenSettingOn() {
+        initTestVault("ParentsCleanupVault")
+        val album = CryptoManager.createHiddenPhysicalAlbum(testContext, "ParentsAlbum")!!
+        val bin = encryptBytesForTest(album, "one.jpg", ByteArray(512) { 0x2A })
+        bin.delete()
+
+        testContext.config.deleteEmptyFolders = false
+        CryptoManager.cleanupEmptyEncryptedParents(testContext, listOf(bin.absolutePath))
+        assertTrue("Emptied album must stay while deleteEmptyFolders is off", album.exists())
+
+        testContext.config.deleteEmptyFolders = true
+        CryptoManager.cleanupEmptyEncryptedParents(testContext, listOf(bin.absolutePath))
+        assertFalse("Emptied album must be removed once the setting is on", album.exists())
+    }
+
+    @Test
     fun sweepEmptyEncryptedAlbums_onlyDeletesMetaOnlyAlbumsWhenSettingOn() {
         initTestVault("SweepVault")
         testContext.config.deleteEmptyFolders = true
@@ -193,6 +210,14 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
         assertFalse(
             "DeleteOperationHelper must not bypass cleanupEmptyPlaintextAlbumIfNeeded with allowDeleteFolder = true",
             deleteHelper.contains("deletePlainFileDirectlySync(folder.toFileDirItem(this), allowDeleteFolder = true)")
+        )
+
+        val deleteItemsFn = deleteHelper
+            .substringAfter("fun BaseSimpleActivity.deleteMediaItemsWithProgress(")
+            .substringBefore("fun BaseSimpleActivity.deleteFoldersWithProgress(")
+        assertTrue(
+            "Per-item delete must clean emptied encrypted parents from the actually deleted paths",
+            deleteItemsFn.contains("CryptoManager.cleanupEmptyEncryptedParents(this, res.deletedPaths)")
         )
 
         val mediaActivity = locate(

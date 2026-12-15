@@ -196,6 +196,9 @@ fun BaseSimpleActivity.deleteMediaItemsWithProgress(
                 val execCtx = DeleteExecutionContext(useRecycleBin, currentDirectoryPath, tracker)
                 val deleteOpId = beginDeleteJournal(fileDirItems, useRecycleBin, currentDirectoryPath)
                 val res = executeDeleteMediaItems(fileDirItems, execCtx)
+                if (!res.cancelled) {
+                    CryptoManager.cleanupEmptyEncryptedParents(this, res.deletedPaths)
+                }
                 deleteOpId?.let { OperationJournal.clear(it) }
                 tracker.setAbsolute(fileDirItems.size, force = true)
                 res
