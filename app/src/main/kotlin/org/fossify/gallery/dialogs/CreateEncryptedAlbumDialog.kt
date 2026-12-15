@@ -104,10 +104,16 @@ class CreateEncryptedAlbumDialog(
                             }
                             activity.runOnUiThread {
                                 if (newFolder == null) {
-                                    activity.toast(
-                                        org.fossify.commons.R.string.file_already_exists.takeIf { nameCollision }
-                                            ?: org.fossify.commons.R.string.unknown_error_occurred
-                                    )
+                                    if (nameCollision) {
+                                        activity.toast(
+                                            activity.getString(
+                                                org.fossify.commons.R.string.file_already_exists,
+                                                name
+                                            )
+                                        )
+                                    } else {
+                                        activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
+                                    }
                                 } else {
                                     handled = true
                                     vaultLockReg?.unregister()

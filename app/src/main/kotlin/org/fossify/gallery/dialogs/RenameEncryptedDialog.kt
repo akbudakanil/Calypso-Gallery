@@ -85,7 +85,12 @@ class RenameEncryptedItemDialog(
                                     alertDialog.dismiss()
                                     callback(updatedName)
                                 } else if (nameCollision) {
-                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
+                                    activity.toast(
+                                        activity.getString(
+                                            org.fossify.commons.R.string.file_already_exists,
+                                            updatedName
+                                        )
+                                    )
                                 } else {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
@@ -139,6 +144,7 @@ class RenameEncryptedItemsDialog(
                         ensureBackgroundThread {
                             var allSuccess = true
                             var nameCollision = false
+                            var collidingName: String? = null
                             paths.forEachIndexed { index, itemPath ->
                                 val currentName = CryptoManager.getDisplayName(itemPath)
                                 val dotAt = currentName.lastIndexOf('.')
@@ -151,6 +157,7 @@ class RenameEncryptedItemsDialog(
                                 val sourceFile = File(itemPath)
                                 if (CryptoManager.hasEncryptedNameCollision(sourceFile, indexedName)) {
                                     nameCollision = true
+                                    collidingName = indexedName
                                     allSuccess = false
                                 } else if (!CryptoManager.renameEncryptedFile(sourceFile, indexedName)) {
                                     allSuccess = false
@@ -158,7 +165,12 @@ class RenameEncryptedItemsDialog(
                             }
                             activity.runOnUiThread {
                                 if (nameCollision) {
-                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
+                                    activity.toast(
+                                        activity.getString(
+                                            org.fossify.commons.R.string.file_already_exists,
+                                            collidingName ?: baseName
+                                        )
+                                    )
                                 } else if (!allSuccess) {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
@@ -220,7 +232,12 @@ class RenameEncryptedFolderDialog(
                                     alertDialog.dismiss()
                                     callback(newName)
                                 } else if (nameCollision) {
-                                    activity.toast(org.fossify.commons.R.string.file_already_exists)
+                                    activity.toast(
+                                        activity.getString(
+                                            org.fossify.commons.R.string.file_already_exists,
+                                            newName
+                                        )
+                                    )
                                 } else {
                                     activity.toast(org.fossify.commons.R.string.unknown_error_occurred)
                                 }
