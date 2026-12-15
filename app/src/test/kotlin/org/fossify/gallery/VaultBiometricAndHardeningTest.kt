@@ -139,11 +139,16 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
     fun archiveChecksDeviceOwnerButResetStaysPasswordOnly() {
         val vaultSettings = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt").readText()
         val securitySettings = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt").readText()
+        val deviceOwnerVerification = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/DeviceOwnerVerification.kt"
+        ).readText()
         assertTrue(
-            "Archiving must verify the device owner with Class 3 biometric or device credential",
+            "Archiving must verify the device owner without requiring a strong biometric",
             securitySettings.contains("internal fun SettingsActivity.requireDeviceOwner") &&
                 securitySettings.contains("keyguard?.isDeviceSecure != true") &&
-                securitySettings.contains("BIOMETRIC_STRONG or")
+                deviceOwnerVerification.contains("BiometricManager.Authenticators.BIOMETRIC_WEAK or") &&
+                deviceOwnerVerification.contains("BiometricManager.Authenticators.DEVICE_CREDENTIAL") &&
+                !deviceOwnerVerification.contains("BIOMETRIC_STRONG")
         )
         val archiveBody = securitySettings.substringAfter("internal fun SettingsActivity.setupArchiveVault()")
             .substringBefore("internal fun deviceOwnerAuthenticators")
@@ -170,9 +175,11 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
         val disableBiometricBody = securitySettings.substringAfter("private fun SettingsActivity.confirmDisableBiometric")
             .substringBefore("private fun SettingsActivity.showBiometricEnrollmentPrompt")
         assertTrue(
-            "Device-owner prompt must fall back to BIOMETRIC_WEAK | DEVICE_CREDENTIAL on API 28-29 to avoid AndroidX IllegalArgumentException",
-            authenticatorsBody.contains("Build.VERSION_CODES.P..Build.VERSION_CODES.Q") &&
-                authenticatorsBody.contains("BIOMETRIC_WEAK or") &&
+            "Device-owner prompt must accept weak biometrics or device credential on every API level",
+            authenticatorsBody.contains("BIOMETRIC_WEAK or") &&
+                authenticatorsBody.contains("DEVICE_CREDENTIAL") &&
+                !authenticatorsBody.contains("BIOMETRIC_STRONG or") &&
+                !authenticatorsBody.contains("Build.VERSION_CODES") &&
                 requireOwnerBody.contains("setAllowedAuthenticators(deviceOwnerAuthenticators())") &&
                 disableBiometricBody.contains("setAllowedAuthenticators(deviceOwnerAuthenticators())")
         )

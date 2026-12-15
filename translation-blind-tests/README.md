@@ -439,3 +439,10 @@ Added 2 new fork-only FAQ keys (`faq_vault_timeout_title`, `faq_vault_timeout_te
 
 Each `<lang>_translation_comparison.md` ends with a `## Vault background & timeout FAQ (this revision)` 2-row comparison table pairing every English source entry with its localized counterpart.
 
+### Device-owner prompt wording (this revision)
+
+One existing fork-only key (`device_owner_verify_subtitle`) was reworded across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) from "biometric or device PIN" to "biometric or device screen lock", because Android's `DEVICE_CREDENTIAL` prompt adapts to the device's configured PIN, pattern, or alphanumeric password. Device-owner verification uses `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` on every supported API level (non-crypto check, no strong-biometric requirement); vault biometric unlock and enrollment remain `BIOMETRIC_STRONG`-only. The key count is unchanged; the affected comparison table rows and each report's `(this revision)` section carry the updated wording.
+
+| Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
+|---|---|---|---|
+| `device_owner_verify_subtitle` | Confirm with your biometric or device screen lock to continue. The vault password is not required. | Devam etmek için biyometrik verinizle veya cihaz ekran kilidinizle onaylayın. Kasa parolası gerekmez. | Device-owner confirmation prompt subtitle; uses the system screen-lock UI matching the user's PIN, pattern, or password |

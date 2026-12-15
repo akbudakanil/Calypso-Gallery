@@ -1,7 +1,6 @@
 package org.fossify.gallery.extensions
 
 import android.app.KeyguardManager
-import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -10,11 +9,12 @@ import org.fossify.gallery.R
 
 /**
  * Device-owner check for changes to the vault *configuration* (switching or archiving
- * vaults). It never unlocks vault content. Devices without a secure lock have no owner
- * signal to check, so the guard is intentionally skipped there.
+ * vaults). It never unlocks vault content and never releases a vault key. Devices without a
+ * secure lock have no owner signal to check, so the guard is intentionally skipped there.
  *
- * Mirrors SettingsActivity.requireDeviceOwner(): the same API 28-29 authenticator
- * combination is used to avoid AndroidX's invalid STRONG | CREDENTIAL combination.
+ * Mirrors SettingsActivity.requireDeviceOwner(): weak biometrics and the device credential
+ * are accepted because this is not a crypto-bound vault unlock. Android's system prompt
+ * adapts the credential UI to the configured lock type (PIN, pattern, or password).
  */
 fun FragmentActivity.verifyDeviceOwner(onConfirmed: () -> Unit) {
     val keyguard = getSystemService(KeyguardManager::class.java)
@@ -22,13 +22,8 @@ fun FragmentActivity.verifyDeviceOwner(onConfirmed: () -> Unit) {
         onConfirmed()
         return
     }
-    val authenticators = if (Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.Q) {
-        BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    } else {
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    }
+    val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+        BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val promptInfo = BiometricPrompt.PromptInfo.Builder()
         .setTitle(getString(R.string.device_owner_verify_title))
         .setSubtitle(getString(R.string.device_owner_verify_subtitle))

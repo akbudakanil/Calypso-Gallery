@@ -1006,7 +1006,7 @@ Added the `identical_files_skipped` plural and revised `date_tie_break_ask_info_
 |---|---|
 | `vault_biometric_setup_continue` | 続ける |
 | `device_owner_verify_title` | 端末の所有者を確認 |
-| `device_owner_verify_subtitle` | 生体認証または端末のPINで確認して続行してください。金庫のパスワードは不要です。 |
+| `device_owner_verify_subtitle` | 生体認証または端末の画面ロックで確認して続行してください。金庫のパスワードは不要です。 |
 | `archive_total_size_title` | アーカイブの保存領域 |
 | `archive_total_size` | アーカイブ済み金庫の合計サイズ: %1$s |
 
@@ -1641,3 +1641,11 @@ Added 1 new fork-only warning key (`operation_in_progress_warning`) across all 1
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `operation_in_progress_warning` | Another file operation is already running. Wait for it to finish before starting a new copy, move, delete, restore, encrypt or decrypt operation. | 別のファイル処理がすでに実行中です。新しいコピー、移動、削除、復元、暗号化、復号の操作を開始する前に、現在の処理が終わるまでお待ちください。 | Busy dialog text shown when an operation is rejected because another foreground file operation owns the registry. |
+
+## Device-owner prompt wording (this revision)
+
+One existing fork-only key (`device_owner_verify_subtitle`) was reworded across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) so the device-owner prompt does not imply a PIN-only lock screen. Device-owner verification now accepts weak or strong biometrics plus the device credential on every API level; Android's system prompt adapts to the configured PIN, pattern, or alphanumeric password. Vault biometric unlock and enrollment remain strong-biometric-only. The existing table row for this key carries the updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `device_owner_verify_subtitle` | Confirm with your biometric or device screen lock to continue. The vault password is not required. | 生体認証または端末の画面ロックで確認して続行してください。金庫のパスワードは不要です。 | Device-owner confirmation prompt subtitle shown before archive/unarchive, export, disconnect, vault switch, global screenshot disable, and vault biometric disable |

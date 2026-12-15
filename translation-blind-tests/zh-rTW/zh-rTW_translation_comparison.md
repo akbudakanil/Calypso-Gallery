@@ -1014,7 +1014,7 @@ Added the `identical_files_skipped` plural and revised `date_tie_break_ask_info_
 |---|---|
 | `vault_biometric_setup_continue` | 繼續 |
 | `device_owner_verify_title` | 驗證裝置所有人 |
-| `device_owner_verify_subtitle` | 請用生物辨識或裝置 PIN 碼確認以繼續。不需要輸入保險箱密碼。 |
+| `device_owner_verify_subtitle` | 請用生物辨識或裝置螢幕鎖定確認以繼續。不需要輸入保險箱密碼。 |
 | `archive_total_size_title` | 封存區儲存空間 |
 | `archive_total_size` | 已封存保險箱的總大小：%1$s |
 
@@ -1648,3 +1648,11 @@ Added 1 new fork-only warning key (`operation_in_progress_warning`) across all 1
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `operation_in_progress_warning` | Another file operation is already running. Wait for it to finish before starting a new copy, move, delete, restore, encrypt or decrypt operation. | 已有另一個檔案操作正在進行。請等候目前操作完成，再開始新的複製、移動、刪除、還原、加密或解密操作。 | Busy dialog text shown when an operation is rejected because another foreground file operation owns the registry. |
+
+## Device-owner prompt wording (this revision)
+
+One existing fork-only key (`device_owner_verify_subtitle`) was reworded across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) so the device-owner prompt does not imply a PIN-only lock screen. Device-owner verification now accepts weak or strong biometrics plus the device credential on every API level; Android's system prompt adapts to the configured PIN, pattern, or alphanumeric password. Vault biometric unlock and enrollment remain strong-biometric-only. The existing table row for this key carries the updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `device_owner_verify_subtitle` | Confirm with your biometric or device screen lock to continue. The vault password is not required. | 請用生物辨識或裝置螢幕鎖定確認以繼續。不需要輸入保險箱密碼。 | Device-owner confirmation prompt subtitle shown before archive/unarchive, export, disconnect, vault switch, global screenshot disable, and vault biometric disable |

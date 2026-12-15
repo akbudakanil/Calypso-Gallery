@@ -3,7 +3,6 @@ package org.fossify.gallery.activities
 import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.os.Build
 import android.view.View
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -198,21 +197,18 @@ internal fun SettingsActivity.setupArchiveVault() {
 
 /**
  * Archiving is a move, not a deletion, so the vault password is not required. On a device with
- * a secure lock screen we still verify the person holding the phone: Class 3 biometric first,
- * with the device PIN/pattern/password as a fallback. With no secure lock screen there is no
- * owner signal to check, so the 10-second confirmation of DeleteSecretsDialog is the only gate.
+ * a secure lock screen we still verify the person holding the phone: any biometric (Class 2 or
+ * Class 3) with the device credential as a fallback. These are non-crypto device-owner checks,
+ * so strong biometrics are not required (unlike vault unlock). Android's system prompt adapts
+ * the credential UI to the configured lock type (PIN, pattern, or alphanumeric password).
+ * With no secure lock screen there is no owner signal to check, so the 10-second confirmation
+ * of DeleteSecretsDialog is the only gate.
  */
 internal fun deviceOwnerAuthenticators(): Int {
-    return if (Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.Q) {
-        // AndroidX Biometric's AuthenticatorUtils.isSupportedCombination() rejects
-        // BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 28-29 (throws IllegalArgumentException).
-        // These prompts are non-crypto device-owner checks that already permit DEVICE_CREDENTIAL.
-        BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    } else {
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    }
+    // BIOMETRIC_WEAK | DEVICE_CREDENTIAL is a valid AndroidX combination on every supported
+    // API level (BIOMETRIC_STRONG | DEVICE_CREDENTIAL throws on API 28-29).
+    return BiometricManager.Authenticators.BIOMETRIC_WEAK or
+        BiometricManager.Authenticators.DEVICE_CREDENTIAL
 }
 
 internal fun SettingsActivity.requireDeviceOwner(onConfirmed: () -> Unit) {

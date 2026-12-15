@@ -462,7 +462,7 @@
     <string name="archive_total_size_title">Arşiv depolama alanı</string>
     <string name="archive_total_size">Arşivlenen kasaların toplam boyutu: %1$s</string>
     <string name="device_owner_verify_title">Cihaz sahibini doğrulayın</string>
-    <string name="device_owner_verify_subtitle">Devam etmek için biyometrik veya cihaz PIN\'inizle onaylayın. Kasa parolası gerekmez.</string>
+    <string name="device_owner_verify_subtitle">Devam etmek için biyometrik verinizle veya cihaz ekran kilidinizle onaylayın. Kasa parolası gerekmez.</string>
     <string name="archive_vault_confirm">Mevcut kasa arşive taşınacak, varsayılan konumda yeni bir kasa oluşturulacak. Hiçbir şey silinmez. Kasayı başka bir cihazda kullanmak için Şifreli kasayı dışa aktar seçeneğini kullanın; bu işlem kopyalar ve mevcut kasa yerinde kalır.</string>
     <string name="archive_vault_success">Kasa arşivlendi. Konum: %1$s</string>
     <string name="archive_vault_failed">Kasa arşivlenemedi. Hiçbir şey değişmedi.</string>

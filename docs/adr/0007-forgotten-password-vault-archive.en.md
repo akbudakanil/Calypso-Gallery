@@ -66,7 +66,7 @@ The dialog offers a single real flow:
 Current code flow (`SettingsActivity.setupArchiveVault()` → `VaultArchiveManager.archiveActiveVault()`):
 
 1. No explicit "vault locked / no foreground operation" precondition is checked; `lockVault()` is called partway through.
-2. **Device-owner verification comes first**, then the `DeleteSecretsDialog` confirmation with **Yes/No**. Owner verification uses `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (API 28–29: `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` because of an AndroidX restriction) and releases no vault key; devices without a secure lock screen skip it.
+2. **Device-owner verification comes first**, then the `DeleteSecretsDialog` confirmation with **Yes/No**. Owner verification uses `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on every supported API level (no strong-biometric requirement because the check releases no vault key; Android's system prompt adapts to the configured PIN, pattern, or alphanumeric password) and releases no vault key; devices without a secure lock screen skip it.
 3. `Calypso Gallery/Archive/` and a generic `readme.txt` are created **before** the move, so a failed first archival leaves an empty `Archive/readme.txt` behind. External-storage locations are not rejected explicitly: a cross-filesystem `renameTo` simply fails with the generic `archive_vault_failed` toast (the dedicated guidance text in §6 is not shown).
 4. A random 12-byte (24 hex character) destination name is generated and checked for collisions.
 5. The destination path is written to private preferences (`archivedVaults`, via `.apply()`) **before** `source.renameTo(destination)`; a failed move rolls the entry back.
@@ -270,7 +270,7 @@ So the user never has to wonder "where did my old vault go?": **same device → 
 
 The **vault password / unlocked-vault** requirement for export is **removed**. The checks that stay:
 
-- **device-owner verification** on devices with a secure lock screen (Class 3 biometric, falling back to device PIN/pattern/password — §3.3). This is a local friction, not a vault-key gate: the exported files stay encrypted and no vault password is asked.
+- **device-owner verification** on devices with a secure lock screen (any biometric, weak or strong, or the device credential — PIN, pattern, or alphanumeric password — §3.3). This is a local friction, not a vault-key gate: the exported files stay encrypted and no vault password is asked.
 - destination folder picker (existing `pickCustomVaultDirectory`),
 - guard against exporting the vault into itself (existing canonical-path check),
 - progress dialog,

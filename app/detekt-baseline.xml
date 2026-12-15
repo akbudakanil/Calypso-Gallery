@@ -1914,7 +1914,6 @@
     <ID>MaxLineLength:VaultAuthInputHelper.kt$VaultAuthInputHelper$window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)</ID>
     <ID>MaxLineLength:VaultAuthInputHelper.kt$VaultAuthInputHelper.&lt;no name provided&gt;$// The hardware key was permanently invalidated by Android; never unlock without a valid CryptoObject.</ID>
     <ID>MaxLineLength:VaultBiometricAndHardeningTest.kt$VaultBiometricAndHardeningTest$!onCreateToNextMethod.substringBefore("registerActivityLifecycleCallbacks").contains("processPendingWipeJournal")</ID>
-    <ID>MaxLineLength:VaultBiometricAndHardeningTest.kt$VaultBiometricAndHardeningTest$"Device-owner prompt must fall back to BIOMETRIC_WEAK | DEVICE_CREDENTIAL on API 28-29 to avoid AndroidX IllegalArgumentException"</ID>
     <ID>MaxLineLength:VaultBiometricAndHardeningTest.kt$VaultBiometricAndHardeningTest$"Toggling auto biometric return must require verification with password/PIN or biometric, in both directions"</ID>
     <ID>MaxLineLength:VaultBiometricAndHardeningTest.kt$VaultBiometricAndHardeningTest$"newSecret must be zeroized in a finally block inside runOnUiThread so same==true / early returns cannot leak it"</ID>
     <ID>MaxLineLength:VaultBiometricAndHardeningTest.kt$VaultBiometricAndHardeningTest$"styleBiometricIdTab must reuse VaultAuthInputHelper.applyBiometricButtonStyle, set use_biometrics label, and keep centered constraints"</ID>

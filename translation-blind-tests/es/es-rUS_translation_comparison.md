@@ -1011,7 +1011,7 @@ Added the `identical_files_skipped` plural and revised `date_tie_break_ask_info_
 |---|---|
 | `vault_biometric_setup_continue` | Continuar |
 | `device_owner_verify_title` | Verificar al propietario del dispositivo |
-| `device_owner_verify_subtitle` | Confirme con su biometría o el PIN del dispositivo para continuar. No se requiere la contraseña de la bóveda. |
+| `device_owner_verify_subtitle` | Confirme con su biometría o el bloqueo de pantalla del dispositivo para continuar. No se requiere la contraseña de la bóveda. |
 | `archive_total_size_title` | Almacenamiento del archivo |
 | `archive_total_size` | Tamaño total de las bóvedas archivadas: %1$s |
 
@@ -1645,3 +1645,11 @@ Added 1 new fork-only warning key (`operation_in_progress_warning`) across all 1
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `operation_in_progress_warning` | Another file operation is already running. Wait for it to finish before starting a new copy, move, delete, restore, encrypt or decrypt operation. | Ya hay una operación de archivos en curso. Espera a que termine antes de iniciar una nueva operación de copiar, mover, eliminar, restaurar, cifrar o descifrar. | Busy dialog text shown when an operation is rejected because another foreground file operation owns the registry. |
+
+## Device-owner prompt wording (this revision)
+
+One existing fork-only key (`device_owner_verify_subtitle`) was reworded across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) so the device-owner prompt does not imply a PIN-only lock screen. Device-owner verification now accepts weak or strong biometrics plus the device credential on every API level; Android's system prompt adapts to the configured PIN, pattern, or alphanumeric password. Vault biometric unlock and enrollment remain strong-biometric-only. The existing table row for this key carries the updated wording.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `device_owner_verify_subtitle` | Confirm with your biometric or device screen lock to continue. The vault password is not required. | Confirme con su biometría o el bloqueo de pantalla del dispositivo para continuar. No se requiere la contraseña de la bóveda. | Device-owner confirmation prompt subtitle shown before archive/unarchive, export, disconnect, vault switch, global screenshot disable, and vault biometric disable |
