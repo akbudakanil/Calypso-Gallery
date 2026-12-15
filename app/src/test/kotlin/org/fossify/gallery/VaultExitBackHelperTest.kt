@@ -9,10 +9,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class VaultExitBackHelperTest {
 
     private fun dummyContext(): Context = ContextWrapper(null)
+
+    private fun locateAppFile(relativePath: String): File {
+        val direct = File(relativePath)
+        if (direct.exists()) return direct
+        val underApp = File("app", relativePath)
+        if (underApp.exists()) return underApp
+        error("Could not locate $relativePath from working directory ${File(".").absolutePath}")
+    }
 
     @Test
     fun firstBackShowsPromptAndSecondWithinWindowExitsOnce() {
@@ -91,5 +100,17 @@ class VaultExitBackHelperTest {
 
         now += 1L
         assertFalse(helper.isWithinExitGuard())
+    }
+
+    @Test
+    fun vaultExitToastBoundsCustomFontMetricsAndWeight() {
+        val toast = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/VaultExitToast.kt",
+        ).readText()
+        assertTrue(
+            "exit prompt must stay regular weight and bounded height with custom fonts",
+            toast.contains("setTypeface(it, Typeface.NORMAL)") &&
+                toast.contains("normalizeCustomFontLineHeight()"),
+        )
     }
 }

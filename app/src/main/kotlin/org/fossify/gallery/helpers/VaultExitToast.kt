@@ -3,6 +3,7 @@ package org.fossify.gallery.helpers
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeight
 
 /**
  * Instagram-style bottom bar used for the "tap back again to exit the vault" prompt.
@@ -57,6 +59,12 @@ object VaultExitToast {
                 setTextColor(palette.onPrimary)
                 textSize = TEXT_SIZE_SP
                 gravity = Gravity.CENTER
+                // Keep the prompt at regular weight: forcing NORMAL on the resolved typeface
+                // prevents synthetic bold when a single-file custom font has no bold face.
+                typeface?.let { setTypeface(it, Typeface.NORMAL) }
+                // This transient view is added after the activity-level font refresh, so
+                // normalize here or oversized custom-font metrics inflate the bar's height.
+                normalizeCustomFontLineHeight()
             }
         )
 
