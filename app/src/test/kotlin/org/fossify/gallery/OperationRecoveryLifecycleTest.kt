@@ -360,6 +360,35 @@ class OperationRecoveryLifecycleTest {
         )
     }
 
+    @Test
+    fun promptDoesNotWaitForStartupPendingWipeAndWipeRetriesWhenBusy() {
+        val recovery = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/OperationRecovery.kt"
+        ).readText()
+        assertTrue(
+            "Startup pending-wipe must not delay the prompt; answers still await maintenance",
+            recovery.contains("isActiveWithOwner(PENDING_WIPE_OWNER)")
+        )
+
+        val wipe = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/CryptoManagerWipe.kt"
+        ).readText()
+        assertTrue(
+            "Pending wipe must retry on idle when another operation won the registry race",
+            wipe.contains("schedulePendingWipeRetry(context)") &&
+                wipe.contains("ForegroundOperationRegistry.addIdleListener(retry)")
+        )
+
+        val app = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/App.kt"
+        ).readText()
+        assertTrue(
+            "External content intents must skip the vault lock gate and its privacy curtain",
+            app.contains("isExternalContentIntent(activity)") &&
+                app.contains("activity.intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true")
+        )
+    }
+
     private fun locateAppFile(relativePath: String): File {
         val candidates = listOf(
             File(relativePath),

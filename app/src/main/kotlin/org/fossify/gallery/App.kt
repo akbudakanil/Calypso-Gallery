@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import org.fossify.commons.FossifyApp
 import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.helpers.IS_FROM_GALLERY
 import org.fossify.gallery.activities.AppUnlockActivity
 import org.fossify.gallery.activities.BaseViewerActivity
 import org.fossify.gallery.activities.SimpleActivity
@@ -309,6 +310,7 @@ class App : FossifyApp() {
     private fun syncPrivacyCurtain(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
         if (activity is VaultLockActivity || activity is AppUnlockActivity || activity is SplashActivity) return
+        if (isExternalContentIntent(activity)) return
 
         val decorView = activity.window?.decorView as? ViewGroup ?: return
         val contentView = activity.findViewById<View>(android.R.id.content)
@@ -354,6 +356,7 @@ class App : FossifyApp() {
 
     private fun maybeLaunchVaultLockScreen(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
+        if (isExternalContentIntent(activity)) return
         if (VaultSessionManager.shouldShowLockScreen(
                 isLockScreenActivity = activity is VaultLockActivity,
                 isSplashActivity = activity is SplashActivity
@@ -377,7 +380,9 @@ class App : FossifyApp() {
     private fun maybeLaunchAppUnlockScreen(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
         if (activity is AppUnlockActivity || activity is VaultLockActivity || activity is SplashActivity) return
-        if (VaultSessionManager.isReauthPending()) return
+        // The vault gate normally wins over the app gate; external content intents skip the
+        // vault gate (see above) so the app gate must still be able to raise here.
+        if (VaultSessionManager.isReauthPending() && !isExternalContentIntent(activity)) return
         if (appLockGateLaunched || !isAppPasswordLockExpired()) return
 
         appLockGateLaunched = true
@@ -427,3 +432,16 @@ class App : FossifyApp() {
         } catch (_: Throwable) {}
     }
 }
+
+/**
+ * True when another app explicitly opened this activity to show specific media
+ * ("open with" VIEW intents). That is a deliberate handoff to the targeted content, not a
+ * return to the last vault session, so the vault lock gate and its curtain must not cover
+ * it; the app-password gate still applies. Encrypted content stays unreachable without
+ * keys because the vault-surface checks in the activities themselves remain in force.
+ * Gallery-originated VIEW intents (shortcuts, internal viewer relays) keep the gate.
+ */
+private fun isExternalContentIntent(activity: Activity): Boolean =
+    activity.intent?.action == Intent.ACTION_VIEW &&
+        activity.intent?.data != null &&
+        activity.intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true

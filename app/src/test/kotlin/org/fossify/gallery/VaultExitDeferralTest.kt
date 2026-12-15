@@ -68,6 +68,30 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
     }
 
     @Test
+    fun vaultExitDuringForegroundOperationClearsReauthImmediatelyButDefersKeyWipe() {
+        installUnlockedSyntheticSession(41)
+
+        ForegroundOperationRegistry.withOperation(testContext, "album-decrypt") {
+            // Backgrounding inside the vault arms re-auth; the lock screen is showing.
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertTrue(VaultSessionManager.isReauthPending())
+
+            // Top-left arrow on the lock screen exits to the normal gallery home. The session
+            // state must reset right away (no re-auth curtain, no lock-screen relaunch, home
+            // resume must not early-return) while the keys stay for the running decrypt.
+            VaultSessionManager.requestVaultExit(testContext)
+            assertFalse(
+                "Re-auth must clear immediately so the home screen is not left blank",
+                VaultSessionManager.isReauthPending()
+            )
+            assertTrue("Decrypt must keep its keys until the operation ends", CryptoManager.isVaultUnlocked)
+        }
+
+        assertFalse(CryptoManager.isVaultUnlocked)
+        assertFalse(VaultSessionManager.isReauthPending())
+    }
+
+    @Test
     fun vaultExitPathsDelegateToSessionCoordinatorInsteadOfWipingKeysInline() {
         val mainText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt").readText()
         val mainDestroy = mainText.substringAfter("override fun onDestroy()")
@@ -84,6 +108,10 @@ class VaultExitDeferralTest : VaultLockPolicyTestBase() {
         val sessionText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/VaultSessionManager.kt").readText()
         assertTrue(sessionText.contains("pendingVaultExit"))
         assertTrue(sessionText.contains("CryptoManager.flushPendingLockIfIdle("))
+        assertTrue(
+            "Deferred exit must still reset the UI session immediately",
+            sessionText.contains("onVaultExited(clearPendingVaultExit = false)")
+        )
 
         val cryptoText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/CryptoManager.kt").readText()
         assertTrue(cryptoText.contains("ForegroundOperationRegistry.isActive"))

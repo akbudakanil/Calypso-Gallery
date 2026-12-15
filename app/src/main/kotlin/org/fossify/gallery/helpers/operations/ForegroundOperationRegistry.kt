@@ -118,6 +118,9 @@ object ForegroundOperationRegistry {
         currentOwner != null && ownerThread !== Thread.currentThread()
 
     @Synchronized
+    fun isActiveWithOwner(owner: String): Boolean = currentOwner == owner
+
+    @Synchronized
     fun acquire(context: Context, owner: String): Boolean {
         val thread = Thread.currentThread()
         if (currentOwner != null) {

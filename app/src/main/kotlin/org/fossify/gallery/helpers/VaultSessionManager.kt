@@ -199,6 +199,11 @@ object VaultSessionManager {
             // Routes through the shared pending-lock handshake as well, covering callers that
             // invoke lockVault() directly while an operation is still in flight.
             CryptoManager.clearKeys(appContext)
+            // Only the key wipe (and disk-cache clear) is deferred; the UI session state must
+            // reset immediately or the home screen resumed by the exit redirect stays hidden
+            // behind the privacy curtain with re-auth still armed and its lock screen free to
+            // relaunch. pendingVaultExit stays set so the wipe runs when the operation ends.
+            onVaultExited(clearPendingVaultExit = false)
             return
         }
         pendingVaultExit = false
@@ -336,12 +341,14 @@ object VaultSessionManager {
         autoWiped = false
     }
 
-    fun onVaultExited() {
+    fun onVaultExited(clearPendingVaultExit: Boolean = true) {
         handler?.removeCallbacksAndMessages(null)
         requiresVaultReauth = false
         autoWiped = false
         preserveVaultOnSwitch = false
-        pendingVaultExit = false
+        if (clearPendingVaultExit) {
+            pendingVaultExit = false
+        }
         lockScreenOpen = false
         lockScreenLaunching = false
         restoreTemporarilyShowHidden = false

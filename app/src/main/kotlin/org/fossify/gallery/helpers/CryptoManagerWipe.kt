@@ -28,6 +28,8 @@ import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 
 private val pendingWipeLock = Any()
 
+private val pendingWipeRetryScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
+
 internal fun CryptoManager.getPendingWipeJournalFile(context: Context): File {
     return File(context.filesDir, "pending_wipe_journal.txt")
 }
@@ -88,7 +90,7 @@ internal fun CryptoManager.processPendingWipeJournalSync(context: Context): Int 
     }
     if (!hasPendingEntries) return 0
 
-    return ForegroundOperationRegistry.withOperation(context, "pending-wipe") {
+    val wiped = ForegroundOperationRegistry.withOperation(context, "pending-wipe") {
         try {
             val snapshot = synchronized(pendingWipeLock) {
                 val file = getPendingWipeJournalFile(context)
@@ -113,7 +115,28 @@ internal fun CryptoManager.processPendingWipeJournalSync(context: Context): Int 
         } catch (_: Exception) {
             0
         }
-    } ?: 0
+    }
+    if (wiped == null) {
+        // Another operation (e.g. startup recovery maintenance) won the registry race; retry
+        // once idle instead of leaving the secure wipes for the next process start.
+        schedulePendingWipeRetry(context)
+    }
+    return wiped ?: 0
+}
+
+private fun schedulePendingWipeRetry(context: Context) {
+    if (!pendingWipeRetryScheduled.compareAndSet(false, true)) return
+    val appContext = context.applicationContext
+    lateinit var retry: () -> Unit
+    retry = {
+        ForegroundOperationRegistry.removeIdleListener(retry)
+        pendingWipeRetryScheduled.set(false)
+        ensureBackgroundThread { CryptoManager.processPendingWipeJournalSync(appContext) }
+    }
+    ForegroundOperationRegistry.addIdleListener(retry)
+    if (!ForegroundOperationRegistry.isActive) {
+        retry.invoke()
+    }
 }
 
 

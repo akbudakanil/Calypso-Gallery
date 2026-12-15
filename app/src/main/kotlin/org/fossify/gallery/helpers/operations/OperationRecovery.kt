@@ -39,6 +39,9 @@ import org.fossify.gallery.models.PendingOperation
  */
 object OperationRecovery {
 
+    /** Registry owner of the startup secure-wipe pass in `CryptoManagerWipe`. */
+    private const val PENDING_WIPE_OWNER = "pending-wipe"
+
     private val promptedOperationIds = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private val promptCheckInFlight = AtomicBoolean(false)
@@ -181,13 +184,23 @@ object OperationRecovery {
         }
     }
 
+    /**
+     * True while a user-started operation owns the registry, so showing the prompt (or starting
+     * its check) must wait for idle. Startup maintenance and the startup `pending-wipe` do not
+     * block: the prompt may render while they run because every answer awaits the maintenance
+     * handle, which itself waits for the registry before reconciling or mutating anything.
+     */
+    private fun isRegistryBlockingPrompt(): Boolean =
+        ForegroundOperationRegistry.isActive &&
+            !OperationRecoveryMaintenance.isRegistryOwnedByMaintenance() &&
+            !ForegroundOperationRegistry.isActiveWithOwner(PENDING_WIPE_OWNER)
+
     private fun canStartPromptCheck(activity: BaseSimpleActivity): Boolean {
         if (activity.isFinishing || activity.isDestroyed) return false
         pendingActivityRef = WeakReference(activity)
         val entryAction = resolvePromptEntryAction(activity)
         return when {
-            ForegroundOperationRegistry.isActive &&
-                !OperationRecoveryMaintenance.isRegistryOwnedByMaintenance() -> {
+            isRegistryBlockingPrompt() -> {
                 scheduleIdleRetry(activity)
                 false
             }
@@ -470,9 +483,7 @@ object OperationRecovery {
                         }
                         return@runOnUiThread
                     }
-                    if (ForegroundOperationRegistry.isActive &&
-                        !OperationRecoveryMaintenance.isRegistryOwnedByMaintenance()
-                    ) {
+                    if (isRegistryBlockingPrompt()) {
                         scheduleIdleRetry(activity)
                         return@runOnUiThread
                     }
