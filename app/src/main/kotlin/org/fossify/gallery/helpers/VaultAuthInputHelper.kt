@@ -514,10 +514,12 @@ class VaultAuthInputHelper(
     }
 
     private fun buildBiometricPromptInfo(): BiometricPrompt.PromptInfo {
+        // No negative button: with BIOMETRIC_STRONG only it is optional, and on some OEM
+        // firmwares it renders as a dead footer text. Back/cancel dismisses the prompt and
+        // the error handler refocuses the credential entry that is already behind it.
         return BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.biometric_unlock_vault))
             .setSubtitle(activity.getString(R.string.biometric_unlock_prompt))
-            .setNegativeButtonText(activity.getString(R.string.use_password_or_pin))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
     }
