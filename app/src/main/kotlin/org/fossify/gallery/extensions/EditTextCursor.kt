@@ -9,6 +9,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
@@ -16,6 +18,8 @@ import androidx.core.graphics.ColorUtils
 import com.google.android.material.textfield.TextInputLayout
 import org.fossify.gallery.R
 import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.views.VaultPasswordEditText
 
 /** Themes the caret with the active palette's accent colour. */
 fun TextView.applyThemedCursor() = applyThemedCursor(
@@ -114,15 +118,54 @@ fun TextView.themeTextColor(): Int = runCatching {
 }.getOrDefault(Color.WHITE)
 
 /**
+ * Computes [imeOptions] with [EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING] set while the vault
+ * session keys are unlocked in RAM, or cleared once the vault is locked.
+ */
+internal fun resolveVaultIncognitoImeOptions(currentImeOptions: Int, vaultUnlocked: Boolean): Int {
+    return if (vaultUnlocked) {
+        currentImeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    } else {
+        currentImeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING.inv()
+    }
+}
+
+/**
+ * Enables incognito keyboard learning suppression (`IME_FLAG_NO_PERSONALIZED_LEARNING`) and
+ * suppresses autofill on this [EditText] while the encrypted vault is unlocked, restoring default
+ * IME/autofill behavior when locked.
+ */
+fun EditText.applyVaultIncognitoIme(vaultUnlocked: Boolean = CryptoManager.isVaultUnlocked) {
+    val updatedOptions = resolveVaultIncognitoImeOptions(imeOptions, vaultUnlocked)
+    if (imeOptions != updatedOptions) {
+        imeOptions = updatedOptions
+        if (hasFocus()) {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.restartInput(this)
+        }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        importantForAutofill = if (vaultUnlocked) {
+            View.IMPORTANT_FOR_AUTOFILL_NO
+        } else {
+            View.IMPORTANT_FOR_AUTOFILL_AUTO
+        }
+    }
+}
+
+/**
  * Applies the palette-aware caret to every EditText in a hierarchy, including Material
  * TextInputEditText fields whose TextInputLayout repaints the caret with colorControlActivated
  * on focus. Dialogs inflate their own window, so each one has to call this on its root view.
  */
 fun View.applyPaletteCursors(context: Context) {
     val color = AppearanceManager.resolve(context, context.config).primary
+    val vaultUnlocked = CryptoManager.isVaultUnlocked
     fun walk(view: View) {
         if (view is EditText) {
             view.applyThemedCursor(color)
+            if (view !is VaultPasswordEditText) {
+                view.applyVaultIncognitoIme(vaultUnlocked)
+            }
             var ancestor = view.parent
             while (ancestor is View) {
                 if (ancestor is TextInputLayout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

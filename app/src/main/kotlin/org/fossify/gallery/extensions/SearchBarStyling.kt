@@ -67,6 +67,7 @@ fun MySearchMenu.applyCalypsoSearchBarStyle() {
         // Every search bar in the fork (home, vault, album/file view, in-album search, pickers)
         // goes through this helper, so this is the single place that needs the override.
         input.applyThemedCursor(palette.primary)
+        input.applyVaultIncognitoIme()
     }
 
     val actionIconColor = resolveCalypsoSearchIconColor(context, isSearchOpen)
