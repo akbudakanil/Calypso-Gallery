@@ -696,6 +696,59 @@ class ResumableOperationsTest {
     }
 
     @Test
+    fun selectPromptBatchIncludesEncryptDecryptAndEncryptedDeleteTogether() {
+        val srcDir = File(tempRoot, "mixed_prompt_src").apply { mkdirs() }
+        val plainSrc = File(srcDir, "plain.jpg").apply { writeBytes(ByteArray(100) { 1 }) }
+        val encSrc = File(srcDir, "photo.jpg.bin").apply { writeBytes(ByteArray(100) { 2 }) }
+        val vaultDir = File(tempRoot, "mixed_prompt_vault").apply { mkdirs() }
+
+        // Two operations were in flight at once (edge case): decrypt in the main gallery and an
+        // encrypt started from a shortcut album. Both journals must surface in ONE prompt.
+        OperationJournal.beginBatch(
+            OperationContext("mixed_encrypt", kind = OperationJournal.KIND_ENCRYPT),
+            listOf(
+                JournalItem(
+                    plainSrc.absolutePath,
+                    File(vaultDir, "plain.jpg.bin").absolutePath,
+                    plainSrc.length(),
+                    kind = OperationJournal.KIND_ENCRYPT
+                )
+            )
+        )
+        OperationJournal.beginBatch(
+            OperationContext("mixed_decrypt", kind = OperationJournal.KIND_DECRYPT),
+            listOf(
+                JournalItem(
+                    encSrc.absolutePath,
+                    File(srcDir, "photo.jpg").absolutePath,
+                    encSrc.length(),
+                    kind = OperationJournal.KIND_DECRYPT
+                )
+            )
+        )
+        OperationJournal.beginBatch(
+            OperationContext("mixed_bin_delete", kind = OperationJournal.KIND_DELETE),
+            listOf(JournalItem(encSrc.absolutePath, "", encSrc.length(), kind = OperationJournal.KIND_DELETE))
+        )
+
+        val selection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, selection.mode)
+        assertEquals(
+            setOf("mixed_encrypt", "mixed_decrypt", "mixed_bin_delete"),
+            selection.operationIds
+        )
+        assertTrue("Mixed crypto selection must unlock before resuming", selection.requiresVaultUnlock)
+        assertEquals(
+            setOf(
+                OperationJournal.KIND_ENCRYPT,
+                OperationJournal.KIND_DECRYPT,
+                OperationJournal.KIND_DELETE
+            ),
+            selection.distinctKinds.toSet()
+        )
+    }
+
+    @Test
     fun shouldDeferPromptForUiStateCoversLockGatesAndLifecycleStates() {
         assertFalse(
             OperationRecovery.shouldDeferPromptForUiState(
