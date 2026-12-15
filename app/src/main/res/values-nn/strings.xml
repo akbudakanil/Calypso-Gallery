@@ -795,6 +795,7 @@
     <string name="vault_biometric_setup_continue">Hald fram</string>
     <string name="device_owner_verify_title">Stadfest eigar av eininga</string>
     <string name="device_owner_verify_subtitle">Stadfest med biometri eller skjermlås for eininga for å halde fram. Kvelvpassordet er ikkje nødvendig.</string>
+    <string name="device_owner_use_screen_lock">Bruk skjermlåsen for eininga</string>
     <string name="archive_total_size_title">Arkivlager</string>
     <string name="archive_total_size">Samla storleik på arkiverte kvelv: %1$s</string>
     <string name="weak_password_warning_title">Veikt passord</string>

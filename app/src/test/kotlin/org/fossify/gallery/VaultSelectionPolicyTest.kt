@@ -72,9 +72,12 @@ class VaultSelectionPolicyTest {
             verification.contains("keyguard?.isDeviceSecure != true")
         )
         assertTrue(
-            "The gate must use device credential / biometric",
+            "The gate must offer weak biometric first, then fall back to device credential",
             verification.contains("DEVICE_CREDENTIAL") &&
-                verification.contains("setAllowedAuthenticators(authenticators)")
+                verification.contains("canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
+                verification.contains("setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
+                verification.contains("setAllowedAuthenticators(authenticators)") &&
+                verification.contains("showDeviceCredentialPrompt(titleRes, subtitleRes, onConfirmed)")
         )
     }
 

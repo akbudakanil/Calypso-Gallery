@@ -1,6 +1,5 @@
 package org.fossify.gallery.activities
 
-import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.View
@@ -30,6 +29,7 @@ import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.showBiometricPasswordNoteDialog
+import org.fossify.gallery.extensions.verifyDeviceOwner
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.PROTECTION_PASSWORD
@@ -197,40 +197,13 @@ internal fun SettingsActivity.setupArchiveVault() {
 
 /**
  * Archiving is a move, not a deletion, so the vault password is not required. On a device with
- * a secure lock screen we still verify the person holding the phone: any biometric (Class 2 or
- * Class 3) with the device credential as a fallback. These are non-crypto device-owner checks,
- * so strong biometrics are not required (unlike vault unlock). Android's system prompt adapts
- * the credential UI to the configured lock type (PIN, pattern, or alphanumeric password).
- * With no secure lock screen there is no owner signal to check, so the 10-second confirmation
- * of DeleteSecretsDialog is the only gate.
+ * a secure lock screen we still verify the person holding the phone via the shared two-stage
+ * device-owner check in DeviceOwnerVerification (weak or strong biometric first, then the
+ * device credential as a fallback). With no secure lock screen there is no owner signal to
+ * check, so the 10-second confirmation of DeleteSecretsDialog is the only gate.
  */
-internal fun deviceOwnerAuthenticators(): Int {
-    // BIOMETRIC_WEAK | DEVICE_CREDENTIAL is a valid AndroidX combination on every supported
-    // API level (BIOMETRIC_STRONG | DEVICE_CREDENTIAL throws on API 28-29).
-    return BiometricManager.Authenticators.BIOMETRIC_WEAK or
-        BiometricManager.Authenticators.DEVICE_CREDENTIAL
-}
-
 internal fun SettingsActivity.requireDeviceOwner(onConfirmed: () -> Unit) {
-    val keyguard = getSystemService(KeyguardManager::class.java)
-    if (keyguard?.isDeviceSecure != true) {
-        onConfirmed()
-        return
-    }
-    val promptInfo = BiometricPrompt.PromptInfo.Builder()
-        .setTitle(getString(R.string.device_owner_verify_title))
-        .setSubtitle(getString(R.string.device_owner_verify_subtitle))
-        .setAllowedAuthenticators(deviceOwnerAuthenticators())
-        .build()
-    BiometricPrompt(
-        this,
-        ContextCompat.getMainExecutor(this),
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                onConfirmed()
-            }
-        }
-    ).authenticate(promptInfo)
+    verifyDeviceOwner(onConfirmed)
 }
 
 internal fun SettingsActivity.setupUnarchiveVault() {
@@ -339,18 +312,11 @@ internal fun SettingsActivity.updateVaultBiometricSwitch() {
 }
 
 private fun SettingsActivity.confirmDisableBiometric(onConfirmed: () -> Unit) {
-    val promptInfo = BiometricPrompt.PromptInfo.Builder()
-        .setTitle(getString(R.string.biometric_access_to_encrypted_vault))
-        .setSubtitle(getString(R.string.biometric_disable_confirmation))
-        .setAllowedAuthenticators(deviceOwnerAuthenticators())
-        .build()
-    BiometricPrompt(
-        this,
-        ContextCompat.getMainExecutor(this),
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onConfirmed()
-        }
-    ).authenticate(promptInfo)
+    verifyDeviceOwner(
+        R.string.biometric_access_to_encrypted_vault,
+        R.string.biometric_disable_confirmation,
+        onConfirmed,
+    )
 }
 
 private fun SettingsActivity.showBiometricEnrollmentPrompt(

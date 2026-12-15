@@ -716,6 +716,7 @@
     <string name="vault_biometric_setup_continue">繼續</string>
     <string name="device_owner_verify_title">驗證裝置所有人</string>
     <string name="device_owner_verify_subtitle">請用生物辨識或裝置螢幕鎖定確認以繼續。不需要輸入保險箱密碼。</string>
+    <string name="device_owner_use_screen_lock">使用裝置螢幕鎖定</string>
     <string name="archive_total_size_title">封存區儲存空間</string>
     <string name="archive_total_size">已封存保險箱的總大小：%1$s</string>
     <string name="weak_password_warning_title">弱式密碼</string>

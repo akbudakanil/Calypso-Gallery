@@ -736,6 +736,7 @@
     <string name="vault_biometric_setup_continue">Fortsett</string>
     <string name="device_owner_verify_title">Bekreft enhetsinnehaver</string>
     <string name="device_owner_verify_subtitle">Bekreft med biometri eller enhetens skjermlås for å fortsette. Hvelvpassordet er ikke nødvendig.</string>
+    <string name="device_owner_use_screen_lock">Bruk enhetens skjermlås</string>
     <string name="archive_total_size_title">Arkivlagring</string>
     <string name="archive_total_size">Samlet størrelse på arkiverte hvelv: %1$s</string>
     <string name="weak_password_warning_title">Svakt passord</string>

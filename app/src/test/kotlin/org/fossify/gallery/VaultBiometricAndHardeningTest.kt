@@ -145,13 +145,13 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
         assertTrue(
             "Archiving must verify the device owner without requiring a strong biometric",
             securitySettings.contains("internal fun SettingsActivity.requireDeviceOwner") &&
-                securitySettings.contains("keyguard?.isDeviceSecure != true") &&
-                deviceOwnerVerification.contains("BiometricManager.Authenticators.BIOMETRIC_WEAK or") &&
+                deviceOwnerVerification.contains("keyguard?.isDeviceSecure != true") &&
+                deviceOwnerVerification.contains("BiometricManager.Authenticators.BIOMETRIC_WEAK") &&
                 deviceOwnerVerification.contains("BiometricManager.Authenticators.DEVICE_CREDENTIAL") &&
                 !deviceOwnerVerification.contains("BIOMETRIC_STRONG")
         )
         val archiveBody = securitySettings.substringAfter("internal fun SettingsActivity.setupArchiveVault()")
-            .substringBefore("internal fun deviceOwnerAuthenticators")
+            .substringBefore("internal fun SettingsActivity.requireDeviceOwner")
         assertTrue(
             "The archive action must run only after device-owner verification",
             archiveBody.contains("requireDeviceOwner {")
@@ -168,20 +168,38 @@ class VaultBiometricAndHardeningTest : VaultLockPolicyTestBase() {
             resetBody.contains("requireVaultPassword(allowBiometrics = false)")
         )
 
-        val authenticatorsBody = securitySettings.substringAfter("internal fun deviceOwnerAuthenticators()")
-            .substringBefore("internal fun SettingsActivity.requireDeviceOwner")
         val requireOwnerBody = securitySettings.substringAfter("internal fun SettingsActivity.requireDeviceOwner")
             .substringBefore("internal fun SettingsActivity.setupUnarchiveVault")
         val disableBiometricBody = securitySettings.substringAfter("private fun SettingsActivity.confirmDisableBiometric")
             .substringBefore("private fun SettingsActivity.showBiometricEnrollmentPrompt")
+        assertDeviceOwnerPromptIsTwoStage(deviceOwnerVerification, requireOwnerBody, disableBiometricBody)
+    }
+
+    private fun assertDeviceOwnerPromptIsTwoStage(
+        deviceOwnerVerification: String,
+        requireOwnerBody: String,
+        disableBiometricBody: String,
+    ) {
+        val weakPromptBody = deviceOwnerVerification
+            .substringAfter("private fun FragmentActivity.showWeakBiometricPrompt")
+            .substringBefore("private fun FragmentActivity.showDeviceCredentialPrompt")
+        val credentialPromptBody = deviceOwnerVerification
+            .substringAfter("private fun FragmentActivity.showDeviceCredentialPrompt")
+            .substringBefore("internal fun shouldFallbackToDeviceCredential")
         assertTrue(
-            "Device-owner prompt must accept weak biometrics or device credential on every API level",
-            authenticatorsBody.contains("BIOMETRIC_WEAK or") &&
-                authenticatorsBody.contains("DEVICE_CREDENTIAL") &&
-                !authenticatorsBody.contains("BIOMETRIC_STRONG or") &&
-                !authenticatorsBody.contains("Build.VERSION_CODES") &&
-                requireOwnerBody.contains("setAllowedAuthenticators(deviceOwnerAuthenticators())") &&
-                disableBiometricBody.contains("setAllowedAuthenticators(deviceOwnerAuthenticators())")
+            "Device-owner prompt must offer a biometric-only weak prompt first, then fall back to credential",
+            deviceOwnerVerification.contains("canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
+                weakPromptBody.contains("setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)") &&
+                weakPromptBody.contains("device_owner_use_screen_lock") &&
+                weakPromptBody.contains("showDeviceCredentialPrompt(titleRes, subtitleRes, onConfirmed)") &&
+                credentialPromptBody.contains("DEVICE_CREDENTIAL") &&
+                credentialPromptBody.contains("setAllowedAuthenticators(authenticators)") &&
+                deviceOwnerVerification.contains("internal fun shouldFallbackToDeviceCredential") &&
+                deviceOwnerVerification.contains("BiometricPrompt.ERROR_NEGATIVE_BUTTON") &&
+                deviceOwnerVerification.contains("BiometricPrompt.ERROR_LOCKOUT") &&
+                requireOwnerBody.contains("verifyDeviceOwner(onConfirmed)") &&
+                disableBiometricBody.contains("verifyDeviceOwner(") &&
+                disableBiometricBody.contains("R.string.biometric_disable_confirmation")
         )
     }
 

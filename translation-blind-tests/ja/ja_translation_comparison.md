@@ -1649,3 +1649,11 @@ One existing fork-only key (`device_owner_verify_subtitle`) was reworded across 
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `device_owner_verify_subtitle` | Confirm with your biometric or device screen lock to continue. The vault password is not required. | 生体認証または端末の画面ロックで確認して続行してください。金庫のパスワードは不要です。 | Device-owner confirmation prompt subtitle shown before archive/unarchive, export, disconnect, vault switch, global screenshot disable, and vault biometric disable |
+
+## Device-owner screen-lock button (this revision)
+
+One new fork-only key (`device_owner_use_screen_lock`) was added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales). Device-owner verification is now two-stage: an available weak (Class 2) or strong biometric is offered first with a biometric-only prompt whose negative button carries this label; the device credential (PIN, pattern, or alphanumeric password) is shown only as the fallback. This prevents the combined prompt from going straight to the credential and skipping an enrolled weak face. Back/cancel aborts without falling back. Vault biometric unlock and enrollment remain strong-biometric-only.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `device_owner_use_screen_lock` | Use device screen lock | 端末の画面ロックを使用 | Negative button on the biometric-only device-owner prompt; choosing it falls back to the device screen lock (PIN, pattern, or password) |

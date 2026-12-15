@@ -521,6 +521,7 @@
     <string name="archive_total_size">Total size of archived vaults: %1$s</string>
     <string name="device_owner_verify_title">Verify device owner</string>
     <string name="device_owner_verify_subtitle">Confirm with your biometric or device screen lock to continue. The vault password is not required.</string>
+    <string name="device_owner_use_screen_lock">Use device screen lock</string>
     <string name="archive_vault_success">Vault archived. Location: %1$s</string>
     <string name="archive_vault_failed">Could not archive the vault. Nothing was changed.</string>
     <string name="select_archived_vault">Select from archived vaults</string>
