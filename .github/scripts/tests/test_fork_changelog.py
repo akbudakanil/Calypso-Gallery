@@ -97,6 +97,10 @@ class ForkChangelogTests(unittest.TestCase):
             )
             upstream_changelog = root / "CHANGELOG.md"
             upstream_changelog.write_text("upstream-only\n", encoding="utf-8")
+            (root / "SECURITY.md").write_text(
+                "Security fixes target the latest release (`1.0.x`) and `tools/calypso-cli`.\n",
+                encoding="utf-8",
+            )
             original = changelog_fixture
 
             previous_directory = Path.cwd()
@@ -125,6 +129,9 @@ class ForkChangelogTests(unittest.TestCase):
             )
             self.assertIn("1.1.0 (2)", marker)
             self.assertEqual(upstream_changelog.read_text(encoding="utf-8"), "upstream-only\n")
+            security = (root / "SECURITY.md").read_text(encoding="utf-8")
+            self.assertIn("latest release (`1.1.x`)", security)
+            self.assertNotIn("`1.0.x`", security)
 
             releases = fork_changelog.parse_releases(changelog)
             unreleased = next(item for item in releases if item.version == "Unreleased")
@@ -143,6 +150,12 @@ class ForkChangelogTests(unittest.TestCase):
         self.assertIn("PACKAGE_NAME: ${{ needs.prepare.outputs.package_name }}", workflow)
         self.assertIn("Create version-specific source tag", workflow)
         self.assertIn("needs: [prepare, release_foss]", workflow)
+
+    def test_prepare_release_workflow_includes_security_file(self):
+        workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "prepare-release-pr.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("SECURITY.md", workflow)
 
     def test_prepare_rejects_suffixed_version(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

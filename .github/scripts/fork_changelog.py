@@ -19,6 +19,7 @@ from pathlib import Path
 CHANGELOG_PATH = Path("FORK_CHANGELOG.md")
 GRADLE_PROPERTIES_PATH = Path("gradle.properties")
 RELEASE_MARKER_PATH = Path(".fossify/release-marker.txt")
+SECURITY_PATH = Path("SECURITY.md")
 DEFAULT_REPOSITORY = "akbudakanil/Calypso-Gallery"
 MAX_FASTLANE_NOTE_LENGTH = 500
 FASTLANE_SUMMARY_LENGTH = 160
@@ -313,6 +314,23 @@ def command_ensure_translations(args: argparse.Namespace) -> int:
     return 0
 
 
+def update_security_supported_line(version: str) -> None:
+    """Point SECURITY.md at the new release line (for example `1.4.x` for `1.4.0`)."""
+    match = FORK_VERSION_RE.fullmatch(version)
+    if match is None or not SECURITY_PATH.exists():
+        return
+    supported = f"{match.group(1)}.{match.group(2)}.x"
+    content = read_text(SECURITY_PATH)
+    updated = re.sub(
+        r"latest release \(`[^`]+`\)",
+        f"latest release (`{supported}`)",
+        content,
+        count=1,
+    )
+    if updated != content:
+        write_text(SECURITY_PATH, updated)
+
+
 def command_prepare(args: argparse.Namespace) -> int:
     if FORK_VERSION_RE.fullmatch(args.version) is None:
         print("Release versions must be numeric X.Y.Z.", file=sys.stderr)
@@ -370,6 +388,7 @@ def command_prepare(args: argparse.Namespace) -> int:
         RELEASE_MARKER_PATH,
         f"# Auto-generated file. DO NOT EDIT.\n{args.version} ({args.code})\n",
     )
+    update_security_supported_line(args.version)
     print(f"Prepared {args.version} ({args.code}) from FORK_CHANGELOG.md.")
     return 0
 

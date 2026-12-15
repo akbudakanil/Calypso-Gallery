@@ -187,6 +187,7 @@ jobs:
             ${{ steps.extract-changelog.outputs.changelog }}
           add-paths: |
             FORK_CHANGELOG.md
+            SECURITY.md
             gradle.properties
             .fossify/release-marker.txt
             fastlane/metadata/android/en-US/changelogs/*.txt
