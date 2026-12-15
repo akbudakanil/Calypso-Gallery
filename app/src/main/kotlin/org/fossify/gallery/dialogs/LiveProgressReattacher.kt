@@ -137,7 +137,11 @@ internal object LiveProgressReattacher {
      * Re-attaches the still-running operation's non-cancelable progress dialog to a freshly
      * resumed Activity. No-op while the original dialog is visible on a live host.
      */
-    fun reattachLiveProgressIfNeeded(activity: Activity, isLockScreenActivity: Boolean = false) {
+    fun reattachLiveProgressIfNeeded(
+        activity: Activity,
+        isLockScreenActivity: Boolean = false,
+        isExternalContentActivity: Boolean = false
+    ) {
         val live = liveDialogRef?.get()
         val presentation = ForegroundOperationRegistry.livePresentation
         val snapshot = ForegroundOperationRegistry.currentProgress
@@ -150,7 +154,7 @@ internal object LiveProgressReattacher {
             isCurrentFinishing = activity.isFinishing,
             isCurrentDestroyed = activity.isDestroyed,
             isCurrentResumed = isActivityResumed(activity),
-            isLockGateOpen = isLockGateOpen(isLockScreenActivity)
+            isLockGateOpen = isLockGateOpen(isLockScreenActivity, isExternalContentActivity)
         )
         if (!shouldReattach) return
 
@@ -190,11 +194,16 @@ internal object LiveProgressReattacher {
         )
     }
 
-    private fun isLockGateOpen(isLockScreenActivity: Boolean): Boolean {
+    private fun isLockGateOpen(isLockScreenActivity: Boolean, isExternalContentActivity: Boolean): Boolean {
         if (isLockScreenActivity) return true
         val appLockGate = runCatching { App.shouldSuppressAppUnlockLaunch() }.getOrDefault(false)
+        if (appLockGate) return true
+        // External content screens skip the vault lock gate by design, so a still-armed
+        // re-auth must not hide the running operation's progress there either. The vault
+        // lock screen itself (isLockScreenActivity) never shows progress.
+        if (isExternalContentActivity) return false
         val vaultReauth = runCatching { VaultSessionManager.isReauthPending() }.getOrDefault(false)
-        return appLockGate || vaultReauth
+        return vaultReauth
     }
 
     private fun isActivityResumed(activity: Activity): Boolean =

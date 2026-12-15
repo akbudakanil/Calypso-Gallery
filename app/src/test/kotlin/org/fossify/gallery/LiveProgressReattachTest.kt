@@ -101,6 +101,55 @@ class LiveProgressReattachTest {
         )
     }
 
+    @Test
+    fun shortcutRootBackGoesHomeAndExternalScreensKeepProgress() {
+        val app = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/App.kt"
+        ).readText()
+        assertTrue(
+            "Pinned-shortcut task roots must be detected for back handling",
+            app.contains("internal fun Activity.isGalleryShortcutRoot()") &&
+                app.contains("Intent.FLAG_ACTIVITY_CLEAR_TASK")
+        )
+        assertTrue(
+            "External VIEW intents must stay exempt from the vault lock gate",
+            app.contains("internal fun Activity.isExternalContentIntent()") &&
+                app.contains("getBooleanExtra(IS_FROM_GALLERY, false) != true")
+        )
+
+        val simpleActivity = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt"
+        ).readText()
+        assertTrue(
+            "Shortcut-root back must land on the app home instead of the launcher",
+            simpleActivity.contains("navigateToGalleryHomeFromShortcutRoot()") &&
+                simpleActivity.contains("isGalleryShortcutRoot()")
+        )
+        assertTrue(
+            "Progress re-attach must run on external content screens too",
+            simpleActivity.contains("isExternalContentActivity = isExternalContentIntent()")
+        )
+
+        val mediaActivity = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt"
+        ).readText()
+        assertTrue(
+            "MediaActivity (album shortcut root) must route back home",
+            mediaActivity.contains("isGalleryShortcutRoot()") &&
+                mediaActivity.contains("navigateToGalleryHomeFromShortcutRoot()")
+        )
+
+        val reattacher = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/LiveProgressReattacher.kt"
+        ).readText()
+        assertTrue(
+            "Re-auth suppression must not hide progress on external content screens, " +
+                "but the vault lock screen itself never shows it",
+            reattacher.contains("isExternalContentActivity") &&
+                reattacher.contains("if (isLockScreenActivity) return true")
+        )
+    }
+
     private fun locateAppFile(relativePath: String): File {
         val candidates = listOf(
             File(relativePath),

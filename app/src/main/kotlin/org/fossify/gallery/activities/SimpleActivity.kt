@@ -38,6 +38,9 @@ import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.EXTRA_EXITED_FROM_VAULT
+import org.fossify.gallery.isExternalContentIntent
+import org.fossify.gallery.isGalleryShortcutRoot
 import org.fossify.gallery.helpers.ScreenshotFolderObserver
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
@@ -172,7 +175,8 @@ open class SimpleActivity : BaseSimpleActivity() {
         // non-cancelable dialog here so the running operation never becomes invisible.
         LiveProgressReattacher.reattachLiveProgressIfNeeded(
             this,
-            isLockScreenActivity = this is VaultLockActivity
+            isLockScreenActivity = this is VaultLockActivity,
+            isExternalContentActivity = isExternalContentIntent()
         )
         // ADR 0003 §7: the interrupted-operation prompt must surface on the first resumed
         // screen after process death, whichever activity the process was relaunched into.
@@ -184,6 +188,28 @@ open class SimpleActivity : BaseSimpleActivity() {
     override fun onStop() {
         screenshotFolderObserver?.stop()
         super.onStop()
+    }
+
+    /**
+     * A pinned-shortcut task root has no gallery activity below it, so the default back
+     * behaviour would finish into the launcher. Land on the app home screen instead (the
+     * running operation, if any, re-attaches its progress dialog there on resume).
+     */
+    override fun onBackPressedCompat(): Boolean {
+        if (this !is MainActivity && isGalleryShortcutRoot()) {
+            navigateToGalleryHomeFromShortcutRoot()
+            return true
+        }
+        return super.onBackPressedCompat()
+    }
+
+    internal fun navigateToGalleryHomeFromShortcutRoot() {
+        val homeIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_EXITED_FROM_VAULT, true)
+        }
+        startActivity(homeIntent)
+        finish()
     }
 
     internal var mIsRedirectingExpiredVaultToHome = false

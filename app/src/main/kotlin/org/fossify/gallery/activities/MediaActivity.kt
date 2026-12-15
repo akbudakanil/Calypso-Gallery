@@ -64,6 +64,7 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.gallery.R
+import org.fossify.gallery.isGalleryShortcutRoot
 import org.fossify.gallery.adapters.MediaAdapter
 import org.fossify.gallery.asynctasks.GetMediaAsynctask
 import org.fossify.gallery.databinding.ActivityMediaBinding
@@ -570,6 +571,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             mVaultBackHelper.handleBackPress(this) { exitVaultToNormalGallery() }
             true
         } else if (mVaultBackHelper.isWithinExitGuard()) {
+            true
+        } else if (isGalleryShortcutRoot()) {
+            navigateToGalleryHomeFromShortcutRoot()
             true
         } else {
             if (config.showAll) {

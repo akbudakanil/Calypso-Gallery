@@ -384,8 +384,8 @@ class OperationRecoveryLifecycleTest {
         ).readText()
         assertTrue(
             "External content intents must skip the vault lock gate and its privacy curtain",
-            app.contains("isExternalContentIntent(activity)") &&
-                app.contains("activity.intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true")
+            app.contains("activity.isExternalContentIntent()") &&
+                app.contains("intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true")
         )
     }
 

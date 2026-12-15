@@ -310,7 +310,7 @@ class App : FossifyApp() {
     private fun syncPrivacyCurtain(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
         if (activity is VaultLockActivity || activity is AppUnlockActivity || activity is SplashActivity) return
-        if (isExternalContentIntent(activity)) return
+        if (activity.isExternalContentIntent()) return
 
         val decorView = activity.window?.decorView as? ViewGroup ?: return
         val contentView = activity.findViewById<View>(android.R.id.content)
@@ -356,7 +356,7 @@ class App : FossifyApp() {
 
     private fun maybeLaunchVaultLockScreen(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
-        if (isExternalContentIntent(activity)) return
+        if (activity.isExternalContentIntent()) return
         if (VaultSessionManager.shouldShowLockScreen(
                 isLockScreenActivity = activity is VaultLockActivity,
                 isSplashActivity = activity is SplashActivity
@@ -382,7 +382,7 @@ class App : FossifyApp() {
         if (activity is AppUnlockActivity || activity is VaultLockActivity || activity is SplashActivity) return
         // The vault gate normally wins over the app gate; external content intents skip the
         // vault gate (see above) so the app gate must still be able to raise here.
-        if (VaultSessionManager.isReauthPending() && !isExternalContentIntent(activity)) return
+        if (VaultSessionManager.isReauthPending() && !activity.isExternalContentIntent()) return
         if (appLockGateLaunched || !isAppPasswordLockExpired()) return
 
         appLockGateLaunched = true
@@ -441,7 +441,18 @@ class App : FossifyApp() {
  * keys because the vault-surface checks in the activities themselves remain in force.
  * Gallery-originated VIEW intents (shortcuts, internal viewer relays) keep the gate.
  */
-private fun isExternalContentIntent(activity: Activity): Boolean =
-    activity.intent?.action == Intent.ACTION_VIEW &&
-        activity.intent?.data != null &&
-        activity.intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true
+internal fun Activity.isExternalContentIntent(): Boolean =
+    intent?.action == Intent.ACTION_VIEW &&
+        intent?.data != null &&
+        intent?.getBooleanExtra(IS_FROM_GALLERY, false) != true
+
+/**
+ * True when this activity is the root of a task created by one of the app's pinned shortcuts
+ * (VIEW intent delivered with CLEAR_TASK, as every shortcut creator in the adapters sets).
+ * Back from such a root would otherwise finish into the launcher home screen, making the
+ * shortcut feel like a separate app.
+ */
+internal fun Activity.isGalleryShortcutRoot(): Boolean =
+    isTaskRoot &&
+        intent?.action == Intent.ACTION_VIEW &&
+        (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0
