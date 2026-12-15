@@ -14,6 +14,22 @@ import java.util.concurrent.CopyOnWriteArraySet
 @Suppress("TooManyFunctions")
 object ForegroundOperationRegistry {
 
+    /** Anonymous progress of the active operation, kept so a recreated Activity can re-seed its dialog. */
+    data class ProgressSnapshot(
+        val category: String,
+        val current: Int,
+        val max: Int,
+        val text: String?
+    )
+
+    /** Generic presentation (title/category) of the currently shown progress dialog, for re-attach. */
+    data class LivePresentation(
+        val titleId: Int,
+        val category: String,
+        val max: Int,
+        val cleanupTitleId: Int? = null
+    )
+
     @Volatile
     private var currentOwner: String? = null
 
@@ -44,12 +60,35 @@ object ForegroundOperationRegistry {
 
     private val idleListeners = CopyOnWriteArraySet<() -> Unit>()
 
+    private val progressListeners = CopyOnWriteArraySet<(ProgressSnapshot) -> Unit>()
+
+    @Volatile
+    var currentProgress: ProgressSnapshot? = null
+        private set
+
+    @Volatile
+    var livePresentation: LivePresentation? = null
+        private set
+
     fun addIdleListener(listener: () -> Unit) {
         idleListeners.add(listener)
     }
 
     fun removeIdleListener(listener: () -> Unit) {
         idleListeners.remove(listener)
+    }
+
+    fun addProgressListener(listener: (ProgressSnapshot) -> Unit) {
+        progressListeners.add(listener)
+    }
+
+    fun removeProgressListener(listener: (ProgressSnapshot) -> Unit) {
+        progressListeners.remove(listener)
+    }
+
+    /** Called by the progress dialog so a recreated Activity can rebuild an equivalent dialog. */
+    fun registerLivePresentation(presentation: LivePresentation) {
+        livePresentation = presentation
     }
 
     val isActive: Boolean get() = currentOwner != null
@@ -70,6 +109,7 @@ object ForegroundOperationRegistry {
         ownerThread = thread
         depth = 1
         cancelRequested = false
+        currentProgress = null
         lastHeartbeatElapsedMs = elapsedRealtimeProvider()
         val category = OperationNotificationCategory.fromOwner(owner)
         FileOperationService.start(context, owner, context.config.shouldShowOperationProgress(category))
@@ -135,6 +175,10 @@ object ForegroundOperationRegistry {
         if (!isActive) return
         lastHeartbeatElapsedMs = elapsedRealtimeProvider()
         FileOperationService.refreshWakeLockIfNeeded()
+        // Snapshot first: dialog re-attach must work even when notification display is disabled.
+        val snapshot = ProgressSnapshot(category = category, current = current, max = max, text = text)
+        currentProgress = snapshot
+        progressListeners.forEach { listener -> runCatching { listener(snapshot) } }
         if (!context.config.shouldShowOperationProgress(category)) return
         FileOperationService.updateProgress(context, current, max, text)
     }
@@ -151,6 +195,8 @@ object ForegroundOperationRegistry {
             ownerThread = null
             depth = 0
             cancelRequested = false
+            currentProgress = null
+            livePresentation = null
             lastHeartbeatElapsedMs = 0L
             FileOperationService.stop(context)
             runCatching { onStateChanged?.invoke(false) }

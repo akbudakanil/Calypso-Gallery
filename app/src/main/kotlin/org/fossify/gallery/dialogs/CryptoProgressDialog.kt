@@ -25,11 +25,12 @@ import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
  * notification through [ForegroundOperationRegistry]; the old independent progress notification
  * has been removed so users no longer see two competing notifications for one operation.
  */
+@Suppress("TooManyFunctions")
 class CryptoProgressDialog(
     private val activity: Activity,
     private val max: Int,
     private val titleId: Int = R.string.encrypting_folder,
-    private val notificationChannelId: String = OperationNotificationCategory.CHANNEL_CRYPTO,
+    internal val notificationChannelId: String = OperationNotificationCategory.CHANNEL_CRYPTO,
     private val notificationIconRes: Int = defaultNotificationIcon(titleId),
     @Suppress("UNUSED_PARAMETER") enableNotification: Boolean = true,
     private val cleanupTitleId: Int? = null
@@ -37,8 +38,77 @@ class CryptoProgressDialog(
     private val category: String = OperationNotificationCategory.fromChannel(notificationChannelId)
     private var dialog: AlertDialog? = null
 
+    internal val dialogTitleId: Int = titleId
+    internal val dialogCleanupTitleId: Int? = cleanupTitleId
+    internal val initialMax: Int = max
+
     @Volatile
     private var isDismissed = false
+
+    @Volatile
+    private var lastCurrent = 0
+
+    @Volatile
+    private var lastTotal = 0
+
+    @Volatile
+    private var lastBarCurrent = 0
+
+    @Volatile
+    private var lastBarMax = 0
+
+    @Volatile
+    private var lastMessageText: String? = null
+
+    @Volatile
+    private var lastDualSnapshot: CryptoDualProgressSnapshot? = null
+
+    @Volatile
+    private var isReattached = false
+
+    private var reattachedFrom: CryptoProgressDialog? = null
+
+    private val liveProgressListener = object : LiveProgressReattacher.LiveProgressListener {
+        override fun onLiveProgress(
+            source: CryptoProgressDialog,
+            current: Int,
+            total: Int,
+            barCurrent: Int,
+            barMax: Int,
+            messageText: String?
+        ) {
+            if (source === this@CryptoProgressDialog || isDismissed) return
+            reattachedFrom = source
+            applyProgress(current, total, barCurrent, barMax, messageText)
+        }
+
+        override fun onLiveDualProgress(source: CryptoProgressDialog, snapshot: CryptoDualProgressSnapshot) {
+            if (source === this@CryptoProgressDialog || isDismissed) return
+            reattachedFrom = source
+            applyDualProgress(snapshot)
+        }
+
+        override fun onLiveDialogChanged(source: CryptoProgressDialog?) {
+            if (source === this@CryptoProgressDialog || isDismissed) return
+            if (source != null) {
+                reattachedFrom = source
+                applyPresentationFrom(source)
+                seedFrom(source)
+            } else if (!ForegroundOperationRegistry.isActive) {
+                // Source dialog ended and no registry operation is running: nothing left to show.
+                dismiss()
+            }
+            // While an operation is still active, the registry idle listener dismisses us at the end
+            // (a follow-up dialog may also register as the new live source in the meantime).
+        }
+    }
+
+    private val registryIdleListener: () -> Unit = {
+        if (isReattached) {
+            activity.runOnUiThread { dismiss() }
+        }
+    }
+
     private val binding = DialogCryptoProgressBinding.inflate(activity.layoutInflater)
 
     init {
@@ -99,6 +169,137 @@ class CryptoProgressDialog(
                 }
             }
         }
+
+        ForegroundOperationRegistry.registerLivePresentation(
+            ForegroundOperationRegistry.LivePresentation(
+                titleId = dialogTitleId,
+                category = category,
+                max = initialMax,
+                cleanupTitleId = dialogCleanupTitleId
+            )
+        )
+        LiveProgressReattacher.onLiveDialogCreated(this)
+    }
+
+    internal fun hostActivity(): Activity = activity
+
+    internal fun isShowingOnHost(): Boolean =
+        dialog?.isShowing == true && !activity.isFinishing && !activity.isDestroyed
+
+    private fun applyProgress(
+        current: Int,
+        total: Int,
+        barCurrent: Int,
+        barMax: Int,
+        messageText: String?
+    ) {
+        val isIndeterminate = barMax <= 0 && total <= 0
+        val safeBarMax = maxOf(barMax, 1)
+        val clampedBarCurrent = barCurrent.coerceIn(0, safeBarMax)
+        val countSummary = OperationProgressFormatter.formatCountSummary(
+            current = current,
+            total = total,
+            barCurrent = clampedBarCurrent,
+            barMax = barMax
+        )
+        activity.runOnUiThread {
+            if (isDismissed) return@runOnUiThread
+            if (!messageText.isNullOrEmpty() && binding.cryptoProgressMessage.text != messageText) {
+                binding.cryptoProgressMessage.text = messageText
+            }
+            binding.cryptoProgressBar.isIndeterminate = isIndeterminate
+            binding.cryptoProgressBar.max = safeBarMax
+            binding.cryptoProgressBar.progress = clampedBarCurrent
+            binding.cryptoProgressCount.text = countSummary
+        }
+    }
+
+    private fun applyDualProgress(snapshot: CryptoDualProgressSnapshot) {
+        val transferSummary = OperationProgressFormatter.formatCountSummary(
+            current = snapshot.transferCurrent,
+            total = snapshot.transferTotal,
+            barCurrent = snapshot.transferBarCurrent,
+            barMax = snapshot.transferBarMax
+        )
+        val cleanupSummary = OperationProgressFormatter.formatCountSummary(
+            current = snapshot.cleanupCurrent,
+            total = snapshot.cleanupTotal,
+            barCurrent = snapshot.cleanupBarCurrent,
+            barMax = snapshot.cleanupBarMax
+        )
+        val isIndeterminate = snapshot.transferTotal <= 0 && snapshot.transferBarMax <= 0
+        activity.runOnUiThread {
+            if (isDismissed) return@runOnUiThread
+            val transferMax = maxOf(snapshot.transferBarMax, 1)
+            binding.cryptoProgressBar.isIndeterminate = isIndeterminate
+            binding.cryptoProgressBar.max = transferMax
+            binding.cryptoProgressBar.progress = snapshot.transferBarCurrent.coerceIn(0, transferMax)
+            binding.cryptoProgressCount.text = transferSummary
+
+            if (binding.cryptoCleanupContainer.visibility != View.VISIBLE) {
+                binding.cryptoCleanupContainer.visibility = View.VISIBLE
+            }
+            binding.cryptoCleanupBar.isIndeterminate = isIndeterminate
+            binding.cryptoCleanupBar.max = maxOf(snapshot.cleanupBarMax, 1)
+            binding.cryptoCleanupBar.progress = snapshot.cleanupBarCurrent.coerceIn(0, maxOf(snapshot.cleanupBarMax, 1))
+            binding.cryptoCleanupCount.text = cleanupSummary
+        }
+    }
+
+    private fun applyPresentationFrom(source: CryptoProgressDialog) {
+        activity.runOnUiThread {
+            if (isDismissed) return@runOnUiThread
+            binding.cryptoProgressMessage.setText(source.dialogTitleId)
+            val cleanupTitleId = source.dialogCleanupTitleId
+            if (cleanupTitleId != null) {
+                binding.cryptoCleanupContainer.visibility = View.VISIBLE
+                binding.cryptoCleanupMessage.setText(cleanupTitleId)
+            } else {
+                binding.cryptoCleanupContainer.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun seedFrom(source: CryptoProgressDialog) {
+        val dual = source.lastDualSnapshot
+        if (dual != null) {
+            applyDualProgress(dual)
+        } else {
+            applyProgress(
+                current = source.lastCurrent,
+                total = source.lastTotal,
+                barCurrent = source.lastBarCurrent,
+                barMax = source.lastBarMax,
+                messageText = source.lastMessageText
+            )
+        }
+    }
+
+    private fun seedFromRegistrySnapshot() {
+        val snapshot = ForegroundOperationRegistry.currentProgress ?: return
+        activity.runOnUiThread {
+            if (isDismissed) return@runOnUiThread
+            val safeMax = maxOf(snapshot.max, 1)
+            binding.cryptoProgressBar.isIndeterminate = snapshot.max <= 0
+            binding.cryptoProgressBar.max = safeMax
+            binding.cryptoProgressBar.progress = snapshot.current.coerceIn(0, safeMax)
+            if (!snapshot.text.isNullOrEmpty()) {
+                binding.cryptoProgressCount.text = snapshot.text
+            }
+        }
+    }
+
+    internal fun markReattached(source: CryptoProgressDialog?) {
+        isReattached = true
+        reattachedFrom = source
+        LiveProgressReattacher.addListener(liveProgressListener)
+        ForegroundOperationRegistry.addIdleListener(registryIdleListener)
+        if (source != null) {
+            applyPresentationFrom(source)
+            seedFrom(source)
+        } else {
+            seedFromRegistrySnapshot()
+        }
     }
 
     /** Kept for call-site compatibility; progress is always published to the foreground service. */
@@ -139,34 +340,20 @@ class CryptoProgressDialog(
             max = if (isIndeterminate) 0 else safeBarMax,
             text = text
         )
-        activity.runOnUiThread {
-            if (isDismissed) return@runOnUiThread
-            if (!messageText.isNullOrEmpty() && binding.cryptoProgressMessage.text != messageText) {
-                binding.cryptoProgressMessage.text = messageText
-            }
-            binding.cryptoProgressBar.isIndeterminate = isIndeterminate
-            binding.cryptoProgressBar.max = safeBarMax
-            binding.cryptoProgressBar.progress = clampedBarCurrent
-            binding.cryptoProgressCount.text = countSummary
-        }
+        lastCurrent = current
+        lastTotal = total
+        lastBarCurrent = clampedBarCurrent
+        lastBarMax = barMax
+        if (!messageText.isNullOrEmpty()) lastMessageText = messageText
+        lastDualSnapshot = null
+        LiveProgressReattacher.notifyLiveProgress(this, current, total, clampedBarCurrent, barMax, messageText)
+        applyProgress(current, total, clampedBarCurrent, barMax, messageText)
     }
 
     fun updateDualProgress(snapshot: CryptoDualProgressSnapshot) {
         if (isDismissed) {
             return
         }
-        val transferSummary = OperationProgressFormatter.formatCountSummary(
-            current = snapshot.transferCurrent,
-            total = snapshot.transferTotal,
-            barCurrent = snapshot.transferBarCurrent,
-            barMax = snapshot.transferBarMax
-        )
-        val cleanupSummary = OperationProgressFormatter.formatCountSummary(
-            current = snapshot.cleanupCurrent,
-            total = snapshot.cleanupTotal,
-            barCurrent = snapshot.cleanupBarCurrent,
-            barMax = snapshot.cleanupBarMax
-        )
         val notificationSummary = OperationProgressFormatter.formatCountSummary(
             current = snapshot.cleanupCurrent,
             total = snapshot.cleanupTotal,
@@ -182,23 +369,13 @@ class CryptoProgressDialog(
             max = if (isIndeterminate) 0 else maxOf(snapshot.notificationMax, 1),
             text = notificationSummary
         )
-
-        activity.runOnUiThread {
-            if (isDismissed) return@runOnUiThread
-            val transferMax = maxOf(snapshot.transferBarMax, 1)
-            binding.cryptoProgressBar.isIndeterminate = isIndeterminate
-            binding.cryptoProgressBar.max = transferMax
-            binding.cryptoProgressBar.progress = snapshot.transferBarCurrent.coerceIn(0, transferMax)
-            binding.cryptoProgressCount.text = transferSummary
-
-            if (binding.cryptoCleanupContainer.visibility != View.VISIBLE) {
-                binding.cryptoCleanupContainer.visibility = View.VISIBLE
-            }
-            binding.cryptoCleanupBar.isIndeterminate = isIndeterminate
-            binding.cryptoCleanupBar.max = maxOf(snapshot.cleanupBarMax, 1)
-            binding.cryptoCleanupBar.progress = snapshot.cleanupBarCurrent.coerceIn(0, maxOf(snapshot.cleanupBarMax, 1))
-            binding.cryptoCleanupCount.text = cleanupSummary
-        }
+        lastCurrent = snapshot.transferCurrent
+        lastTotal = snapshot.transferTotal
+        lastBarCurrent = snapshot.transferBarCurrent
+        lastBarMax = snapshot.transferBarMax
+        lastDualSnapshot = snapshot
+        LiveProgressReattacher.notifyLiveDualProgress(this, snapshot)
+        applyDualProgress(snapshot)
     }
 
     internal fun publishDualProgress(
@@ -227,15 +404,30 @@ class CryptoProgressDialog(
             max = max,
             text = summaryText
         )
+        lastCurrent = current
+        lastTotal = max
+        lastBarCurrent = current
+        lastBarMax = max
+        lastDualSnapshot = null
+        LiveProgressReattacher.notifyLiveProgress(this, current, max, current, max, null)
     }
 
     fun dismiss() {
+        val wasReattached = isReattached
         isDismissed = true
+        if (wasReattached) {
+            LiveProgressReattacher.removeListener(liveProgressListener)
+            ForegroundOperationRegistry.removeIdleListener(registryIdleListener)
+        }
+        val wasLive = LiveProgressReattacher.clearLiveDialogIfCurrent(this)
         try {
             dialog?.dismiss()
         } catch (_: Exception) {
         }
         dialog = null
+        if (wasLive) {
+            LiveProgressReattacher.notifyLiveDialogChanged(LiveProgressReattacher.liveDialog())
+        }
     }
 
     companion object {

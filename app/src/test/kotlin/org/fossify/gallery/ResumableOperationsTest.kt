@@ -451,7 +451,7 @@ class ResumableOperationsTest {
     }
 
     @Test
-    fun copyMoveNeverPromptsCleanOrphansAndFinishesVerifiedMoveSourceDeletes() {
+    fun copyMovePromptsAfterCrashPreservesRowsAndFinishesVerifiedMoveSourceDeletes() {
         val srcDir = File(tempRoot, "cm_src").apply { mkdirs() }
         val dstDir = File(tempRoot, "cm_dst").apply { mkdirs() }
 
@@ -508,18 +508,93 @@ class ResumableOperationsTest {
         )
         OperationJournal.markVerified(moveCtx.copy(itemIndex = 1), verifiedFp, verifiedMoveDst.absolutePath)
 
-        // COPY / MOVE never prompt regardless of lock state.
-        assertEquals(OperationRecovery.PromptMode.NONE, OperationRecovery.selectPromptBatch(isVaultUnlocked = false).mode)
-        assertEquals(OperationRecovery.PromptMode.NONE, OperationRecovery.selectPromptBatch(isVaultUnlocked = true).mode)
+        // COPY / MOVE prompt on any app launch, without requiring a vault unlock (plain items).
+        val lockedSelection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, lockedSelection.mode)
+        assertEquals(setOf("copy_crash", "move_crash"), lockedSelection.operationIds)
+        assertFalse("Plain COPY/MOVE resume must not request the vault password", lockedSelection.requiresVaultUnlock)
+        assertEquals(
+            setOf(OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE),
+            lockedSelection.distinctKinds.toSet()
+        )
+        assertEquals(
+            OperationRecovery.PromptMode.STANDARD,
+            OperationRecovery.selectPromptBatch(isVaultUnlocked = true).mode
+        )
 
-        // Reconcile cleans orphan staging, deletes already-verified move source, keeps untouched files, and clears rows.
-        assertEquals(0, OperationRecovery.reconcile(testContext))
+        // Reconcile cleans orphan staging, deletes the already-verified move source, and keeps the
+        // unfinished rows (in-flight reset to PENDING) for the resume prompt instead of clearing them.
+        assertEquals(2, OperationRecovery.reconcile(testContext))
         assertFalse("Orphan move staging must be wiped", orphanMoveStage.exists())
         assertTrue("Untouched copy source must stay intact", untouchedCopySrc.exists())
         assertTrue("Unfinished move source must stay intact", inFlightMoveSrc.exists())
         assertFalse("Verified move duplicate source must be cleaned up", verifiedMoveSrc.exists())
         assertTrue("Verified move destination must stay intact", verifiedMoveDst.exists())
-        assertTrue("Copy/Move rows must be cleared after silent reconciliation", OperationJournal.allItems().isEmpty())
+        assertEquals(
+            OperationJournal.STATE_PENDING,
+            OperationJournal.itemsFor("move_crash").first { it.itemIndex == 0 }.state
+        )
+        assertEquals(1, OperationJournal.itemsFor("copy_crash").size)
+        assertEquals(
+            OperationRecovery.PromptMode.STANDARD,
+            OperationRecovery.selectPromptBatch(isVaultUnlocked = false).mode
+        )
+
+        // Resuming continues exactly the remaining files: copy dest created (source kept for COPY),
+        // move dest created and its source deleted; journal fully drained.
+        var resumed = false
+        OperationRecovery.resume(testContext) { resumed = it }
+        assertTrue(resumed)
+        assertTrue("Resumed COPY destination must exist", File(dstDir, "copy_left.jpg").exists())
+        assertTrue("COPY must keep its source", untouchedCopySrc.exists())
+        assertTrue("Resumed MOVE destination must exist", File(dstDir, "move_left.jpg").exists())
+        assertFalse("MOVE must delete its source after resume", inFlightMoveSrc.exists())
+        assertTrue("Journal must be drained after resume", OperationJournal.allItems().isEmpty())
+    }
+
+    @Test
+    fun encryptedCopyMoveSelectionRequiresVaultUnlock() {
+        val srcDir = File(tempRoot, "bin_cm_src").apply { mkdirs() }
+        val vaultDir = File(tempRoot, "bin_cm_vault").apply { mkdirs() }
+        val srcBin = File(srcDir, "photo.jpg.bin").apply { writeBytes(ByteArray(200) { 5 }) }
+        val batch = BatchOperationInfo(isMove = true, wipeSource = false, deleteSource = true)
+        OperationJournal.beginBatch(
+            OperationContext("bin_move_crash", kind = OperationJournal.KIND_MOVE, batch = batch),
+            listOf(
+                JournalItem(
+                    sourcePath = srcBin.absolutePath,
+                    destPath = File(vaultDir, "photo.jpg.bin").absolutePath,
+                    sourceSize = srcBin.length(),
+                    kind = OperationJournal.KIND_MOVE
+                )
+            )
+        )
+
+        val selection = OperationRecovery.selectPromptBatch(isVaultUnlocked = false)
+        assertEquals(OperationRecovery.PromptMode.STANDARD, selection.mode)
+        assertTrue("Encrypted .bin COPY/MOVE must unlock before resuming", selection.requiresVaultUnlock)
+    }
+
+    @Test
+    fun foregroundRegistryKeepsProgressSnapshotOnlyWhileActive() {
+        val result = ForegroundOperationRegistry.withOperation(testContext, "copy-move") {
+            ForegroundOperationRegistry.updateProgress(
+                context = testContext,
+                category = OperationNotificationCategory.COPY_MOVE,
+                current = 7,
+                max = 10,
+                text = "7 / 10 (70%)"
+            )
+            val snapshot = ForegroundOperationRegistry.currentProgress
+            assertEquals(OperationNotificationCategory.COPY_MOVE, snapshot?.category)
+            assertEquals(7, snapshot?.current)
+            assertEquals(10, snapshot?.max)
+            assertEquals("7 / 10 (70%)", snapshot?.text)
+            "done"
+        }
+        assertEquals("done", result)
+        assertNull(ForegroundOperationRegistry.currentProgress)
+        assertNull(ForegroundOperationRegistry.livePresentation)
     }
 
     @Test

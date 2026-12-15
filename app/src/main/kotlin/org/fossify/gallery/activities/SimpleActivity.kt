@@ -24,6 +24,7 @@ import org.fossify.commons.helpers.isPiePlus
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.gallery.App
 import org.fossify.gallery.R
+import org.fossify.gallery.dialogs.LiveProgressReattacher
 import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
 import org.fossify.gallery.extensions.addPathToDB
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
@@ -109,6 +110,13 @@ open class SimpleActivity : BaseSimpleActivity() {
     override fun onResume() {
         super.onResume()
         applyScreenCapturePolicy()
+        // The progress dialog belongs to the Activity that started the operation; if that Activity
+        // was recreated while the process (and the operation thread) stayed alive, re-attach a
+        // non-cancelable dialog here so the running operation never becomes invisible.
+        LiveProgressReattacher.reattachLiveProgressIfNeeded(
+            this,
+            isLockScreenActivity = this is VaultLockActivity
+        )
     }
 
     override fun onStop() {

@@ -107,13 +107,33 @@ internal object OperationReconciler {
     }
 
     /**
-     * Silently reconciles interrupted COPY and MOVE batches without prompting the user:
-     * - Plain/unlocked MOVE items that were already committed + verified (`STATE_VERIFIED`)
-     *   finish deleting their leftover source so no duplicates remain.
-     * - Locked vault `.bin` MOVE items waiting in `STATE_VERIFIED` are deferred until vault unlock.
-     * - Untouched sources for unstarted `PENDING` / `IN_FLIGHT` COPY or MOVE items are preserved
-     *   intact; their journal rows are cleared so the user can manually copy/move the rest.
+     * Reconciles interrupted COPY and MOVE batches after a process death:
+     * - Already committed + verified (`STATE_VERIFIED`) MOVE items finish deleting their leftover
+     *   source so no duplicates remain. Locked vault `.bin` items in that state are deferred
+     *   (kept) until vault unlock instead of being silently dropped.
+     * - Unfinished `PENDING` / `IN_FLIGHT` / `COPIED_UNVERIFIED` items have their sources preserved
+     *   intact and their journal rows are *kept* (in-flight items reset to `PENDING`) so the resume
+     *   prompt in `OperationRecovery` can offer to continue exactly the remaining files instead
+     *   of silently leaving a batch split between source and destination folders.
      */
+    private fun hasResumableCopyMoveItem(operationId: String, batch: BatchOperationInfo?): Boolean =
+        OperationJournal.itemsFor(operationId).any { OperationJournal.needsResume(it, batch) }
+
+    private fun resetInterruptedCopyMoveItems(operationId: String) {
+        val batch = OperationJournal.itemsFor(operationId).firstNotNullOfOrNull {
+            OperationJournal.decodeBatch(it.batchPayload)
+        }
+        OperationJournal.itemsFor(operationId).forEach { item ->
+            if (item.state == OperationJournal.STATE_IN_FLIGHT ||
+                item.state == OperationJournal.STATE_COPIED_UNVERIFIED
+            ) {
+                OperationJournal.resetToPending(
+                    OperationContext(operationId, item.itemIndex, item.kind, batch)
+                )
+            }
+        }
+    }
+
     internal fun reconcileSilentCopyMoveAfterCrash(
         context: Context,
         isVaultUnlocked: Boolean
@@ -164,8 +184,10 @@ internal object OperationReconciler {
                 }
             }
 
-            if (waitingOnLockedVault) {
-                OperationJournal.clearAfterCompletionOrCancel(operationId)
+            if (waitingOnLockedVault || hasResumableCopyMoveItem(operationId, batch)) {
+                // Keep unfinished items for the resume prompt; interrupted copies are rewritten
+                // from their intact sources on resume.
+                resetInterruptedCopyMoveItems(operationId)
             } else {
                 OperationJournal.clear(operationId)
             }
@@ -194,10 +216,18 @@ internal object OperationReconciler {
             runCatching { reconcileSilentCopyMoveAfterCrash(appContext, CryptoManager.isVaultUnlocked) }
             OperationJournal.activeItems().forEach { item ->
                 if (ForegroundOperationRegistry.isActive) return 0
-                if (item.kind != OperationJournal.KIND_ENCRYPT && item.kind != OperationJournal.KIND_DECRYPT) {
-                    return@forEach
+                val isCrypto = item.kind == OperationJournal.KIND_ENCRYPT ||
+                    item.kind == OperationJournal.KIND_DECRYPT
+                val isCopyMove = item.kind == OperationJournal.KIND_COPY ||
+                    item.kind == OperationJournal.KIND_MOVE
+                if (!isCrypto && !isCopyMove) return@forEach
+                val shouldReset = if (isCrypto) {
+                    item.state != OperationJournal.STATE_PENDING
+                } else {
+                    item.state == OperationJournal.STATE_IN_FLIGHT ||
+                        item.state == OperationJournal.STATE_COPIED_UNVERIFIED
                 }
-                if (item.state != OperationJournal.STATE_PENDING) {
+                if (shouldReset) {
                     val ctx = OperationContext(
                         operationId = item.operationId,
                         itemIndex = item.itemIndex,
@@ -210,8 +240,9 @@ internal object OperationReconciler {
             reconciled = true
         }
 
-        // Prune operations whose items are all terminal while keeping pending Encrypt/Decrypt ops
-        // and deferred skipped-file decision batches intact.
+        // Prune operations whose items are all terminal while keeping pending Encrypt/Decrypt ops,
+        // unfinished COPY/MOVE ops (offered via the resume prompt) and deferred skipped-file
+        // decision batches intact.
         val grouped = OperationJournal.allItems().groupBy { it.operationId }
         var resumableOpCount = 0
         grouped.forEach { (operationId, items) ->
@@ -224,7 +255,9 @@ internal object OperationReconciler {
                 val hasVerifiedMove = items.any {
                     it.state == OperationJournal.STATE_VERIFIED && OperationJournal.requiresSourceDeletion(it, batch)
                 }
-                if (!hasVerifiedMove) {
+                if (items.any { OperationJournal.needsResume(it, batch) }) {
+                    resumableOpCount++
+                } else if (!hasVerifiedMove) {
                     OperationJournal.clear(operationId)
                 }
                 return@forEach

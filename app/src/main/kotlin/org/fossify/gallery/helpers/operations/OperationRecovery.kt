@@ -72,7 +72,9 @@ object OperationRecovery {
         val operationIds: Set<String>,
         val items: List<PendingOperation>,
         val mode: PromptMode,
-        val distinctKinds: List<String>
+        val distinctKinds: List<String>,
+        /** True when any selected item needs the vault (crypto kind or an encrypted `.bin` side). */
+        val requiresVaultUnlock: Boolean = false
     )
 
     internal data class PendingSkippedDialog(
@@ -316,13 +318,18 @@ object OperationRecovery {
         }
         val batchCache = HashMap<String, BatchOperationInfo?>()
         val promptableItems = resumable.filter { item ->
-            if (item.kind != OperationJournal.KIND_ENCRYPT && item.kind != OperationJournal.KIND_DECRYPT) {
-                return@filter false
+            when (item.kind) {
+                OperationJournal.KIND_ENCRYPT, OperationJournal.KIND_DECRYPT -> {
+                    val batch = batchCache.getOrPut(item.operationId) {
+                        OperationJournal.decodeBatch(item.batchPayload)
+                    }
+                    !(isVaultUnlocked && OperationJournal.isEncryptPhase2Wipe(item, batch))
+                }
+                // Plain COPY/MOVE prompt on any app launch (no vault password needed to resume);
+                // encrypted `.bin` COPY/MOVE items prompt too — answering Yes requests the unlock.
+                OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE -> true
+                else -> false
             }
-            val batch = batchCache.getOrPut(item.operationId) {
-                OperationJournal.decodeBatch(item.batchPayload)
-            }
-            !(isVaultUnlocked && OperationJournal.isEncryptPhase2Wipe(item, batch))
         }
         if (promptableItems.isEmpty()) {
             return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
@@ -336,11 +343,18 @@ object OperationRecovery {
         }
         val selectedItems = eligibleEntries.values.flatten()
         val distinctKinds = selectedItems.map { it.kind }.distinct()
+        val requiresVaultUnlock = selectedItems.any { item ->
+            item.kind == OperationJournal.KIND_ENCRYPT ||
+                item.kind == OperationJournal.KIND_DECRYPT ||
+                item.sourcePath.endsWith(".bin") ||
+                item.destPath.endsWith(".bin")
+        }
         return PromptSelection(
             operationIds = eligibleEntries.keys.toSet(),
             items = selectedItems,
             mode = PromptMode.STANDARD,
-            distinctKinds = distinctKinds
+            distinctKinds = distinctKinds,
+            requiresVaultUnlock = requiresVaultUnlock
         )
     }
 
@@ -358,7 +372,8 @@ object OperationRecovery {
             operationIds = byOp.keys.toSet(),
             items = awaiting,
             mode = PromptMode.STANDARD,
-            distinctKinds = listOf(OperationJournal.KIND_ENCRYPT)
+            distinctKinds = listOf(OperationJournal.KIND_ENCRYPT),
+            requiresVaultUnlock = true
         )
     }
 
@@ -430,12 +445,14 @@ object OperationRecovery {
     /**
      * Recovers interrupted operations cleanly by layer:
      * 1. Orphan `.stage_*` / `.tmp_*` / plain recycle-bin temp files are cleaned silently;
-     *    COPY and MOVE operations silently settle any verified source deletes without prompting.
+     *    already-verified COPY/MOVE source deletes settle silently, while unfinished COPY/MOVE
+     *    rows are kept for the resume prompt below.
      * 2. Upon vault unlock, already-encrypted Phase-2 secure wipes run silently in background.
      * 3. Approved/policy-delete skipped crypto files run silently in background; unanswered ASK
      *    batches re-open [resolveSkippedCryptoFiles] on unlock.
-     * 4. Incomplete Phase-1 ENCRYPT / DECRYPT transfers prompt Yes/No on app launch; tapping Yes
-     *    requests the vault password via [ensureVaultUnlocked] and freshly re-asks every conflict.
+     * 4. Incomplete transfers prompt Yes/No on app launch. Plain COPY/MOVE resumes immediately on
+     *    Yes (no vault password, no fresh conflict scan); crypto or encrypted `.bin` transfers
+     *    request the vault password via [ensureVaultUnlocked] and freshly re-ask every conflict.
      */
     fun maybePromptResume(activity: BaseSimpleActivity) {
         if (!canStartPromptCheck(activity)) return
@@ -496,10 +513,15 @@ object OperationRecovery {
                         setPadding(padding, padding, padding, 0)
                         text = promptMessage
                     }
+
                     activity.getAlertDialogBuilder()
                         .setCancelable(false)
                         .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
                             userAnswered = true
+                            if (!selection.requiresVaultUnlock) {
+                                activity.startPlainCopyMoveResume(targetOpIds)
+                                return@setPositiveButton
+                            }
                             activity.ensureVaultUnlocked(
                                 onCancelled = {
                                     promptedOperationIds.removeAll(targetOpIds)
@@ -702,6 +724,56 @@ object OperationRecovery {
                     target.runOnUiThread {
                         if (!target.isFinishing && !target.isDestroyed) {
                             maybePromptResume(target)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Plain COPY/MOVE resume after process death: no vault unlock and no fresh conflict scan —
+ * recorded resolutions and the already-landed destination reuse in the executor apply, so
+ * thousands of remaining files continue directly past the already-moved prefix.
+ */
+private fun BaseSimpleActivity.startPlainCopyMoveResume(targetOpIds: Set<String>) {
+    ensureBackgroundThread {
+        val remainingItems = OperationJournal.resumableItems()
+            .filter { it.operationId in targetOpIds }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            if (remainingItems.isEmpty()) {
+                toast(R.string.resume_done)
+                return@runOnUiThread
+            }
+            val progressDialog = CryptoProgressDialog(
+                activity = this@startPlainCopyMoveResume,
+                max = remainingItems.size,
+                titleId = R.string.resume_operations_title,
+                notificationChannelId = OperationNotificationCategory.CHANNEL_COPY_MOVE,
+                enableNotification = true
+            )
+            var lastUiProgressMs = 0L
+            ensureBackgroundThread {
+                OperationRecovery.resume(
+                    context = this@startPlainCopyMoveResume,
+                    operationIds = targetOpIds,
+                    conflictOverride = null,
+                    onProgress = { current, total ->
+                        val now = System.currentTimeMillis()
+                        if (current == 0 || current >= total || now - lastUiProgressMs >= 80L) {
+                            lastUiProgressMs = now
+                            runOnUiThread { progressDialog.updateProgress(current, total) }
+                        }
+                    }
+                ) { success ->
+                    runOnUiThread {
+                        try {
+                            progressDialog.dismiss()
+                        } catch (_: Exception) {}
+                        if (!isFinishing && !isDestroyed) {
+                            toast(if (success) R.string.resume_done else R.string.resume_failed)
                         }
                     }
                 }
