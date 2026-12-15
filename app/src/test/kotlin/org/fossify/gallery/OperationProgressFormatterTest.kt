@@ -112,6 +112,34 @@ class OperationProgressFormatterTest {
     }
 
     @Test
+    fun cryptoDualProgressTrackerUsesPerItemFractionWithoutEndSnap() {
+        // Heterogeneous sizes: first item is 900 of the (underestimated) 1000 total bytes.
+        // The old growing-denominator model lagged at 810/1000 and snapped to 1000 at the end.
+        val tracker = CryptoDualProgressTracker(
+            totalItems = 2,
+            totalBytes = 1000L,
+            isEncrypt = true
+        )
+
+        val nearEndOfFirst = tracker.updateTransferBytes(bytesDone = 810L, itemTotalBytes = 900L)
+        assertEquals(450, nearEndOfFirst.transferBarCurrent)
+
+        val firstDone = tracker.completeTransferItem(900L)
+        assertEquals(500, firstDone.transferBarCurrent)
+
+        val midSecond = tracker.updateTransferBytes(bytesDone = 50L, itemTotalBytes = 100L)
+        assertEquals(750, midSecond.transferBarCurrent)
+
+        val allDone = tracker.completeTransferItem(100L)
+        assertEquals(1000, allDone.transferBarCurrent)
+
+        // Zero initial byte total (single stream without an estimate) must not jump to max.
+        val single = CryptoDualProgressTracker(totalItems = 1, totalBytes = 0L, isEncrypt = false)
+        assertEquals(500, single.updateTransferBytes(bytesDone = 50L, itemTotalBytes = 100L).transferBarCurrent)
+        assertEquals(1000, single.completeTransferItem(100L).transferBarCurrent)
+    }
+
+    @Test
     fun cryptoDualProgressTrackerWeightsDecryptNotificationAndThrottlesByteUpdates() {
         val tracker = CryptoDualProgressTracker(
             totalItems = 2,

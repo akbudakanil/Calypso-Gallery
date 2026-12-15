@@ -33,19 +33,18 @@ data class CryptoDualProgressSnapshot(
  */
 class CryptoDualProgressTracker(
     private val totalItems: Int,
-    totalBytes: Long = 0L,
+    @Suppress("UNUSED_PARAMETER") totalBytes: Long = 0L,
     private val isEncrypt: Boolean = true,
 ) {
     private val safeTotalItems = maxOf(totalItems, 0)
-    private var resolvedTotalBytes = totalBytes.coerceAtLeast(0L)
 
     private var completedTransferItems = 0
-    private var completedTransferBytes = 0L
     private var currentTransferBytes = 0L
+    private var currentTransferItemTotalBytes = 0L
 
     private var completedCleanupItems = 0
-    private var completedCleanupBytes = 0L
     private var currentCleanupBytes = 0L
+    private var currentCleanupItemTotalBytes = 0L
 
     private var lastPublishedTransferItems = -1
     private var lastPublishedCleanupItems = -1
@@ -54,40 +53,28 @@ class CryptoDualProgressTracker(
     fun updateTransferBytes(bytesDone: Long, itemTotalBytes: Long): CryptoDualProgressSnapshot {
         val safeItemTotal = itemTotalBytes.coerceAtLeast(0L)
         currentTransferBytes = bytesDone.coerceIn(0L, safeItemTotal)
-        if (completedTransferBytes + currentTransferBytes > resolvedTotalBytes) {
-            resolvedTotalBytes = completedTransferBytes + currentTransferBytes
-        }
+        currentTransferItemTotalBytes = safeItemTotal
         return snapshot()
     }
 
-    fun completeTransferItem(itemBytes: Long): CryptoDualProgressSnapshot {
-        val safeBytes = itemBytes.coerceAtLeast(0L)
+    fun completeTransferItem(@Suppress("UNUSED_PARAMETER") itemBytes: Long): CryptoDualProgressSnapshot {
         completedTransferItems += 1
-        completedTransferBytes += safeBytes
         currentTransferBytes = 0L
-        if (completedTransferBytes > resolvedTotalBytes) {
-            resolvedTotalBytes = completedTransferBytes
-        }
+        currentTransferItemTotalBytes = 0L
         return snapshot()
     }
 
     fun updateCleanupBytes(bytesDone: Long, itemTotalBytes: Long): CryptoDualProgressSnapshot {
         val safeItemTotal = itemTotalBytes.coerceAtLeast(0L)
         currentCleanupBytes = bytesDone.coerceIn(0L, safeItemTotal)
-        if (completedCleanupBytes + currentCleanupBytes > resolvedTotalBytes) {
-            resolvedTotalBytes = completedCleanupBytes + currentCleanupBytes
-        }
+        currentCleanupItemTotalBytes = safeItemTotal
         return snapshot()
     }
 
-    fun completeCleanupItem(itemBytes: Long): CryptoDualProgressSnapshot {
-        val safeBytes = itemBytes.coerceAtLeast(0L)
+    fun completeCleanupItem(@Suppress("UNUSED_PARAMETER") itemBytes: Long): CryptoDualProgressSnapshot {
         completedCleanupItems += 1
-        completedCleanupBytes += safeBytes
         currentCleanupBytes = 0L
-        if (completedCleanupBytes > resolvedTotalBytes) {
-            resolvedTotalBytes = completedCleanupBytes
-        }
+        currentCleanupItemTotalBytes = 0L
         return snapshot()
     }
 
@@ -101,14 +88,14 @@ class CryptoDualProgressTracker(
         val transferBar = computeBarPermille(
             completedItems = completedTransferItems,
             totalItems = safeTotalItems,
-            completedBytes = completedTransferBytes,
-            currentBytes = currentTransferBytes
+            currentBytes = currentTransferBytes,
+            currentItemTotalBytes = currentTransferItemTotalBytes
         )
         val cleanupBar = computeBarPermille(
             completedItems = completedCleanupItems,
             totalItems = safeTotalItems,
-            completedBytes = completedCleanupBytes,
-            currentBytes = currentCleanupBytes
+            currentBytes = currentCleanupBytes,
+            currentItemTotalBytes = currentCleanupItemTotalBytes
         )
         val transferWeight = if (isEncrypt) ENCRYPT_TRANSFER_WEIGHT else DECRYPT_TRANSFER_WEIGHT
         val cleanupWeight = WEIGHT_TOTAL - transferWeight
@@ -149,21 +136,28 @@ class CryptoDualProgressTracker(
         return false
     }
 
+    /**
+     * Per-item fraction model: completed items plus the current item's byte fraction, divided
+     * by the fixed item total. The denominator never grows mid-operation, so the bar cannot
+     * lag behind the estimate and snap to the maximum when the last item completes.
+     */
     private fun computeBarPermille(
         completedItems: Int,
         totalItems: Int,
-        completedBytes: Long,
         currentBytes: Long,
+        currentItemTotalBytes: Long,
     ): Int {
         if (totalItems > 0 && completedItems >= totalItems) {
             return BAR_MAX
         }
-        if (resolvedTotalBytes > 0L) {
-            val doneBytes = (completedBytes + currentBytes).coerceIn(0L, resolvedTotalBytes)
-            return ((doneBytes * BAR_MAX) / resolvedTotalBytes).toInt().coerceIn(0, BAR_MAX)
-        }
         val safeItems = maxOf(totalItems, 1)
-        return ((completedItems.coerceIn(0, safeItems) * BAR_MAX) / safeItems).coerceIn(0, BAR_MAX)
+        val fraction = if (currentItemTotalBytes > 0L) {
+            (currentBytes.toDouble() / currentItemTotalBytes.toDouble()).coerceIn(0.0, 1.0)
+        } else {
+            0.0
+        }
+        val effectiveCompleted = completedItems.coerceIn(0, safeItems)
+        return (((effectiveCompleted + fraction) / safeItems) * BAR_MAX).toInt().coerceIn(0, BAR_MAX)
     }
 
     companion object {
