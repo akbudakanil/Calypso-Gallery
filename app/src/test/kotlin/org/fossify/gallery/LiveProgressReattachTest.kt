@@ -111,6 +111,22 @@ class LiveProgressReattachTest {
     }
 
     @Test
+    fun resumeFlowNeverReshowsConflictDialog() {
+        val recovery = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/OperationRecovery.kt"
+        ).readText()
+        assertFalse(
+            "Resume must not rerun the conflict scan dialog: recorded resolutions are authoritative",
+            recovery.contains("resolveCryptoTransferConflicts")
+        )
+        assertFalse(
+            "Resume must not ignore the resolutions recorded before the first byte",
+            recovery.contains("ignoreRecordedConflictResolutions = true")
+        )
+        assertTrue(recovery.contains("conflictOverride = null"))
+    }
+
+    @Test
     fun simpleActivityResumeReattachesAndDialogStaysNonCancelable() {
         val simpleActivity = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SimpleActivity.kt"

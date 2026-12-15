@@ -21,9 +21,7 @@ import org.fossify.gallery.dialogs.CryptoProgressDialog
 import org.fossify.gallery.dialogs.deleteSkippedCryptoSourcesBlocking
 import org.fossify.gallery.dialogs.getSkippedEncryptFilesMode
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
-import org.fossify.gallery.extensions.TransferPairSpec
 import org.fossify.gallery.extensions.ensureVaultUnlocked
-import org.fossify.gallery.extensions.resolveCryptoTransferConflicts
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_DELETE
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_KEEP
 import org.fossify.gallery.helpers.CryptoManager
@@ -452,9 +450,10 @@ object OperationRecovery {
      * 2. Upon vault unlock, already-encrypted Phase-2 secure wipes run silently in background.
      * 3. Approved/policy-delete skipped crypto files run silently in background; unanswered ASK
      *    batches re-open [resolveSkippedCryptoFiles] on unlock.
-     * 4. Incomplete transfers prompt Yes/No on app launch. Plain COPY/MOVE resumes immediately on
-     *    Yes (no vault password, no fresh conflict scan); crypto or encrypted `.bin` transfers
-     *    request the vault password via [ensureVaultUnlocked] and freshly re-ask every conflict.
+     * 4. Incomplete transfers prompt Yes/No on app launch. Plain COPY/MOVE/DELETE resumes immediately
+     *    on Yes (no vault password); crypto or encrypted `.bin` transfers first request the vault
+     *    password via [ensureVaultUnlocked]. Neither path re-asks conflicts: the resolutions
+     *    recorded in the journal before the first byte was written are authoritative on resume.
      */
     fun maybePromptResume(activity: BaseSimpleActivity) {
         if (!canStartPromptCheck(activity)) return
@@ -547,10 +546,6 @@ object OperationRecovery {
                                     val resumeDeleteEmptyOverride = remainingItems.firstNotNullOfOrNull {
                                         OperationJournal.decodeBatch(it.batchPayload)?.deleteEmptySourceFolder
                                     }
-                                    val transferItems = remainingItems.filter {
-                                        it.state != OperationJournal.STATE_VERIFIED && File(it.sourcePath).isFile
-                                    }
-
                                     val finishSession: () -> Unit = {
                                         if (combinedSkipDialogs.isNotEmpty()) {
                                             showPendingSkippedDialogIfReady(activity, combinedSkipDialogs) {
@@ -574,92 +569,61 @@ object OperationRecovery {
                                             return@runOnUiThread
                                         }
 
-                                        activity.resolveCryptoTransferConflicts(
-                                            allowFastLargeCheck = true,
-                                            buildPairs = {
-                                                transferItems.mapNotNull { item ->
-                                                    val srcFile = File(item.sourcePath)
-                                                    val targetDir = File(item.destPath).parentFile ?: return@mapNotNull null
-                                                    val isTargetEncrypted = (item.kind == OperationJournal.KIND_ENCRYPT) ||
-                                                        item.destPath.endsWith(".bin")
-                                                    TransferPairSpec(
-                                                        sourceFile = srcFile,
-                                                        targetDir = targetDir,
-                                                        isTargetEncrypted = isTargetEncrypted,
-                                                        desiredPlainName = if (!isTargetEncrypted && CryptoManager.isEncryptedFile(srcFile.name)) {
-                                                            null
-                                                        } else {
-                                                            srcFile.name
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        ) { scan, _ ->
+                                        // Resume never re-asks conflicts: the resolutions recorded in the
+                                        // journal before the first byte was written are authoritative.
+                                        activity.ensureNotificationPermissionThenRun {
                                             if (activity.isFinishing || activity.isDestroyed) {
                                                 VaultSessionManager.lockVaultIfOutsideSession(activity)
-                                                return@resolveCryptoTransferConflicts
+                                                return@ensureNotificationPermissionThenRun
                                             }
-                                            activity.ensureNotificationPermissionThenRun {
-                                                if (activity.isFinishing || activity.isDestroyed) {
-                                                    VaultSessionManager.lockVaultIfOutsideSession(activity)
-                                                    return@ensureNotificationPermissionThenRun
-                                                }
-                                                val progressDialog = CryptoProgressDialog(
-                                                    activity = activity,
-                                                    max = remainingItems.size,
-                                                    titleId = R.string.resume_operations_title,
-                                                    notificationChannelId = OperationNotificationCategory.CHANNEL_CRYPTO,
-                                                    enableNotification = true
-                                                )
-                                                val skippedEncryptFiles = ArrayList<File>()
-                                                val skippedIdenticalMap = LinkedHashMap<String, File>()
-                                                var lastUiProgressMs = 0L
-                                                val conflictOverride = ResumeConflictOverride(
-                                                    resolutionsBySourcePath = scan.resolutions,
-                                                    identicalSourcePaths = scan.identicalPaths,
-                                                    identicalTargetsBySourcePath = scan.identicalTargets,
-                                                    nonIdenticalSourcePaths = scan.nonIdenticalPaths,
-                                                    ignoreRecordedConflictResolutions = true
-                                                )
-                                                ensureBackgroundThread {
-                                                    resume(
-                                                        context = activity,
-                                                        operationIds = targetOpIds,
-                                                        conflictOverride = conflictOverride,
-                                                        skippedEncryptCollector = skippedEncryptFiles,
-                                                        skippedIdenticalMap = skippedIdenticalMap,
-                                                        onProgress = { current, total ->
-                                                            val now = System.currentTimeMillis()
-                                                            if (current == 0 || current >= total || now - lastUiProgressMs >= 80L) {
-                                                                lastUiProgressMs = now
-                                                                activity.runOnUiThread {
-                                                                    progressDialog.updateProgress(current, total)
-                                                                }
+                                            val progressDialog = CryptoProgressDialog(
+                                                activity = activity,
+                                                max = remainingItems.size,
+                                                titleId = R.string.resume_operations_title,
+                                                notificationChannelId = OperationNotificationCategory.CHANNEL_CRYPTO,
+                                                enableNotification = true
+                                            )
+                                            val skippedEncryptFiles = ArrayList<File>()
+                                            val skippedIdenticalMap = LinkedHashMap<String, File>()
+                                            var lastUiProgressMs = 0L
+                                            ensureBackgroundThread {
+                                                resume(
+                                                    context = activity,
+                                                    operationIds = targetOpIds,
+                                                    conflictOverride = null,
+                                                    skippedEncryptCollector = skippedEncryptFiles,
+                                                    skippedIdenticalMap = skippedIdenticalMap,
+                                                    onProgress = { current, total ->
+                                                        val now = System.currentTimeMillis()
+                                                        if (current == 0 || current >= total || now - lastUiProgressMs >= 80L) {
+                                                            lastUiProgressMs = now
+                                                            activity.runOnUiThread {
+                                                                progressDialog.updateProgress(current, total)
                                                             }
                                                         }
-                                                    ) { success ->
-                                                        activity.runOnUiThread {
-                                                            try {
-                                                                progressDialog.dismiss()
-                                                            } catch (_: Exception) {}
-                                                            activity.toast(
-                                                                if (success) R.string.resume_done else R.string.resume_failed
-                                                            )
-                                                            if (skippedEncryptFiles.isNotEmpty() &&
-                                                                !activity.isFinishing && !activity.isDestroyed
-                                                            ) {
-                                                                activity.resolveSkippedCryptoFiles(
-                                                                    isEncrypt = true,
-                                                                    skippedFiles = skippedEncryptFiles,
-                                                                    identicalTargetMap = skippedIdenticalMap,
-                                                                    forceCleanupEmptyAlbum = false,
-                                                                    deleteEmptyAlbumOverride = resumeDeleteEmptyOverride
-                                                                ) { _ ->
-                                                                    finishSession()
-                                                                }
-                                                            } else {
+                                                    }
+                                                ) { success ->
+                                                    activity.runOnUiThread {
+                                                        try {
+                                                            progressDialog.dismiss()
+                                                        } catch (_: Exception) {}
+                                                        activity.toast(
+                                                            if (success) R.string.resume_done else R.string.resume_failed
+                                                        )
+                                                        if (skippedEncryptFiles.isNotEmpty() &&
+                                                            !activity.isFinishing && !activity.isDestroyed
+                                                        ) {
+                                                            activity.resolveSkippedCryptoFiles(
+                                                                isEncrypt = true,
+                                                                skippedFiles = skippedEncryptFiles,
+                                                                identicalTargetMap = skippedIdenticalMap,
+                                                                forceCleanupEmptyAlbum = false,
+                                                                deleteEmptyAlbumOverride = resumeDeleteEmptyOverride
+                                                            ) { _ ->
                                                                 finishSession()
                                                             }
+                                                        } else {
+                                                            finishSession()
                                                         }
                                                     }
                                                 }
