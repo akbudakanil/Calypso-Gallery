@@ -310,6 +310,10 @@ fun BaseSimpleActivity.deleteFoldersWithProgress(
 
 /** Empties the encrypted vault recycle bin while showing a determinate/indeterminate progress dialog. */
 fun BaseSimpleActivity.emptyVaultRecycleBinWithProgress(callback: ((emptied: Boolean) -> Unit)? = null) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        callback?.invoke(false)
+        return
+    }
     val progressDialog = CryptoProgressDialog(
         activity = this,
         max = 0,
@@ -346,6 +350,10 @@ fun BaseSimpleActivity.restoreVaultRecycleBinFilesWithProgress(
     callback: (restoredCount: Int) -> Unit
 ) {
     if (paths.isEmpty()) {
+        callback(0)
+        return
+    }
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
         callback(0)
         return
     }

@@ -352,6 +352,10 @@ private fun BaseSimpleActivity.copyRecycleFileToDestination(
 }
 
 fun BaseSimpleActivity.emptyTheRecycleBin(callback: ((emptied: Boolean) -> Unit)? = null) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) {
+        callback?.invoke(false)
+        return
+    }
     val progressDialog = createRecycleProgressDialog(titleId = R.string.emptying_recycle_bin_progress, max = 0)
     ensureNotificationPermissionThenRun {
         if (isFinishing || isDestroyed) {
@@ -419,6 +423,8 @@ fun BaseSimpleActivity.emptyTheRecycleBin(callback: ((emptied: Boolean) -> Unit)
                 progressDialog?.dismiss()
                 if (emptied) {
                     toast(org.fossify.commons.R.string.recycle_bin_emptied)
+                } else if (!acquired) {
+                    ForegroundOperationRegistry.showOperationInProgressWarning(this)
                 } else if (!cancelled) {
                     toast(org.fossify.commons.R.string.unknown_error_occurred)
                 }

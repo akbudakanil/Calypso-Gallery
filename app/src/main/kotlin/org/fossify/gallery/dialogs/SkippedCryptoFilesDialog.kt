@@ -358,13 +358,15 @@ private fun BaseSimpleActivity.runSkippedCryptoDeleteBatch(
                 forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
                 deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
             )
-        } ?: deleteSkippedCryptoSourcesBlocking(
-            context = this,
-            skippedFiles = skippedFiles,
-            identicalTargetMap = identicalTargetMap,
-            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
-            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
-        )
+        }
+        if (deletedCount == null) {
+            // Another operation owns the registry. Never run the wipe without the lock.
+            runOnUiThread {
+                ForegroundOperationRegistry.showOperationInProgressWarning(this)
+                onComplete(0)
+            }
+            return@ensureBackgroundThread
+        }
         if (skipOpId.isNotEmpty()) {
             OperationJournal.clear(skipOpId)
         }

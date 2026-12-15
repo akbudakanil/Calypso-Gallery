@@ -166,6 +166,21 @@ class LiveProgressReattachTest {
             "Registry must expose the in-progress warning used by busy entry points",
             registry.contains("showOperationInProgressWarning") && registry.contains("warnIfOperationActive")
         )
+        val deleteOpsHelper = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/DeleteOperationHelper.kt"
+        ).readText()
+        val busyChecks = "warnIfOperationActive".toRegex().findAll(deleteOpsHelper).count()
+        assertTrue(
+            "Delete and vault restore/empty entry points must all warn when busy (found $busyChecks)",
+            busyChecks >= 4
+        )
+        val skippedDialog = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/SkippedCryptoFilesDialog.kt"
+        ).readText()
+        assertFalse(
+            "Skipped-file wipe must never run without the registry lock as a fallback",
+            skippedDialog.contains("?: deleteSkippedCryptoSourcesBlocking")
+        )
 
         assertTrue(
             "Config changes must defer recreation while an operation is active",
