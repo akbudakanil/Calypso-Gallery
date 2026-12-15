@@ -313,6 +313,46 @@ class VaultMergeAndSkippedFilesTest : VaultTestBase() {
     }
 
     @Test
+    fun decryptFolder_mergePreservesPreExistingNonMediaFilesInTarget() {
+        val random = SecureRandom()
+        val masterKey = ByteArray(32).also { random.nextBytes(it) }
+        val vaultRoot = File(tempRoot, "DecTargetKeepVault/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultRoot, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        setMasterKey(masterKey)
+        CryptoManager.setVaultRootLocation(testContext, vaultRoot)
+
+        val encAlbum = CryptoManager.createHiddenPhysicalAlbum(testContext, "DecTargetKeepAlbum")!!
+        val newDecPayload = ByteArray(256) { 0x44 }
+        encryptBytesForTest(encAlbum, "fresh.jpg", newDecPayload)
+
+        val targetPlainDir = File(tempRoot, "PlainOut/DecTargetKeepAlbum").apply { mkdirs() }
+        val keepTxt = File(targetPlainDir, "notes.txt").apply { writeText("KEEP_TXT") }
+        val keepKeyx = File(targetPlainDir, "vault.keyx").apply { writeText("KEEP_KEYX") }
+        val keepJpg = File(targetPlainDir, "existing.jpg").apply { writeBytes(ByteArray(128) { 0x45 }) }
+        val keepSubNotes = File(targetPlainDir, "Subfolder/notes.txt").apply {
+            parentFile?.mkdirs()
+            writeText("KEEP_SUB_TXT")
+        }
+
+        val decOut = CryptoManager.decryptFolder(
+            context = testContext,
+            folderPath = encAlbum.absolutePath,
+            targetFolderOverride = targetPlainDir,
+            options = CryptoManager.AlbumCryptoOptions(
+                resolution = CryptoManager.AlbumConflictResolution.MERGE,
+                deleteIdenticalSource = false
+            )
+        )
+
+        assertEquals(targetPlainDir.absolutePath, decOut)
+        assertArrayEquals(newDecPayload, File(targetPlainDir, "fresh.jpg").readBytes())
+        assertTrue("Pre-existing .txt in target must survive decrypt", keepTxt.exists())
+        assertTrue("Pre-existing .keyx in target must survive decrypt", keepKeyx.exists())
+        assertTrue("Pre-existing non-conflicting .jpg in target must survive decrypt", keepJpg.exists())
+        assertTrue("Pre-existing subfolder content in target must survive decrypt", keepSubNotes.exists())
+    }
+
+    @Test
     fun compareFilesForSmartConflict_distinguishesByteMismatchAndDateDifferences() {
         val masterKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
         setMasterKey(masterKey)

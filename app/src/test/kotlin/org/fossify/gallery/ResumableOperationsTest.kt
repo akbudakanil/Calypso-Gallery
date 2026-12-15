@@ -306,6 +306,51 @@ class ResumableOperationsTest {
     }
 
     @Test
+    fun resumeDecryptPreservesPreExistingNonMediaFilesInTarget() {
+        val plainOut = File(tempRoot, "plain_keep_out").apply { mkdirs() }
+        val vaultAlbum = File(tempRoot, "vault_keep").apply { mkdirs() }
+        val origA = File(tempRoot, "keep_a.jpg").apply { writeBytes(ByteArray(1200) { 4 }) }
+        val binA = CryptoManager.encryptFileToDirectory(testContext, origA, vaultAlbum, wipeSource = true)!!
+
+        val keepTxt = File(plainOut, "notes.txt").apply { writeText("KEEP_TXT") }
+        val keepKeyx = File(plainOut, "vault.keyx").apply { writeText("KEEP_KEYX") }
+        val keepJpg = File(plainOut, "existing.jpg").apply { writeBytes(ByteArray(128) { 5 }) }
+
+        val opId = "dec_keep_op"
+        val batchInfo = BatchOperationInfo(
+            sourceRoot = vaultAlbum.absolutePath,
+            destRoot = plainOut.absolutePath,
+            isMove = true,
+            wipeSource = false,
+            deleteSource = true
+        )
+        OperationJournal.beginBatch(
+            OperationContext(opId, kind = OperationJournal.KIND_DECRYPT, batch = batchInfo),
+            listOf(
+                JournalItem(
+                    sourcePath = binA.absolutePath,
+                    destPath = File(plainOut, "keep_a.jpg").absolutePath,
+                    sourceSize = binA.length(),
+                    resolvedDestName = "keep_a.jpg",
+                    kind = OperationJournal.KIND_DECRYPT,
+                    conflictResolution = CONFLICT_KEEP_BOTH.toString()
+                )
+            )
+        )
+
+        var resumeSuccess = false
+        OperationRecovery.resume(testContext) { resumeSuccess = it }
+
+        assertTrue(resumeSuccess)
+        assertTrue(File(plainOut, "keep_a.jpg").exists())
+        assertFalse(binA.exists())
+        assertTrue("Pre-existing .txt in decrypt target must survive resume", keepTxt.exists())
+        assertTrue("Pre-existing .keyx in decrypt target must survive resume", keepKeyx.exists())
+        assertTrue("Pre-existing .jpg in decrypt target must survive resume", keepJpg.exists())
+        assertTrue(OperationJournal.allItems().isEmpty())
+    }
+
+    @Test
     fun foregroundRegistrySupportsSameThreadReentrancyAndRejectsConcurrentThread() {
         assertFalse(ForegroundOperationRegistry.isActive)
         val outerResult = ForegroundOperationRegistry.withOperation(testContext, "album-encrypt") {
