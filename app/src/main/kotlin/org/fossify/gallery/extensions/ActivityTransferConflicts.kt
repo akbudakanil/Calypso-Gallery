@@ -4,6 +4,7 @@ import android.app.Activity
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.FileConflictDialog
 import org.fossify.commons.extensions.internalStoragePath
+import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.NOMEDIA
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -15,6 +16,7 @@ import org.fossify.gallery.helpers.CONFLICT_HANDLING_AUTO
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_SMART_DIALOG
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.deletePlainFileDirectlySync
 import org.fossify.gallery.helpers.getCipherRootDirectory
 import org.fossify.gallery.helpers.inspectStandardFilenameConflict
 import org.fossify.gallery.helpers.inspectTransferConflict
@@ -455,9 +457,13 @@ fun BaseSimpleActivity.cleanupEmptyPlaintextAlbumIfNeeded(
     val children = if (canInspect) folder.listFiles() else null
     if (children == null || children.any { it.isDirectory || it.name != NOMEDIA }) return false
 
-    File(folder, NOMEDIA).takeIf { it.exists() }?.let { runCatching { it.delete() } }
-    val deleted = runCatching { folder.delete() }.getOrDefault(false)
-    if (!deleted && folder.exists()) return false
+    val noMedia = File(folder, NOMEDIA)
+    if (noMedia.exists() && !deletePlainFileDirectlySync(noMedia.toFileDirItem(this), allowDeleteFolder = false)) {
+        return false
+    }
+    if (!deletePlainFileDirectlySync(folder.toFileDirItem(this), allowDeleteFolder = false) && folder.exists()) {
+        return false
+    }
     runCatching { directoryDB.deleteDirPath(folder.absolutePath) }
     return true
 }

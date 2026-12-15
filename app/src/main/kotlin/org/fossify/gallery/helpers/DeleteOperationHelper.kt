@@ -367,10 +367,7 @@ private fun BaseSimpleActivity.finalizeDeletedFolders(
     for (folder in plainFolders) {
         if (!folder.isDirectory) continue
         if (config.deleteEmptyFolders && !folder.absolutePath.isDownloadsFolder()) {
-            val cleaned = cleanupEmptyPlaintextAlbumIfNeeded(folder, forceIfEmpty = false)
-            if (!cleaned && folder.toFileDirItem(this).getProperFileCount(this, true) == 0) {
-                deletePlainFileDirectlySync(folder.toFileDirItem(this), allowDeleteFolder = true)
-            }
+            cleanupEmptyPlaintextAlbumIfNeeded(folder, forceIfEmpty = false)
         }
         val exists = getDoesFilePathExist(folder.absolutePath, otgPath)
         if (!exists) {

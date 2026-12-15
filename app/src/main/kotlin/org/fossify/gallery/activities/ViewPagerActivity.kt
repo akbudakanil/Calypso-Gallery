@@ -43,6 +43,7 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.google.android.material.appbar.AppBarLayout
 import org.fossify.gallery.dialogs.MediaPropertiesDialog
+import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
 import org.fossify.commons.dialogs.RenameItemDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
@@ -2170,13 +2171,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun deleteDirectoryIfEmpty() {
         if (config.deleteEmptyFolders) {
-            val fileDirItem = FileDirItem(mDirectory, mDirectory.getFilenameFromPath(), File(mDirectory).isDirectory)
-            if (!fileDirItem.isDownloadsFolder() && fileDirItem.isDirectory) {
-                ensureBackgroundThread {
-                    if (fileDirItem.getProperFileCount(this, true) == 0) {
-                        tryDeleteFileDirItem(fileDirItem, true, true)
-                        scanPathRecursively(mDirectory)
-                    }
+            ensureBackgroundThread {
+                if (cleanupEmptyPlaintextAlbumIfNeeded(File(mDirectory))) {
+                    scanPathRecursively(mDirectory)
                 }
             }
         }

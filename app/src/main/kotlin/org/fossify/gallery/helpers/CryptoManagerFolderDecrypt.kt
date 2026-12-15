@@ -117,8 +117,10 @@ private fun CryptoManager.decryptFolderRegistered(
     val state = runFolderDecryptItems(
         context, targetFolder, filesToDecrypt, options, batchOperation, onProgress
     )
-    if (!targetExistedBefore && state.newlyCreatedPlainFiles.isEmpty() && targetFolder.listFiles().isNullOrEmpty()) {
-        runCatching { targetFolder.deleteRecursively() }
+    if (!targetExistedBefore && state.newlyCreatedPlainFiles.isEmpty() &&
+        targetFolder.listFiles()?.isEmpty() == true
+    ) {
+        runCatching { targetFolder.delete() }
         if (!operation.isJournalled) {
             batchOperation.operationId?.let { OperationJournal.clearAfterCompletionOrCancel(it) }
         }

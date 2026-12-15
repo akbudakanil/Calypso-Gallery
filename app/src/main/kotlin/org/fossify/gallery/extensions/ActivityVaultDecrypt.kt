@@ -43,6 +43,7 @@ import org.fossify.gallery.helpers.operations.JournalItem
 import org.fossify.gallery.helpers.operations.OperationContext
 import org.fossify.gallery.helpers.operations.OperationFaults
 import org.fossify.gallery.helpers.operations.OperationJournal
+import org.fossify.gallery.helpers.operations.moveFileReplacingSafely
 import org.fossify.gallery.helpers.previewDecryptAlbumConflict
 import org.fossify.gallery.helpers.resolveDecryptTargetInPickedDirectory
 import org.fossify.gallery.helpers.resolveOriginDecryptTargetFolder
@@ -239,19 +240,18 @@ fun BaseSimpleActivity.tryDecryptFilesTo(
                                             )
                                         } else if (desiredHiddenName != null) {
                                             val exactTarget = execPlainIndex.findExact(desiredHiddenName) ?: File(destDir, desiredHiddenName)
-                                            val target = if (exactTarget.exists()) {
+                                            val isDifferentExisting = exactTarget.exists() &&
+                                                srcFile.absolutePath != exactTarget.absolutePath
+                                            val target = if (isDifferentExisting) {
                                                 when (resolution) {
-                                                    CONFLICT_OVERWRITE -> {
-                                                        exactTarget.delete()
-                                                        execPlainIndex.removeFile(exactTarget)
-                                                        exactTarget
-                                                    }
+                                                    CONFLICT_OVERWRITE -> exactTarget
                                                     else -> execPlainIndex.getAlternativeFile(desiredHiddenName)
                                                 }
                                             } else {
                                                 exactTarget
                                             }
-                                            if (srcFile.renameTo(target)) {
+                                            if (moveFileReplacingSafely(srcFile, target)) {
+                                                execPlainIndex.removeFile(target)
                                                 execPlainIndex.recordFile(target)
                                                 updateDBMediaPath(srcFile.absolutePath, target.absolutePath)
                                                 rescanPaths(arrayListOf(target.absolutePath))

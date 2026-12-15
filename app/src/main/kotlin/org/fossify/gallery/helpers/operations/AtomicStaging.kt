@@ -10,6 +10,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -108,4 +109,30 @@ object AtomicStaging {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+}
+
+/**
+ * Move [source] to [target], replacing [target] atomically when supported.
+ * Never deletes [target] ahead of the move, so a failed move leaves [target] intact.
+ */
+fun moveFileReplacingSafely(source: File, target: File): Boolean {
+    if (source.absolutePath == target.absolutePath) return true
+    return runCatching {
+        try {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+        CryptoManager.syncDir(target.parentFile)
+        true
+    }.getOrDefault(false)
 }

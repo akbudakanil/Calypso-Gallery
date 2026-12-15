@@ -92,6 +92,7 @@ import org.fossify.gallery.extensions.promptCreateVault
 import org.fossify.gallery.extensions.removeFavoritePaths
 import org.fossify.gallery.extensions.repairReferencesAfterExternalChange
 import org.fossify.gallery.extensions.rescanFolderMedia
+import org.fossify.gallery.helpers.operations.moveFileReplacingSafely
 import java.io.File
 import org.fossify.gallery.dialogs.PickVaultAlbumDialog
 import org.fossify.gallery.dialogs.resolveSkippedCryptoFiles
@@ -952,19 +953,18 @@ class MediaAdapter(
                                         )
                                     } else if (desiredHiddenName != null) {
                                         val exactTarget = execPlainIndex.findExact(desiredHiddenName) ?: File(targetDir, desiredHiddenName)
-                                        val target = if (exactTarget.exists()) {
+                                        val isDifferentExisting = exactTarget.exists() &&
+                                            encFile.absolutePath != exactTarget.absolutePath
+                                        val target = if (isDifferentExisting) {
                                             when (resolution) {
-                                                CONFLICT_OVERWRITE -> {
-                                                    exactTarget.delete()
-                                                    execPlainIndex.removeFile(exactTarget)
-                                                    exactTarget
-                                                }
+                                                CONFLICT_OVERWRITE -> exactTarget
                                                 else -> execPlainIndex.getAlternativeFile(desiredHiddenName)
                                             }
                                         } else {
                                             exactTarget
                                         }
-                                        if (encFile.renameTo(target)) {
+                                        if (moveFileReplacingSafely(encFile, target)) {
+                                            execPlainIndex.removeFile(target)
                                             execPlainIndex.recordFile(target)
                                             activity.updateDBMediaPath(encFile.absolutePath, target.absolutePath)
                                             activity.rescanPaths(arrayListOf(target.absolutePath))

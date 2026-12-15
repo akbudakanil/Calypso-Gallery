@@ -640,11 +640,14 @@ fun CryptoManager.cleanupEmptyEncryptedAlbumIfNeeded(context: Context, albumDir:
         NOMEDIA,
         VAULT_RESTORE_INFO_FILE
     )
-    val remaining = albumDir.listFiles() ?: emptyArray()
-    if (remaining.any { it.name !in metaNames }) {
+    val remaining = albumDir.listFiles() ?: return false
+    if (remaining.any { it.isDirectory || it.name !in metaNames }) {
         return false
     }
-    val deleted = runCatching { albumDir.deleteRecursively() }.getOrDefault(false)
+    val deleted = runCatching {
+        remaining.forEach { child -> runCatching { child.delete() } }
+        albumDir.delete()
+    }.getOrDefault(false)
     if (deleted || !albumDir.exists()) {
         folderNameCache.remove(albumDir.absolutePath)
         encryptedFolderCache[albumDir.absolutePath] = false

@@ -480,11 +480,7 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                                 OperationJournal.markSkipped(itemOperation)
                                                 null
                                             }
-                                            CONFLICT_OVERWRITE -> {
-                                                exactTarget.delete()
-                                                activePlainIndex.removeFile(exactTarget)
-                                                exactTarget
-                                            }
+                                            CONFLICT_OVERWRITE -> exactTarget
                                             else -> activePlainIndex.getAlternativeFile(srcFile.name)
                                         }
                                     } else {
@@ -524,6 +520,7 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                                 targetFile.absolutePath
                                             )
                                             targetFile.setLastModified(srcFile.lastModified())
+                                            activePlainIndex.removeFile(targetFile)
                                             activePlainIndex.recordFile(targetFile)
                                             if (!isCopyOperation) {
                                                 runCatching { updateDBMediaPath(oldSrcPath, targetFile.absolutePath) }

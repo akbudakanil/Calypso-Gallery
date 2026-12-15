@@ -38,6 +38,7 @@ import org.fossify.commons.extensions.getIsPathDirectory
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.getTimeFormat
+import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
 import org.fossify.gallery.extensions.handleHiddenFolderPasswordProtection
 import org.fossify.commons.extensions.showKeyboard
 import org.fossify.gallery.extensions.handleLockedFolderOpening
@@ -1223,13 +1224,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     private fun deleteDirectoryIfEmpty() {
         if (config.deleteEmptyFolders) {
-            val fileDirItem = FileDirItem(mPath, mPath.getFilenameFromPath(), true)
-            if (!fileDirItem.isDownloadsFolder() && fileDirItem.isDirectory) {
-                ensureBackgroundThread {
-                    if (fileDirItem.getProperFileCount(this, true) == 0) {
-                        tryDeleteFileDirItem(fileDirItem, true, true)
-                    }
-                }
+            ensureBackgroundThread {
+                cleanupEmptyPlaintextAlbumIfNeeded(File(mPath))
             }
         }
     }
