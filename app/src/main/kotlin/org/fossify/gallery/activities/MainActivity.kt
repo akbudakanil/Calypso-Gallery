@@ -2076,7 +2076,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         try {
             val output = intent.extras!!.get(MediaStore.EXTRA_OUTPUT) as Uri
             inputStream = FileInputStream(file)
-            outputStream = contentResolver.openOutputStream(output)
+            outputStream = try {
+                contentResolver.openOutputStream(output, "wt")
+            } catch (_: IllegalArgumentException) {
+                null
+            } ?: contentResolver.openOutputStream(output)
             inputStream.copyTo(outputStream!!)
         } catch (e: SecurityException) {
             showErrorToast(e)

@@ -969,8 +969,13 @@ class EditActivity : BaseCropActivity() {
         ensureBackgroundThread {
             var out: OutputStream? = null
             try {
-                out = contentResolver.openOutputStream(uri, "wt")
-                    ?: contentResolver.openOutputStream(uri)
+                // Require "wt" (write + truncate) to prevent aCropalypse trailing-byte leaks;
+                // if the provider rejects "wt", fall through to SaveAsDialog instead of "w".
+                out = try {
+                    contentResolver.openOutputStream(uri, "wt")
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
                 if (out == null) {
                     val (path, append) = proposeNewFilePath(uri)
                     runOnUiThread {
