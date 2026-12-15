@@ -68,7 +68,9 @@ class RenameCustomFontMetricsTest {
             "commons rename override must keep DialogRenameItemBinding ids and bound both fields",
             bindingIds.all { id -> overrideLayout.contains("android:id=\"@+id/$id\"") } &&
                 overrideLayout.contains("android:includeFontPadding=\"false\"") &&
-                overrideLayout.contains("android:lineHeight=\"17.5sp\""),
+                overrideLayout.contains("android:lineHeight=\"17.5sp\"") &&
+                overrideLayout.contains("android:textCursorDrawable=\"@drawable/vault_text_cursor\"") &&
+                !overrideLayout.contains("textCursorDrawable=\"@null\""),
         )
     }
 

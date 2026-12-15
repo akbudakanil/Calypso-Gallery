@@ -4,8 +4,10 @@
      Keep the structure, view ids and types in sync with Commons'
      DialogRenameItemBinding; the only changes are the custom-font metric
      bounds on the two edit fields (includeFontPadding=false + proportional
-     lineHeight, 1.25 x normal_text_size). RenameCustomFontMetricsTest locks
-     the ids and bounds. -->
+     lineHeight, 1.25 x normal_text_size) and the themed vault cursor
+     drawable replacing Commons' @null (which restores its green caret; see
+     SearchBarCursorTest). RenameCustomFontMetricsTest locks the ids and
+     bounds. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rename_item_holder"
     android:layout_width="match_parent"
@@ -27,7 +29,7 @@
             android:includeFontPadding="false"
             android:lineHeight="17.5sp"
             android:singleLine="true"
-            android:textCursorDrawable="@null"
+            android:textCursorDrawable="@drawable/vault_text_cursor"
             android:textSize="@dimen/normal_text_size" />
 
     </org.fossify.commons.views.MyTextInputLayout>
@@ -46,7 +48,7 @@
             android:includeFontPadding="false"
             android:lineHeight="17.5sp"
             android:singleLine="true"
-            android:textCursorDrawable="@null"
+            android:textCursorDrawable="@drawable/vault_text_cursor"
             android:textSize="@dimen/normal_text_size" />
 
     </org.fossify.commons.views.MyTextInputLayout>
