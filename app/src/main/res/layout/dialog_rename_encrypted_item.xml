@@ -6,6 +6,9 @@
     android:orientation="vertical"
     android:padding="@dimen/activity_margin">
 
+    <!-- includeFontPadding=false + proportional lineHeight (1.25 x bigger_text_size) bounds
+         custom-font metrics so the fields keep their intended height; RenameEncryptedItemDialog
+         also normalizes per field for API 26-27, where android:lineHeight is ignored. -->
     <org.fossify.commons.views.MyTextInputLayout
         android:id="@+id/rename_encrypted_filename_hint"
         android:layout_width="match_parent"
@@ -17,7 +20,9 @@
             android:id="@+id/rename_encrypted_filename_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:inputType="textCapSentences"
+            android:lineHeight="20sp"
             android:singleLine="true"
             android:textCursorDrawable="@drawable/vault_text_cursor"
             android:textSize="@dimen/bigger_text_size" />
@@ -34,6 +39,8 @@
             android:id="@+id/rename_encrypted_extension_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:lineHeight="20sp"
             android:singleLine="true"
             android:textCursorDrawable="@drawable/vault_text_cursor"
             android:textSize="@dimen/bigger_text_size" />

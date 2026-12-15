@@ -15,6 +15,7 @@ import org.fossify.commons.views.MyEditText
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.VaultLockDialogRegistration
 import org.fossify.gallery.extensions.applyPaletteCursors
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeight
 import org.fossify.gallery.extensions.registerVaultLockAutoDismiss
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.CryptoManager
@@ -39,6 +40,7 @@ class CreateEncryptedAlbumDialog(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_DONE
             setSingleLine(true)
+            normalizeCustomFontLineHeight()
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 

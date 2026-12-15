@@ -75,6 +75,7 @@ import org.fossify.gallery.dialogs.RenameEncryptedItemsDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.extensions.getVirtualAlbumId
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeight
+import org.fossify.gallery.extensions.normalizeCustomFontMetrics
 import org.fossify.gallery.extensions.isVirtualAlbumPath
 import org.fossify.gallery.extensions.removePathsFromVirtualAlbum
 import org.fossify.gallery.extensions.config
@@ -686,7 +687,7 @@ class MediaAdapter(
                     finishActMode()
                     return
                 }
-                RenameDialog(activity, plainPaths, true) {
+                val renameDialog = RenameDialog(activity, plainPaths, true) {
                     // The dialog does not report the new paths, so the references are repaired by
                     // their identity afterwards.
                     ensureBackgroundThread {
@@ -695,6 +696,7 @@ class MediaAdapter(
                     listener?.refreshItems()
                     finishActMode()
                 }
+                renameDialog.normalizeCustomFontMetrics()
             }
         }
     }

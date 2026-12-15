@@ -40,6 +40,7 @@ private fun Activity.buildAlbumNameField(initialText: String): Pair<FrameLayout,
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_DONE
         setSingleLine(true)
+        normalizeCustomFontLineHeight()
         setText(initialText)
         setSelection(text?.length ?: 0)
         layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

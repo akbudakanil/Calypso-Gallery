@@ -1,6 +1,7 @@
 package org.fossify.gallery.dialogs
 
 import org.fossify.gallery.extensions.applyPaletteCursors
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeight
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 
 import android.text.InputType
@@ -44,6 +45,8 @@ class RenameEncryptedItemDialog(
             renameEncryptedExtensionValue.setText(initialExt)
         }
         binding.root.applyPaletteCursors(activity)
+        binding.renameEncryptedFilenameValue.normalizeCustomFontLineHeight()
+        binding.renameEncryptedExtensionValue.normalizeCustomFontLineHeight()
 
         activity.getAlertDialogBuilder()
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
@@ -153,6 +156,7 @@ class RenameEncryptedItemsDialog(
                     }
                 }
             }
+        editText.normalizeCustomFontLineHeight()
     }
 }
 
@@ -169,6 +173,7 @@ class RenameEncryptedFolderDialog(
         editText.setText(currentName)
         editText.setSelection(currentName.length)
         binding.root.applyPaletteCursors(activity)
+        editText.normalizeCustomFontLineHeight()
 
         activity.getAlertDialogBuilder()
             .setPositiveButton(org.fossify.commons.R.string.ok, null)

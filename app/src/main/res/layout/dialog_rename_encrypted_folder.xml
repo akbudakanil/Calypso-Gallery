@@ -16,7 +16,9 @@
             android:id="@+id/rename_encrypted_folder_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:inputType="textCapSentences"
+            android:lineHeight="20sp"
             android:singleLine="true"
             android:textCursorDrawable="@drawable/vault_text_cursor"
             android:textSize="@dimen/bigger_text_size" />

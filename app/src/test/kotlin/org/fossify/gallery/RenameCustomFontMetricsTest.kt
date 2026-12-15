@@ -1,0 +1,71 @@
+package org.fossify.gallery
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class RenameCustomFontMetricsTest {
+
+    private fun locateAppFile(relativePath: String): File {
+        val direct = File(relativePath)
+        if (direct.exists()) return direct
+        val underApp = File("app", relativePath)
+        if (underApp.exists()) return underApp
+        error("Could not locate $relativePath from working directory ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun encryptedRenameLayoutsBoundEditFieldMetrics() {
+        for (layoutName in listOf("dialog_rename_encrypted_item.xml", "dialog_rename_encrypted_folder.xml")) {
+            val layout = locateAppFile("src/main/res/layout/$layoutName").readText()
+            assertTrue(
+                "$layoutName edit fields must drop font padding and clamp line height",
+                layout.contains("android:includeFontPadding=\"false\"") &&
+                    layout.contains("android:lineHeight=\"20sp\""),
+            )
+        }
+    }
+
+    @Test
+    fun encryptedRenameDialogsNormalizeFieldsProgrammatically() {
+        val dialogs = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/RenameEncryptedDialog.kt",
+        ).readText()
+        assertTrue(
+            "every encrypted rename field must be normalized for API 26-27",
+            dialogs.contains("renameEncryptedFilenameValue.normalizeCustomFontLineHeight()") &&
+                dialogs.contains("renameEncryptedExtensionValue.normalizeCustomFontLineHeight()") &&
+                dialogs.contains("editText.normalizeCustomFontLineHeight()"),
+        )
+    }
+
+    @Test
+    fun programmaticNameFieldsNormalizeAtCreation() {
+        val virtualAlbumDialogs = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/VirtualAlbumDialogs.kt",
+        ).readText()
+        val createEncryptedAlbumDialog = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/dialogs/CreateEncryptedAlbumDialog.kt",
+        ).readText()
+        assertTrue(
+            "virtual album and encrypted album name fields must normalize at creation",
+            virtualAlbumDialogs.contains("normalizeCustomFontLineHeight()") &&
+                createEncryptedAlbumDialog.contains("normalizeCustomFontLineHeight()"),
+        )
+    }
+
+    @Test
+    fun plainMultiRenameNormalizesCommonsDialogFields() {
+        val adapter = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/adapters/MediaAdapter.kt",
+        ).readText()
+        val dialogFontMetrics = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/extensions/DialogFontMetrics.kt",
+        ).readText()
+        assertTrue(
+            "plain multi rename must reach its edit fields via the dialog window",
+            adapter.contains("renameDialog.normalizeCustomFontMetrics()") &&
+                dialogFontMetrics.contains("fun RenameDialog.normalizeCustomFontMetrics()"),
+        )
+    }
+}
