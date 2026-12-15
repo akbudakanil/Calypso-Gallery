@@ -37,6 +37,12 @@
 - **Optional Future Enhancement (Phase 2 — Item 4):**
   4. **Optional strict-lock user setting (default off):** Consider an advanced Settings → Encrypted Vault toggle to pause/cancel background vault transfers and wipe keys immediately on screen-off for high-threat environments, keeping the current non-interruptive behavior as the default.
 
+### [ ] Revisit vault biometric prompt Cancel label source (system string vs Commons string)
+
+- **Current (December 2026):** `buildBiometricPromptInfo()` in [VaultAuthInputHelper.kt](app/src/main/kotlin/org/fossify/gallery/helpers/VaultAuthInputHelper.kt) sets the required negative button to `android.R.string.cancel` (plain "Cancel", KeePassDX-style). This is a framework string: Android supplies the translation in the *device* language, so no app `strings.xml` entry or blind-test updates are needed. A negative button is mandatory there because the prompt is `BIOMETRIC_STRONG`-only with a `CryptoObject` — AndroidX 1.2.0-alpha05 `PromptInfo.Builder.build()` throws `IllegalArgumentException` ("Negative text must be set and non-empty.") without one, and `DEVICE_CREDENTIAL` cannot substitute it (rejected with a CryptoObject before API 30, and the Keystore key is `AUTH_BIOMETRIC_STRONG`-only).
+- **Known downside:** The system string follows the system locale, not any in-app locale override. If the app language is set independently of the device language, "Cancel" may render in the system language while the rest of the UI follows the app language.
+- **Alternative:** Switch to `org.fossify.commons.R.string.cancel` (as in [SettingsActivityVaultSecurity.kt](app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt)), which follows the app locale. The system-string precedent already in the codebase is [VaultBiometricOfferDialog.kt](app/src/main/kotlin/org/fossify/gallery/dialogs/VaultBiometricOfferDialog.kt). Revisit only if the locale mismatch becomes a real complaint; removing the button entirely would first require evaluating an AndroidX biometric upgrade.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
