@@ -63,6 +63,15 @@ object VaultSessionManager {
     @Volatile
     private var preserveVaultOnSwitch = false
 
+    /**
+     * Set when a UI surface leaves the vault while a registered foreground operation is still
+     * running. The key wipe and session cleanup are applied as soon as the operation ends so a
+     * destroyed Activity (CLEAR_TASK shortcut relaunch, Recents swipe-away) cannot pull the
+     * vault keys out from under the operation thread.
+     */
+    @Volatile
+    private var pendingVaultExit = false
+
     @Volatile
     private var requiresVaultReauth = false
 
@@ -163,11 +172,43 @@ object VaultSessionManager {
     /**
      * Called when the last registered foreground operation finishes. If the app was backgrounded
      * during the transfer, wipe RAM keys immediately now that protection is no longer needed.
+     * If a vault exit was requested while the operation was still running, apply it now.
      */
     fun onForegroundOperationEnded(context: Context) {
-        if (isInBackground && !ForegroundOperationRegistry.isActive) {
-            wipeRamKeysPreservingSession(context)
+        val appContext = context.applicationContext
+        if (pendingVaultExit && !ForegroundOperationRegistry.isActive) {
+            pendingVaultExit = false
+            performVaultExit(appContext)
+            return
         }
+        if (isInBackground && !ForegroundOperationRegistry.isActive) {
+            wipeRamKeysPreservingSession(appContext)
+            return
+        }
+        CryptoManager.flushPendingLockIfIdle(appContext)
+    }
+
+    /**
+     * Leaves the vault from a UI surface. Deferred until the active foreground operation ends;
+     * otherwise performs the key wipe, cache cleanup and session reset immediately.
+     */
+    fun requestVaultExit(context: Context) {
+        val appContext = context.applicationContext
+        if (ForegroundOperationRegistry.isActive) {
+            pendingVaultExit = true
+            // Routes through the shared pending-lock handshake as well, covering callers that
+            // invoke lockVault() directly while an operation is still in flight.
+            CryptoManager.clearKeys(appContext)
+            return
+        }
+        pendingVaultExit = false
+        performVaultExit(appContext)
+    }
+
+    private fun performVaultExit(appContext: Context) {
+        CryptoManager.lockVault(appContext)
+        runCatching { CryptoManager.clearAppImageCaches(appContext) }
+        onVaultExited()
     }
 
     private fun hasVaultSessionData(appContext: Context): Boolean {
@@ -300,6 +341,7 @@ object VaultSessionManager {
         requiresVaultReauth = false
         autoWiped = false
         preserveVaultOnSwitch = false
+        pendingVaultExit = false
         lockScreenOpen = false
         lockScreenLaunching = false
         restoreTemporarilyShowHidden = false

@@ -687,8 +687,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_folders))
         }
 
-        // ADR 0003: one-time resume prompt immediately on app launch; password is requested on Yes.
-        OperationRecovery.maybePromptResume(this)
+        // ADR 0003 resume prompt is triggered centrally from SimpleActivity.onResume.
     }
 
     private fun hasDisplayedVaultDirs(): Boolean {
@@ -1054,9 +1053,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 mIsSecretVaultView = false
                 mHiddenDisplayMode = DISPLAY_NONE
                 config.temporarilyShowHidden = false
-                CryptoManager.lockVault(this@MainActivity)
-                CryptoManager.clearAppImageCaches(this)
-                VaultSessionManager.onVaultExited()
+                VaultSessionManager.requestVaultExit(this@MainActivity)
             }
             mTempShowHiddenHandler.removeCallbacksAndMessages(null)
             removeTempFolder()
@@ -1114,9 +1111,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mHiddenDisplayMode = DISPLAY_NONE
         config.temporarilyShowHidden = false
         config.resetTempDeleteConfirmation()
-        CryptoManager.lockVault(this@MainActivity)
-        CryptoManager.clearAppImageCaches(this)
-        VaultSessionManager.onVaultExited()
+        VaultSessionManager.requestVaultExit(this@MainActivity)
         updateVaultModeUi()
 
         val snapshot = mNormalDirsSnapshot
@@ -1781,9 +1776,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (!show) {
             mIsSecretVaultView = false
             mHiddenDisplayMode = DISPLAY_NONE
-            CryptoManager.lockVault(this@MainActivity)
-            CryptoManager.clearAppImageCaches(this)
-            VaultSessionManager.onVaultExited()
+            VaultSessionManager.requestVaultExit(this@MainActivity)
         }
         updateVaultModeUi()
         binding.directoriesGrid.adapter = null

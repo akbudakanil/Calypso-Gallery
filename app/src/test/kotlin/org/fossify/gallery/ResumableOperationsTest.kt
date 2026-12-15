@@ -1021,6 +1021,10 @@ class ResumableOperationsTest {
         assertEquals(OperationNotificationCategory.CRYPTO, OperationNotificationCategory.fromOwner("crypto-decrypt"))
         assertEquals(OperationNotificationCategory.VIRTUAL_ALBUM, OperationNotificationCategory.fromOwner("virtual-album-add"))
         assertEquals(OperationNotificationCategory.DELETE, OperationNotificationCategory.fromOwner("delete"))
+        assertEquals(
+            OperationNotificationCategory.CRYPTO,
+            OperationNotificationCategory.fromOwner("recovery-maintenance")
+        )
     }
 
     @Test
@@ -1194,7 +1198,7 @@ class ResumableOperationsTest {
     }
 
     @Test
-    fun reconcileDefersReconciledFlagWhenForegroundOperationActiveAndIdleListenerFiresOnRelease() {
+    fun reconcileDefersReconciledFlagWhenForegroundOperationActiveOnAnotherThreadAndIdleListenerFiresOnRelease() {
         val srcDir = File(tempRoot, "fg_reconcile_src").apply { mkdirs() }
         val vaultSub = File(tempRoot, "vault/sub_fg_reconcile").apply { mkdirs() }
         val srcFile = File(srcDir, "photo.jpg").apply { writeBytes(ByteArray(512) { 5 }) }
@@ -1221,17 +1225,35 @@ class ResumableOperationsTest {
         var idleNotified = false
         val listener: () -> Unit = { idleNotified = true }
         ForegroundOperationRegistry.addIdleListener(listener)
+        val started = CountDownLatch(1)
+        val releaseLatch = CountDownLatch(1)
+        val worker = Thread {
+            assertTrue(ForegroundOperationRegistry.acquire(testContext, "pending-wipe"))
+            started.countDown()
+            releaseLatch.await(5, TimeUnit.SECONDS)
+            ForegroundOperationRegistry.release(testContext, "pending-wipe")
+        }
+        worker.start()
         try {
-            ForegroundOperationRegistry.withOperation(testContext, "pending-wipe") {
-                assertEquals(0, OperationRecovery.reconcile(testContext))
-                assertFalse("reconciled flag must stay false while registry active", OperationReconciler.reconciled)
-                assertEquals(OperationJournal.STATE_IN_FLIGHT, OperationJournal.itemsFor("fg_op_1").single().state)
-            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertEquals(0, OperationRecovery.reconcile(testContext))
+            assertFalse(
+                "reconciled flag must stay false while another thread owns the registry",
+                OperationReconciler.reconciled
+            )
+            assertEquals(
+                OperationJournal.STATE_IN_FLIGHT,
+                OperationJournal.itemsFor("fg_op_1").single().state
+            )
+            releaseLatch.countDown()
+            worker.join(5_000L)
             assertTrue("idle listener must fire on registry release", idleNotified)
             assertEquals(1, OperationRecovery.reconcile(testContext))
             assertTrue(OperationReconciler.reconciled)
             assertEquals(OperationJournal.STATE_PENDING, OperationJournal.itemsFor("fg_op_1").single().state)
         } finally {
+            releaseLatch.countDown()
+            worker.join(5_000L)
             ForegroundOperationRegistry.removeIdleListener(listener)
         }
     }

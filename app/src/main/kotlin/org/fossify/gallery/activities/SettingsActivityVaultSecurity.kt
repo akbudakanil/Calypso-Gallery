@@ -69,9 +69,7 @@ internal fun SettingsActivity.setupVaultBiometric() {
                 CryptoManager.clearBiometricKey(this)
                 config.temporarilyShowHidden = false
                 config.temporarilyShowVaultExcluded = false
-                CryptoManager.lockVault(this@setupVaultBiometric)
-                CryptoManager.clearAppImageCaches(this)
-                VaultSessionManager.onVaultExited()
+                VaultSessionManager.requestVaultExit(this@setupVaultBiometric)
                 applyScreenCapturePolicy()
                 updateVaultBiometricSwitch()
             }

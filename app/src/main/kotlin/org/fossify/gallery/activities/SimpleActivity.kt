@@ -41,6 +41,7 @@ import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.ScreenshotFolderObserver
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.OperationRecovery
 import org.fossify.gallery.helpers.getPermissionsToRequest
 
 open class SimpleActivity : BaseSimpleActivity() {
@@ -173,6 +174,11 @@ open class SimpleActivity : BaseSimpleActivity() {
             this,
             isLockScreenActivity = this is VaultLockActivity
         )
+        // ADR 0003 §7: the interrupted-operation prompt must surface on the first resumed
+        // screen after process death, whichever activity the process was relaunched into.
+        // OperationRecovery itself skips while an app/vault lock gate is pending, so the lock
+        // screens never show it; the underlying screen re-triggers it once unlocked.
+        OperationRecovery.maybePromptResume(this)
     }
 
     override fun onStop() {

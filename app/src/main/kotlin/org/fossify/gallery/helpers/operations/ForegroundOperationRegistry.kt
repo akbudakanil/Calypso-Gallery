@@ -105,6 +105,19 @@ object ForegroundOperationRegistry {
     val isCancelled: Boolean get() = cancelRequested
 
     @Synchronized
+    fun isActiveOnThread(thread: Thread?): Boolean =
+        currentOwner != null && thread != null && ownerThread === thread
+
+    /**
+     * True when a foreground operation owns the registry on a thread other than the caller's.
+     * Same-thread nested holders (e.g. startup maintenance running reconciliation under its own
+     * token) are serialized by construction and must not make the reconciler bail out.
+     */
+    @Synchronized
+    fun isActiveOnOtherThread(): Boolean =
+        currentOwner != null && ownerThread !== Thread.currentThread()
+
+    @Synchronized
     fun acquire(context: Context, owner: String): Boolean {
         val thread = Thread.currentThread()
         if (currentOwner != null) {

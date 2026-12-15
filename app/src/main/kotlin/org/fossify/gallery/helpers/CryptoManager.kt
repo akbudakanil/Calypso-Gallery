@@ -11,6 +11,7 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import org.fossify.gallery.fragments.VideoFragment
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.models.DateTaken
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -158,7 +159,8 @@ object CryptoManager {
     internal var vaultClipboardTouched = false
 
 
-    fun isOperationInProgress(): Boolean = activeCryptoOperations.get() > 0
+    fun isOperationInProgress(): Boolean =
+        activeCryptoOperations.get() > 0 || ForegroundOperationRegistry.isActive
 
 
     fun <T> runCryptoOperation(block: () -> T): T {
@@ -221,6 +223,18 @@ object CryptoManager {
     }
 
     /**
+     * Applies a key wipe that was deferred while a registered foreground operation or crypto
+     * batch was still running. Invoked when the foreground operation registry releases its last
+     * owner so an Activity destroyed mid-operation (e.g. CLEAR_TASK shortcut relaunch) cannot
+     * leave the vault unlocked after the operation ends.
+     */
+    fun flushPendingLockIfIdle(context: android.content.Context? = null) {
+        if (isOperationInProgress()) return
+        if (!pendingLock.compareAndSet(true, false)) return
+        lockVaultInternal(context)
+    }
+
+    /**
      * Clears non-essential decrypted viewing/playback caches and vault-derived clipboard content
      * without wiping `VMK`/`KEK`, unbinding `IsolatedServiceBridge`, or deleting `cacheDir/images`.
      * Safe to invoke on background/screen-off while a foreground file operation is active.
@@ -260,6 +274,7 @@ object CryptoManager {
 
 
     private fun lockVaultInternal(context: android.content.Context? = null) {
+        pendingLock.set(false)
         NativeVaultSession.lockSessionNative()
         clearViewingCachesOnly(context)
         metadataCache.clear()

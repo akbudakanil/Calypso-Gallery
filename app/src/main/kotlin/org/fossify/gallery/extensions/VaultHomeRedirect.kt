@@ -53,9 +53,7 @@ internal fun SimpleActivity.redirectExpiredVaultToGalleryHome(markUnlockDeclined
     config.temporarilyShowHidden = false
     config.temporarilyShowVaultExcluded = false
     config.resetTempDeleteConfirmation()
-    CryptoManager.lockVault(this)
-    CryptoManager.clearAppImageCaches(this)
-    VaultSessionManager.onVaultExited()
+    VaultSessionManager.requestVaultExit(this)
     if (markUnlockDeclined) {
         VaultSessionManager.markUnlockDeclined()
     }

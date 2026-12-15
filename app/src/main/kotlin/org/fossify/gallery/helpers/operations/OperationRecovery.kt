@@ -98,6 +98,9 @@ object OperationRecovery {
         promptedOperationIds.clear()
         promptCheckInFlight.set(false)
         pendingPromptRecheck.set(false)
+        idleRetryRegistered.set(false)
+        ForegroundOperationRegistry.removeIdleListener(registryIdleListener)
+        OperationRecoveryMaintenance.resetForTests()
         pendingActivityRef = null
         activeResumeDialogRef = null
         synchronized(pendingResumeObservers) {
@@ -183,7 +186,11 @@ object OperationRecovery {
         pendingActivityRef = WeakReference(activity)
         val entryAction = resolvePromptEntryAction(activity)
         return when {
-            ForegroundOperationRegistry.isActive -> { scheduleIdleRetry(activity); false }
+            ForegroundOperationRegistry.isActive &&
+                !OperationRecoveryMaintenance.isRegistryOwnedByMaintenance() -> {
+                scheduleIdleRetry(activity)
+                false
+            }
             entryAction == PromptEntryAction.DEFER_UNTIL_RESUMED -> { scheduleOnResumeRetry(activity); false }
             entryAction == PromptEntryAction.SKIP -> false
             activeResumeDialogRef?.get()?.isShowing == true -> false
@@ -247,135 +254,101 @@ object OperationRecovery {
 
         val dialogsToReopen = ArrayList<PendingSkippedDialog>()
         deferred.groupBy { it.operationId }.forEach { (opId, rows) ->
-            val first = rows.first()
-            val isEncrypt = first.kind == OperationJournal.KIND_ENCRYPT
-            val batch = OperationJournal.decodeBatch(first.batchPayload)
-            val deleteEmptyAlbumOverride = batch?.deleteEmptySourceFolder
-            val forceCleanupEmptyAlbum = if (deleteEmptyAlbumOverride == null) {
-                batch?.wipeSource == true
-            } else {
-                false
-            }
-
-            val skippedFiles = rows.map { File(it.sourcePath) }.filter { it.exists() && it.isFile }
-            if (skippedFiles.isEmpty()) {
-                OperationJournal.clear(opId)
-                return@forEach
-            }
-            val identicalTargetMap = LinkedHashMap<String, File>()
-            rows.forEach { row ->
-                if (row.destPath.isNotBlank()) {
-                    identicalTargetMap[File(row.sourcePath).absolutePath] = File(row.destPath)
-                }
-            }
-
-            val allApproved = rows.all { it.state == OperationJournal.STATE_DELETE_SKIPPED_APPROVED }
-            val mode = if (isEncrypt) {
-                runCatching { context.getSkippedEncryptFilesMode() }.getOrDefault(-1)
-            } else {
-                -1
-            }
-            when {
-                !isEncrypt -> OperationJournal.clear(opId)
-                allApproved || mode == CRYPTO_SKIPPED_FILES_DELETE -> {
-                    ForegroundOperationRegistry.withOperation(context, "skipped-crypto-wipe") {
-                        deleteSkippedCryptoSourcesBlocking(
-                            context = context,
-                            skippedFiles = skippedFiles,
-                            identicalTargetMap = identicalTargetMap,
-                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
-                            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
-                        )
-                    }
-                    OperationJournal.clear(opId)
-                }
-                mode == CRYPTO_SKIPPED_FILES_KEEP -> {
-                    OperationJournal.clear(opId)
-                }
-                else -> {
-                    dialogsToReopen.add(
-                        PendingSkippedDialog(
-                            operationId = opId,
-                            isEncrypt = isEncrypt,
-                            skippedFiles = skippedFiles,
-                            identicalTargetMap = identicalTargetMap,
-                            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
-                            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
-                        )
-                    )
-                }
-            }
+            processSkippedCryptoBatch(context, opId, rows)?.let { dialogsToReopen.add(it) }
         }
         return dialogsToReopen
     }
 
-    internal fun selectPromptBatch(@Suppress("UNUSED_PARAMETER") isVaultUnlocked: Boolean): PromptSelection {
-        val resumable = OperationJournal.resumableItems()
-        if (resumable.isEmpty()) {
-            return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
+    /** Returns the dialog to re-open for one deferred batch, or null when it was settled silently. */
+    private fun processSkippedCryptoBatch(
+        context: Context,
+        opId: String,
+        rows: List<PendingOperation>
+    ): PendingSkippedDialog? {
+        val first = rows.first()
+        val isEncrypt = first.kind == OperationJournal.KIND_ENCRYPT
+        val batch = OperationJournal.decodeBatch(first.batchPayload)
+        val deleteEmptyAlbumOverride = batch?.deleteEmptySourceFolder
+        val forceCleanupEmptyAlbum = if (deleteEmptyAlbumOverride == null) {
+            batch?.wipeSource == true
+        } else {
+            false
         }
-        val batchCache = HashMap<String, BatchOperationInfo?>()
-        val promptableItems = resumable.filter { item ->
-            when (item.kind) {
-                OperationJournal.KIND_ENCRYPT, OperationJournal.KIND_DECRYPT -> {
-                    val batch = batchCache.getOrPut(item.operationId) {
-                        OperationJournal.decodeBatch(item.batchPayload)
-                    }
-                    !(isVaultUnlocked && OperationJournal.isEncryptPhase2Wipe(item, batch))
-                }
-                // Plain COPY/MOVE/DELETE prompt on any app launch (no vault password needed to
-                // resume); encrypted `.bin` items prompt too — answering Yes requests the unlock.
-                OperationJournal.KIND_COPY, OperationJournal.KIND_MOVE,
-                OperationJournal.KIND_DELETE,
-                OperationJournal.KIND_RESTORE -> true
-                else -> false
+
+        val skippedFiles = rows.map { File(it.sourcePath) }.filter { it.exists() && it.isFile }
+        if (skippedFiles.isEmpty()) {
+            OperationJournal.clear(opId)
+            return null
+        }
+        val identicalTargetMap = LinkedHashMap<String, File>()
+        rows.forEach { row ->
+            if (row.destPath.isNotBlank()) {
+                identicalTargetMap[File(row.sourcePath).absolutePath] = File(row.destPath)
             }
         }
-        if (promptableItems.isEmpty()) {
-            return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
+
+        val allApproved = rows.all { it.state == OperationJournal.STATE_DELETE_SKIPPED_APPROVED }
+        val mode = if (isEncrypt) {
+            runCatching { context.getSkippedEncryptFilesMode() }.getOrDefault(-1)
+        } else {
+            -1
         }
-        val byOp = promptableItems.groupBy { it.operationId }
-        val eligibleEntries = byOp.filter { (opId, _) ->
-            opId !in promptedOperationIds
+        return when {
+            !isEncrypt -> {
+                OperationJournal.clear(opId)
+                null
+            }
+            allApproved || mode == CRYPTO_SKIPPED_FILES_DELETE -> {
+                // Only clear the journal when the wipe actually ran; if another operation
+                // owns the registry the rows stay put so a later pass can retry the delete.
+                val wipeRan = ForegroundOperationRegistry.withOperation(context, "skipped-crypto-wipe") {
+                    deleteSkippedCryptoSourcesBlocking(
+                        context = context,
+                        skippedFiles = skippedFiles,
+                        identicalTargetMap = identicalTargetMap,
+                        forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                        deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
+                    )
+                } != null
+                if (wipeRan) {
+                    OperationJournal.clear(opId)
+                }
+                null
+            }
+            mode == CRYPTO_SKIPPED_FILES_KEEP -> {
+                OperationJournal.clear(opId)
+                null
+            }
+            else -> PendingSkippedDialog(
+                operationId = opId,
+                isEncrypt = isEncrypt,
+                skippedFiles = skippedFiles,
+                identicalTargetMap = identicalTargetMap,
+                forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
+            )
         }
-        if (eligibleEntries.isEmpty()) {
-            return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
-        }
-        val selectedItems = eligibleEntries.values.flatten()
-        val distinctKinds = selectedItems.map { it.kind }.distinct()
-        val requiresVaultUnlock = selectedItems.any { item ->
-            item.kind == OperationJournal.KIND_ENCRYPT ||
-                item.kind == OperationJournal.KIND_DECRYPT ||
-                item.sourcePath.endsWith(".bin") ||
-                item.destPath.endsWith(".bin")
-        }
-        return PromptSelection(
-            operationIds = eligibleEntries.keys.toSet(),
-            items = selectedItems,
-            mode = PromptMode.STANDARD,
-            distinctKinds = distinctKinds,
-            requiresVaultUnlock = requiresVaultUnlock
-        )
     }
 
-    internal fun selectLockedPendingSkipBatch(): PromptSelection {
-        val awaiting = OperationJournal.allItems().filter { item ->
-            item.state == OperationJournal.STATE_AWAITING_SKIP_CONFIRM &&
-                item.kind == OperationJournal.KIND_ENCRYPT &&
-                item.operationId !in promptedOperationIds
-        }
-        if (awaiting.isEmpty()) {
-            return PromptSelection(emptySet(), emptyList(), PromptMode.NONE, emptyList())
-        }
-        val byOp = awaiting.groupBy { it.operationId }
-        return PromptSelection(
-            operationIds = byOp.keys.toSet(),
-            items = awaiting,
-            mode = PromptMode.STANDARD,
-            distinctKinds = listOf(OperationJournal.KIND_ENCRYPT),
-            requiresVaultUnlock = true
-        )
-    }
+    private fun promptedOperationIdsSnapshot(): Set<String> =
+        synchronized(promptedOperationIds) { HashSet(promptedOperationIds) }
+
+    internal fun selectPromptBatch(isVaultUnlocked: Boolean): PromptSelection =
+        OperationRecoverySelection.selectPromptBatch(isVaultUnlocked, promptedOperationIdsSnapshot())
+
+    internal fun selectLockedPendingSkipBatch(): PromptSelection =
+        OperationRecoverySelection.selectLockedPendingSkipBatch(promptedOperationIdsSnapshot())
+
+    private fun selectPromptSelection(isVaultUnlocked: Boolean): PromptSelection =
+        OperationRecoverySelection.selectPromptSelection(isVaultUnlocked, promptedOperationIdsSnapshot())
+
+    /**
+     * Pending/active rows can be offered immediately from the journal. Copy/move/restore rows that
+     * are already `VERIFIED` and only need their source settled are handled silently by startup
+     * reconciliation, so only wait for that pass when there is no other actionable work.
+     */
+    internal fun shouldPromptBeforeMaintenance(selection: PromptSelection): Boolean =
+        OperationRecoverySelection.shouldPromptBeforeMaintenance(selection)
 
     private fun scheduleIdleRetry(activity: BaseSimpleActivity) {
         pendingActivityRef = WeakReference(activity)
@@ -463,25 +436,20 @@ object OperationRecovery {
         val appContext = activity.applicationContext
         ensureBackgroundThread {
             try {
-                reconcile(appContext)
                 val vaultUnlocked = CryptoManager.isVaultUnlocked
-                val initialSkipDialogs = if (vaultUnlocked) {
-                    OperationReconciler.reconcileVaultRecycleBinAfterCrash(appContext)
-                    reconcileSilentCopyMoveAfterCrash(appContext, isVaultUnlocked = true)
-                    resumeSilentPhase2EncryptWipes(appContext)
-                    processPendingSkippedCryptoWork(appContext)
+                val fastSelection = selectPromptSelection(vaultUnlocked)
+                val maintenanceHandle = OperationRecoveryMaintenance.start(appContext)
+                val selection: PromptSelection
+                val initialSkipDialogs: List<PendingSkippedDialog>
+                if (shouldPromptBeforeMaintenance(fastSelection)) {
+                    selection = fastSelection
+                    initialSkipDialogs = emptyList()
                 } else {
-                    emptyList()
-                }
-
-                val primarySelection = selectPromptBatch(vaultUnlocked)
-                val selection = if (primarySelection.mode == PromptMode.NONE && !vaultUnlocked) {
-                    selectLockedPendingSkipBatch()
-                } else {
-                    primarySelection
+                    initialSkipDialogs = maintenanceHandle.await()
+                    selection = selectPromptSelection(CryptoManager.isVaultUnlocked)
                 }
                 if (selection.mode == PromptMode.NONE || selection.items.isEmpty()) {
-                    if (vaultUnlocked && initialSkipDialogs.isNotEmpty()) {
+                    if (CryptoManager.isVaultUnlocked && initialSkipDialogs.isNotEmpty()) {
                         showPendingSkippedDialogIfReady(activity, initialSkipDialogs)
                     }
                     return@ensureBackgroundThread
@@ -502,7 +470,9 @@ object OperationRecovery {
                         }
                         return@runOnUiThread
                     }
-                    if (ForegroundOperationRegistry.isActive) {
+                    if (ForegroundOperationRegistry.isActive &&
+                        !OperationRecoveryMaintenance.isRegistryOwnedByMaintenance()
+                    ) {
                         scheduleIdleRetry(activity)
                         return@runOnUiThread
                     }
@@ -522,7 +492,7 @@ object OperationRecovery {
                         .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
                             userAnswered = true
                             if (!selection.requiresVaultUnlock) {
-                                activity.startPlainJournalResume(targetOpIds)
+                                activity.startPlainJournalResume(targetOpIds, maintenanceHandle)
                                 return@setPositiveButton
                             }
                             activity.ensureVaultUnlocked(
@@ -531,11 +501,12 @@ object OperationRecovery {
                                 }
                             ) {
                                 ensureBackgroundThread {
+                                    val awaitedSkipDialogs = maintenanceHandle.await()
                                     OperationReconciler.reconcileVaultRecycleBinAfterCrash(appContext)
                                     reconcileSilentCopyMoveAfterCrash(appContext, isVaultUnlocked = true)
                                     val wipedCount = resumeSilentPhase2EncryptWipes(appContext)
                                     val unlockedSkipDialogs = processPendingSkippedCryptoWork(appContext)
-                                    val combinedSkipDialogs = (initialSkipDialogs + unlockedSkipDialogs)
+                                    val combinedSkipDialogs = (awaitedSkipDialogs + unlockedSkipDialogs)
                                         .distinctBy { it.operationId }
                                     combinedSkipDialogs.forEach { dialogInfo ->
                                         if (dialogInfo.operationId in targetOpIds) {
@@ -637,27 +608,34 @@ object OperationRecovery {
                         }
                         .setNegativeButton(org.fossify.commons.R.string.no) { _, _ ->
                             userAnswered = true
+                            // Journal rows must not be discarded underneath running startup
+                            // reconciliation, so wait for maintenance first and only then show
+                            // the aborted notice.
                             ensureBackgroundThread {
+                                maintenanceHandle.awaitCompletion()
                                 discardOperations(targetOpIds)
-                            }
-                            if (!activity.isFinishing && !activity.isDestroyed) {
-                                val abortedView = MyTextView(activity).apply {
-                                    setPadding(padding, padding, padding, 0)
-                                    text = abortedMessage
-                                }
-                                activity.getAlertDialogBuilder()
-                                    .setCancelable(false)
-                                    .setPositiveButton(org.fossify.commons.R.string.ok, null)
-                                    .apply {
-                                        activity.setupDialogStuff(
-                                            abortedView,
-                                            this,
-                                            titleId = R.string.resume_operations_title,
-                                            cancelOnTouchOutside = false
-                                        ) { alertDialog ->
-                                            alertDialog.applyScreenCapturePolicy()
-                                        }
+                                activity.runOnUiThread {
+                                    if (activity.isFinishing || activity.isDestroyed) {
+                                        return@runOnUiThread
                                     }
+                                    val abortedView = MyTextView(activity).apply {
+                                        setPadding(padding, padding, padding, 0)
+                                        text = abortedMessage
+                                    }
+                                    activity.getAlertDialogBuilder()
+                                        .setCancelable(false)
+                                        .setPositiveButton(org.fossify.commons.R.string.ok, null)
+                                        .apply {
+                                            activity.setupDialogStuff(
+                                                abortedView,
+                                                this,
+                                                titleId = R.string.resume_operations_title,
+                                                cancelOnTouchOutside = false
+                                            ) { alertDialog ->
+                                                alertDialog.applyScreenCapturePolicy()
+                                            }
+                                        }
+                                }
                             }
                         }
                         .apply {
@@ -692,56 +670,6 @@ object OperationRecovery {
                     target.runOnUiThread {
                         if (!target.isFinishing && !target.isDestroyed) {
                             maybePromptResume(target)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Plain COPY/MOVE/DELETE resume after process death: no vault unlock and no fresh conflict
- * scan — recorded resolutions and the already-landed destination reuse in the executor apply,
- * so thousands of remaining files continue directly past the already-moved prefix.
- */
-private fun BaseSimpleActivity.startPlainJournalResume(targetOpIds: Set<String>) {
-    ensureBackgroundThread {
-        val remainingItems = OperationJournal.resumableItems()
-            .filter { it.operationId in targetOpIds }
-        runOnUiThread {
-            if (isFinishing || isDestroyed) return@runOnUiThread
-            if (remainingItems.isEmpty()) {
-                toast(R.string.resume_done)
-                return@runOnUiThread
-            }
-            val progressDialog = CryptoProgressDialog(
-                activity = this@startPlainJournalResume,
-                max = remainingItems.size,
-                titleId = R.string.resume_operations_title,
-                notificationChannelId = OperationNotificationCategory.CHANNEL_COPY_MOVE,
-                enableNotification = true
-            )
-            var lastUiProgressMs = 0L
-            ensureBackgroundThread {
-                OperationRecovery.resume(
-                    context = this@startPlainJournalResume,
-                    operationIds = targetOpIds,
-                    conflictOverride = null,
-                    onProgress = { current, total ->
-                        val now = System.currentTimeMillis()
-                        if (current == 0 || current >= total || now - lastUiProgressMs >= 80L) {
-                            lastUiProgressMs = now
-                            runOnUiThread { progressDialog.updateProgress(current, total) }
-                        }
-                    }
-                ) { success ->
-                    runOnUiThread {
-                        try {
-                            progressDialog.dismiss()
-                        } catch (_: Exception) {}
-                        if (!isFinishing && !isDestroyed) {
-                            toast(if (success) R.string.resume_done else R.string.resume_failed)
                         }
                     }
                 }

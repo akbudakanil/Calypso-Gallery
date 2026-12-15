@@ -154,7 +154,6 @@ import org.fossify.gallery.helpers.VaultPullGestureHandler
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VaultViewPolicy
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
-import org.fossify.gallery.helpers.operations.OperationRecovery
 import org.fossify.gallery.interfaces.MediaOperationsListener
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailItem
@@ -448,7 +447,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 }
             }
         }
-        OperationRecovery.maybePromptResume(this)
+        // ADR 0003 resume prompt is triggered centrally from SimpleActivity.onResume.
     }
 
     override fun onPause() {
@@ -521,8 +520,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             config.temporarilyShowHidden = false
             config.temporarilyShowVaultExcluded = false
             config.resetTempDeleteConfirmation()
-            CryptoManager.lockVault(this@MediaActivity)
-            VaultSessionManager.onVaultExited()
+            VaultSessionManager.requestVaultExit(this@MediaActivity)
         }
 
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
@@ -593,9 +591,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         config.temporarilyShowHidden = false
         config.temporarilyShowVaultExcluded = false
         config.resetTempDeleteConfirmation()
-        CryptoManager.lockVault(this@MediaActivity)
-        CryptoManager.clearAppImageCaches(this)
-        VaultSessionManager.onVaultExited()
+        VaultSessionManager.requestVaultExit(this@MediaActivity)
 
         if (VaultViewPolicy.shouldExitVaultToFilesView(isExitingFromFilesView = true)) {
             config.showAll = true
@@ -1380,8 +1376,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         config.temporarilyShowHidden = show
         if (!show) {
             config.temporarilyShowVaultExcluded = false
-            CryptoManager.lockVault(this@MediaActivity)
-            VaultSessionManager.onVaultExited()
+            VaultSessionManager.requestVaultExit(this@MediaActivity)
             if ((mPath.isVirtualAlbumPath() && isHiddenVirtualAlbumPath(mPath)) ||
                 (mPath.isNotEmpty() && !mPath.isVirtualAlbumPath() && CryptoManager.isEncryptedFolderPath(this, mPath))
             ) {

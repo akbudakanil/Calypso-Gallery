@@ -31,7 +31,8 @@ object OperationNotificationCategory {
             owner == "copy-move" || owner == "crypto-copy-move" || owner == "copy" || owner == "move" -> COPY_MOVE
             owner.contains("encrypt") || owner.contains("decrypt") ||
                 owner == "crypto-preflight" ||
-                owner == "vault-export" || owner == "vault-sync" || owner == "resume" -> CRYPTO
+                owner == "vault-export" || owner == "vault-sync" || owner == "resume" ||
+                owner == "recovery-maintenance" -> CRYPTO
             else -> DELETE
         }
     }

@@ -1,0 +1,91 @@
+package org.fossify.gallery
+
+import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.CliBridgeManager
+import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.VAULT_HEADER_FILE
+import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Regression coverage for the CLEAR_TASK shortcut relaunch bug: destroying the Activity that
+ * hosts an in-flight decrypt/encrypt (e.g. opening a pinned album shortcut) used to wipe the
+ * vault keys from under the operation thread, aborting the operation and freeing the operation
+ * registry so a second file operation could start. The vault exit must be deferred until the
+ * registered foreground operation ends.
+ */
+class VaultExitDeferralTest : VaultLockPolicyTestBase() {
+
+    private fun installUnlockedSyntheticSession(keyByte: Int): File {
+        val vaultDir = File(tempRoot, "Secrets").apply { mkdirs() }
+        File(vaultDir, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        testContext.config.vaultRootPath = vaultDir.absolutePath
+        testContext.config.temporarilyShowHidden = true
+        CryptoManager.cachedVaultRoot = vaultDir
+        CryptoManager.installSessionForTesting(ByteArray(32) { keyByte.toByte() })
+        return vaultDir
+    }
+
+    @Test
+    fun vaultExitRequestedDuringForegroundOperationDefersKeyWipeUntilOperationEnds() {
+        installUnlockedSyntheticSession(31)
+
+        ForegroundOperationRegistry.withOperation(testContext, "album-decrypt") {
+            // User leaves the app while the decrypt is still running: keys stay in RAM.
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertTrue(CryptoManager.isVaultUnlocked)
+
+            // Pinned shortcut relaunch destroys the old host Activity mid-decrypt.
+            VaultSessionManager.requestVaultExit(testContext)
+            assertTrue("Decrypt must keep its keys until the operation ends", CryptoManager.isVaultUnlocked)
+            assertNotNull(CliBridgeManager.currentFingerprint())
+        }
+
+        // Once the operation releases the registry the deferred exit is applied: keys wiped,
+        // no background reauth session left behind.
+        assertFalse(CryptoManager.isVaultUnlocked)
+        assertNull(CliBridgeManager.currentFingerprint())
+        assertFalse(VaultSessionManager.isReauthPending())
+    }
+
+    @Test
+    fun directLockVaultDuringForegroundOperationIsDeferredAndFlushedOnRelease() {
+        installUnlockedSyntheticSession(37)
+
+        ForegroundOperationRegistry.withOperation(testContext, "album-decrypt") {
+            CryptoManager.lockVault(testContext)
+            assertTrue("Direct lockVault must defer while a foreground op is active", CryptoManager.isVaultUnlocked)
+        }
+
+        assertFalse(CryptoManager.isVaultUnlocked)
+        assertNull(CliBridgeManager.currentFingerprint())
+    }
+
+    @Test
+    fun vaultExitPathsDelegateToSessionCoordinatorInsteadOfWipingKeysInline() {
+        val mainText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt").readText()
+        val mainDestroy = mainText.substringAfter("override fun onDestroy()")
+            .substringBefore("override fun onSaveInstanceState")
+        assertTrue(mainDestroy.contains("VaultSessionManager.requestVaultExit("))
+        assertFalse(mainDestroy.contains("CryptoManager.lockVault("))
+
+        val mediaText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt").readText()
+        val mediaDestroy = mediaText.substringAfter("override fun onDestroy()")
+            .substringBefore("override fun shouldObserveScreenshotFolders")
+        assertTrue(mediaDestroy.contains("VaultSessionManager.requestVaultExit("))
+        assertFalse(mediaDestroy.contains("CryptoManager.lockVault("))
+
+        val sessionText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/VaultSessionManager.kt").readText()
+        assertTrue(sessionText.contains("pendingVaultExit"))
+        assertTrue(sessionText.contains("CryptoManager.flushPendingLockIfIdle("))
+
+        val cryptoText = locateAppFile("src/main/kotlin/org/fossify/gallery/helpers/CryptoManager.kt").readText()
+        assertTrue(cryptoText.contains("ForegroundOperationRegistry.isActive"))
+    }
+}

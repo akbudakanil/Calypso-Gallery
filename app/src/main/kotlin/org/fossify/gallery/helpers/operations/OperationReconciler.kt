@@ -138,7 +138,7 @@ internal object OperationReconciler {
         context: Context,
         isVaultUnlocked: Boolean
     ): Int {
-        if (ForegroundOperationRegistry.isActive) return 0
+        if (ForegroundOperationRegistry.isActiveOnOtherThread()) return 0
         val grouped = OperationJournal.allItems().groupBy { it.operationId }
         if (grouped.isEmpty()) return 0
 
@@ -157,7 +157,7 @@ internal object OperationReconciler {
             var waitingOnLockedVault = false
 
             items.sortedBy { it.itemIndex }.forEach { item ->
-                if (ForegroundOperationRegistry.isActive) return completedSourceDeletes
+                if (ForegroundOperationRegistry.isActiveOnOtherThread()) return completedSourceDeletes
                 val isMoveDeletionPending = item.state == OperationJournal.STATE_VERIFIED &&
                     OperationJournal.requiresSourceDeletion(item, batch)
                 if (!isMoveDeletionPending) return@forEach
@@ -205,7 +205,7 @@ internal object OperationReconciler {
 
     /** Number of interrupted operations still needing a user decision. */
     fun reconcile(context: Context): Int {
-        if (ForegroundOperationRegistry.isActive) return 0
+        if (ForegroundOperationRegistry.isActiveOnOtherThread()) return 0
         val appContext = context.applicationContext
         if (!reconciled) {
             cleanupOrphanStaging(context)
@@ -216,7 +216,7 @@ internal object OperationReconciler {
             runCatching { MetadataReconciler.reconcile(appContext) }
             runCatching { reconcileSilentCopyMoveAfterCrash(appContext, CryptoManager.isVaultUnlocked) }
             OperationJournal.activeItems().forEach { item ->
-                if (ForegroundOperationRegistry.isActive) return 0
+                if (ForegroundOperationRegistry.isActiveOnOtherThread()) return 0
                 val isCrypto = item.kind == OperationJournal.KIND_ENCRYPT ||
                     item.kind == OperationJournal.KIND_DECRYPT
                 val isCopyMoveOrDelete = item.kind == OperationJournal.KIND_COPY ||
@@ -283,7 +283,7 @@ internal object OperationReconciler {
      * start with the vault magic may hold plaintext and is securely wiped (ADR 0002 §7).
      */
     fun cleanupOrphanStaging(context: Context) {
-        if (ForegroundOperationRegistry.isActive) return
+        if (ForegroundOperationRegistry.isActiveOnOtherThread()) return
         val roots = LinkedHashSet<File>()
         OperationJournal.allItems().forEach { item ->
             File(item.destPath).parentFile?.let { roots.add(it) }
@@ -301,7 +301,7 @@ internal object OperationReconciler {
         runCatching { CryptoManager.findVaultRoot(context) }.getOrNull()?.let { roots.add(it) }
 
         roots.forEach { root ->
-            if (ForegroundOperationRegistry.isActive) return
+            if (ForegroundOperationRegistry.isActiveOnOtherThread()) return
             if (!root.exists() || !root.isDirectory) return@forEach
             runCatching {
                 root.walkTopDown()
