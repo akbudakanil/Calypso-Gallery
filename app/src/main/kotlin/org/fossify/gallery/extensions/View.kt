@@ -138,6 +138,44 @@ private fun View.applyTypefaceRecursively(typeface: Typeface) {
     apply(this)
 }
 
+/**
+ * Bounds a single [TextView]'s line height for a user-loaded custom font, re-deriving it from the
+ * typeface the view currently renders with.
+ *
+ * RecyclerView rows are inflated and recycled after the activity-level
+ * [refreshFontRecursively] pass has already run (which only reaches holders attached at that
+ * moment), so a one-shot hierarchy walk misses them: their inflated line height — derived from
+ * the inflation-time font, or the XML default on API 26-27 where `android:lineHeight` is ignored
+ * — lets oversized custom-font metrics push glyphs out of fixed-height badges such as the video
+ * duration pill. Adapters call this on every bind; re-setting the same line height is a no-op in
+ * [TextView], so repeated binds stay cheap.
+ */
+fun TextView.normalizeCustomFontLineHeight() {
+    val config = context.config
+    if (config.fontType != FONT_TYPE_CUSTOM || config.fontName.isEmpty()) {
+        return
+    }
+    includeFontPadding = false
+    setBoundedCustomFontLineHeight()
+}
+
+private fun TextView.setBoundedCustomFontLineHeight() {
+    val minLineHeightPx = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        MIN_COMPACT_LINE_HEIGHT_SP,
+        resources.displayMetrics,
+    ).roundToInt()
+    val maxLineHeightPx = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        MAX_COMPACT_LINE_HEIGHT_SP,
+        resources.displayMetrics,
+    ).roundToInt()
+    val lineHeightPx = (textSize * COMPACT_LINE_HEIGHT_FACTOR)
+        .roundToInt()
+        .coerceIn(minLineHeightPx, maxLineHeightPx)
+    TextViewCompat.setLineHeight(this, lineHeightPx)
+}
+
 private fun View.normalizeLineHeightRecursively(skipTextInputLayout: Boolean = false) {
     fun apply(view: View) {
         if (skipTextInputLayout && (view is TextInputLayout || view is EditText)) {
@@ -150,20 +188,7 @@ private fun View.normalizeLineHeightRecursively(skipTextInputLayout: Boolean = f
             // the label vertically off-center from the control icon.
             view.includeFontPadding = false
             if (view.lineSpacingExtra == 0f && view.lineSpacingMultiplier == 1f) {
-                val minLineHeightPx = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_SP,
-                    MIN_COMPACT_LINE_HEIGHT_SP,
-                    resources.displayMetrics,
-                ).roundToInt()
-                val maxLineHeightPx = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_SP,
-                    MAX_COMPACT_LINE_HEIGHT_SP,
-                    resources.displayMetrics,
-                ).roundToInt()
-                val lineHeightPx = (view.textSize * COMPACT_LINE_HEIGHT_FACTOR)
-                    .roundToInt()
-                    .coerceIn(minLineHeightPx, maxLineHeightPx)
-                TextViewCompat.setLineHeight(view, lineHeightPx)
+                view.setBoundedCustomFontLineHeight()
             }
         }
         if (view is ViewGroup) {

@@ -74,6 +74,7 @@ import org.fossify.gallery.dialogs.RenameEncryptedItemDialog
 import org.fossify.gallery.dialogs.RenameEncryptedItemsDialog
 import org.fossify.gallery.dialogs.VaultSecurityDialog
 import org.fossify.gallery.extensions.getVirtualAlbumId
+import org.fossify.gallery.extensions.normalizeCustomFontLineHeight
 import org.fossify.gallery.extensions.isVirtualAlbumPath
 import org.fossify.gallery.extensions.removePathsFromVirtualAlbum
 import org.fossify.gallery.extensions.config
@@ -1627,6 +1628,7 @@ class MediaAdapter(
             val showVideoDuration = medium.isVideo() && config.showThumbnailVideoDuration
             if (showVideoDuration) {
                 videoDuration?.text = medium.videoDuration.getFormattedDuration()
+                videoDuration?.normalizeCustomFontLineHeight()
             }
             videoDuration?.beVisibleIf(showVideoDuration)
             if (isListViewType) {

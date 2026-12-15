@@ -34,6 +34,9 @@
             tools:src="@drawable/ic_play_vector"
             tools:visibility="visible" />
 
+        <!-- includeFontPadding=false + proportional lineHeight (1.25 x normal_text_size)
+             bounds custom-font metrics inside the fixed-height badge; MediaAdapter also
+             normalizes per bind for API 26-27, where android:lineHeight is ignored. -->
         <TextView
             android:id="@+id/video_duration"
             android:layout_width="wrap_content"
@@ -42,6 +45,8 @@
             android:layout_toEndOf="@id/play_portrait_outline"
             android:ellipsize="end"
             android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="17.5sp"
             android:maxLines="1"
             android:textColor="@android:color/white"
             android:textSize="@dimen/normal_text_size"
