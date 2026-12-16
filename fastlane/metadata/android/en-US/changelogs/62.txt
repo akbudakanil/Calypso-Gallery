@@ -1,0 +1,7 @@
+Added:
+
+• **Resumable interrupted file operations** — copy/move batches, plain deletes, and recycle-bin restores are now…
+• **Vault password paste and incognito IME while unlocked** — the vault password field now accepts pasting, and the…
+
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.3.2
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.3.2.tar.gz

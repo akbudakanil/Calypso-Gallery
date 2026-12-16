@@ -5,6 +5,30 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ## [Unreleased]
 
 
+## [1.3.2] - 2026-12-16
+### Added
+
+- **Resumable interrupted file operations** — copy/move batches, plain deletes, and recycle-bin restores are now journaled before execution (restores with atomic staging and per-kind resume labels such as **Deletion** and **Restore**), so a process death mid-operation leaves an exact resume prompt for the remaining files instead of losing track of the batch; the live progress dialog also re-attaches across activity recreation while the process stays alive, plain copy/move/delete resumes need no vault password or fresh conflict scan, and encrypted items still unlock first.
+- **Vault password paste and incognito IME while unlocked** — the vault password field now accepts pasting, and the keyboard runs in incognito mode while the vault is unlocked so typed credentials are not learned or suggested.
+- **Detailed busy-operation warning** — starting an operation while another is already running now shows a specific warning naming the running operation (instead of a generic failure) across copy, move, delete, restore, encrypt, and decrypt entries — including vault restore and recycle-bin emptying — with remaining operation entry points guarded by the same foreground-operation lock, and the unlocked wipe fallback removed when a vault operation is busy.
+
+### Changed
+
+- **Updated translations** — added the delete/restore resume labels, the operation-in-progress warning, and the device-owner screen-lock label across the 11 audited locales and `translation-blind-tests` reports, reworded the device-owner subtitle to refer to the device screen lock, and corrected Turkish punctuation in the resume prompt and busy warning.
+- **Device-owner verification offers weak biometrics first** — device-owner checks now show a biometric-only weak-biometric prompt when a biometric can authenticate and fall back to the system device-credential prompt (with the short system credential button label) on unavailable, lockout, timeout, or the screen-lock button, while vault biometric unlock and enrollment remain strong-biometric-only; the Settings vault keyfile row also moved above the password-change row.
+- **Data-loss disclaimer and supported-line upkeep in release tooling** — the README and generated GitHub release notes now carry an as-is/no-warranty data-loss disclaimer advising independent backups of media, vault data, and keyfiles, and release preparation automatically keeps the `SECURITY.md` supported line on the current release line.
+
+### Fixed
+
+- **Interrupted-operation recovery prompt correctness** — the resume prompt is now selected from the journal and shown before heavy startup reconciliation on any activity resume, resumed transfers no longer re-ask already-answered conflicts, declining the prompt clears the operation's verified journal rows outright so it never reappears as a fresh prompt, free-space confirmation aborts promptly when its host activity dies, theme changes defer activity recreation while an operation runs, and vault exit during a foreground operation defers the key wipe until the operation ends while resetting the UI session immediately so the home screen is never left blank behind the privacy curtain or relaunches the lock screen.
+- **Live progress visibility and shortcut navigation** — running-operation dialogs re-attach on the `onResume` that matters (including over paused hosts and externally opened media screens, still never over the vault lock screen), pinned-shortcut roots return to the app home screen on Back instead of the launcher while shortcut relaunches land directly on the tapped album, external open-with intents skip the vault lock gate so targeted media opens directly, and the crypto dual progress tracker uses a per-item fraction model so progress no longer snaps at the end.
+- **Storage and empty-folder data-safety hardening** — empty-folder cleanup and encrypted-album/parent cleanup are now gated on the delete-empty-folders setting, atomic conflict overwrite and cross-volume staging were hardened along with external vault sync integrity, editor saves through content URIs require truncating write mode, and interrupted encrypted-rename rewrite temps are collected as orphans and never listed as phantom copies.
+- **Unique encrypted album and file names and conflict reporting** — an encrypted album folder now never holds two files with the same original name and sibling albums never share a display name (both case-insensitive, mirroring plain filesystem rules), pre-existing duplicates are repaired at unlock, sync/merge album naming and the default album name are preserved, encrypted rename/create collisions show the already-exists message formatted with the colliding name, same-folder and silent identical skips are reported in every mode, conflict scans that lose the operation lock retry instead of failing, virtual-album conflicts are keyed by display name for both existing and incoming items, hidden virtual albums are restored after unlock instead of being suppressed by the sync throttle, and a wedged operation registry whose owner died is reclaimed instead of rejecting every later operation as busy.
+- **Recycle-bin and virtual-album restoration** — whole-album encrypted recycles now restore into their recreated original album (by recorded display name) instead of falling back to the first existing vault album, and large and custom-location encrypted virtual albums are restored from the vault after an app-data clear.
+- **Frozen video and GIF frame recovery** — the surface-attach stall watchdog re-arms whenever a prepared, playing player is attached to a new surface and escalates to a full player re-init at the preserved position once seek-based recovery is exhausted, the GIF prefetcher wakes when parked with nothing in flight, and viewer placeholders no longer reuse Glide drawables.
+- **Custom-font layout fixes** — video duration labels stay aligned inside thumbnail badges with oversized custom fonts, the vault exit prompt keeps regular weight and bounded height, and rename fields (encrypted album/file, virtual album, plain multi-file, and the plain single rename dialog) keep bounded height with the themed cursor instead of inflating or falling back to the green caret.
+- **Vault biometric prompt Cancel behaviour** — the biometric prompt's negative button is present as **Cancel**, cancels the prompt reliably, and returns focus to the credential fields.
+
 ## [1.3.1] - 2026-12-14
 ### Changed
 
@@ -329,7 +353,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.1...HEAD
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.2...HEAD
 [1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -347,3 +371,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.2.6]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.5...1.2.6
 [1.3.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.6...1.3.0
 [1.3.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.0...1.3.1
+[1.3.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.1...1.3.2
