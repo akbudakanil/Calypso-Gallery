@@ -50,6 +50,26 @@ internal fun VideoFragment.resetRenderStallRecoveryState() {
     }
 }
 
+/**
+ * A surface (re-)attach mid-stream can leave the video decoder stalled waiting for a
+ * reconfiguration the seek-based watchdog recovery then has to force.
+ */
+internal fun VideoFragment.scheduleWatchdogAfterSurfaceAttach(player: ExoPlayer) {
+    if (mIsPlayerPrepared && (mIsPlaying || player.playWhenReady)) {
+        scheduleRenderStallWatchdogIfNeeded()
+    }
+}
+
+/** Last-resort stall escalation: release and re-init the player at the preserved position. */
+internal fun VideoFragment.reinitializeExoPlayerAtCurrentPosition() {
+    val pos = mExoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    mPositionWhenInit = pos
+    mPositionAtPause = pos
+    releaseExoPlayer(allowDefer = false)
+    resetRenderStallRecoveryState()
+    initExoPlayerFromRecovery(playOnInit = true)
+}
+
 private fun VideoFragment.isStallRecoveryExhausted(player: ExoPlayer): Boolean {
     val budgetExhausted = mRenderStallRecoveryAttempts >= VideoPlaybackUtils.MAX_RENDER_STALL_RECOVERIES
     val stillStalled = mIsPlaying && player.playWhenReady && !mHasRenderedFirstFrame

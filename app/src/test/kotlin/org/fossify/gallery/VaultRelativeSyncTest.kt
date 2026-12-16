@@ -26,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
+import org.fossify.gallery.helpers.encryptStringForVault
 import org.fossify.gallery.helpers.prepareVaultLocationSwitch
 
 class VaultRelativeSyncTest {
@@ -223,6 +224,59 @@ class VaultRelativeSyncTest {
 
         assertNotNull("Expected missing item from backup to be restored as unresolved under USB2 path", missingItem)
         assertEquals(ITEM_STATE_UNRESOLVED, missingItem!!.state)
+    }
+
+    @Test
+    fun syncVirtualAlbums_restoresEncryptedHiddenAlbumFromEmptyDbOnlyAfterUnlock() {
+        val vaultSecrets = File(tempRoot, "VaultA/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultSecrets, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        fakeContext.config.vaultRootPath = vaultSecrets.absolutePath
+
+        val subAlbumDir = File(vaultSecrets, "a1b2c3").apply { mkdirs() }
+        val presentBin = File(subAlbumDir, "item1.bin").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+
+        // Build the stealth backup exactly like saveAlbumToFile: inner JSON (with the
+        // album name in its stored, encrypted form) encrypted as the outer payload.
+        CryptoManager.installSessionForTesting(ByteArray(32) { 3 }, ByteArray(32) { 4 })
+        val storedAlbumName = CryptoManager.encryptStringForVault(fakeContext, "Secret Trip", "album")
+        val innerBackup = VirtualAlbumBackup(
+            version = 1,
+            name = storedAlbumName,
+            createdTs = 1700000100L,
+            isHidden = true,
+            parentPhysicalPath = subAlbumDir.absolutePath,
+            relativeParentVaultPath = "a1b2c3",
+            items = listOf(
+                VirtualAlbumItemBackup(
+                    fullPath = presentBin.absolutePath,
+                    relativeVaultPath = "a1b2c3/item1.bin",
+                    addedTs = 1700000200L,
+                    fileSize = 4L
+                )
+            )
+        )
+        val encryptedPayload = CryptoManager.encryptStringForVault(
+            fakeContext, Gson().toJson(innerBackup), "album_json"
+        )
+        val outerBackup = VirtualAlbumBackup(version = 2, isHidden = true, encryptedPayload = encryptedPayload)
+        File(File(vaultSecrets, "JSON").apply { mkdirs() }, "fva_hidden.json")
+            .writeText(Gson().toJson(outerBackup))
+
+        // Locked sync must leave the encrypted backup untouched for a later unlock.
+        CryptoManager.lockVault(fakeContext)
+        VirtualAlbumSyncManager.syncVirtualAlbums(fakeContext, force = true)
+        assertTrue(fakeDao.getAllAlbums().isEmpty())
+
+        // After unlock (e.g. app data was cleared and the vault is entered again), the
+        // hidden album and its item must be restored from the vault JSON.
+        CryptoManager.installSessionForTesting(ByteArray(32) { 3 }, ByteArray(32) { 4 })
+        VirtualAlbumSyncManager.syncVirtualAlbums(fakeContext, force = true)
+
+        val restored = fakeDao.getAllAlbums().singleOrNull { it.isHidden }
+        assertNotNull("Hidden album must be restored from vault JSON after unlock", restored)
+        val restoredItems = fakeDao.getItems(restored!!.id!!)
+        assertEquals(1, restoredItems.size)
+        assertEquals(presentBin.absolutePath, restoredItems.single().fullPath)
     }
 
     @Test
