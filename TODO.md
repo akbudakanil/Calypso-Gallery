@@ -43,6 +43,12 @@
 - **Known downside:** The system string follows the system locale, not any in-app locale override. If the app language is set independently of the device language, "Cancel" may render in the system language while the rest of the UI follows the app language.
 - **Alternative:** Switch to `org.fossify.commons.R.string.cancel` (as in [SettingsActivityVaultSecurity.kt](app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVaultSecurity.kt)), which follows the app locale. The system-string precedent already in the codebase is [VaultBiometricOfferDialog.kt](app/src/main/kotlin/org/fossify/gallery/dialogs/VaultBiometricOfferDialog.kt). Revisit only if the locale mismatch becomes a real complaint; removing the button entirely would first require evaluating an AndroidX biometric upgrade.
 
+### [ ] Consider honoring the virtual-album backup setting on the encrypted side (extra-privacy option)
+
+- **Current (December 2026):** "Save virtual albums to device storage" (`autoBackupFavoritesAndVirtualAlbums`, default on) gates JSON backups for plain virtual albums only. Hidden (encrypted) virtual albums always write their encrypted JSON backup into `Secrets/JSON/`, regardless of the setting. This is currently a necessity, not an oversight: hidden albums are evicted from the Room DB cache on every vault lock (stealth), so the vault JSON is their only durable record across locks and app-data clears, and the unlock-time sync restores them from there.
+- **Tradeoff:** Honoring the setting on the encrypted side too (no vault JSON while off) would leave encrypted virtual albums session-only — they would disappear permanently at the next vault lock. That may still be desirable as an extra-privacy option for high-threat users, but it needs an explicit warning at opt-out time and a deliberate decision, not a silent behavior change.
+- **Consider:** Apply the setting symmetrically with a clear warning ("encrypted virtual albums will not persist after the vault locks"), or keep the always-write behavior and document in the setting's description that it applies to plain albums only.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
