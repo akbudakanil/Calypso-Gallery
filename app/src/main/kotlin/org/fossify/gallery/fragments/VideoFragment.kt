@@ -335,7 +335,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     internal var mCurrTime = 0L
     private var mLastDisplayedSecond = -1L
     private var mDuration = 0L
-    private var mPositionWhenInit = 0L
+    internal var mPositionWhenInit = 0L
     internal var mPositionAtPause = 0L
     var mIsPlaying = false
     private var mSkippedToEnd = false
@@ -2431,8 +2431,25 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
     }
 
+    /** Last-resort stall escalation: release and re-init the player at the preserved position. */
+    internal fun reinitializeExoPlayerAtCurrentPosition() {
+        val pos = mExoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        mPositionWhenInit = pos
+        mPositionAtPause = pos
+        releaseExoPlayer(allowDefer = false)
+        resetRenderStallRecoveryState()
+        initExoPlayer(playOnInit = true)
+    }
+
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        mExoPlayer?.let { attachSurface(it, surface) }
+        mExoPlayer?.let { player ->
+            attachSurface(player, surface)
+            // A surface (re-)attach mid-stream can leave the video decoder stalled waiting
+            // for a reconfiguration the seek-based watchdog recovery then has to force.
+            if (mIsPlayerPrepared && (mIsPlaying || player.playWhenReady)) {
+                scheduleRenderStallWatchdogIfNeeded()
+            }
+        }
     }
 
     private fun setVideoSize() {

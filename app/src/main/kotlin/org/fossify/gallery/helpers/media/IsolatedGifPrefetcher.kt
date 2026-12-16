@@ -57,8 +57,15 @@ internal class IsolatedGifPrefetcher(
 
     fun start() {
         var initialFetch: FetchTarget? = null
+        var nudgeWaitingSwap = false
         val dueTimeMs = synchronized(stateLock) {
-            if (closed || running || frameCount <= 1) {
+            if (closed || frameCount <= 1) {
+                null
+            } else if (running) {
+                // Already running but parked waiting for a frame that will never be
+                // scheduled again (e.g. the swap tick was removed around a stop/start
+                // race while no fetch is in flight): nudge the swap loop once.
+                nudgeWaitingSwap = waitingForFrame && !prefetchInFlight && prefetchedSlot == null
                 null
             } else {
                 running = true
@@ -66,6 +73,10 @@ internal class IsolatedGifPrefetcher(
                 initialFetch = createFetchTargetLocked()
                 SystemClock.uptimeMillis() + currentDelayMs.toLong()
             }
+        }
+        if (nudgeWaitingSwap) {
+            mainHandler.removeCallbacks(swapTick)
+            mainHandler.post(swapTick)
         }
         if (dueTimeMs != null) {
             mainHandler.removeCallbacks(swapTick)

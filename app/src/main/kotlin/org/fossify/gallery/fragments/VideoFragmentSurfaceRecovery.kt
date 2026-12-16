@@ -3,6 +3,7 @@
 package org.fossify.gallery.fragments
 
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import org.fossify.commons.extensions.isVisible
 import org.fossify.gallery.helpers.VideoPlaybackUtils
@@ -25,9 +26,9 @@ internal fun VideoFragment.scheduleRenderStallWatchdogIfNeeded() {
     if (mHasRenderedFirstFrame && (!isBindingReady() || !binding.videoPreview.isVisible())) {
         return
     }
-    if (mRenderStallRecoveryAttempts >= VideoPlaybackUtils.MAX_RENDER_STALL_RECOVERIES) {
-        return
-    }
+    // No attempts gate here: once the seek-based recovery budget is exhausted the
+    // watchdog must still run so recoverStalledVideoSurface can escalate to a full
+    // player re-init instead of leaving the last frame frozen forever.
     val runnable = Runnable {
         mRenderStallWatchdogRunnable = null
         recoverStalledVideoSurface()
@@ -49,8 +50,22 @@ internal fun VideoFragment.resetRenderStallRecoveryState() {
     }
 }
 
+private fun VideoFragment.isStallRecoveryExhausted(player: ExoPlayer): Boolean {
+    val budgetExhausted = mRenderStallRecoveryAttempts >= VideoPlaybackUtils.MAX_RENDER_STALL_RECOVERIES
+    val stillStalled = mIsPlaying && player.playWhenReady && !mHasRenderedFirstFrame
+    val canEscalate = mIsFragmentVisible && isResumed && !mIsViewDestroyed
+    return budgetExhausted && stillStalled && canEscalate
+}
+
 internal fun VideoFragment.recoverStalledVideoSurface() {
     val player = mExoPlayer ?: return
+    if (isStallRecoveryExhausted(player)) {
+        // Seek-based recovery already failed repeatedly (e.g. the decoder never produces
+        // frames again after a surface change): escalate to a full player re-init at the
+        // preserved position instead of leaving the frozen frame up indefinitely.
+        reinitializeExoPlayerAtCurrentPosition()
+        return
+    }
     val isPreviewVisible = isBindingReady() && binding.videoPreview.isVisible()
     val shouldRecover = VideoPlaybackUtils.shouldTriggerRenderStallRecovery(
         isAdded = isAdded,

@@ -39,6 +39,33 @@ class TransferConflictAuditTest {
         )
     }
 
+    @Test
+    fun videoStallRecoveryEscalatesAndGifPrefetcherNudges() {
+        val recovery = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/fragments/VideoFragmentSurfaceRecovery.kt"
+        ).readText()
+        assertTrue(
+            "Exhausted seek recoveries must escalate to a player re-init, not freeze forever",
+            recovery.contains("reinitializeExoPlayerAtCurrentPosition()")
+        )
+
+        val fragment = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt"
+        ).readText()
+        assertTrue(
+            "Surface re-attach mid-playback must re-arm the stall watchdog",
+            fragment.contains("scheduleRenderStallWatchdogIfNeeded()")
+        )
+
+        val prefetcher = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/helpers/media/IsolatedGifPrefetcher.kt"
+        ).readText()
+        assertTrue(
+            "A waiting GIF prefetcher must be nudged back into scheduling on start()",
+            prefetcher.contains("nudgeWaitingSwap")
+        )
+    }
+
     private fun locateAppFile(relativePath: String): File {
         val candidates = listOf(
             File(relativePath),
