@@ -26,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
+import org.fossify.gallery.helpers.decryptStringFromVault
 import org.fossify.gallery.helpers.encryptStringForVault
 import org.fossify.gallery.helpers.prepareVaultLocationSwitch
 
@@ -277,6 +278,121 @@ class VaultRelativeSyncTest {
         val restoredItems = fakeDao.getItems(restored!!.id!!)
         assertEquals(1, restoredItems.size)
         assertEquals(presentBin.absolutePath, restoredItems.single().fullPath)
+    }
+
+    @Test
+    fun syncVirtualAlbums_restoresLargeEncryptedHiddenAlbumExceeding8KiB() {
+        val vaultSecrets = File(tempRoot, "VaultLarge/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultSecrets, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        fakeContext.config.vaultRootPath = vaultSecrets.absolutePath
+
+        val subAlbumDir = File(vaultSecrets, "a1b2c3d4e5f6").apply { mkdirs() }
+        val itemCount = 50
+        val backupItems = (1..itemCount).map { idx ->
+            val binFile = File(subAlbumDir, "media_item_with_long_name_%04d.bin".format(idx)).apply {
+                writeBytes(byteArrayOf(1, 2, 3, 4))
+            }
+            VirtualAlbumItemBackup(
+                fullPath = binFile.absolutePath,
+                relativeVaultPath = "a1b2c3d4e5f6/${binFile.name}",
+                addedTs = 1700000200L + idx,
+                fileSize = 4L,
+                fingerprint = "fp_%060d".format(idx)
+            )
+        }
+
+        CryptoManager.installSessionForTesting(ByteArray(32) { 5 }, ByteArray(32) { 6 })
+        val storedAlbumName = CryptoManager.encryptStringForVault(fakeContext, "Large Secret Album", "album")
+        val innerBackup = VirtualAlbumBackup(
+            version = 1,
+            name = storedAlbumName,
+            createdTs = 1700000100L,
+            isHidden = true,
+            parentPhysicalPath = subAlbumDir.absolutePath,
+            relativeParentVaultPath = "a1b2c3d4e5f6",
+            items = backupItems
+        )
+        val innerJson = Gson().toJson(innerBackup)
+        assertTrue("Test payload must exceed 8 KiB", innerJson.toByteArray(Charsets.UTF_8).size > 8192)
+        val encryptedPayload = CryptoManager.encryptStringForVault(fakeContext, innerJson, "album_json")
+        val outerBackup = VirtualAlbumBackup(version = 2, isHidden = true, encryptedPayload = encryptedPayload)
+        File(File(vaultSecrets, "JSON").apply { mkdirs() }, "fva_large_hidden.json")
+            .writeText(Gson().toJson(outerBackup))
+
+        // Simulate app-data clear + unlock
+        VirtualAlbumSyncManager.syncVirtualAlbums(fakeContext, force = true)
+
+        val restored = fakeDao.getAllAlbums().singleOrNull { it.isHidden }
+        assertNotNull("Large encrypted hidden album (>8 KiB) must be restored from vault JSON", restored)
+        assertEquals(itemCount, fakeDao.getItems(restored!!.id!!).size)
+    }
+
+    @Test
+    fun decryptStringFromVault_rejectsOversizedNonAlbumJsonString() {
+        CryptoManager.installSessionForTesting(ByteArray(32) { 7 }, ByteArray(32) { 8 })
+        val oversized = "x".repeat(9000)
+        val encrypted = CryptoManager.encryptStringForVault(fakeContext, oversized, "album")
+        assertNull(
+            "Non-album_json vault strings must remain capped at 8 KiB",
+            CryptoManager.decryptStringFromVault(encrypted, "album")
+        )
+    }
+
+    @Test
+    fun syncVirtualAlbums_doesNotThrottleHiddenRestoreAfterLockedSyncEvenWhenOneHiddenAlbumExists() {
+        val vaultSecrets = File(tempRoot, "VaultThrottle/$SECRETS_DIR_NAME").apply { mkdirs() }
+        File(vaultSecrets, VAULT_HEADER_FILE).writeBytes("FGVLT".toByteArray(Charsets.US_ASCII) + ByteArray(32))
+        fakeContext.config.vaultRootPath = vaultSecrets.absolutePath
+
+        val subAlbumDir = File(vaultSecrets, "b1b2c3").apply { mkdirs() }
+        val presentBin = File(subAlbumDir, "item1.bin").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+
+        CryptoManager.installSessionForTesting(ByteArray(32) { 9 }, ByteArray(32) { 10 })
+        val existingName = CryptoManager.encryptStringForVault(fakeContext, "Old Hidden Album", "album")
+        val innerBackup = VirtualAlbumBackup(
+            version = 1,
+            name = existingName,
+            createdTs = 1700000100L,
+            isHidden = true,
+            parentPhysicalPath = subAlbumDir.absolutePath,
+            relativeParentVaultPath = "b1b2c3",
+            items = listOf(
+                VirtualAlbumItemBackup(
+                    fullPath = presentBin.absolutePath,
+                    relativeVaultPath = "b1b2c3/item1.bin",
+                    addedTs = 1700000200L,
+                    fileSize = 4L
+                )
+            )
+        )
+        val encryptedPayload = CryptoManager.encryptStringForVault(
+            fakeContext,
+            Gson().toJson(innerBackup),
+            "album_json"
+        )
+        val outerBackup = VirtualAlbumBackup(
+            version = 2,
+            isHidden = true,
+            encryptedPayload = encryptedPayload
+        )
+        File(File(vaultSecrets, "JSON").apply { mkdirs() }, "fva_old.json")
+            .writeText(Gson().toJson(outerBackup))
+
+        // 1. Cold-start sync while locked sets lastSyncTs without restoring vault JSONs.
+        CryptoManager.lockVault(fakeContext)
+        VirtualAlbumSyncManager.resetSyncThrottle()
+        VirtualAlbumSyncManager.syncVirtualAlbums(fakeContext, force = false)
+        assertTrue(fakeDao.getAllAlbums().isEmpty())
+
+        // 2. Unlock and insert a different hidden album before the non-forced sync runs.
+        CryptoManager.installSessionForTesting(ByteArray(32) { 9 }, ByteArray(32) { 10 })
+        val newName = CryptoManager.encryptStringForVault(fakeContext, "New Hidden Album", "album")
+        fakeDao.insertAlbum(VirtualAlbum(name = newName, isHidden = true))
+
+        // 3. Non-forced sync within 30s must still restore the pre-existing vault JSON.
+        val changed = VirtualAlbumSyncManager.syncVirtualAlbums(fakeContext, force = false)
+        assertTrue(changed)
+        assertEquals(2, fakeDao.getAllAlbums().count { it.isHidden })
     }
 
     @Test

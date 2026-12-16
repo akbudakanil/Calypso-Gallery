@@ -203,6 +203,7 @@ internal object VirtualAlbumBackupStorage {
     }
 
     fun evictHiddenVirtualAlbumsFromDbCache(context: Context) {
+        VirtualAlbumSyncManager.resetHiddenSyncThrottle()
         VirtualAlbumSyncManager.invalidateDirectoryCache()
         try {
             val dao = VirtualAlbumSyncManager.getDao(context)
@@ -335,7 +336,7 @@ internal object VirtualAlbumBackupStorage {
                     items = backupItems,
                     relativeParentVaultPath = extractRelativeVaultPath(album.parentPhysicalPath, vaultRoot)
                 )
-                val innerJson = gson.toJson(innerBackup)
+                val innerJson = Gson().toJson(innerBackup)
                 val encryptedPayload = CryptoManager.encryptStringForVault(context, innerJson, "album_json")
 
                 // 3. Write outer wrapper to vaultRoot/JSON/fva_<hash>.json

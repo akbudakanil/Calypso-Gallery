@@ -282,6 +282,7 @@ object CryptoManager {
         encryptedFolderCache.clear()
         vaultRecycleBinFolder = null
         vaultRecycleBinResolved = false
+        VirtualAlbumSyncManager.resetHiddenSyncThrottle()
         VirtualAlbumSyncManager.invalidateDirectoryCache()
         try {
             org.fossify.gallery.helpers.media.VaultDecoderLifecycle.onVaultLocked(context)

@@ -85,6 +85,25 @@ fun BaseSimpleActivity.openSecretVaultPrompt(
         return
     }
 
+    val onVaultConfigured: () -> Unit = {
+        if (CryptoManager.isVaultUnlocked) {
+            onDialogShowingChanged(false)
+            onVaultReady(false)
+        } else if (hasVaultCreated()) {
+            // Existing/archived vault selection registers the location without unlocking;
+            // re-enter the prompt so the user authenticates before opening the vault view.
+            openSecretVaultPrompt(
+                onDialogShowingChanged = onDialogShowingChanged,
+                onMissingVaultReset = onMissingVaultReset,
+                onCancelled = onCancelled,
+                onVaultReady = onVaultReady
+            )
+        } else {
+            onDialogShowingChanged(false)
+            onCancelled()
+        }
+    }
+
     onDialogShowingChanged(true)
     if (vaultExists) {
         val initialType = CryptoManager.getVaultProtectionType(this)
@@ -119,10 +138,7 @@ fun BaseSimpleActivity.openSecretVaultPrompt(
                     onVaultReady = onVaultReady
                 )
             },
-            onLocationChanged = {
-                onDialogShowingChanged(false)
-                onVaultReady(false)
-            },
+            onLocationChanged = onVaultConfigured,
             onCancelled = {
                 onDialogShowingChanged(false)
                 onCancelled()
@@ -130,10 +146,7 @@ fun BaseSimpleActivity.openSecretVaultPrompt(
         )
     } else {
         promptCreateVault(
-            onCreated = {
-                onDialogShowingChanged(false)
-                onVaultReady(false)
-            },
+            onCreated = onVaultConfigured,
             onCancelled = {
                 onDialogShowingChanged(false)
                 onCancelled()

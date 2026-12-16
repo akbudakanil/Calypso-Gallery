@@ -19,6 +19,8 @@ private const val VAULT_STR_KEY_ID_BYTES = 2
 private const val BYTE_MASK = 0xff
 private const val BITS_PER_BYTE = 8
 private const val MAX_VAULT_STR_CIPHER_BYTES = 8192
+private const val MAX_VAULT_ALBUM_JSON_CIPHER_BYTES = 16 * 1024 * 1024
+private const val VAULT_ALBUM_JSON_PURPOSE = "album_json"
 
 /**
  * Initializes or updates the user's hidden item password/PIN/pattern credentials.
@@ -171,10 +173,16 @@ fun CryptoManager.decryptStringFromVault(storedText: String, expectedPurpose: St
             dis.readUnsignedShort() // keyId
             val purpose = dis.readUTF()
             val iv = ByteArray(GCM_IV_LENGTH).also { dis.readFully(it) }
+            val maxCipherBytes = if (expectedPurpose == VAULT_ALBUM_JSON_PURPOSE) {
+                MAX_VAULT_ALBUM_JSON_CIPHER_BYTES
+            } else {
+                MAX_VAULT_STR_CIPHER_BYTES
+            }
             val len = dis.readInt()
             val valid = version == VaultContainer.VAULT_FORMAT_VERSION &&
                 purpose == expectedPurpose &&
-                len in 1..MAX_VAULT_STR_CIPHER_BYTES
+                len in 1..maxCipherBytes &&
+                len <= dis.available()
             if (!valid) {
                 null
             } else {

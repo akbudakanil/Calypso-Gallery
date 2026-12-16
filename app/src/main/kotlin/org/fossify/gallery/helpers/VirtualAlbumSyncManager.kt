@@ -60,8 +60,16 @@ object VirtualAlbumSyncManager {
 
     private val publicRestoreLock = Any()
 
+    private const val SYNC_THROTTLE_MS = 30_000L
+
     @Volatile
     private var lastSyncTs = 0L
+
+    @Volatile
+    private var lastUnlockedHiddenSyncTs = 0L
+
+    @Volatile
+    private var lastUnlockedVaultRootPath: String? = null
 
     private val directoryCacheVersion = AtomicLong(1L)
 
@@ -201,19 +209,34 @@ object VirtualAlbumSyncManager {
 
     fun resetSyncThrottle() {
         lastSyncTs = 0L
+        resetHiddenSyncThrottle()
         invalidateDirectoryCache()
+    }
+
+    internal fun resetHiddenSyncThrottle() {
+        lastUnlockedHiddenSyncTs = 0L
+        lastUnlockedVaultRootPath = null
     }
 
     fun syncVirtualAlbums(context: Context, force: Boolean = false): Boolean {
         val canReadSharedStorage = canAccessSharedStorage()
         val now = System.currentTimeMillis()
         val dao = getDao(context)
+        val vaultRoot = CryptoManager.findVaultRoot(context)
+        val currentVaultRootPath = vaultRoot?.absolutePath
         // Encrypted backups are only readable while unlocked, and a cold-start sync while
-        // locked leaves them pending; don't let the 30s throttle hide them after unlock
-        // when no hidden album has made it into the DB yet (e.g. after app-data clear).
+        // locked leaves them pending; track unlocked hidden-album syncs independently so
+        // the 30s public throttle never hides vault albums after unlock or vault switch.
         val hiddenAlbumsMissing = CryptoManager.isVaultUnlocked &&
             runCatching { dao.getAllAlbums().none { it.isHidden } }.getOrDefault(false)
-        if (!force && !hiddenAlbumsMissing && now - lastSyncTs < 30_000L) {
+        val hiddenSyncNeeded = CryptoManager.isVaultUnlocked &&
+            vaultRoot != null && (
+                lastUnlockedHiddenSyncTs == 0L ||
+                    lastUnlockedVaultRootPath != currentVaultRootPath ||
+                    now - lastUnlockedHiddenSyncTs >= SYNC_THROTTLE_MS ||
+                    hiddenAlbumsMissing
+                )
+        if (!force && !hiddenSyncNeeded && now - lastSyncTs < SYNC_THROTTLE_MS) {
             return false
         }
         if (canReadSharedStorage) {
@@ -385,7 +408,6 @@ object VirtualAlbumSyncManager {
         }
 
         // 2. Restore stealth hidden virtual albums from vaultRoot/JSON/
-        val vaultRoot = CryptoManager.findVaultRoot(context)
         if (vaultRoot != null && vaultRoot.exists()) {
             val vaultJsonDir = File(vaultRoot, VirtualAlbumBackupStorage.VAULT_JSON_SUBFOLDER)
             if (vaultJsonDir.exists() && vaultJsonDir.isDirectory) {
@@ -577,6 +599,10 @@ object VirtualAlbumSyncManager {
                     } catch (_: Exception) {
                     }
                 }
+            }
+            if (CryptoManager.isVaultUnlocked) {
+                lastUnlockedHiddenSyncTs = now
+                lastUnlockedVaultRootPath = currentVaultRootPath
             }
         }
 
