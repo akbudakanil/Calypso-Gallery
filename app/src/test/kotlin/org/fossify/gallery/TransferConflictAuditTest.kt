@@ -122,6 +122,7 @@ class TransferConflictAuditTest {
         assertTrue(
             "Encrypted virtual items must conflict by display name, not physical .bin name",
             helper.contains("existingDisplayName(it)") &&
+                helper.contains("incomingDisplayName(item)") &&
                 helper.contains("areEncryptedFilesIdenticalContent")
         )
 

@@ -61,7 +61,11 @@ object VirtualAlbumConflictHelper {
             val session = FolderIdentity.CaptureSession()
 
             val pending = valid.map { item ->
-                val conflict = byName[item.name.lowercase()]?.firstOrNull()
+                // Incoming encrypted items may carry the physical .bin name (MediaAdapter
+                // builds FileDirItems from paths), so resolve the header display name here
+                // at the single funnel every add entry point passes through.
+                val displayName = incomingDisplayName(item)
+                val conflict = byName[displayName.lowercase()]?.firstOrNull()
                 val identical = if (conflict != null) {
                     encryptedContentIdentical(item.path, conflict) ?: run {
                         val identity = MediaIdentity.ofWithFolder(activity, File(item.path), item.mediaStoreId, session)
@@ -74,7 +78,7 @@ object VirtualAlbumConflictHelper {
                 } else {
                     false
                 }
-                Pending(item, conflict, identical)
+                Pending(item, conflict, identical, displayName)
             }
 
             val conflicting = pending.filter { it.conflict != null }
@@ -134,6 +138,17 @@ object VirtualAlbumConflictHelper {
         }
     }
 
+    /** Display name of an incoming item (header name for encrypted files). */
+    private fun incomingDisplayName(item: FileDirItem): String {
+        if (CryptoManager.isEncryptedFile(item.path)) {
+            val meta = CryptoManager.readMetadata(
+                File(item.path), includeThumbnail = false, cacheResult = false
+            )
+            if (meta != null) return meta.originalName
+        }
+        return item.name
+    }
+
     /** Display name of an existing virtual album item (header name for encrypted files). */
     private fun existingDisplayName(item: VirtualAlbumItem): String {
         if (CryptoManager.isEncryptedFile(item.fullPath)) {
@@ -184,7 +199,7 @@ object VirtualAlbumConflictHelper {
             activity = activity,
             fileDirItem = FileDirItem(
                 path = pending.item.path,
-                name = pending.item.name,
+                name = pending.displayName,
                 isDirectory = false,
                 modified = pending.item.modified,
                 size = pending.item.size
@@ -217,7 +232,7 @@ object VirtualAlbumConflictHelper {
             activity = activity,
             conflict = SmartConflictItem(
                 resolutionKey = pending.item.path,
-                displayName = pending.item.name,
+                displayName = pending.displayName,
                 sourcePath = pending.item.path,
                 existingPath = pending.conflict!!.fullPath
             ),
@@ -294,5 +309,10 @@ object VirtualAlbumConflictHelper {
         }
     }
 
-    private data class Pending(val item: FileDirItem, val conflict: VirtualAlbumItem?, val identical: Boolean)
+    private data class Pending(
+        val item: FileDirItem,
+        val conflict: VirtualAlbumItem?,
+        val identical: Boolean,
+        val displayName: String
+    )
 }
