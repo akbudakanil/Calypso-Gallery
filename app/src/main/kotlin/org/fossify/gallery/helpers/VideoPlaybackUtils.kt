@@ -19,6 +19,9 @@ internal object VideoPlaybackUtils {
     const val ENCRYPTED_VIDEO_THUMB_SIZE_PX = 320
     const val VIDEO_RENDER_STALL_WATCHDOG_MS = 450L
     const val MAX_RENDER_STALL_RECOVERIES = 2
+    const val VIDEO_FRAME_PROGRESS_CHECK_INTERVAL_MS = 500L
+    const val VIDEO_FRAME_STALL_ADVANCE_MS = 1_000L
+    const val MAX_FULL_RENDER_REINITS = 1
 
     /**
      * Returns true when the periodic 250 ms playback progress UI timer should run.
@@ -441,5 +444,65 @@ internal object VideoPlaybackUtils {
      */
     fun shouldDiskCacheVideoPreview(isEncrypted: Boolean, frameTimeMicros: Long?): Boolean {
         return !isEncrypted && frameTimeMicros == null
+    }
+
+    /** Playback position and rendered-frame counter now vs. the last frame-progress baseline. */
+    data class VideoFrameSample(
+        val positionMs: Long,
+        val baselinePositionMs: Long,
+        val frameCount: Long,
+        val baselineFrameCount: Long,
+    )
+
+    /**
+     * True when playback time keeps advancing while no new video frame is rendered (frozen image with
+     * continuing audio). [playbackState] is `null` when there is no player.
+     */
+    fun isVideoFrameOutputStalled(
+        isAdded: Boolean,
+        isResumed: Boolean,
+        isViewDestroyed: Boolean,
+        isFragmentVisible: Boolean,
+        isPlaying: Boolean,
+        playWhenReady: Boolean,
+        playbackState: Int?,
+        hasVideoTrack: Boolean,
+        sample: VideoFrameSample,
+    ): Boolean {
+        val isHostActive = isAdded && isResumed && !isViewDestroyed && isFragmentVisible
+        val isPlayerActive = isPlaying && playWhenReady && playbackState == Player.STATE_READY
+        val positionAdvanced = sample.positionMs - sample.baselinePositionMs >= VIDEO_FRAME_STALL_ADVANCE_MS
+        val framesFrozen = sample.frameCount <= sample.baselineFrameCount
+        return isHostActive && isPlayerActive && hasVideoTrack && positionAdvanced && framesFrozen
+    }
+
+    /**
+     * Gates the destructive player + TextureView replacement so a failing decoder can never cause an
+     * endless re-init loop and a locked/pending-reauth vault session is never re-opened by recovery.
+     */
+    fun canEscalateToFullPlayerReinit(
+        isFragmentVisible: Boolean,
+        isResumed: Boolean,
+        isViewDestroyed: Boolean,
+        fullReinitAttempts: Int,
+        isEncrypted: Boolean,
+        isVaultReady: Boolean,
+    ): Boolean {
+        return isFragmentVisible &&
+            isResumed &&
+            !isViewDestroyed &&
+            fullReinitAttempts < MAX_FULL_RENDER_REINITS &&
+            (!isEncrypted || isVaultReady)
+    }
+
+    /** True when the position delta since the last tick is a seek/loop rather than natural playback. */
+    fun isPositionDiscontinuity(
+        positionMs: Long,
+        lastPositionMs: Long,
+        elapsedWallMs: Long,
+        playbackSpeed: Float,
+    ): Boolean {
+        val expectedAdvance = (elapsedWallMs * playbackSpeed.coerceAtLeast(1f)).toLong()
+        return positionMs < lastPositionMs || positionMs - lastPositionMs > expectedAdvance + MILLIS_PER_SECOND / 2
     }
 }
