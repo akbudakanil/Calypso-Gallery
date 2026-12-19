@@ -2399,6 +2399,12 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
     }
 
+    override fun destroySharedExoPlayerIfOwnedBy(owner: VideoFragment) {
+        if (mSharedPlayerOwner === owner) {
+            destroySharedExoPlayer()
+        }
+    }
+
     private fun destroySharedExoPlayer() {
         mSharedPlayerOwner?.detachFromSharedPlayer()
         mSharedPlayerOwner = null

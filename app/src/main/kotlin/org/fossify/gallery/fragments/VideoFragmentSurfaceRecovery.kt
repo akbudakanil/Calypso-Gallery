@@ -2,10 +2,17 @@
 
 package org.fossify.gallery.fragments
 
+import android.graphics.SurfaceTexture
+import android.os.SystemClock
+import android.view.Surface
+import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import org.fossify.commons.extensions.isVisible
+import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VideoPlaybackUtils
 
 private fun VideoFragment.isWatchdogPreconditionsMet(): Boolean {
@@ -60,13 +67,37 @@ internal fun VideoFragment.scheduleWatchdogAfterSurfaceAttach(player: ExoPlayer)
     }
 }
 
-/** Last-resort stall escalation: release and re-init the player at the preserved position. */
+/**
+ * Last-resort stall escalation: release the (possibly wedged) player and replace the TextureView so a
+ * broken SurfaceTexture/BufferQueue is never reused, then re-init at the preserved position.
+ */
 internal fun VideoFragment.reinitializeExoPlayerAtCurrentPosition() {
+    val isEncrypted = isEncryptedVideoFile()
+    if (isEncrypted && (!CryptoManager.isVaultUnlocked || VaultSessionManager.isReauthPending())) {
+        // Vault lock teardown / reload is owned by onResume(); never re-open a locked vault here.
+        return
+    }
+    val state = mFrameStallState
+    val canEscalate = VideoPlaybackUtils.canEscalateToFullPlayerReinit(
+        isFragmentVisible = mIsFragmentVisible,
+        isResumed = isResumed,
+        isViewDestroyed = mIsViewDestroyed,
+        fullReinitAttempts = state.fullReinitAttempts,
+        isEncrypted = isEncrypted,
+        isVaultReady = CryptoManager.isVaultUnlocked && !VaultSessionManager.isReauthPending(),
+    )
+    if (!canEscalate) {
+        return
+    }
+    state.fullReinitAttempts++
     val pos = mExoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
     mPositionWhenInit = pos
     mPositionAtPause = pos
-    releaseExoPlayer(allowDefer = false)
+    stopFrameProgressMonitor()
+    releaseWedgedPlayerForRecovery()
     resetRenderStallRecoveryState()
+    replaceTextureViewForRecovery()
+    state.reset()
     initExoPlayerFromRecovery(playOnInit = true)
 }
 
@@ -101,6 +132,10 @@ internal fun VideoFragment.recoverStalledVideoSurface() {
     if (!shouldRecover) {
         return
     }
+    performSurfaceReattachRecovery(player)
+}
+
+internal fun VideoFragment.performSurfaceReattachRecovery(player: ExoPlayer) {
     mRenderStallRecoveryAttempts++
     val textureView = mTextureView
     val surfaceTexture = textureView?.surfaceTexture

@@ -363,17 +363,18 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mPendingPreviewOnIdle = false
     private var mPendingDeferredPreviewRunnable: Runnable? = null
     private var mPendingMetadataProbe = false
-    private var mIsCapturingFrame = false
+    internal var mIsCapturingFrame = false
     internal var mHasRenderedFirstFrame = false
     private var mIsShowingDefaultPreview = false
     private var mShownEncryptedCacheGeneration = -1L
-    private var mCapturePendingTexture: SurfaceTexture? = null
+    internal var mCapturePendingTexture: SurfaceTexture? = null
     private var mPendingCaptureCompletion: (() -> Unit)? = null
     internal var mIsViewDestroyed = false
     private var mVideoSize = Point(1, 1)
     internal var mTimerHandler = Handler(Looper.getMainLooper())
     internal var mRenderStallRecoveryAttempts = 0
     internal var mRenderStallWatchdogRunnable: Runnable? = null
+    internal val mFrameStallState = VideoFrameStallState()
 
     // True once the player reported the size of the video.
     private var mVideoSizeKnown = false
@@ -1462,10 +1463,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 if (isPlaying) {
                     mIsPlaying = true
                     startTimer()
+                    startFrameProgressMonitor()
                     if (VideoPlaybackUtils.shouldRevealOnPlaybackResume(
                             isFragmentVisible = mIsFragmentVisible,
                             hasRenderedFirstFrame = mHasRenderedFirstFrame,
-                            hasValidSurface = mVideoSurface?.isValid == true,
+                            hasValidSurface = isRenderSurfaceCurrent(),
                         )
                     ) {
                         revealRenderedSurface()
@@ -1857,7 +1859,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         val textureView = ensureTextureViewAttached()
         val player = mExoPlayer
-        if (player != null && mVideoSurface?.isValid != true) {
+        if (player != null && !isRenderSurfaceCurrent()) {
             textureView?.surfaceTexture?.let { surfaceTexture ->
                 attachSurface(player, surfaceTexture)
             }
@@ -1897,7 +1899,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (VideoPlaybackUtils.shouldRevealOnPlaybackResume(
                 isFragmentVisible = mIsFragmentVisible,
                 hasRenderedFirstFrame = mHasRenderedFirstFrame,
-                hasValidSurface = mVideoSurface?.isValid == true,
+                hasValidSurface = isRenderSurfaceCurrent(),
             )
         ) {
             revealRenderedSurface()
@@ -2326,6 +2328,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        recordTextureFrameUpdated(surface)
         val isPreviewVisible = ::binding.isInitialized && binding.videoPreview.isVisible()
         if (!VideoPlaybackUtils.needsSurfaceRevealCheck(mHasRenderedFirstFrame, mIsShowingDefaultPreview, isPreviewVisible)) {
             return
@@ -2337,7 +2340,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 isPlaying = mIsPlaying,
                 isPlayerPrepared = mIsPlayerPrepared,
                 playWhenReady = mExoPlayer?.playWhenReady == true,
-                hasValidSurface = mVideoSurface?.isValid == true,
+                hasValidSurface = isRenderSurfaceCurrent(),
                 isMatchingTexture = surface === mTextureView?.surfaceTexture,
             )
         ) {
@@ -2367,7 +2370,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         // flight makes it fail, so the cached last frame is never produced and the next visit
         // falls back to the generic thumbnail / black. Keep it until the callback releases it.
         if (mIsCapturingFrame) {
-            mCapturePendingTexture = surface
+            handleDestroyedSurfaceDuringCapture(surface, isActiveSurface)
             notifyDestroyedSurfacePreviewCover()
             return false
         }

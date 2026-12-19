@@ -73,6 +73,8 @@ abstract class ViewPagerFragment : Fragment() {
 
         fun releaseSharedExoPlayerOwnership(owner: VideoFragment) {}
 
+        fun destroySharedExoPlayerIfOwnedBy(owner: VideoFragment) {}
+
         fun updateVideoKeepScreenOn(keepOn: Boolean): Boolean = false
 
         fun shouldReserveBottomActionsSpace(path: String): Boolean = true
