@@ -106,6 +106,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         mVaultLockSurface = null
         unregisterVaultSessionExpiryHook(mVaultExpiryListener)
         mVaultExpiryListener = null
+        scrubVaultSearchOnDestroy()
         super.onDestroy()
         mCurrAsyncTask?.stopFetching()
     }

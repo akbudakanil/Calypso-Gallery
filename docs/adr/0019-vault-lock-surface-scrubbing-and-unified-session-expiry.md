@@ -115,9 +115,34 @@ Even with Rust `zeroize` and immediate UI surface scrubbing, user-space Android 
   - [VaultSurfaceLockCleanup.kt](../../app/src/main/kotlin/org/fossify/gallery/activities/VaultSurfaceLockCleanup.kt)
   - [VaultGridLockHandlers.kt](../../app/src/main/kotlin/org/fossify/gallery/activities/VaultGridLockHandlers.kt)
   - [VaultViewerLockHandlers.kt](../../app/src/main/kotlin/org/fossify/gallery/activities/VaultViewerLockHandlers.kt)
+  - [VaultDestroyCleanup.kt](../../app/src/main/kotlin/org/fossify/gallery/activities/VaultDestroyCleanup.kt) (`onDestroy()` scrubbing so finished vault activities never retain `mMediaFiles`, adapters, or titles until GC)
   - [VaultSessionMetadataPurge.kt](../../app/src/main/kotlin/org/fossify/gallery/activities/VaultSessionMetadataPurge.kt)
 - **Automated tests:**
   - `RandomOrderManagerTest` (30-min alignment, 25-min preservation, `clearVaultOrders` isolation)
   - `VaultLockPolicyTest` (immediate `MediaActivity.mMedia` purge on background lock, normal gallery preservation)
   - `VaultExpiryRedirectTest` (lock-scrub contract checks across all vault surfaces, `FVSTR:` search query encryption before key wipe, surface scrubbing + random-order preservation until 30-min expiry)
 - **Static analysis:** `:app:detekt` (`maxIssues: 0`), `:app:lintFossDebug`.
+
+---
+
+## 6. On-Device ADB Verification Log (2026-12-21)
+
+- **Scope & release note:** Executed on a non-rooted physical Android device against `com.calypso.gallery` **v1.3.2 (`versionCode 60`, release)** and `com.calypso.gallery.debug` (debug). Version `1.3.2` predates the hardening fixes; the patched build including `VaultDestroyCleanup.kt` ships in the **next release after `1.3.2`**.
+- **Privacy hygiene:** Synthetic canary values only (`CANARY_ALBUM_9911`, `CANARY_MEDIA_7722.jpg`, `CANARY_VIDEO_8833.mp4`, `CANARY_QUERY_5533`). No device serial numbers, personal paths/hashes, screenshots, or `.hprof` artifacts are committed; device-side `/data/local/tmp/after_lock.hprof` was deleted immediately after pulling.
+
+| Check | Area | Status | Recorded Evidence |
+| :--- | :--- | :--- | :--- |
+| **1** | View hierarchy & privacy curtain | **Pass** | Post-lock `dumpsys activity com.calypso.gallery`: `0` canary matches (baseline showed both photo & video in `ViewPagerActivity` fragment `mArguments`); `android:id/content` transitioned to `I` (`INVISIBLE`) on `MainActivity`, `MediaActivity`, and `ViewPagerActivity`; `app:id/view_pager` `INVISIBLE` with detached fragment refs. |
+| **2** | Isolated `vault_decoder` teardown | **Pass** | Verified for both photo and video playback: `com.calypso.gallery:vault_decoder` exited immediately on `HOME` (main process RSS dropped `291–295 MB → ~150 MB`). Confirmed on both release and debug builds. |
+| **3** | JVM heap dump (`.hprof`, debug) | **Pass (1 finding fixed)** | `after_lock.hprof` (`59.4 MB`): `MediaActivity.mMedia=0`, `mLastSearchedText=""`, `mEncryptedVaultSearchQuery` starts with `FVSTR:` (`len=102`, `contains_canary=False`); `MainActivity.mDirs=0`, `mDirsIgnoringSearch=0`, `mEncryptedVaultSearchQuery=null`; `SearchActivity` `0` instances; `CryptoManager` `metadataCache`/`folderNameCache`/`encryptedFolderCache` `baseCount=0, table_non_null=0`; `VaultBitmapPool.pool=0`; `IsolatedMetadataCache.vaultCache=0`; `VideoFragment.sVideoFrameCache=0`. **Finding:** `2` destroyed/finished `ViewPagerActivity` instances (`mDestroyed=True, mFinished=True`) still retained `mMediaFiles.size == 2` with canary `Medium` refs prior to GC → **fixed in `VaultDestroyCleanup.kt`** (re-verification pending on the next debug build). |
+| **4** | Rust native RAM (`VMK`/`KEK`) | **Deferred (root required)** | `/proc/$PID/mem` scan skipped on non-rooted phone. Rust `VaultSession` derives `Zeroize, ZeroizeOnDrop` and `session_tests.rs` / `argon2_kdf.rs` verify logical session lifecycle (`is_unlocked() == false` after `lock_session()`), not raw post-drop RAM bytes. Planned one-time check on a `Google APIs` (`userdebug`) emulator with `adb root`. |
+| **5** | Disk caches & temp files (`run-as`, counts only) | **Pass** | `cache/image_manager_disk_cache`: `9 → 0` files after vault lock; `cache/glide`, `cache/picasso-cache`, `cache/temp`, `cache/share_temp`: absent; `files/`: `1 → 1`. |
+| **6** | `FLAG_SECURE` & Recents | **Pass (default) / 1 follow-up finding** | `SECURE` and `HIDE_NON_SYSTEM_OVERLAY_WINDOWS` verified active on `MainActivity`, `MediaActivity`, and `ViewPagerActivity`; Recents card blank under default settings. `screencap` skipped per privacy constraint. **Follow-up finding:** when `blockVaultScreenshots = false`, `ScreenCapturePolicy.kt` passes `activity.setRecentsScreenshotEnabled(true)`, leaving vault thumbnails in Recents. |
+| **7** | 0–30 min UX resume (random order, video position, search query) | **Pending** | Manual check of random-order preservation, `00:25` video resume, neighbors, and decrypted `FVSTR:` query restore pending. |
+| **8** | Process death & 30+ min expiry | **Process death: Pass** / 31-min wait: Pending | After `HOME` + `adb shell am kill com.calypso.gallery` (`0` remaining processes), reopening routed directly to normal gallery home without showing the lock prompt or any vault frame. |
+| **9** | Logcat canary scan | **Pass** | `0` application log matches across `CANARY_*`, `FVSTR:`, `VMK`, and `KEK`. |
+
+### Follow-Up Items
+1. Re-run **Check 3** (`.hprof`) and **Check 9** (`logcat`) against the rebuilt debug APK containing `VaultDestroyCleanup.kt` to confirm `0` destroyed `ViewPagerActivity` instances retain `mMediaFiles`.
+2. Decide whether to decouple `setRecentsScreenshotEnabled(false)` (and related non-screenshot protections) from `blockVaultScreenshots` in [ScreenCapturePolicy.kt](../../app/src/main/kotlin/org/fossify/gallery/helpers/ScreenCapturePolicy.kt) or remove the preference outright (ADR 0015 amendment).
+3. Complete **Check 7** manually and run **Check 4** once on an `adb root`-capable `Google APIs` (`userdebug`) emulator.

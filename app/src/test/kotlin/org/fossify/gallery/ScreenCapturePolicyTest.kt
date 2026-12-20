@@ -1,5 +1,6 @@
 package org.fossify.gallery
 
+import android.os.Build
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.ScreenCapturePolicy
@@ -25,18 +26,35 @@ class ScreenCapturePolicyTest : VaultLockPolicyTestBase() {
         val cases = ScreenCaptureSurface.entries.flatMap { surface ->
             bools.flatMap { global ->
                 bools.flatMap { unlocked ->
-                    bools.map { vaultPref ->
-                        ScreenCaptureState(surface, global, unlocked, vaultPref)
+                    bools.flatMap { vaultPref ->
+                        bools.flatMap { vaultSurface ->
+                            bools.map { supportsRecents ->
+                                ScreenCaptureState(
+                                    surface = surface,
+                                    globalBlockScreenshots = global,
+                                    isVaultUnlocked = unlocked,
+                                    blockVaultScreenshots = vaultPref,
+                                    isVaultSurface = vaultSurface,
+                                    supportsRecentsScreenshotControl = supportsRecents,
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-        assertEquals(16, cases.size)
+        assertEquals(64, cases.size)
         for (state in cases) {
-            val expected = state.surface == ScreenCaptureSurface.CREDENTIAL ||
+            val effectiveVaultBlock = !state.supportsRecentsScreenshotControl || state.blockVaultScreenshots
+            val expectedCapture = state.surface == ScreenCaptureSurface.CREDENTIAL ||
                 state.globalBlockScreenshots ||
-                (state.isVaultUnlocked && state.blockVaultScreenshots)
-            assertEquals("Mismatch for $state", expected, ScreenCapturePolicy.shouldProtect(state))
+                (state.isVaultUnlocked && effectiveVaultBlock)
+            val expectedHarden = expectedCapture || state.isVaultUnlocked || state.isVaultSurface
+            val protection = ScreenCapturePolicy.evaluate(state)
+            assertEquals("Capture mismatch for $state", expectedCapture, ScreenCapturePolicy.shouldProtect(state))
+            assertEquals("Harden mismatch for $state", expectedHarden, ScreenCapturePolicy.shouldHardenWindow(state))
+            assertEquals("Evaluate capture mismatch for $state", expectedCapture, protection.blockCapture)
+            assertEquals("Evaluate harden mismatch for $state", expectedHarden, protection.hardenWindow)
         }
     }
 
@@ -55,25 +73,74 @@ class ScreenCapturePolicyTest : VaultLockPolicyTestBase() {
         assertFalse("Vault keys must be wiped", CryptoManager.isVaultUnlocked)
 
         assertFalse(
-            "Ordinary windows must not be protected by pending reauth or app-password state alone",
-            ScreenCapturePolicy.shouldProtect(testContext, ScreenCaptureSurface.ORDINARY)
+            "Ordinary plain windows must not be capture-blocked by pending reauth or app-password state alone",
+            ScreenCapturePolicy.shouldProtect(testContext, ScreenCaptureSurface.ORDINARY, Build.VERSION_CODES.TIRAMISU)
         )
+        val plainPending = ScreenCapturePolicy.evaluate(
+            context = testContext,
+            surface = ScreenCaptureSurface.ORDINARY,
+            isVaultSurface = false,
+            sdkInt = Build.VERSION_CODES.TIRAMISU,
+        )
+        assertFalse("Plain Settings/gallery must not be hardened during pending reauth", plainPending.hardenWindow)
+
+        val vaultSurfacePending = ScreenCapturePolicy.evaluate(
+            context = testContext,
+            surface = ScreenCaptureSurface.ORDINARY,
+            isVaultSurface = true,
+            sdkInt = Build.VERSION_CODES.TIRAMISU,
+        )
+        assertFalse("Vault surface stays unblocked for FLAG_SECURE when locked", vaultSurfacePending.blockCapture)
         assertTrue(
-            "Credential surfaces must remain protected even when global and vault prefs are off",
-            ScreenCapturePolicy.shouldProtect(testContext, ScreenCaptureSurface.CREDENTIAL)
+            "Vault surfaces must keep Recents/overlay/autofill hardening even when locked",
+            vaultSurfacePending.hardenWindow
         )
 
-        // Unlock vault in RAM -> ordinary windows are now protected when blockVaultScreenshots is on.
+        assertTrue(
+            "Credential surfaces must remain protected even when global and vault prefs are off",
+            ScreenCapturePolicy.shouldProtect(
+                testContext,
+                ScreenCaptureSurface.CREDENTIAL,
+                Build.VERSION_CODES.TIRAMISU
+            )
+        )
+
+        // Unlock vault in RAM -> ordinary windows are protected when blockVaultScreenshots is on.
         CryptoManager.installSessionForTesting(ByteArray(32) { 7 })
         assertTrue(
             "Ordinary windows must be protected while vault is unlocked and blockVaultScreenshots is on",
-            ScreenCapturePolicy.shouldProtect(testContext, ScreenCaptureSurface.ORDINARY)
+            ScreenCapturePolicy.shouldProtect(
+                testContext,
+                ScreenCaptureSurface.ORDINARY,
+                Build.VERSION_CODES.TIRAMISU
+            )
         )
+
+        // API 33+: turning off blockVaultScreenshots lifts FLAG_SECURE but keeps Recents & window hardening ON.
         cfg.blockVaultScreenshots = false
-        assertFalse(
-            "Ordinary windows must not be protected when both global and vault prefs are off",
-            ScreenCapturePolicy.shouldProtect(testContext, ScreenCaptureSurface.ORDINARY)
+        val api33Unlocked = ScreenCapturePolicy.evaluate(
+            context = testContext,
+            surface = ScreenCaptureSurface.ORDINARY,
+            isVaultSurface = true,
+            sdkInt = Build.VERSION_CODES.TIRAMISU,
         )
+        assertFalse("API 33+ allows screenshots when blockVaultScreenshots is off", api33Unlocked.blockCapture)
+        assertTrue(
+            "API 33+ must keep Recents/overlay/autofill hardening ON while vault is unlocked",
+            api33Unlocked.hardenWindow
+        )
+
+        // API 32 and below: FLAG_SECURE stays mandatory in unlocked vault even if pref is false.
+        val api32Unlocked = ScreenCapturePolicy.evaluate(
+            context = testContext,
+            surface = ScreenCaptureSurface.ORDINARY,
+            isVaultSurface = true,
+            sdkInt = Build.VERSION_CODES.S_V2,
+        )
+        assertTrue("API 32 and below must force FLAG_SECURE while vault is unlocked", api32Unlocked.blockCapture)
+        assertTrue("API 32 and below must keep window hardening ON while vault is unlocked", api32Unlocked.hardenWindow)
+        assertFalse(ScreenCapturePolicy.canAllowVaultScreenshots(Build.VERSION_CODES.S_V2))
+        assertTrue(ScreenCapturePolicy.canAllowVaultScreenshots(Build.VERSION_CODES.TIRAMISU))
     }
 
     @Test
@@ -165,14 +232,19 @@ class ScreenCapturePolicyTest : VaultLockPolicyTestBase() {
                 enableBranch.contains("config.globalBlockScreenshots = true")
         )
         assertTrue(
-            "Global toggle must hide vault screenshot row when enabled and refresh foreground window",
+            "Global toggle must hide vault screenshot row when enabled or below API 33 and refresh foreground window",
             globalToggle.contains("settingsBlockVaultScreenshotsHolder.beVisibleIf(") &&
+                globalToggle.contains("ScreenCapturePolicy.canAllowVaultScreenshots()") &&
                 globalToggle.contains("applyScreenCapturePolicy()")
         )
 
         val vaultSettings = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/SettingsActivityVault.kt"
         ).readText()
+        assertTrue(
+            "Vault settings must gate the vault screenshot toggle on API 33+ Recents control",
+            vaultSettings.contains("ScreenCapturePolicy.canAllowVaultScreenshots()")
+        )
         val blockVaultBody = vaultSettings
             .substringAfter("private fun SettingsActivity.setupBlockVaultScreenshots()")
             .substringBefore("private fun SettingsActivity.setupHideVaultKeyPresses()")

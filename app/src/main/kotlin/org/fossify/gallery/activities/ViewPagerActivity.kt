@@ -272,7 +272,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mSlideshowHandler = Handler()
     private var mSlideshowInterval = SLIDESHOW_DEFAULT_INTERVAL
     private var mSlideshowMoveBackwards = false
-    private var mSlideshowMedia = mutableListOf<Medium>()
+    internal var mSlideshowMedia = mutableListOf<Medium>()
     private var mAreSlideShowMediaVisible = false
     private var mRandomSlideshowStopped = false
 
@@ -285,11 +285,11 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     // The paths whose orientation is currently being resolved in the background.
     private val mOngoingOrientationRequests = mutableSetOf<String>()
 
-    private var mMediaFiles = ArrayList<Medium>()
+    internal var mMediaFiles = ArrayList<Medium>()
     // MediaActivity keeps the album in a process-local cache. After Android reclaims the
     // process while this activity is in the background, that cache is empty and we must
     // reload the album even when random sorting would normally preserve the cached order.
-    private var mHasCachedAlbumMedia = false
+    internal var mHasCachedAlbumMedia = false
 
     private var mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
     // Only a real back exit drops the last-frame thumbnails. Swipes, backgrounding and
@@ -308,7 +308,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     @Volatile
     private var mFavoritesLoaded = false
     private var mIgnoredPaths = ArrayList<String>()
-    private val mVideoPlaybackPositions = mutableMapOf<String, Long>()
+    internal val mVideoPlaybackPositions = mutableMapOf<String, Long>()
     private var mOriginalBrightness: Float? = null
     private var mMenuController: CalypsoToolbarMenuController? = null
     private var mCurrentMenuIsVault = false
@@ -460,6 +460,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
         flushDeferredPlayerReleases()
         destroySharedExoPlayer()
+        scrubVaultPagerOnDestroy()
         super.onDestroy()
         if (mExitingViaBack) {
             VideoFragment.clearFrameCache()

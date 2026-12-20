@@ -408,7 +408,7 @@ internal fun SettingsActivity.setupGlobalBlockScreenshots() {
         noteView?.beVisibleIf(enabled && vaultExists)
         val hasStoragePermission = !(isRPlus() && !isExternalStorageManager())
         binding.settingsBlockVaultScreenshotsHolder.beVisibleIf(
-            hasStoragePermission && vaultExists && !enabled
+            ScreenCapturePolicy.canAllowVaultScreenshots() && hasStoragePermission && vaultExists && !enabled
         )
         applyScreenCapturePolicy()
         if (!isSettingUpItems) {

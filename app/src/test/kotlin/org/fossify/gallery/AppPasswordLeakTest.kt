@@ -37,7 +37,8 @@ class AppPasswordLeakTest {
     fun appPasswordSuppressesRecentsPreviewAndDuplicatePrompt() {
         val policy = locate("src/main/kotlin/org/fossify/gallery/helpers/ScreenCapturePolicy.kt").readText()
         assertTrue(
-            policy.contains("setRecentsScreenshotEnabled(!shouldProtect)") &&
+            policy.contains("setRecentsScreenshotEnabled(!harden)") &&
+                policy.contains("shouldHardenWindow") &&
                 policy.contains("ensureGlobalMigration") &&
                 policy.contains("config.isAppPasswordProtectionOn")
         )

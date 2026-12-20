@@ -161,10 +161,14 @@ internal fun SettingsActivity.setupVaultSettings() {
         hasStoragePermission && vaultExists && activeArchived
     )
 
-    // 4) Şifreli kasada ekran görüntüsü almayı yasakla (global yasak açıkken gizlenir; değer korunur — ADR 0015)
+    // 4) Şifreli kasada ekran görüntüsü almayı yasakla (yalnızca API 33+ cihazlarda Recents
+    //    snapshot'ları bağımsız engellenebildiğinden gösterilir; global yasak açıkken gizlenir — ADR 0015)
     ScreenCapturePolicy.ensureGlobalMigration(config)
     binding.settingsBlockVaultScreenshotsHolder.beVisibleIf(
-        hasStoragePermission && vaultExists && !config.globalBlockScreenshots
+        ScreenCapturePolicy.canAllowVaultScreenshots() &&
+            hasStoragePermission &&
+            vaultExists &&
+            !config.globalBlockScreenshots
     )
 
     // 4b) Tuş basımlarını gizleme yalnızca PIN kullanan kasalarda anlamlı

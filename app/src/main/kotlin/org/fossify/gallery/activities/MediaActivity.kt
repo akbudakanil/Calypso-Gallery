@@ -190,7 +190,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mShowLoadingIndicator = true
     private var mWasFullscreenViewOpen = false
     internal var mLastSearchedText = ""
-    private var mCurrentAlbumDisplayName = ""
+    internal var mCurrentAlbumDisplayName = ""
 
     // MySearchMenu's frame has a fixed single-row height; album headers need room for a title
     // plus the item-count line or the second row gets clipped ("half visible" count).
@@ -540,6 +540,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
 
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
+        scrubVaultMediaGridOnDestroy()
         super.onDestroy()
     }
 

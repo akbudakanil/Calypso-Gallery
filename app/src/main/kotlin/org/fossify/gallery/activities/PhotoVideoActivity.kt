@@ -87,7 +87,7 @@ import java.io.File
 import org.fossify.gallery.helpers.isVaultMediaPath
 
 open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.FragmentListener {
-    private var mMedium: Medium? = null
+    internal var mMedium: Medium? = null
     private var mIsFullScreen = false
     private var mIsFromGallery = false
     private var mFragment: ViewPagerFragment? = null
@@ -149,6 +149,7 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
     override fun onDestroy() {
         unregisterVaultSurfaceLockHook(mVaultLockSurface)
         mVaultLockSurface = null
+        scrubVaultSingleViewerOnDestroy()
         super.onDestroy()
     }
 

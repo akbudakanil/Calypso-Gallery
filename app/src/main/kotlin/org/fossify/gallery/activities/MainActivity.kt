@@ -1057,6 +1057,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mObserverFollowUpRunnable?.let { mObserverFollowUpHandler.removeCallbacks(it) }
         mObserverFollowUpRunnable = null
         mMenuController?.dismiss()
+        scrubVaultDirectoriesOnDestroy()
         super.onDestroy()
         if (!isChangingConfigurations) {
             config.temporarilyShowExcluded = false

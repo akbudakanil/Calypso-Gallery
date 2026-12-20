@@ -141,24 +141,29 @@ class VaultExpiryRedirectTest : VaultLockPolicyTestBase() {
         val mainText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt").readText()
         assertTrue(mainText.contains("registerVaultSurfaceLockHook { scrubVaultDirectoriesOnLock() }"))
         assertTrue(mainText.contains("consumeVaultReloadAfterLockOnResume()"))
+        assertTrue(mainText.contains("scrubVaultDirectoriesOnDestroy()"))
 
         val mediaText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt").readText()
         assertTrue(mediaText.contains("registerVaultSurfaceLockHook { scrubVaultMediaGridOnLock() }"))
         assertTrue(mediaText.contains("consumeVaultReloadAfterLockOnResume()"))
+        assertTrue(mediaText.contains("scrubVaultMediaGridOnDestroy()"))
 
         val pagerText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt").readText()
         assertTrue(pagerText.contains("registerVaultSurfaceLockHook { scrubVaultPagerOnLock() }"))
         assertTrue(pagerText.contains("maybeReloadVaultPagerOnResume()"))
+        assertTrue(pagerText.contains("scrubVaultPagerOnDestroy()"))
 
         val searchText = locateAppFile("src/main/kotlin/org/fossify/gallery/activities/SearchActivity.kt").readText()
         assertTrue(searchText.contains("registerVaultSurfaceLockHook { scrubVaultSearchOnLock() }"))
         assertTrue(searchText.contains("maybeReloadVaultSearchOnResume()"))
+        assertTrue(searchText.contains("scrubVaultSearchOnDestroy()"))
 
         val photoVideoText = locateAppFile(
             "src/main/kotlin/org/fossify/gallery/activities/PhotoVideoActivity.kt"
         ).readText()
         assertTrue(photoVideoText.contains("registerVaultSurfaceLockHook { scrubVaultSingleViewerOnLock() }"))
         assertTrue(photoVideoText.contains("maybeRestoreVaultSingleViewerTitleOnResume()"))
+        assertTrue(photoVideoText.contains("scrubVaultSingleViewerOnDestroy()"))
     }
 
     @Test

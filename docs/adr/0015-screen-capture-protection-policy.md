@@ -109,3 +109,31 @@ Verification must cover the full matrix, not only the settings toggle:
 - **Keep the application-password override:** rejected because authentication and capture protection are separate concepts. The one-time migration preserves existing application-password users' effective protection through the explicit global preference instead.
 - **Gate the global preference on application password or vault existence:** rejected. Capture protection can be wanted without either credential system, and the vault is covered by, but does not bound, the global setting.
 - **Always protect every vault dialog:** rejected for non-credential dialogs because it contradicts the vault preference the user explicitly controls. Credential dialogs are the exception.
+
+---
+
+## 7. Amendment (2026-12-21): Decoupled Recents / Window Hardening & API 33+ Gate
+
+### Problem
+When a user disabled **"Block screenshots in encrypted vault"** (`blockVaultScreenshots = false`) to allow taking manual screenshots inside the vault, `ScreenCapturePolicy.applyToWindow()` previously disabled **all** window protections together—including `setRecentsScreenshotEnabled(false)`, `setHideOverlayWindows(true)`, `importantForAutofill`, `importantForContentCapture`, and `accessibilityDataSensitive`. As a result, leaving the vault exposed decrypted vault frames in Android's Recents task switcher (and persisted system task snapshots to `/data/system_ce/0/snapshots/`).
+
+### Decision
+Split window protection into two explicit outputs (`ScreenCaptureProtection`):
+
+1. **`blockCapture` (`FLAG_SECURE`):**
+   ```text
+   blockCapture(surface) =
+       surface is CREDENTIAL
+       OR globalBlockScreenshots
+       OR (isVaultUnlocked AND (API < 33 OR blockVaultScreenshots))
+   ```
+   - On **Android 13+ (API 33+)**, `blockVaultScreenshots` continues to control `FLAG_SECURE` in the unlocked vault so users can still opt in to taking screenshots (after vault credential verification per ADR 0016).
+   - On **Android 8–12 (API 26–32)**, `Activity.setRecentsScreenshotEnabled(false)` does not exist and setting `FLAG_SECURE` in `onPause()` races against gesture-navigation Recents snapshots. Therefore, the **"Block screenshots in encrypted vault"** row is hidden on API < 33 (`ScreenCapturePolicy.canAllowVaultScreenshots()`) and `FLAG_SECURE` remains mandatory while the vault is unlocked.
+
+2. **`hardenWindow` (Recents suppression, overlay hiding, autofill/content-capture/accessibility):**
+   ```text
+   hardenWindow(surface) = blockCapture(surface) OR isVaultUnlocked OR isVaultSurface
+   ```
+   - `setRecentsScreenshotEnabled(!hardenWindow)` (API 33+), `setHideOverlayWindows(hardenWindow)` (API 31+), `importantForAutofill`, `importantForContentCapture`, and `accessibilityDataSensitive` stay **enabled whenever the vault is unlocked or the window is a vault surface**, even when `blockVaultScreenshots` is turned off on API 33+.
+   - Plain non-vault screens (Settings, normal gallery) remain unhardened during the 30-minute locked resume window unless `globalBlockScreenshots` is enabled, preserving §4's original product boundary.
+
