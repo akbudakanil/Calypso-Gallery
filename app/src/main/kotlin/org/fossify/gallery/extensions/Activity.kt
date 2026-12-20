@@ -103,6 +103,7 @@ import org.fossify.gallery.helpers.EXTRA_ALBUM_PATH
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.ShareMetadataSanitizationException
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
+import org.fossify.gallery.helpers.ShareSanitizeProgress
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
 import org.fossify.gallery.helpers.applyEncryptedCachePolicy
 import org.fossify.gallery.helpers.clearAppImageCaches
@@ -116,24 +117,29 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.CancellationException
 
 fun Activity.sharePath(path: String) {
-    ensureBackgroundThread {
-        val shared = sanitizeForSharing(listOf(path)) ?: return@ensureBackgroundThread
+    launchShareWithProgress(listOf(path), ::sanitizeForSharing) { shared ->
         sharePathIntent(shared.first(), BuildConfig.APPLICATION_ID)
     }
 }
 
 fun Activity.sharePaths(paths: ArrayList<String>) {
-    ensureBackgroundThread {
-        val shared = sanitizeForSharing(paths) ?: return@ensureBackgroundThread
+    launchShareWithProgress(paths, ::sanitizeForSharing) { shared ->
         sharePathsIntent(ArrayList(shared), BuildConfig.APPLICATION_ID)
     }
 }
 
 /** Returns null when a metadata-free copy could not be made; in that case sharing is aborted. */
-private fun Activity.sanitizeForSharing(paths: List<String>): List<String>? = try {
-    ShareMetadataSanitizer.sanitizedPaths(this, paths)
+private fun Activity.sanitizeForSharing(
+    paths: List<String>,
+    isCancelled: () -> Boolean = { false },
+    onProgress: ((ShareSanitizeProgress) -> Unit)? = null
+): List<String>? = try {
+    ShareMetadataSanitizer.sanitizedPaths(this, paths, isCancelled, onProgress)
+} catch (_: CancellationException) {
+    null
 } catch (_: ShareMetadataSanitizationException) {
     runOnUiThread { toast(R.string.share_metadata_failed) }
     null

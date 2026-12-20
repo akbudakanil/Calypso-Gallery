@@ -821,6 +821,9 @@
     <string name="share_metadata_all">Tüm meta veri</string>
     <string name="share_metadata_info_message">Bu ayar açıkken Calypso Galeri, dosyanın temizlenmiş bir kopyasını paylaşır ve orijinalinize dokunmaz. Temizlenmiş kopya; seçilen metaveriler olmadan, görselin konteyneri yeniden yazılarak (veya video yeniden mux edilerek) oluşturulur ve pikseller, boyutlar, yön ve renk profili korunur. Bu, hem Sadece konum hem Tüm metaveriler kiplerinde JPG/JPEG, PNG ve WebP görselleri için çalışır. MP4/MOV videoları ise her iki kipte de kayıpsız olarak yeniden paketlenir; bu işlem tüm kapsayıcı metaverilerini (konum, cihaz ve oluşturma etiketleri) kaldırır. Diğer formatlar (GIF, HEIC, AVIF, JPEG XL, SVG, RAW ve diğerleri) güvenle yeniden yazılamadığı için aynen paylaşılır. Geçici temiz kopya, paylaşım bittiğinde otomatik olarak silinir.</string>
     <string name="share_metadata_failed">Paylaşım iptal edildi: temiz kopya oluşturulamadı.</string>
+    <string name="share_preparing_title">Paylaşıma hazırlanıyor</string>
+    <string name="share_preparing_single">Medya hazırlanıyor…</string>
+    <string name="share_preparing_progress">Hazırlanıyor (%1$d/%2$d)…</string>
     <!-- Hedeflenen kasa açılış süresi kadranının üstünde gösterilen güvenlik seviyesi. -->
     <string name="brute_force_level_fast">Hızlı açılış</string>
     <string name="brute_force_level_balanced">Dengeli güvenlik</string>

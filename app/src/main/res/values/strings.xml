@@ -911,6 +911,9 @@
     <string name="share_metadata_all">All metadata</string>
     <string name="share_metadata_info_message">When this setting is on, Calypso Gallery shares a cleaned copy of the file and leaves your original untouched. The cleaned copy is written by rewriting the image container (or remuxing the video) without the selected metadata, keeping the pixels, dimensions, orientation and color profile. This works for JPG/JPEG, PNG and WebP images in both Location only and All metadata modes. For MP4/MOV videos, the file is always losslessly remuxed, which removes all container metadata (location, device, and creation tags) in both modes. Other formats (GIF, HEIC, AVIF, JPEG XL, SVG, RAW and others) cannot be rewritten safely, so they are shared exactly as they are. The temporary cleaned copy is deleted automatically once sharing is done.</string>
     <string name="share_metadata_failed">Sharing cancelled: could not create a clean copy.</string>
+    <string name="share_preparing_title">Preparing to share</string>
+    <string name="share_preparing_single">Preparing media…</string>
+    <string name="share_preparing_progress">Preparing (%1$d/%2$d)…</string>
     <!-- Security level shown above the targeted vault unlock time dial. -->
     <string name="brute_force_level_fast">Fast unlock</string>
     <string name="brute_force_level_balanced">Balanced security</string>

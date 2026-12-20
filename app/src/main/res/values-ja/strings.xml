@@ -787,6 +787,9 @@
     <string name="share_metadata_all">すべてのメタデータ</string>
     <string name="share_metadata_info_message">この設定がオンの場合、Calypsoギャラリーはファイルのクリーンなコピーを共有し、元のファイルは変更されません。クリーンなコピーは、選択したメタデータなしで画像コンテナを書き直す（または動画をリミックスする）ことで作成され、ピクセル、寸法、向き、カラープロファイルは保持されます。これは「位置のみ」モードと「すべてのメタデータ」モードの両方で、JPG/JPEG、PNG、WebP画像に適用されます。MP4/MOV動画は、どちらのモードでも常に無劣化で再多重化され、コンテナ内のすべてのメタデータ（位置情報、端末情報、作成タグ）が削除されます。その他の形式（GIF、HEIC、AVIF、JPEG XL、SVG、RAWなど）は安全に書き直すことができないため、そのまま共有されます。一時的なクリーンアップコピーは共有が完了すると自動的に削除されます。</string>
     <string name="share_metadata_failed">共有をキャンセルしました。クリーンなコピーを作成できませんでした。</string>
+    <string name="share_preparing_title">共有の準備中</string>
+    <string name="share_preparing_single">メディアを準備中…</string>
+    <string name="share_preparing_progress">準備中 (%1$d/%2$d)…</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">通知</string>
     <string name="settings_group_operation_notifications">ファイル操作の通知</string>

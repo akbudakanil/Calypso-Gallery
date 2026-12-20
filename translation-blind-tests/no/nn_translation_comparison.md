@@ -1673,3 +1673,14 @@ One new fork-only key (`device_owner_use_screen_lock`) was added across all 11 a
 | Key | English | Localized | Description |
 | :--- | :--- | :--- | :--- |
 | `device_owner_use_screen_lock` | Use device screen lock | Bruk skjermlåsen for eininga | Negative button on the biometric-only device-owner prompt; choosing it falls back to the device screen lock (PIN, pattern, or password) |
+
+
+## Share preparation progress (this revision)
+
+Three new fork-only keys (`share_preparing_title`, `share_preparing_single`, `share_preparing_progress`) were added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales) for the cancelable share-preparation progress dialog. English source: `values/strings.xml`.
+
+| Key | English | Localized | Description |
+| :--- | :--- | :--- | :--- |
+| `share_preparing_title` | Preparing to share | Førebur deling | Title of the cancelable share-preparation progress dialog |
+| `share_preparing_single` | Preparing media… | Førebur medium… | Progress status text for a single image or video being sanitized before sharing |
+| `share_preparing_progress` | Preparing (%1$d/%2$d)… | Førebur (%1$d/%2$d)… | Progress status text showing current/total items during a multi-file share sanitization |

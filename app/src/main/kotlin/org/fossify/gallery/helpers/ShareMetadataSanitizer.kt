@@ -20,6 +20,20 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.SecureRandom
+import java.util.concurrent.CancellationException
+
+/** Progress snapshot emitted while preparing sanitized copies for sharing. */
+data class ShareSanitizeProgress(
+    val currentIndex: Int,
+    val totalCount: Int,
+    val filePercent: Int? = null
+)
+
+/** Describes whether share-preparation progress UI should be skipped or shown after a debounce. */
+internal enum class ShareProgressPolicy {
+    NONE,
+    DEBOUNCED
+}
 
 /** A metadata-free copy could not be produced; sharing must not continue silently. */
 class ShareMetadataSanitizationException(cause: Throwable? = null) :
@@ -101,7 +115,35 @@ object ShareMetadataSanitizer {
         cleanPath.endsWith("/$relativePath", ignoreCase = true) ||
             cleanPath.contains("/$relativePath/", ignoreCase = true)
 
-    fun sanitizedPaths(context: Context, paths: List<String>): List<String> {
+    /**
+     * Classifies whether the UI should skip progress UI (Off, unsupported formats, or all files
+     * available in the verified reuse cache) or show the cancelable dialog after a 250 ms debounce.
+     */
+    internal fun classifyProgressPolicy(context: Context, paths: List<String>): ShareProgressPolicy {
+        val mode = context.config.shareMetadataMode
+        if (mode == SHARE_METADATA_MODE_OFF || paths.isEmpty()) return ShareProgressPolicy.NONE
+        val hasUncachedWork = paths.any { hasUncachedShareWork(context, it, mode) }
+        return if (hasUncachedWork) ShareProgressPolicy.DEBOUNCED else ShareProgressPolicy.NONE
+    }
+
+    private fun hasUncachedShareWork(context: Context, path: String, mode: Int): Boolean {
+        val isImage = MediaMetadataSanitizer.isSupportedImage(path)
+        val isVideo = MediaMetadataSanitizer.isSupportedVideo(path)
+        if (!isImage && !isVideo) return false
+
+        val key = ShareSanitizeCache.resolveKey(context, File(path), isVideo, mode)
+        return key == null || ShareSanitizeCache.getFresh(key) == null
+    }
+
+    fun sanitizedPaths(context: Context, paths: List<String>): List<String> =
+        sanitizedPaths(context, paths, isCancelled = { false }, onProgress = null)
+
+    fun sanitizedPaths(
+        context: Context,
+        paths: List<String>,
+        isCancelled: () -> Boolean,
+        onProgress: ((ShareSanitizeProgress) -> Unit)?
+    ): List<String> {
         val mode = context.config.shareMetadataMode
         if (mode == SHARE_METADATA_MODE_OFF || paths.isEmpty()) return paths
 
@@ -110,7 +152,22 @@ object ShareMetadataSanitizer {
             SHARE_METADATA_MODE_ALL -> MetadataRemovalScope.ALL_METADATA
             else -> return paths
         }
-        return paths.map { path -> sanitizeOne(context, path, mode, scope) }
+        return paths.mapIndexed { index, path ->
+            if (isCancelled()) throw CancellationException("Share sanitization cancelled")
+            onProgress?.invoke(ShareSanitizeProgress(index + 1, paths.size, null))
+            sanitizeOne(
+                context = context,
+                path = path,
+                mode = mode,
+                scope = scope,
+                isCancelled = isCancelled,
+                onVideoProgress = if (onProgress != null) {
+                    { pct -> onProgress(ShareSanitizeProgress(index + 1, paths.size, pct)) }
+                } else {
+                    null
+                }
+            )
+        }
     }
 
     internal fun buildShareDisplayName(sourceName: String, extension: String, mode: Int): String {
@@ -124,12 +181,14 @@ object ShareMetadataSanitizer {
         return "${baseName}_$hex.$extension"
     }
 
-    @Suppress("TooGenericExceptionCaught")
+    @Suppress("TooGenericExceptionCaught", "LongParameterList")
     private fun sanitizeOne(
         context: Context,
         path: String,
         mode: Int,
-        scope: MetadataRemovalScope
+        scope: MetadataRemovalScope,
+        isCancelled: () -> Boolean,
+        onVideoProgress: ((Int) -> Unit)?
     ): String {
         // Content URIs and unsupported formats have no file-backed metadata we can safely rewrite.
         val isImage = MediaMetadataSanitizer.isSupportedImage(path)
@@ -141,6 +200,10 @@ object ShareMetadataSanitizer {
         // WhatsApp images/videos), even though the file is readable through MediaStore. Only give
         // up when neither the filesystem nor MediaStore can see the source.
         if (!source.isFile && mediaStoreUriFor(context, source, isVideo) == null) return path
+
+        val cacheKey = ShareSanitizeCache.resolveKey(context, source, isVideo, mode)
+        ShareSanitizeCache.getVerifiedReusableUri(context, cacheKey)?.let { return it }
+
         val extension = mediaExtensionOf(path)
         // A filename extension can lie (e.g. WhatsApp stores some JPEG/PNG photos as ".webp"):
         // dispatch on the actual container bytes for images, and publish the copy under the
@@ -153,15 +216,17 @@ object ShareMetadataSanitizer {
 
         return try {
             val displayName = buildShareDisplayName(source.name, effectiveExtension, mode)
-            val published = if (isVideo) {
-                publishVideoToMediaStore(context, source, effectiveExtension, displayName)
-            } else {
-                publishToMediaStore(context, source, effectiveExtension, scope, displayName)?.also { pair ->
-                    if (MediaMetadataSanitizer.needsExifPass(effectiveExtension, scope)) {
-                        stripImageExifOrDelete(context, pair, scope)
-                    }
-                }
-            }
+            val published = publishSanitizedCopy(
+                context = context,
+                source = source,
+                extension = effectiveExtension,
+                isVideo = isVideo,
+                scope = scope,
+                displayName = displayName,
+                isCancelled = isCancelled,
+                onVideoProgress = onVideoProgress
+            )
+            abortIfCancelled(context, published?.second, isCancelled)
             requireNotNull(published) { "Failed to publish sanitized media copy" }
 
             finalizeOrDelete(context, published.second)
@@ -172,14 +237,58 @@ object ShareMetadataSanitizer {
             // it falls back to our own FileProvider URI, which messaging apps reject as a private
             // file. Do not append query parameters either: receivers derive the filename/MIME
             // from the URI and a query string makes them show the numeric _ID instead.
-            published.second.toString()
-        } catch (e: ShareMetadataSanitizationException) {
-            Log.e(TAG, "Failed to create metadata-free copy for .$effectiveExtension share", e)
+            val uriString = published.second.toString()
+            if (cacheKey != null) {
+                ShareSanitizeCache.put(cacheKey, uriString)
+            }
+            uriString
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            Log.e(TAG, "Failed to create metadata-free copy for .$effectiveExtension share", e)
-            throw ShareMetadataSanitizationException(e)
+            handleSanitizeFailure(effectiveExtension, e)
         }
+    }
+
+    private fun handleSanitizeFailure(effectiveExtension: String, e: Throwable): Nothing {
+        Log.e(TAG, "Failed to create metadata-free copy for .$effectiveExtension share", e)
+        if (e is ShareMetadataSanitizationException) throw e
+        throw ShareMetadataSanitizationException(e)
+    }
+
+    @Suppress("LongParameterList")
+    private fun publishSanitizedCopy(
+        context: Context,
+        source: File,
+        extension: String,
+        isVideo: Boolean,
+        scope: MetadataRemovalScope,
+        displayName: String,
+        isCancelled: () -> Boolean,
+        onVideoProgress: ((Int) -> Unit)?
+    ): Pair<String, Uri>? = if (isVideo) {
+        ShareVideoPublisher.publish(
+            context = context,
+            source = source,
+            extension = extension,
+            displayName = displayName,
+            relativePath = VIDEO_MEDIA_RELATIVE_PATH,
+            isCancelled = isCancelled,
+            onProgress = onVideoProgress
+        )
+    } else {
+        publishToMediaStore(context, source, extension, scope, displayName)?.also { pair ->
+            if (MediaMetadataSanitizer.needsExifPass(extension, scope)) {
+                stripImageExifOrDelete(context, pair, scope)
+            }
+        }
+    }
+
+    private fun abortIfCancelled(context: Context, uri: Uri?, isCancelled: () -> Boolean) {
+        if (!isCancelled()) return
+        if (uri != null) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+        }
+        throw CancellationException("Share sanitization cancelled")
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -308,99 +417,6 @@ object ShareMetadataSanitizer {
         return publicFile.absolutePath to uri
     }
 
-    private fun publishVideoToMediaStore(
-        context: Context,
-        source: File,
-        extension: String,
-        displayName: String
-    ): Pair<String, Uri>? {
-        val videoDir = getPublicVideoShareDirectory()
-        ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
-        val mimeType = if (extension == "mov") "video/quicktime" else "video/mp4"
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            publishVideoModern(context, source, videoDir, displayName, mimeType)
-        } else {
-            publishVideoLegacy(context, source, videoDir, displayName, mimeType)
-        }
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private fun publishVideoModern(
-        context: Context,
-        source: File,
-        videoDir: File,
-        displayName: String,
-        mimeType: String
-    ): Pair<String, Uri>? {
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
-            put(MediaStore.Video.Media.MIME_TYPE, mimeType)
-            put(MediaStore.Video.Media.RELATIVE_PATH, VIDEO_MEDIA_RELATIVE_PATH)
-            put(MediaStore.Video.Media.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return null
-        return try {
-            resolver.openFileDescriptor(uri, "rw")?.use { pfd ->
-                VideoMetadataSanitizer.remuxWithoutMetadata({ shareSourcePfd(context, source) }, pfd)
-            } ?: error("MediaStore returned no file descriptor")
-            if (!File(videoDir, ".nomedia").exists()) {
-                ensureNoMediaMarker(context, videoDir, VIDEO_MEDIA_RELATIVE_PATH)
-            }
-            @Suppress("DEPRECATION")
-            val publicPath = File(
-                Environment.getExternalStorageDirectory(),
-                "$VIDEO_MEDIA_RELATIVE_PATH/$displayName"
-            ).absolutePath
-            publicPath to uri
-        } catch (e: Throwable) {
-            Log.e(TAG, "Failed to publish sanitized video copy (.${mediaExtensionOf(source.name)})", e)
-            runCatching { resolver.delete(uri, null, null) }
-            null
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun publishVideoLegacy(
-        context: Context,
-        source: File,
-        videoDir: File,
-        displayName: String,
-        mimeType: String
-    ): Pair<String, Uri>? {
-        if ((!videoDir.exists() && !videoDir.mkdirs()) || !videoDir.canWrite()) return null
-        val publicFile = File(videoDir, displayName)
-        val remuxResult = runCatching {
-            ParcelFileDescriptor.open(
-                publicFile,
-                ParcelFileDescriptor.MODE_CREATE or
-                    ParcelFileDescriptor.MODE_TRUNCATE or
-                    ParcelFileDescriptor.MODE_READ_WRITE
-            ).use { pfd ->
-                VideoMetadataSanitizer.remuxWithoutMetadata({ shareSourcePfd(context, source) }, pfd)
-            }
-        }
-        if (remuxResult.isFailure) {
-            val message = "Failed to publish sanitized video copy (.${mediaExtensionOf(source.name)})"
-            Log.e(TAG, message, remuxResult.exceptionOrNull())
-            publicFile.delete()
-            return null
-        }
-
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DATA, publicFile.absolutePath)
-            put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
-            put(MediaStore.Video.Media.MIME_TYPE, mimeType)
-        }
-        val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-        if (uri == null) {
-            publicFile.delete()
-            return null
-        }
-        return publicFile.absolutePath to uri
-    }
-
     /**
      * Opens the share source for reading. Direct filesystem access fails on scoped storage for
      * media owned by another app under `Android/media/<pkg>/...` (e.g. WhatsApp images/videos)
@@ -424,7 +440,7 @@ object ShareMetadataSanitizer {
         throw IOException("Unable to open share source media", direct.exceptionOrNull())
     }
 
-    private fun shareSourcePfd(context: Context, source: File): ParcelFileDescriptor {
+    internal fun shareSourcePfd(context: Context, source: File): ParcelFileDescriptor {
         val direct = runCatching { ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) }
         direct.getOrNull()?.let { return it }
         val fromMediaStore = mediaStoreUriFor(context, source, isVideo = true)
@@ -474,7 +490,7 @@ object ShareMetadataSanitizer {
     }
 
     /** One-time hidden marker for a dedicated share folder. Never deleted with the copies. */
-    private fun ensureNoMediaMarker(
+    internal fun ensureNoMediaMarker(
         context: Context,
         dir: File = getPublicShareDirectory(),
         relativePath: String = MEDIA_RELATIVE_PATH
@@ -546,6 +562,7 @@ object ShareMetadataSanitizer {
     }
 
     private fun removePendingUri(context: Context, uri: Uri) {
+        ShareSanitizeCache.removeUri(uri.toString())
         synchronized(pendingLock) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val updated = prefs.getStringSet(PENDING_MEDIA_URIS, null)?.toSet().orEmpty()
@@ -579,6 +596,7 @@ object ShareMetadataSanitizer {
         for (entry in plan.expiredEntries) {
             val uri = Uri.parse(entry.substringBefore('|'))
             if (ShareMetadataCleanup.deleteMediaUriOrConfirmGone(context, uri)) {
+                ShareSanitizeCache.removeUri(uri.toString())
                 deletedEntries.add(entry)
             } else {
                 failedEntries.add(entry)

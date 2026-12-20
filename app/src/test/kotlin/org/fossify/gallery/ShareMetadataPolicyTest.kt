@@ -178,12 +178,16 @@ class ShareMetadataPolicyTest {
                 sanitizer.contains("MediaMetadataSanitizer.stripExif(pfd, scope)") &&
                 core.contains("ExifInterface(pfd.fileDescriptor)")
         )
+        val videoPublisher = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/ShareVideoPublisher.kt"
+        ).readText()
         assertTrue(
             "Share source must fall back to MediaStore/SAF streams when direct path access is denied",
             sanitizer.contains("shareSourceInput(context, source, isVideo = false)") &&
                 sanitizer.contains("context.getFileInputStreamSync(source.absolutePath)") &&
                 sanitizer.contains("context.contentResolver.openInputStream(uri)") &&
-                sanitizer.contains("shareSourcePfd(context, source)") &&
+                sanitizer.contains("internal fun shareSourcePfd(context: Context, source: File)") &&
+                videoPublisher.contains("ShareMetadataSanitizer.shareSourcePfd(context, source)") &&
                 sanitizer.contains("MediaStore.MediaColumns.DATA")
         )
         assertTrue(
@@ -206,6 +210,9 @@ class ShareMetadataPolicyTest {
             "share_metadata_location_only",
             "share_metadata_all",
             "share_metadata_failed",
+            "share_preparing_title",
+            "share_preparing_single",
+            "share_preparing_progress",
             "remove_metadata",
             "remove_gps_metadata",
             "remove_all_metadata",
@@ -280,5 +287,30 @@ class ShareMetadataPolicyTest {
         assertTrue(encryptedProps.contains("setupDialogStuff("))
         assertTrue(encryptedProps.contains("CompactDialogSizing.applyResponsiveWidth("))
         assertTrue(encryptedProps.contains("applyScreenCapturePolicy()"))
+    }
+
+    @Test
+    fun shareProgressDialogAndCacheContractsHold() {
+        val progressDialog = locate("src/main/kotlin/org/fossify/gallery/dialogs/ShareProgressDialog.kt").readText()
+        val activityShare = locate("src/main/kotlin/org/fossify/gallery/extensions/ActivityShare.kt").readText()
+        val sanitizer = locate("src/main/kotlin/org/fossify/gallery/helpers/ShareMetadataSanitizer.kt").readText()
+        val videoSanitizer = locate("src/main/kotlin/org/fossify/gallery/helpers/VideoMetadataSanitizer.kt").readText()
+
+        assertFalse("ShareProgressDialog must not call raw .show()", progressDialog.contains(".show()"))
+        assertTrue(progressDialog.contains("AppearanceManager.resolve("))
+        assertTrue(progressDialog.contains("setupDialogStuff("))
+        assertTrue(progressDialog.contains("CompactDialogSizing.applyResponsiveWidth("))
+        assertTrue(progressDialog.contains("setCanceledOnTouchOutside(false)"))
+
+        assertTrue(activityShare.contains("DIALOG_DEBOUNCE_MS = 250L"))
+        assertFalse(activityShare.contains("ShareProgressPolicy.IMMEDIATE"))
+        assertTrue(activityShare.contains("ShareProgressPolicy.DEBOUNCED"))
+        assertFalse(sanitizer.contains("IMMEDIATE_PROGRESS_SIZE_BYTES"))
+        assertTrue(sanitizer.contains("ShareProgressPolicy.NONE"))
+
+        assertTrue(sanitizer.contains("ShareSanitizeCache.getVerifiedReusableUri("))
+        assertTrue(sanitizer.contains("ShareSanitizeCache.removeUri("))
+        assertTrue(sanitizer.contains("ShareVideoPublisher.publish("))
+        assertTrue(videoSanitizer.contains("CancellationException"))
     }
 }

@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.concurrent.CancellationException
 
 /**
  * Remuxes `.mp4` and `.mov` videos without re-encoding video/audio frames so that container
@@ -19,12 +20,20 @@ object VideoMetadataSanitizer {
 
     private const val DEFAULT_BUFFER_SIZE = 1024 * 1024
     private const val KEY_FRAME_FLAG = 1
+    private const val PERCENT_MAX = 100
 
-    fun remuxWithoutMetadata(source: File, destinationPfd: ParcelFileDescriptor) {
+    fun remuxWithoutMetadata(
+        source: File,
+        destinationPfd: ParcelFileDescriptor,
+        isCancelled: () -> Boolean = { false },
+        onProgress: ((percent: Int) -> Unit)? = null
+    ) {
         remuxWithoutMetadata(
             openSource = { ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) },
             destinationPfd = destinationPfd,
-            sourceName = source.name
+            sourceName = source.name,
+            isCancelled = isCancelled,
+            onProgress = onProgress
         )
     }
 
@@ -36,11 +45,13 @@ object VideoMetadataSanitizer {
     fun remuxWithoutMetadata(
         openSource: () -> ParcelFileDescriptor,
         destinationPfd: ParcelFileDescriptor,
-        sourceName: String = "video"
+        sourceName: String = "video",
+        isCancelled: () -> Boolean = { false },
+        onProgress: ((percent: Int) -> Unit)? = null
     ) {
         val sourcePfd = openSource()
         try {
-            remux(sourcePfd, destinationPfd, sourceName)
+            remux(sourcePfd, destinationPfd, sourceName, isCancelled, onProgress)
         } finally {
             runCatching { sourcePfd.close() }
         }
@@ -49,12 +60,15 @@ object VideoMetadataSanitizer {
     private fun remux(
         sourcePfd: ParcelFileDescriptor,
         destinationPfd: ParcelFileDescriptor,
-        sourceName: String
+        sourceName: String,
+        isCancelled: () -> Boolean,
+        onProgress: ((percent: Int) -> Unit)?
     ) {
         val extractor = MediaExtractor()
         val extractorPfd = sourcePfd.dup()
         var muxer: MediaMuxer? = null
         var muxerStarted = false
+        var completed = false
 
         try {
             extractor.setDataSource(extractorPfd.fileDescriptor)
@@ -64,16 +78,17 @@ object VideoMetadataSanitizer {
             )
             readOrientationHint(sourcePfd)?.let { muxer.setOrientationHint(it) }
 
-            val (trackMap, maxBufferSize) = configureTracks(extractor, muxer)
-            if (trackMap.isEmpty()) {
+            val config = configureTracks(extractor, muxer)
+            if (config.trackMap.isEmpty()) {
                 throw IOException("No audio or video tracks found in $sourceName")
             }
 
             muxer.start()
             muxerStarted = true
-            copySamples(extractor, muxer, trackMap, maxBufferSize)
+            copySamples(extractor, muxer, config, isCancelled, onProgress)
+            completed = true
         } finally {
-            if (muxerStarted) {
+            if (muxerStarted && completed) {
                 runCatching { muxer?.stop() }
             }
             runCatching { muxer?.release() }
@@ -82,12 +97,19 @@ object VideoMetadataSanitizer {
         }
     }
 
+    private class TrackConfig(
+        val trackMap: Map<Int, Int>,
+        val maxBufferSize: Int,
+        val durationUs: Long
+    )
+
     private fun configureTracks(
         extractor: MediaExtractor,
         muxer: MediaMuxer
-    ): Pair<Map<Int, Int>, Int> {
+    ): TrackConfig {
         val trackMap = HashMap<Int, Int>()
         var maxBufferSize = DEFAULT_BUFFER_SIZE
+        var durationUs = 0L
 
         for (trackIndex in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(trackIndex)
@@ -100,33 +122,53 @@ object VideoMetadataSanitizer {
             if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
                 maxBufferSize = maxOf(maxBufferSize, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
             }
+            if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                durationUs = maxOf(durationUs, format.getLong(MediaFormat.KEY_DURATION))
+            }
         }
-        return trackMap to maxBufferSize
+        return TrackConfig(trackMap, maxBufferSize, durationUs)
     }
 
     private fun copySamples(
         extractor: MediaExtractor,
         muxer: MediaMuxer,
-        trackMap: Map<Int, Int>,
-        maxBufferSize: Int
+        config: TrackConfig,
+        isCancelled: () -> Boolean,
+        onProgress: ((percent: Int) -> Unit)?
     ) {
-        val buffer = ByteBuffer.allocate(maxBufferSize)
+        val buffer = ByteBuffer.allocate(config.maxBufferSize)
         val bufferInfo = MediaCodec.BufferInfo()
+        var lastReportedPercent = -1
 
         var trackIndex = extractor.sampleTrackIndex
         var sampleSize = if (trackIndex >= 0) extractor.readSampleData(buffer, 0) else -1
         while (trackIndex >= 0 && sampleSize >= 0) {
-            val muxerTrack = trackMap[trackIndex]
+            if (isCancelled()) {
+                throw CancellationException("Video metadata remux cancelled")
+            }
+            val muxerTrack = config.trackMap[trackIndex]
+            val sampleTimeUs = extractor.sampleTime
             if (muxerTrack != null) {
                 bufferInfo.offset = 0
                 bufferInfo.size = sampleSize
-                bufferInfo.presentationTimeUs = extractor.sampleTime
+                bufferInfo.presentationTimeUs = sampleTimeUs
                 bufferInfo.flags = mapSampleFlags(extractor.sampleFlags)
                 muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
+            }
+            if (onProgress != null && config.durationUs > 0L && sampleTimeUs >= 0L) {
+                val percent = ((sampleTimeUs * PERCENT_MAX) / config.durationUs).toInt()
+                    .coerceIn(0, PERCENT_MAX)
+                if (percent != lastReportedPercent) {
+                    lastReportedPercent = percent
+                    onProgress(percent)
+                }
             }
             extractor.advance()
             trackIndex = extractor.sampleTrackIndex
             sampleSize = if (trackIndex >= 0) extractor.readSampleData(buffer, 0) else -1
+        }
+        if (onProgress != null && config.durationUs > 0L && lastReportedPercent < PERCENT_MAX) {
+            onProgress(PERCENT_MAX)
         }
     }
 

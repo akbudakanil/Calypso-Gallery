@@ -454,3 +454,14 @@ One new fork-only key (`device_owner_use_screen_lock`) was added across all 11 a
 | Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
 |---|---|---|---|
 | `device_owner_use_screen_lock` | Use device screen lock | Cihaz ekran kilidini kullan | Negative button on the biometric-only device-owner prompt; selects the screen-lock fallback |
+
+
+### Share preparation progress (this revision)
+
+Three new fork-only keys (`share_preparing_title`, `share_preparing_single`, `share_preparing_progress`) were added across all 11 audited locales (`values/`, `values-tr/`, and the 9 blind-test locales), raising the app-owned totals to `924 <string>` (`878` translatable) and `6 <plurals>` = `930` entries (`884` translatable). They power the cancelable share-preparation progress dialog shown after a universal 250 ms debounce for uncached supported files (skipped entirely when nothing needs sanitizing or every file hits the verified 10-minute in-memory reuse cache). Each `<lang>_translation_comparison.md` ends with a `## Share preparation progress (this revision)` 3-row table pairing the English source entries with their localized counterparts.
+
+| Key (`name`) | English (`values/strings.xml`) | Turkish (`values-tr/strings.xml`) | Purpose |
+|---|---|---|---|
+| `share_preparing_title` | Preparing to share | Paylaşıma hazırlanıyor | Title of the cancelable share-preparation progress dialog |
+| `share_preparing_single` | Preparing media… | Medya hazırlanıyor… | Progress status text for a single image or video being sanitized before sharing (video percentage appended when known) |
+| `share_preparing_progress` | Preparing (%1$d/%2$d)… | Hazırlanıyor (%1$d/%2$d)… | Progress status text showing current/total items during a multi-file share sanitization |

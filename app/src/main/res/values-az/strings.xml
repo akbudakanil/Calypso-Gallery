@@ -860,6 +860,9 @@
     <string name="share_metadata_all">Bütün meta məlumatlar</string>
     <string name="share_metadata_info_message">Bu parametr açıq olduqda, Calypso Qalereya faylın təmizlənmiş surətini paylaşır və orijinalınızı dəyişməz saxlayır. Təmizlənmiş surət şəkil konteyneri yenidən yazılaraq (və ya video yenidən mux edilərək) seçilmiş meta məlumatlar olmadan yaradılır, piksellər, ölçülər, istiqamət və rəng profili qorunur. Bu, həm \"Yalnız mövqe\" həm də \"Bütün meta məlumatlar\" rejimlərində JPG/JPEG, PNG və WebP şəkilləri üçün işləyir. MP4/MOV videoları isə hər iki rejimdə itkisiz yenidən paketlənir və bu, bütün konteyner meta məlumatlarını (məkan, cihaz və yaradılma teqləri) silir. Digər formatlar (GIF, HEIC, AVIF, JPEG XL, SVG, RAW və s.) təhlükəsiz yenidən yazıla bilmir, ona görə olduğu kimi paylaşılır. Müvəqqəti təmizlənmiş surət paylaşma başa çatdıqdan sonra avtomatik silinir.</string>
     <string name="share_metadata_failed">Paylaşım ləğv edildi: təmiz surət yaradıla bilmədi.</string>
+    <string name="share_preparing_title">Paylaşıma hazırlanır</string>
+    <string name="share_preparing_single">Media hazırlanır…</string>
+    <string name="share_preparing_progress">Hazırlanır (%1$d/%2$d)…</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">Bildirişlər</string>
     <string name="settings_group_operation_notifications">Fayl əməliyyatları bildirişləri</string>
