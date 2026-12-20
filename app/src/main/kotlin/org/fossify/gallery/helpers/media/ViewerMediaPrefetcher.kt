@@ -3,6 +3,8 @@ package org.fossify.gallery.helpers.media
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.media.MediaMetadataRetriever
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import androidx.fragment.app.FragmentActivity
 import com.bumptech.glide.Glide
@@ -100,13 +102,18 @@ internal class ViewerMediaPrefetcher {
     private var lastPosition = -1
     private val activeTargets = LinkedHashMap<String, Target<Drawable>>()
     private val desiredPaths = Collections.synchronizedSet(HashSet<String>())
+    internal val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+    internal var pendingPrefetchRunnable: Runnable? = null
 
     fun onPageSelected(
         activity: FragmentActivity,
         media: List<Medium>,
         position: Int,
         savedVideoPositionProvider: (String) -> Long?,
+        isVideoPlaying: Boolean = false,
     ) {
+        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingPrefetchRunnable = null
         if (activity.isDestroyed || activity.isFinishing || position !in media.indices) {
             return
         }
@@ -125,7 +132,9 @@ internal class ViewerMediaPrefetcher {
         for (medium in targetsToPrefetch) {
             if (activeTargets.containsKey(medium.path)) continue
             if (medium.isVideo()) {
-                prefetchPublicVideoPreview(activity, medium, savedVideoPositionProvider)
+                if (ViewerMediaPrefetchScheduler.shouldPrefetchVideoPreview(isVideoPlaying)) {
+                    prefetchPublicVideoPreview(activity, medium, savedVideoPositionProvider)
+                }
             } else {
                 prefetchPublicPhoto(activity, medium)
             }
@@ -133,6 +142,8 @@ internal class ViewerMediaPrefetcher {
     }
 
     fun clear(activity: FragmentActivity?) {
+        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingPrefetchRunnable = null
         lastPosition = -1
         desiredPaths.clear()
         if (activeTargets.isEmpty()) return

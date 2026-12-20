@@ -10,6 +10,7 @@ import org.fossify.gallery.helpers.media.IsolatedMediaFormat
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
 import org.fossify.gallery.helpers.media.PhotoSwipeOptimizer
 import org.fossify.gallery.helpers.media.ViewerGridCacheThumbnail
+import org.fossify.gallery.helpers.media.ViewerMediaPrefetchScheduler
 import org.fossify.gallery.helpers.media.ViewerMediaPrefetcher
 import org.fossify.gallery.helpers.media.ViewerSwipePolicy
 import org.fossify.gallery.helpers.media.isPreviewAspectCompatible
@@ -389,6 +390,19 @@ class IsolatedSwipeOptimizationTest {
         assertTrue(prefetcherText.contains("CryptoManager.isEncryptedFile(path)"))
         assertTrue(prefetcherText.contains("path.startsWith(\"content://\")"))
         assertTrue(prefetcherText.contains("DiskCacheStrategy.NONE"))
+        assertTrue(prefetcherText.contains("shouldPrefetchVideoPreview(isVideoPlaying)"))
+        assertTrue(ViewerMediaPrefetchScheduler.shouldPrefetchVideoPreview(isVideoPlaying = false))
+        assertFalse(ViewerMediaPrefetchScheduler.shouldPrefetchVideoPreview(isVideoPlaying = true))
+
+        val schedulerText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/helpers/media/ViewerMediaPrefetchScheduler.kt",
+        ).readText()
+        assertTrue(schedulerText.contains("ShufflePreloadPolicy.OFFSCREEN_SHUFFLE_PRELOAD_DELAY_MS"))
+        val viewerText = locateRepoFile(
+            "app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt",
+        ).readText()
+        assertTrue(viewerText.contains("mMediaPrefetcher.scheduleAfterShuffle("))
+        assertTrue(viewerText.contains("isCurrentVideoActivelyPlaying"))
     }
 
     @Test

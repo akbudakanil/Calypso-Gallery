@@ -244,6 +244,7 @@ import org.fossify.gallery.helpers.isVaultMediaPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.media.ShufflePreloadPolicy
 import org.fossify.gallery.helpers.media.ViewerMediaPrefetcher
+import org.fossify.gallery.helpers.media.scheduleAfterShuffle
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
 
 @Suppress("UNCHECKED_CAST")
@@ -2044,7 +2045,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         } else {
             updatePagerItems(mMediaFiles.toMutableList())
         }
-        mMediaPrefetcher.onPageSelected(this, getCurrentMedia(), mPos, ::getVideoPlaybackPosition)
+        mMediaPrefetcher.scheduleAfterShuffle(
+            this, getCurrentMedia(), mPos, ::getVideoPlaybackPosition, ::isCurrentVideoActivelyPlaying,
+        )
         updateActionbarTitle()
         refreshMenuItems()
         syncKeepScreenOn()
@@ -2572,9 +2575,13 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             refreshMenuItems()
             scheduleSwipe()
         }
-        mMediaPrefetcher.onPageSelected(this, getCurrentMedia(), position, ::getVideoPlaybackPosition)
+        mMediaPrefetcher.onPageSelected(
+            this, getCurrentMedia(), position, ::getVideoPlaybackPosition, isCurrentVideoActivelyPlaying(),
+        )
         syncKeepScreenOn()
     }
+
+    private fun isCurrentVideoActivelyPlaying(): Boolean = (getCurrentFragment() as? VideoFragment)?.mIsPlaying == true
 
     override fun onPageScrollStateChanged(state: Int) {
         mPagerScrollState = state
