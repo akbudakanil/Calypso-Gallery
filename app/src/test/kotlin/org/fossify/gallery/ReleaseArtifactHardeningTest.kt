@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 /**
@@ -131,22 +132,25 @@ class ReleaseArtifactHardeningTest {
             return
         }
 
-        val hits = mutableListOf<String>()
-        ZipFile(artifact).use { zip ->
-            zip.entries().asSequence().forEach { entry ->
-                if (entry.isDirectory) return@forEach
-                val scan = entry.name.endsWith(".dex") ||
-                    entry.name.endsWith(".xml") ||
-                    entry.name == "resources.arsc"
-                if (!scan) return@forEach
-                val text = zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
-                DEBUG_SURFACE_TOKENS.forEach { token ->
-                    if (text.contains(token)) hits += "${entry.name} -> $token"
-                }
-            }
-        }
+        val hits = scanForDebugSurface(artifact)
         assertTrue("Release artifact still exposes debug-only surface: $hits", hits.isEmpty())
     }
+
+    private fun scanForDebugSurface(artifact: File): List<String> = ZipFile(artifact).use { zip ->
+        zip.entries().asSequence()
+            .filter { !it.isDirectory && isScannableEntry(it.name) }
+            .flatMap { entry -> debugSurfaceHits(entry.name, readEntryText(zip, entry)) }
+            .toList()
+    }
+
+    private fun isScannableEntry(name: String): Boolean =
+        name.endsWith(".dex") || name.endsWith(".xml") || name == "resources.arsc"
+
+    private fun readEntryText(zip: ZipFile, entry: ZipEntry): String =
+        zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
+
+    private fun debugSurfaceHits(entryName: String, text: String): List<String> =
+        DEBUG_SURFACE_TOKENS.filter { text.contains(it) }.map { token -> "$entryName -> $token" }
 
     private fun findReleaseArtifact(): File? {
         System.getProperty("calypso.releaseArtifact")?.let { configured ->
