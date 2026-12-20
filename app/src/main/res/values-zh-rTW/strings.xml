@@ -782,7 +782,7 @@
     <string name="share_metadata_off">關閉</string>
     <string name="share_metadata_location_only">僅位置資訊</string>
     <string name="share_metadata_all">所有中繼資料</string>
-    <string name="share_metadata_info_message">啟用此設定後，Calypso 圖庫會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「所有中繼資料」兩種模式下的 JPG/JPEG、PNG、WebP 圖片，以及 MP4/MOV 影片。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。</string>
+    <string name="share_metadata_info_message">啟用此設定後，Calypso 圖庫會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「所有中繼資料」兩種模式下的 JPG/JPEG、PNG 和 WebP 圖片。對於 MP4/MOV 影片，兩種模式都會進行無損重新封裝，這會移除所有容器中繼資料（位置、裝置與建立標籤）。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。</string>
     <string name="share_metadata_failed">已取消分享：無法建立不含中繼資料的副本。</string>
     <!-- File operation notifications -->
     <string name="notifications_settings">通知</string>
