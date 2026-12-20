@@ -142,9 +142,7 @@ internal class CopyMoveRunner(
                         transferTopLevelItem(item, outcome.destItem, topLevelIndex = index)
                         processedItems++
                         publishProgress(forceUi = true, filename = item.name)
-                        if (OperationFaults.abortAfterItem(operation, processedItems - 1)) {
-                            throw IOException("Fault injection: simulated process death after item ${processedItems - 1}")
-                        }
+                        OperationFaults.throwIfAbortedAfterItem(operation, processedItems - 1)
                     }
                 }
             }

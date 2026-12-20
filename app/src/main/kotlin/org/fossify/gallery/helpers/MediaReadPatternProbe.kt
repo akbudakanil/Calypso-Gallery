@@ -41,7 +41,7 @@ internal class MediaReadPatternProbe {
     }
 
     fun dumpIfEnabled() {
-        if (!enabled) return
+        if (!BuildConfig.DEBUG || !enabled) return
         val total = sizeBuckets.sum().coerceAtLeast(1)
         val sb = StringBuilder("CipherReadProbe: opens=$opens seeks=$seeks reads=$reads bytes=$bytes ")
         sizeBuckets.forEachIndexed { i, count ->
@@ -56,7 +56,7 @@ internal class MediaReadPatternProbe {
                 sb.append("$label=${count * 100 / total}% ")
             }
         }
-        runCatching { Log.i(TAG, sb.toString()) }
+        runCatching { Log.i("CipherReadProbe", sb.toString()) }
     }
 
     private fun bucketOf(size: Int): Int {
@@ -70,7 +70,6 @@ internal class MediaReadPatternProbe {
     }
 
     private companion object {
-        const val TAG = "CipherReadProbe"
         const val BUCKET_COUNT = 10
     }
 }

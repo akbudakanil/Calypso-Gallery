@@ -272,9 +272,7 @@ private fun CryptoManager.encryptFolderRegistered(
                     break
                 }
             }
-            if (OperationFaults.abortAfterItem(batchOperation, index)) {
-                throw java.io.IOException("Fault injection: simulated process death after album item $index")
-            }
+            OperationFaults.throwIfAbortedAfterAlbumItem(batchOperation, index)
         }
     }
     runCatching { syncDir(folder) }

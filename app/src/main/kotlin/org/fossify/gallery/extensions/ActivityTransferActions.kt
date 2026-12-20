@@ -578,9 +578,7 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                         }
                                     }
                                 }
-                                if (OperationFaults.abortAfterItem(batchOperation, itemIndex)) {
-                                    throw IOException("Fault injection: simulated process death after item $itemIndex")
-                                }
+                                OperationFaults.throwIfAbortedAfterItem(batchOperation, itemIndex)
                             }
                             }
 

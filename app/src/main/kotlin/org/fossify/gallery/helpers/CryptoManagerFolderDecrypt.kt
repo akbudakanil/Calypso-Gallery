@@ -240,9 +240,7 @@ private fun CryptoManager.runFolderDecryptItems(
                 shouldStop = true
             } else {
                 shouldStop = processSingleDecryptFolderItem(context, index, filesToDecrypt[index], runContext, state)
-                if (OperationFaults.abortAfterItem(batchOperation, index)) {
-                    throw java.io.IOException("Fault injection: simulated process death after album item $index")
-                }
+                OperationFaults.throwIfAbortedAfterAlbumItem(batchOperation, index)
                 index++
             }
         }

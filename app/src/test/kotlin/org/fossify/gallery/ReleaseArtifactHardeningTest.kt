@@ -98,6 +98,20 @@ class ReleaseArtifactHardeningTest {
             "The read-pattern probe must stay disabled in release",
             probe.contains("private val enabled = BuildConfig.DEBUG")
         )
+        assertTrue(
+            "Probe output must be gated by a constant-foldable DEBUG guard so R8 drops its strings",
+            probe.contains("if (!BuildConfig.DEBUG || !enabled) return")
+        )
+
+        val leakyFaultLiterals = mainKotlinSources()
+            .filter { it.name != "OperationFaults.kt" }
+            .filter { it.readText().contains("\"Fault injection") }
+            .map { it.name }
+        assertTrue(
+            "Fault-injection messages must stay inside OperationFaults behind its DEBUG guard, " +
+                "otherwise R8 keeps them in kept classes: $leakyFaultLiterals",
+            leakyFaultLiterals.isEmpty()
+        )
 
         val service = locate("src/main/kotlin/org/fossify/gallery/helpers/operations/FileOperationService.kt")
             .readText()

@@ -1,6 +1,7 @@
 package org.fossify.gallery.helpers.operations
 
 import org.fossify.gallery.BuildConfig
+import java.io.IOException
 
 /**
  * Debug-only fault injection for ADR 0003 process-death tests.
@@ -26,4 +27,16 @@ object OperationFaults {
 
     fun isSimulatedAbort(error: Throwable): Boolean =
         BuildConfig.DEBUG && error.message?.startsWith("Fault injection: simulated process death") == true
+
+    fun throwIfAbortedAfterItem(ctx: OperationContext, itemIndex: Int) {
+        if (!BuildConfig.DEBUG) return
+        if (!abortAfterItem(ctx, itemIndex)) return
+        throw IOException("Fault injection: simulated process death after item $itemIndex")
+    }
+
+    fun throwIfAbortedAfterAlbumItem(ctx: OperationContext, itemIndex: Int) {
+        if (!BuildConfig.DEBUG) return
+        if (!abortAfterItem(ctx, itemIndex)) return
+        throw IOException("Fault injection: simulated process death after album item $itemIndex")
+    }
 }
