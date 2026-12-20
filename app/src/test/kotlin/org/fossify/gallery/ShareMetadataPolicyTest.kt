@@ -213,6 +213,8 @@ class ShareMetadataPolicyTest {
             "share_preparing_title",
             "share_preparing_single",
             "share_preparing_progress",
+            "faq_metadata_removal_title",
+            "faq_metadata_removal_text",
             "remove_metadata",
             "remove_gps_metadata",
             "remove_all_metadata",

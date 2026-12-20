@@ -163,6 +163,7 @@ class AboutActivity : SimpleActivity() {
             FAQItem(R.string.faq_encrypt_hide_exclude_title, R.string.faq_encrypt_hide_exclude_text),
             FAQItem(R.string.faq_keyfile_security_title, R.string.faq_keyfile_security_text),
             FAQItem(R.string.faq_vault_timeout_title, R.string.faq_vault_timeout_text),
+            FAQItem(R.string.faq_metadata_removal_title, R.string.faq_metadata_removal_text),
             FAQItem(R.string.faq_3_title, R.string.faq_3_text),
             FAQItem(R.string.faq_12_title, R.string.faq_12_text),
             FAQItem(R.string.faq_7_title, R.string.faq_7_text),
