@@ -189,6 +189,7 @@ import org.fossify.gallery.helpers.DeleteOriginType
 import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.vault.VaultExoLoadControlFactory
 import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.helpers.MediaIdentity
@@ -299,7 +300,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mSharedPlayerOwner: VideoFragment? = null
     private var mSharedExoPlayerIsVault = false
     private var mVaultLockListener: VaultLockAwarePlayer? = null
+    private var mVaultLockSurface: VaultLockAwareSurface? = null
     private var mVaultExpiryListener: VaultSessionExpiryListener? = null
+    internal var mNeedsVaultReloadAfterLock = false
     private var mLastPageVaultProtection: Boolean? = null
     private var mFavoritePaths = ArrayList<String>()
     @Volatile
@@ -309,9 +312,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mOriginalBrightness: Float? = null
     private var mMenuController: CalypsoToolbarMenuController? = null
     private var mCurrentMenuIsVault = false
-    private val mMediaPrefetcher = ViewerMediaPrefetcher()
+    internal val mMediaPrefetcher = ViewerMediaPrefetcher()
 
-    private val binding by viewBinding(ActivityMediumBinding::inflate)
+    internal val binding by viewBinding(ActivityMediumBinding::inflate)
 
     override val contentHolder: View
         get() = binding.fragmentHolder
@@ -349,6 +352,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
         mVaultLockListener = lockListener
         VaultPlaybackSessionRegistry.registerPlayer(lockListener)
+        mVaultLockSurface = registerVaultSurfaceLockHook { scrubVaultPagerOnLock() }
         mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
 
         initFavorites()
@@ -371,6 +375,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             redirectExpiredVaultToGalleryHome()
             return
         }
+        maybeReloadVaultPagerOnResume()
 
         initBottomActions()
         mOriginalBrightness = window.updateBrightness(config.maxBrightness, mOriginalBrightness)
@@ -444,6 +449,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     }
 
     override fun onDestroy() {
+        unregisterVaultSurfaceLockHook(mVaultLockSurface)
+        mVaultLockSurface = null
         unregisterVaultSessionExpiryHook(mVaultExpiryListener)
         mVaultExpiryListener = null
         mVaultLockListener?.let { VaultPlaybackSessionRegistry.unregisterPlayer(it) }
@@ -708,7 +715,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         detachVaultPagerMetadata()
     }
 
-    private fun detachVaultPagerMetadata() {
+    internal fun detachVaultPagerMetadata() {
         val currentPath = getCurrentPath()
         if (currentPath.isNotEmpty()) {
             mPath = currentPath
@@ -731,6 +738,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         val currentPath = getCurrentPath().ifEmpty { mPath }
         val requiresVault = CryptoManager.isEncryptedFile(currentPath) || isCurrentDirectoryVaultProtected()
         if (!requiresVault) return
+        mNeedsVaultReloadAfterLock = false
+        mVideoPlaybackPositions.clear()
         detachVaultPagerMetadata()
     }
 
@@ -2061,7 +2070,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         return true
     }
 
-    private fun refreshViewPager(refetchPosition: Boolean = false) {
+    internal fun refreshViewPager(refetchPosition: Boolean = false) {
         val isRandomSorting = config.getEffectiveMediaSorting(mDirectory, mShowAll) and SORT_BY_RANDOM != 0
         if (!isRandomSorting || isExternalIntent() || !mHasCachedAlbumMedia) {
             GetMediaAsynctask(

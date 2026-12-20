@@ -151,6 +151,7 @@ import org.fossify.gallery.helpers.shouldShowPasswordReminder
 import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.verifyVaultOnDisk
 import org.fossify.gallery.helpers.VaultSessionManager
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.helpers.operations.OperationRecovery
 import org.fossify.gallery.helpers.DIRECTORY
@@ -316,7 +317,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private var mAllowPickingMultiple = false
     private var mIsThirdPartyIntent = false
     private var mIsGettingDirs = false
-    private var mLoadedInitialPhotos = false
+    internal var mLoadedInitialPhotos = false
     private var mShouldStopFetching = false
     private var mWasDefaultFolderChecked = false
     private var mWasMediaManagementPromptShown = false
@@ -345,9 +346,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private var mLastMediaHandler = Handler()
     private var mTempShowHiddenHandler = Handler()
     private var mZoomListener: MyRecyclerView.MyZoomListener? = null
-    private var mLastMediaFetcher: MediaFetcher? = null
-    private var mDirs = ArrayList<Directory>()
-    private var mDirsIgnoringSearch = ArrayList<Directory>()
+    internal var mLastMediaFetcher: MediaFetcher? = null
+    internal var mDirs = ArrayList<Directory>()
+    internal var mDirsIgnoringSearch = ArrayList<Directory>()
 
     private var mStoredCropThumbnails = true
     private var mStoredScrollHorizontally = true
@@ -363,10 +364,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     @Volatile
     private var mIsVaultPullAllowed = false
 
+    private var mVaultLockSurface: VaultLockAwareSurface? = null
     private var mVaultExpiryListener: VaultSessionExpiryListener? = null
+    internal var mNeedsVaultReloadAfterLock = false
+    internal var mPendingVaultScrollOffset: Pair<Int, Int>? = null
+    internal var mEncryptedVaultSearchQuery: String? = null
+    internal var mPendingVaultSearchQueryToRestore: String? = null
     private var mExpiredVaultRedirectPending = false
-    private val mFetchGeneration = AtomicLong(0L)
-    private val mFetcherLock = Any()
+    internal val mFetchGeneration = AtomicLong(0L)
+    internal val mFetcherLock = Any()
     @Volatile
     private var mActiveInitialScanGeneration = 0L
     private val mExcludedCheckGeneration = AtomicLong(0L)
@@ -441,7 +447,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         )
     }
 
-    private val binding by viewBinding(ActivityMainBinding::inflate)
+    internal val binding by viewBinding(ActivityMainBinding::inflate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -533,6 +539,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             // 3rd-party intent on fresh install: skip welcome and request permission directly
             handleMediaPermissions()
         }
+        mVaultLockSurface = registerVaultSurfaceLockHook { scrubVaultDirectoriesOnLock() }
         mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
     }
 
@@ -678,7 +685,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             return
         }
 
-        if (!binding.mainMenu.isSearchOpen) {
+        val reloadAfterVaultLock = consumeVaultReloadAfterLockOnResume()
+        if (!binding.mainMenu.isSearchOpen || reloadAfterVaultLock) {
             refreshMenuItems()
             tryLoadGallery()
         }
@@ -719,6 +727,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mIsSecretVaultView = false
         mHiddenDisplayMode = DISPLAY_NONE
         mNormalDirsSnapshot = null
+        mNeedsVaultReloadAfterLock = false
+        mPendingVaultScrollOffset = null
+        mEncryptedVaultSearchQuery = null
+        mPendingVaultSearchQueryToRestore = null
+        scrubRecyclerViewImageBitmaps(this, binding.directoriesGrid)
         mDirs.clear()
         mDirsIgnoringSearch.clear()
         binding.directoriesGrid.adapter = null
@@ -1037,6 +1050,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onDestroy() {
+        unregisterVaultSurfaceLockHook(mVaultLockSurface)
+        mVaultLockSurface = null
         unregisterVaultSessionExpiryHook(mVaultExpiryListener)
         mVaultExpiryListener = null
         mObserverFollowUpRunnable?.let { mObserverFollowUpHandler.removeCallbacks(it) }
@@ -2991,6 +3006,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     if (config.viewTypeFolders == VIEW_TYPE_LIST && areSystemAnimationsEnabled) {
                         binding.directoriesGrid.scheduleLayoutAnimation()
                     }
+                    applyPendingVaultRestoreAfterAdapterCreated()
                 }
             } else {
                 if (textToSearch == null) {

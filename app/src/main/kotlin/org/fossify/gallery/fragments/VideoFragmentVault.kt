@@ -2,7 +2,10 @@
 
 package org.fossify.gallery.fragments
 
+import android.graphics.drawable.BitmapDrawable
 import androidx.media3.common.util.UnstableApi
+import com.bumptech.glide.Glide
+import org.fossify.commons.extensions.beGone
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
 import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
@@ -43,11 +46,28 @@ internal fun VideoFragment.handleVaultLockedTeardown() {
     }
     mReloadAfterVaultLock = true
     mPendingFrameCaptureOnIdle = false
+    scrubVideoPreviewBitmapOnVaultLock()
     releaseVaultDataSourceFactory()
     if (mUsingSharedPlayer) {
         detachFromSharedPlayer()
         listener?.releaseSharedExoPlayerOwnership(this)
     } else {
         releaseExoPlayer(allowDefer = false)
+    }
+}
+
+private fun VideoFragment.scrubVideoPreviewBitmapOnVaultLock() {
+    if (!isBindingReady()) {
+        return
+    }
+    val preview = binding.videoPreview
+    val bitmap = (preview.drawable as? BitmapDrawable)?.bitmap
+    if (isAdded) {
+        runCatching { Glide.with(this).clear(preview) }
+    }
+    preview.setImageDrawable(null)
+    preview.beGone()
+    if (bitmap != null && !bitmap.isRecycled && bitmap.isMutable) {
+        runCatching { bitmap.eraseColor(0) }
     }
 }

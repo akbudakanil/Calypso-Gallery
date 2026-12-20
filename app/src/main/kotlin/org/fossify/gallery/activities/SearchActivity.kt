@@ -30,6 +30,7 @@ import org.fossify.gallery.helpers.VIDEO_PLAYER_SYSTEM
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.helpers.deleteMediaItemsWithProgress
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 import org.fossify.gallery.interfaces.MediaOperationsListener
 import org.fossify.gallery.models.Medium
@@ -39,14 +40,18 @@ import java.io.File
 class SearchActivity : SimpleActivity(), MediaOperationsListener {
     override var isSearchBarEnabled = true
     
-    private var mLastSearchedText = ""
-    private var mIsVaultFilesView = false
+    internal var mLastSearchedText = ""
+    internal var mIsVaultFilesView = false
 
-    private var mCurrAsyncTask: GetMediaAsynctask? = null
-    private var mAllMedia = ArrayList<ThumbnailItem>()
+    internal var mCurrAsyncTask: GetMediaAsynctask? = null
+    internal var mAllMedia = ArrayList<ThumbnailItem>()
+    private var mVaultLockSurface: VaultLockAwareSurface? = null
     private var mVaultExpiryListener: VaultSessionExpiryListener? = null
+    internal var mNeedsVaultReloadAfterLock = false
+    internal var mPendingVaultScrollOffset: Pair<Int, Int>? = null
+    internal var mEncryptedVaultSearchQuery: String? = null
 
-    private val binding by viewBinding(ActivitySearchBinding::inflate)
+    internal val binding by viewBinding(ActivitySearchBinding::inflate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +65,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         binding.searchEmptyTextPlaceholder.setTextColor(getProperTextColor())
         getAllMedia()
         binding.searchFastscroller.updateColors(getProperPrimaryColor())
+        mVaultLockSurface = registerVaultSurfaceLockHook { scrubVaultSearchOnLock() }
         mVaultExpiryListener = registerVaultSessionExpiryHook { clearVaultSurfaceStateOnExpiry() }
     }
 
@@ -70,7 +76,13 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun clearVaultSurfaceStateOnExpiry() {
         if (!mIsVaultFilesView || isDestroyed || isFinishing) return
+        mNeedsVaultReloadAfterLock = false
+        mPendingVaultScrollOffset = null
+        mEncryptedVaultSearchQuery = null
+        mLastSearchedText = ""
+        clearToolbarSearchFieldText()
         mCurrAsyncTask?.stopFetching()
+        scrubRecyclerViewImageBitmaps(this, binding.searchGrid)
         mAllMedia = ArrayList()
         binding.searchGrid.adapter = null
     }
@@ -85,10 +97,13 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
             redirectExpiredVaultToGalleryHome()
             return
         }
+        maybeReloadVaultSearchOnResume()
         updateMenuColors()
     }
 
     override fun onDestroy() {
+        unregisterVaultSurfaceLockHook(mVaultLockSurface)
+        mVaultLockSurface = null
         unregisterVaultSessionExpiryHook(mVaultExpiryListener)
         mVaultExpiryListener = null
         super.onDestroy()
@@ -164,6 +179,10 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
             }
             setupLayoutManager()
             handleGridSpacing(mAllMedia)
+            mPendingVaultScrollOffset?.takeIf { mAllMedia.isNotEmpty() }?.let { (pos, off) ->
+                mPendingVaultScrollOffset = null
+                binding.searchGrid.restoreScrollOffset(pos, off)
+            }
         } else if (mLastSearchedText.isEmpty()) {
             (currAdapter as MediaAdapter).updateMedia(mAllMedia)
             handleGridSpacing(mAllMedia)
@@ -285,7 +304,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         binding.searchFastscroller.setScrollVertically(!scrollHorizontally)
     }
 
-    private fun getAllMedia() {
+    internal fun getAllMedia() {
         if (mIsVaultFilesView) {
             setupAdapter()
             startAsyncTask(true)

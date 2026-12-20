@@ -23,6 +23,15 @@ internal interface VaultLockAwarePlayer {
 }
 
 /**
+ * UI surface (activity or fragment) holding live decrypted bitmaps, adapters, decrypted display
+ * metadata, or search input that must be scrubbed immediately on vault lock (background/screen-off)
+ * rather than waiting for the 30-minute session expiry.
+ */
+internal interface VaultLockAwareSurface {
+    fun onVaultLockedScrub()
+}
+
+/**
  * Listener notified only when the full vault session expires (after the background timeout in
  * [org.fossify.gallery.helpers.VaultSessionManager.lockNow]), allowing activities to drop
  * decrypted metadata lists and detached adapters from RAM without disturbing short-lived
@@ -113,6 +122,7 @@ internal object VaultPlaybackSessionRegistry {
                 }
             }
         }
+        VaultSurfaceLockRegistry.onVaultLocked()
         VaultDialogDismissRegistry.onVaultLocked()
     }
 
@@ -125,6 +135,38 @@ internal object VaultPlaybackSessionRegistry {
             dispatchOnVaultMainThread {
                 for (listener in listenersSnapshot) {
                     runCatching { listener.onVaultSessionExpired() }
+                }
+            }
+        }
+    }
+}
+
+internal object VaultSurfaceLockRegistry {
+    private val lock = Any()
+    private val activeSurfaces: MutableSet<VaultLockAwareSurface> =
+        Collections.newSetFromMap(WeakHashMap())
+
+    fun register(surface: VaultLockAwareSurface) {
+        synchronized(lock) {
+            activeSurfaces.add(surface)
+        }
+    }
+
+    fun unregister(surface: VaultLockAwareSurface) {
+        synchronized(lock) {
+            activeSurfaces.remove(surface)
+        }
+    }
+
+    fun onVaultLocked() {
+        val snapshot: List<VaultLockAwareSurface>
+        synchronized(lock) {
+            snapshot = activeSurfaces.toList()
+        }
+        if (snapshot.isNotEmpty()) {
+            dispatchOnVaultMainThread {
+                for (surface in snapshot) {
+                    runCatching { surface.onVaultLockedScrub() }
                 }
             }
         }

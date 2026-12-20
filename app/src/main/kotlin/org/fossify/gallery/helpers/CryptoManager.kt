@@ -244,6 +244,9 @@ object CryptoManager {
             org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry.onVaultLocked()
         } catch (_: Throwable) {}
         try {
+            org.fossify.gallery.activities.purgeEncryptedStaticMediaCache()
+        } catch (_: Throwable) {}
+        try {
             VideoFragment.clearEncryptedFrameCache()
         } catch (_: Throwable) {}
         try {

@@ -1,24 +1,30 @@
 package org.fossify.gallery.helpers
 
+import android.os.SystemClock
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailItem
 import java.util.Locale
 import kotlin.random.Random
 
-const val RANDOM_ORDER_EXPIRY_MS = 20 * 60 * 1000L
+const val RANDOM_ORDER_EXPIRY_MS = VAULT_AUTO_LOCK_TIMEOUT_MS
 
 /**
  * Maintains session-stable random orderings for directory and media views across
  * cache-to-scan updates, screen transitions, and item viewing, expiring only after
- * prolonged backgrounding (>= 20 minutes) or explicit user refresh/shuffle actions.
+ * prolonged backgrounding (>= 30 minutes, aligned with [VAULT_AUTO_LOCK_TIMEOUT_MS])
+ * or explicit user refresh/shuffle actions.
  */
 object RandomOrderManager {
+    private const val VAULT_SHOW_ALL_SCOPE = "vault_show_all"
     private val lock = Any()
     private var lastBackgroundedAtMs = 0L
     private var sessionGeneration = 1L
     private val directoryOrders = HashMap<String, ArrayList<String>>()
     private val mediaOrders = HashMap<String, ArrayList<String>>()
+
+    private fun elapsedNowMs(): Long =
+        runCatching { SystemClock.elapsedRealtime() }.getOrElse { System.currentTimeMillis() }
 
     fun normalizeScopeKey(scopeKey: String): String {
         return if (scopeKey.isEmpty() || scopeKey == SHOW_ALL) {
@@ -28,13 +34,13 @@ object RandomOrderManager {
         }
     }
 
-    fun onAppBackgrounded(nowMs: Long = System.currentTimeMillis()) {
+    fun onAppBackgrounded(nowMs: Long = elapsedNowMs()) {
         synchronized(lock) {
             lastBackgroundedAtMs = nowMs
         }
     }
 
-    fun onAppForegrounded(nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun onAppForegrounded(nowMs: Long = elapsedNowMs()): Boolean {
         synchronized(lock) {
             val expired = lastBackgroundedAtMs > 0L && nowMs - lastBackgroundedAtMs >= RANDOM_ORDER_EXPIRY_MS
             lastBackgroundedAtMs = 0L
@@ -227,6 +233,41 @@ object RandomOrderManager {
         synchronized(lock) {
             mediaOrders.remove(key)
         }
+    }
+
+    /**
+     * Purges vault-specific random order entries on full vault session expiry or explicit vault
+     * exit while preserving normal unencrypted gallery orderings.
+     */
+    fun clearVaultOrders(vaultRootPath: String? = null) {
+        val normalizedRoot = vaultRootPath?.trimEnd('/', '\\')?.lowercase(Locale.ROOT).orEmpty()
+        synchronized(lock) {
+            mediaOrders.remove(VAULT_SHOW_ALL_SCOPE)
+            val mediaIter = mediaOrders.entries.iterator()
+            while (mediaIter.hasNext()) {
+                val (scopeKey, orderedPaths) = mediaIter.next()
+                val matchesRoot = normalizedRoot.isNotEmpty() && isPathUnderRoot(scopeKey, normalizedRoot)
+                val holdsEncrypted = orderedPaths.any { path ->
+                    CryptoManager.isEncryptedFile(path) ||
+                        (normalizedRoot.isNotEmpty() && isPathUnderRoot(path.lowercase(Locale.ROOT), normalizedRoot))
+                }
+                if (matchesRoot || holdsEncrypted) {
+                    mediaIter.remove()
+                }
+            }
+
+            if (normalizedRoot.isNotEmpty()) {
+                for (order in directoryOrders.values) {
+                    order.removeAll { path -> isPathUnderRoot(path.lowercase(Locale.ROOT), normalizedRoot) }
+                }
+            }
+        }
+    }
+
+    private fun isPathUnderRoot(candidateLower: String, rootLower: String): Boolean {
+        return candidateLower == rootLower ||
+            candidateLower.startsWith("$rootLower/") ||
+            candidateLower.startsWith("$rootLower\\")
     }
 
     internal fun resetForTests() {

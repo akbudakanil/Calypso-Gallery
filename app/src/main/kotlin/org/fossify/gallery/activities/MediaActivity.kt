@@ -169,6 +169,7 @@ import org.fossify.gallery.helpers.isConfiguredVaultTemporarilyUnavailable
 import org.fossify.gallery.helpers.isEncryptedFolderPath
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.restoreVaultRecycleBinFilesWithProgress
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.helpers.vault.VaultSessionExpiryListener
 
 class MediaActivity : SimpleActivity(), MediaOperationsListener {
@@ -188,7 +189,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mLoadedInitialPhotos = false
     private var mShowLoadingIndicator = true
     private var mWasFullscreenViewOpen = false
-    private var mLastSearchedText = ""
+    internal var mLastSearchedText = ""
     private var mCurrentAlbumDisplayName = ""
 
     // MySearchMenu's frame has a fixed single-row height; album headers need room for a title
@@ -205,7 +206,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mLastScanWasObserverDriven = false
     private var mLastMediaHandler = Handler()
     private var mTempShowHiddenHandler = Handler()
-    private var mCurrAsyncTask: GetMediaAsynctask? = null
+    internal var mCurrAsyncTask: GetMediaAsynctask? = null
     private var mZoomListener: MyRecyclerView.MyZoomListener? = null
     private var mIsVaultOpening = false
     private var mIsVaultFilesView = false
@@ -263,7 +264,11 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
     }
 
+    private var mVaultLockSurface: VaultLockAwareSurface? = null
     private var mVaultExpiryListener: VaultSessionExpiryListener? = null
+    internal var mNeedsVaultReloadAfterLock = false
+    internal var mPendingVaultScrollOffset: Pair<Int, Int>? = null
+    internal var mEncryptedVaultSearchQuery: String? = null
 
     private val vaultPullGesture by lazy {
         VaultPullGestureHandler(
@@ -288,7 +293,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mStoredPrimaryColor = 0
     private var mStoredThumbnailSpacing = 0
 
-    private val binding by viewBinding(ActivityMediaBinding::inflate)
+    internal val binding by viewBinding(ActivityMediaBinding::inflate)
 
     companion object {
         private const val ALBUM_HEADER_HEIGHT_DP = 76
@@ -338,6 +343,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
 
         updateWidgets()
+        mVaultLockSurface = registerVaultSurfaceLockHook { scrubVaultMediaGridOnLock() }
         mVaultExpiryListener = registerVaultSessionExpiryHook { purgeVaultMetadataOnExpiry() }
     }
 
@@ -362,6 +368,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             redirectExpiredVaultToGalleryHome()
             return
         }
+        consumeVaultReloadAfterLockOnResume()
 
         updateMenuColors()
         // The font can be changed in Appearance while this activity stays alive.
@@ -494,7 +501,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         purgeVaultMetadataOnExpiry()
     }
 
-    private fun clearVaultGridMetadata() {
+    internal fun clearVaultGridMetadata() {
         binding.mediaGrid.adapter = null
         mMedia = ArrayList()
         mLoadedInitialPhotos = false
@@ -508,10 +515,18 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     private fun purgeVaultMetadataOnExpiry() {
         if (isDestroyed || isFinishing || !requiresVaultAccess()) return
+        mNeedsVaultReloadAfterLock = false
+        mPendingVaultScrollOffset = null
+        mEncryptedVaultSearchQuery = null
+        mLastSearchedText = ""
+        clearToolbarSearchFieldText()
+        scrubRecyclerViewImageBitmaps(this, binding.mediaGrid)
         clearVaultGridMetadata()
     }
 
     override fun onDestroy() {
+        unregisterVaultSurfaceLockHook(mVaultLockSurface)
+        mVaultLockSurface = null
         unregisterVaultSessionExpiryHook(mVaultExpiryListener)
         mVaultExpiryListener = null
         mMenuController?.dismiss()
@@ -914,7 +929,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
     }
 
-    private fun searchQueryChanged(text: String) {
+    internal fun searchQueryChanged(text: String) {
         ensureBackgroundThread {
             try {
                 val filtered = mMedia
@@ -1067,6 +1082,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
             setupLayoutManager()
             handleGridSpacing()
+            applyPendingVaultGridRestoreAfterAdapterCreated()
         } else if (mLastSearchedText.isEmpty()) {
             (currAdapter as MediaAdapter).updateMedia(mMedia)
             handleGridSpacing()

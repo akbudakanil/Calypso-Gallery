@@ -81,6 +81,7 @@ import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.models.Medium
 import java.io.File
 import org.fossify.gallery.helpers.isVaultMediaPath
@@ -90,13 +91,15 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
     private var mIsFullScreen = false
     private var mIsFromGallery = false
     private var mFragment: ViewPagerFragment? = null
-    private var mUri: Uri? = null
+    internal var mUri: Uri? = null
     private var mOriginalBrightness: Float? = null
     private var mMenuController: CalypsoToolbarMenuController? = null
+    private var mVaultLockSurface: VaultLockAwareSurface? = null
+    internal var mNeedsVaultTitleRestore = false
 
     var mIsVideo = false
 
-    private val binding by viewBinding(FragmentHolderBinding::inflate)
+    internal val binding by viewBinding(FragmentHolderBinding::inflate)
 
     override val contentHolder: View
         get() = binding.fragmentHolder
@@ -115,6 +118,7 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
         requestMediaPermissions {
             checkIntent(savedInstanceState)
         }
+        mVaultLockSurface = registerVaultSurfaceLockHook { scrubVaultSingleViewerOnLock() }
     }
 
     override fun isVaultSessionSurface(): Boolean {
@@ -130,6 +134,7 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
         if (handleExpiredVaultInResume()) {
             return
         }
+        maybeRestoreVaultSingleViewerTitleOnResume()
         applyScreenCapturePolicy()
         if (config.blackBackground) {
             binding.fragmentHolder.background = Color.BLACK.toDrawable()
@@ -139,6 +144,12 @@ open class PhotoVideoActivity : BaseViewerActivity(), ViewPagerFragment.Fragment
     override fun onPause() {
         super.onPause()
         mMenuController?.dismiss()
+    }
+
+    override fun onDestroy() {
+        unregisterVaultSurfaceLockHook(mVaultLockSurface)
+        mVaultLockSurface = null
+        super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

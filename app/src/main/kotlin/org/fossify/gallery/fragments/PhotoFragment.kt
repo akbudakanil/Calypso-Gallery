@@ -72,6 +72,7 @@ import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.MyGlideImageDecoder
 import org.fossify.gallery.helpers.PicassoRegionDecoder
 import org.fossify.gallery.helpers.SHOULD_INIT_FRAGMENT
+import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.helpers.media.IsolatedGifClient
 import org.fossify.gallery.helpers.media.IsolatedGifDrawable
@@ -95,28 +96,31 @@ class PhotoFragment : ViewPagerFragment() {
     private var mIsFullscreen = false
     private var mWasInit = false
     private var mIsPanorama = false
-    private var mIsSubsamplingVisible = false    // checking view.visibility is unreliable, use an extra variable for it
+    // checking view.visibility is unreliable, use an extra variable for it
+    internal var mIsSubsamplingVisible = false
     private var mShouldResetImage = false
     private var mCurrentPortraitPhotoPath = ""
     private var mOriginalPath = ""
     private var mImageOrientation = -1
-    private var mLoadZoomableViewHandler = Handler()
+    internal var mLoadZoomableViewHandler = Handler()
     private var mScreenWidth = 0
     private var mScreenHeight = 0
     private var mCurrentGestureViewZoom = 1f
     private var mInitialZoom = 1f
     private var mHasInitialZoom = false
     private var mIsolatedGifDrawable: IsolatedGifDrawable? = null
-    private var mIsLoadingGif = false
+    internal var mIsLoadingGif = false
     private var mIsAnimatedMedia = false
-    private var mGifLoadGeneration = 0
+    internal var mGifLoadGeneration = 0
     private var mPendingZoomableViewOnIdle = false
     private var mPendingColorModeOnIdle = false
-    private var mHasStartedImageLoad = false
-    private var mHasFullImageLoaded = false
+    internal var mHasStartedImageLoad = false
+    internal var mHasFullImageLoaded = false
     private var mLastGlidePriority: Priority? = null
-    private var mPendingDeferredLoadRunnable: Runnable? = null
-    private var mZoomableViewRunnable: Runnable? = null
+    internal var mPendingDeferredLoadRunnable: Runnable? = null
+    internal var mZoomableViewRunnable: Runnable? = null
+    internal var mVaultLockSurface: VaultLockAwareSurface? = null
+    internal var mNeedsVaultReload = false
 
     private var mStoredShowExtendedDetails = false
     private var mStoredHideExtendedDetails = false
@@ -125,8 +129,11 @@ class PhotoFragment : ViewPagerFragment() {
     private var mStoredExtendedDetails = 0
 
     private lateinit var mView: ViewGroup
-    private lateinit var binding: PagerPhotoItemBinding
-    private lateinit var mMedium: Medium
+    internal lateinit var binding: PagerPhotoItemBinding
+    internal lateinit var mMedium: Medium
+
+    internal fun isBindingReady(): Boolean = ::binding.isInitialized
+    internal fun isMediumInitialized(): Boolean = ::mMedium.isInitialized
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -256,6 +263,7 @@ class PhotoFragment : ViewPagerFragment() {
             loadImage()
         }
         initExtendedDetails()
+        registerVaultPhotoLockHook()
         mWasInit = true
         updateInstantSwitchWidths()
 
@@ -283,6 +291,7 @@ class PhotoFragment : ViewPagerFragment() {
         }
 
         if (mWasInit) {
+            maybeReloadEncryptedPhotoOnResume()
             if (config.allowZoomingImages != mStoredAllowDeepZoomableImages || config.showHighestQuality != mStoredShowHighestQuality) {
                 mIsSubsamplingVisible = false
                 binding.subsamplingView.beGone()
@@ -311,6 +320,7 @@ class PhotoFragment : ViewPagerFragment() {
     }
 
     override fun onDestroyView() {
+        unregisterVaultPhotoLockHook()
         super.onDestroyView()
         mGifLoadGeneration++
         mIsLoadingGif = false
@@ -468,7 +478,7 @@ class PhotoFragment : ViewPagerFragment() {
 
     private fun degreesForRotation(orientation: Int) = orientationToDegrees(orientation)
 
-    private fun loadImage() {
+    internal fun loadImage() {
         mPendingDeferredLoadRunnable?.let { mLoadZoomableViewHandler.removeCallbacks(it) }
         mPendingDeferredLoadRunnable = null
         mHasStartedImageLoad = true
@@ -515,7 +525,7 @@ class PhotoFragment : ViewPagerFragment() {
         }
     }
 
-    private fun clearIsolatedGifDrawable() {
+    internal fun clearIsolatedGifDrawable() {
         val existing = mIsolatedGifDrawable ?: return
         mIsolatedGifDrawable = null
         if (view != null) {
@@ -1021,7 +1031,7 @@ class PhotoFragment : ViewPagerFragment() {
         }
     }
 
-    private fun initExtendedDetails() {
+    internal fun initExtendedDetails() {
         // Encrypted files never show any extended details, no matter how the setting is configured.
         if (requireContext().config.showExtendedDetails && !CryptoManager.isEncryptedFile(mMedium.path)) {
             ensureBackgroundThread {

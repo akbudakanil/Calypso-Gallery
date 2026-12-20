@@ -211,8 +211,10 @@ object VaultSessionManager {
     }
 
     private fun performVaultExit(appContext: Context) {
+        val vaultRootPath = CryptoManager.cachedVaultRoot?.absolutePath
         CryptoManager.lockVault(appContext)
         runCatching { CryptoManager.clearAppImageCaches(appContext) }
+        runCatching { RandomOrderManager.clearVaultOrders(vaultRootPath) }
         onVaultExited()
     }
 
@@ -330,6 +332,7 @@ object VaultSessionManager {
             appContext.config.temporarilyShowHidden = false
             appContext.config.temporarilyShowVaultExcluded = false
             purgeEncryptedStaticMediaCache()
+            runCatching { RandomOrderManager.clearVaultOrders(CryptoManager.cachedVaultRoot?.absolutePath) }
             VaultPlaybackSessionRegistry.onVaultSessionExpired()
         } catch (_: Throwable) {
         }

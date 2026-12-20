@@ -5,6 +5,7 @@ import org.fossify.gallery.helpers.RANDOM_ORDER_EXPIRY_MS
 import org.fossify.gallery.helpers.RandomOrderManager
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.TYPE_IMAGES
+import org.fossify.gallery.helpers.VAULT_AUTO_LOCK_TIMEOUT_MS
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.ThumbnailItem
@@ -104,14 +105,21 @@ class RandomOrderManagerTest {
     }
 
     @Test
-    fun backgroundBelow20MinutesPreservesOrderWhile20MinutesOrMoreExpiresIt() {
+    fun backgroundBelow30MinutesPreservesOrderWhile30MinutesOrMoreExpiresIt() {
+        assertEquals(VAULT_AUTO_LOCK_TIMEOUT_MS, RANDOM_ORDER_EXPIRY_MS)
         val media = arrayListOf(med("/a/1.jpg"), med("/a/2.jpg"), med("/a/3.jpg"), med("/a/4.jpg"))
         RandomOrderManager.sortMediaRandomly(media, "/a", random = Random(5))
         val initialOrder = media.map { it.path }
         val gen1 = RandomOrderManager.getSessionGeneration()
 
+        // 25 minutes in background is inside the unified 30-minute window and preserves random order.
         RandomOrderManager.onAppBackgrounded(nowMs = 1_000_000L)
-        val expiredShort = RandomOrderManager.onAppForegrounded(nowMs = 1_000_000L + RANDOM_ORDER_EXPIRY_MS - 1L)
+        val expiredAt25Min = RandomOrderManager.onAppForegrounded(nowMs = 1_000_000L + 25L * 60L * 1000L)
+        assertFalse(expiredAt25Min)
+        assertEquals(gen1, RandomOrderManager.getSessionGeneration())
+
+        RandomOrderManager.onAppBackgrounded(nowMs = 2_000_000L)
+        val expiredShort = RandomOrderManager.onAppForegrounded(nowMs = 2_000_000L + RANDOM_ORDER_EXPIRY_MS - 1L)
         assertFalse(expiredShort)
         assertEquals(gen1, RandomOrderManager.getSessionGeneration())
 
@@ -129,6 +137,47 @@ class RandomOrderManagerTest {
         // Sorted again fresh (not forced to match initialOrder)
         assertEquals(afterLongBg.size, 4)
         assertNotEquals(gen1, RandomOrderManager.getSessionGeneration())
+    }
+
+    @Test
+    fun clearVaultOrdersRemovesOnlyVaultScopesAndPreservesPublicGalleryOrder() {
+        val vaultRoot = "/storage/emulated/0/.vault_root"
+        val publicAlbum = "/storage/emulated/0/DCIM/Camera"
+        val vaultAlbum = "$vaultRoot/a1b2c3"
+        val hiddenVirtualAlbum = "virtual_album_42"
+
+        val publicOrder = listOf("$publicAlbum/3.jpg", "$publicAlbum/1.jpg", "$publicAlbum/2.jpg")
+        val vaultAlbumOrder = listOf("$vaultAlbum/f1.bin", "$vaultAlbum/f2.bin")
+        val vaultAllOrder = listOf("$vaultAlbum/f2.bin", "$vaultAlbum/f1.bin")
+        val hiddenVirtualOrder = listOf("$vaultAlbum/f1.bin", "$vaultAlbum/f2.bin")
+
+        RandomOrderManager.setMediaOrder(publicAlbum, publicOrder)
+        RandomOrderManager.setMediaOrder(vaultAlbum, vaultAlbumOrder)
+        RandomOrderManager.setMediaOrder("vault_show_all", vaultAllOrder)
+        RandomOrderManager.setMediaOrder(hiddenVirtualAlbum, hiddenVirtualOrder)
+
+        val dirs = arrayListOf(dir(publicAlbum), dir(vaultAlbum), dir("/storage/emulated/0/Pictures"))
+        val initialDirs = RandomOrderManager.sortDirectoriesRandomly(dirs, random = Random(19))
+        val expectedPublicDirs = initialDirs.filter { it.path != vaultAlbum }.map { it.path }
+
+        RandomOrderManager.clearVaultOrders(vaultRoot)
+
+        val publicQueried = arrayListOf(med("$publicAlbum/1.jpg"), med("$publicAlbum/2.jpg"), med("$publicAlbum/3.jpg"))
+        RandomOrderManager.sortMediaRandomly(publicQueried, publicAlbum, random = Random(99))
+        assertEquals(publicOrder, publicQueried.map { it.path })
+
+        // Vault scopes were cleared so applyStoredMediaOrderToThumbnailItems returns false (no stored order)
+        val vaultItems = arrayListOf<ThumbnailItem>(med("$vaultAlbum/f2.bin"), med("$vaultAlbum/f1.bin"))
+        assertFalse(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(vaultItems, vaultAlbum))
+        assertFalse(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(vaultItems, "vault_show_all"))
+        assertFalse(RandomOrderManager.applyStoredMediaOrderToThumbnailItems(vaultItems, hiddenVirtualAlbum))
+
+        // Public directory order stays intact after vault album entries are removed
+        val remainingDirs = RandomOrderManager.sortDirectoriesRandomly(
+            arrayListOf(dir("/storage/emulated/0/Pictures"), dir(publicAlbum)),
+            random = Random(303)
+        )
+        assertEquals(expectedPublicDirs, remainingDirs.map { it.path })
     }
 
     @Test

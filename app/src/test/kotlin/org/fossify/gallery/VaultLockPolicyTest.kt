@@ -594,19 +594,20 @@ class VaultLockPolicyTest : VaultLockPolicyTestBase() {
             CryptoManager.installSessionForTesting(vmk)
             MediaActivity.mMedia = arrayListOf(encMedium)
 
-            // Immediate background wipe clears RAM keys but keeps resumable UI metadata intact
+            // Background wipe clears RAM keys and purges encrypted static media cache immediately
             VaultSessionManager.onAppBackgrounded(testContext)
             assertFalse(CryptoManager.isVaultUnlocked)
             assertEquals(0, expiredCalls)
-            assertEquals(1, MediaActivity.mMedia.size)
-
-            // Full 30-min expiry clears encrypted metadata cache and notifies expiry listeners
-            VaultSessionManager.lockNow(testContext)
-            assertEquals(1, expiredCalls)
             assertTrue(MediaActivity.mMedia.isEmpty())
 
-            // Unencrypted normal gallery listings are never evicted by lockNow()
+            // Full 30-min expiry notifies expiry listeners
+            VaultSessionManager.lockNow(testContext)
+            assertEquals(1, expiredCalls)
+
+            // Unencrypted normal gallery listings are never evicted by background lock or lockNow()
             MediaActivity.mMedia = arrayListOf(plainMedium)
+            VaultSessionManager.onAppBackgrounded(testContext)
+            assertEquals(1, MediaActivity.mMedia.size)
             VaultSessionManager.lockNow(testContext)
             assertEquals(1, MediaActivity.mMedia.size)
         } finally {
