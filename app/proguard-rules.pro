@@ -24,3 +24,6 @@ native <methods>;
     public static int e(...);
     public static int wtf(...);
 }
+
+# Do not leak internal file layout through stack traces / dex metadata
+-renamesourcefileattribute SourceFile
