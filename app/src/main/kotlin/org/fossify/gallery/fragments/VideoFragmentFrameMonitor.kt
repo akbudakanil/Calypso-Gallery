@@ -16,7 +16,7 @@ import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.VideoPlaybackUtils
 
 internal fun VideoFragment.recordTextureFrameUpdated(surface: SurfaceTexture) {
-    if (surface === mVideoSurfaceTexture) {
+    if (surface === mVideoSurfaceTexture && surface === mTextureView?.surfaceTexture) {
         mFrameStallState.textureFrameCount++
     }
 }
@@ -33,11 +33,17 @@ internal fun VideoFragment.stopFrameProgressMonitor() {
     mFrameStallState.runnable = null
 }
 
-private fun VideoFragment.currentRenderedFrameCount(player: ExoPlayer): Long {
-    val counters = player.videoDecoderCounters ?: return mFrameStallState.textureFrameCount
-    counters.ensureUpdated()
-    return counters.renderedOutputBufferCount.toLong()
+internal fun VideoFragment.stopAllRenderWatchdogs() {
+    cancelRenderStallWatchdog()
+    stopFrameProgressMonitor()
 }
+
+/**
+ * Counts frames actually delivered to the visible TextureView rather than decoder
+ * [androidx.media3.exoplayer.DecoderCounters.renderedOutputBufferCount], which keeps advancing
+ * even when MediaCodec renders into an orphaned or detached SurfaceTexture.
+ */
+private fun VideoFragment.currentRenderedFrameCount(): Long = mFrameStallState.textureFrameCount
 
 private fun VideoFragment.runFrameProgressCheck() {
     mFrameStallState.runnable = null
@@ -54,7 +60,7 @@ private fun VideoFragment.runFrameProgressCheck() {
 private fun VideoFragment.evaluateFrameProgress(player: ExoPlayer) {
     val state = mFrameStallState
     val positionMs = player.currentPosition.coerceAtLeast(0L)
-    val frameCount = currentRenderedFrameCount(player)
+    val frameCount = currentRenderedFrameCount()
     val jumped = state.markTick(positionMs, SystemClock.uptimeMillis(), player.playbackParameters.speed)
     val isRendering = player.isPlaying && player.playbackState == Player.STATE_READY
     val needsRebaseline = jumped || !state.isBaselineFor(player, mVideoSurface) ||

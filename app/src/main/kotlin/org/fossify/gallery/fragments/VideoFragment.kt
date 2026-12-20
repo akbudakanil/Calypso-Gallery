@@ -354,7 +354,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mPlayerListener: Player.Listener? = null
     internal var mVideoSurface: Surface? = null
     internal var mVideoSurfaceTexture: SurfaceTexture? = null
-    private var mDeferredSurfaceTexture: SurfaceTexture? = null
+    internal var mDeferredSurfaceTexture: SurfaceTexture? = null
     private var mActiveDeferredRelease: DeferredPlayerRelease? = null
     private var mPendingAutoplayOnIdle = false
     private var mPendingInitOnIdle = false
@@ -762,7 +762,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onPause() {
         super.onPause()
         storeStateVariables()
-        cancelRenderStallWatchdog()
+        stopAllRenderWatchdogs()
         mPendingAutoplayOnIdle = false
         mPendingInitOnIdle = false
         mPendingFrameCaptureOnIdle = false
@@ -779,7 +779,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mIsViewDestroyed = true
         mHasRenderedFirstFrame = false
         mIsShowingDefaultPreview = false
-        cancelRenderStallWatchdog()
+        stopAllRenderWatchdogs()
         if (::binding.isInitialized) {
             binding.videoPreview.animate().cancel()
         }
@@ -1216,7 +1216,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
-        cancelRenderStallWatchdog()
+        stopAllRenderWatchdogs()
         val player = mExoPlayer
         mPlayerListener?.let { listener -> player?.removeListener(listener) }
         mPlayerListener = null
@@ -1907,6 +1907,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             scheduleRenderStallWatchdogIfNeeded()
         }
         startTimer()
+        startFrameProgressMonitor()
         if (listener?.updateVideoKeepScreenOn(true) != true) {
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -1917,7 +1918,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
-        cancelRenderStallWatchdog()
+        stopAllRenderWatchdogs()
         mPlayOnPrepared = false
         // A playback that was waiting for the screen rotation must not start anymore.
         mPendingPlayStart = false
@@ -2265,7 +2266,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     internal fun releaseExoPlayer(allowDefer: Boolean = false) {
-        cancelRenderStallWatchdog()
+        stopAllRenderWatchdogs()
         if (mUsingSharedPlayer) {
             detachFromSharedPlayer()
             listener?.releaseSharedExoPlayerOwnership(this)
@@ -2375,7 +2376,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return false
         }
         if (mExoPlayer != null && !mUsingSharedPlayer && isActiveSurface) {
-            mDeferredSurfaceTexture = surface
+            handleDestroyedNonSharedSurface(surface, isActiveSurface)
             notifyDestroyedSurfacePreviewCover()
             return false
         }
@@ -2437,10 +2438,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     internal fun initExoPlayerFromRecovery(playOnInit: Boolean) = initExoPlayer(playOnInit = playOnInit)
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        mExoPlayer?.let { player ->
-            attachSurface(player, surface)
-            scheduleWatchdogAfterSurfaceAttach(player)
-        }
+        handleSurfaceTextureAvailable(surface)
     }
 
     private fun setVideoSize() {

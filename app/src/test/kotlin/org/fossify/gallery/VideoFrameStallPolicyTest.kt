@@ -103,6 +103,25 @@ class VideoFrameStallPolicyTest {
         assertFalse(fragment.contains("mVideoSurface?.isValid == true,"))
         val startPlayback = fragment.substringAfter("val textureView = ensureTextureViewAttached()")
         assertTrue(startPlayback.contains("!isRenderSurfaceCurrent()"))
+        assertTrue(startPlayback.contains("startFrameProgressMonitor()"))
+        assertTrue(fragment.contains("stopAllRenderWatchdogs()"))
+        assertTrue(fragment.contains("handleDestroyedNonSharedSurface(surface, isActiveSurface)"))
+        assertTrue(fragment.contains("handleSurfaceTextureAvailable(surface)"))
+
+        val monitor = readMain(dir + "VideoFragmentFrameMonitor.kt")
+        assertTrue(monitor.contains("surface === mVideoSurfaceTexture && surface === mTextureView?.surfaceTexture"))
+        assertFalse(monitor.contains("player.videoDecoderCounters"))
+        assertFalse(monitor.contains("counters.renderedOutputBufferCount"))
+
+        val nonShared = recovery.substringAfter("fun VideoFragment.handleDestroyedNonSharedSurface")
+            .substringBefore("fun VideoFragment.handleSurfaceTextureAvailable")
+        assertTrue(nonShared.contains("mExoPlayer?.setVideoSurface(null)"))
+        assertTrue(nonShared.contains("mVideoSurface?.release()"))
+        val available = recovery.substringAfter("fun VideoFragment.handleSurfaceTextureAvailable")
+        assertTrue(available.contains("surface !== mTextureView?.surfaceTexture"))
+
+        val stopAll = monitor.substringAfter("fun VideoFragment.stopAllRenderWatchdogs")
+        assertTrue(stopAll.contains("stopFrameProgressMonitor()"))
         assertTrue(fragment.lines().size <= 2516)
     }
 }

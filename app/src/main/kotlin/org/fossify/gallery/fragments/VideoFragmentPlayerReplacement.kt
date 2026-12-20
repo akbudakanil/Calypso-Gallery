@@ -56,3 +56,29 @@ internal fun VideoFragment.handleDestroyedSurfaceDuringCapture(surface: SurfaceT
     }
     mCapturePendingTexture = surface
 }
+
+/**
+ * When a non-shared player's active TextureView is destroyed, detach the player from the dying
+ * SurfaceTexture immediately so the decoder cannot keep rendering into an orphaned buffer while
+ * still deferring SurfaceTexture release until the player releases or attaches a fresh surface.
+ */
+internal fun VideoFragment.handleDestroyedNonSharedSurface(surface: SurfaceTexture, isActiveSurface: Boolean) {
+    if (isActiveSurface) {
+        mExoPlayer?.setVideoSurface(null)
+        mVideoSurface?.release()
+        mVideoSurface = null
+        mVideoSurfaceTexture = null
+    }
+    mDeferredSurfaceTexture = surface
+}
+
+/** Ignores stale surface callbacks from a TextureView that has already been replaced or detached. */
+internal fun VideoFragment.handleSurfaceTextureAvailable(surface: SurfaceTexture) {
+    if (surface !== mTextureView?.surfaceTexture) {
+        return
+    }
+    mExoPlayer?.let { player ->
+        attachSurface(player, surface)
+        scheduleWatchdogAfterSurfaceAttach(player)
+    }
+}
