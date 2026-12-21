@@ -2,6 +2,8 @@ package org.fossify.gallery.helpers
 
 import android.content.Context
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.operations.copyFileAtomically
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import java.io.File
 import java.security.SecureRandom
 
@@ -106,7 +108,7 @@ object CliBridgeManager {
             if (!f.exists()) runCatching { f.createNewFile() }
         }
         val header = File(vaultRoot, VAULT_HEADER_FILE)
-        if (header.isFile) runCatching { header.copyTo(File(dir, VAULT_HEADER_FILE), overwrite = true) }
+        if (header.isFile) copyFileAtomically(header, File(dir, VAULT_HEADER_FILE))
 
         val bridge = Bridge(dir, id, fingerprint, vaultRoot.absolutePath, active = true)
         writeMarker(bridge, active = true)
@@ -124,7 +126,7 @@ object CliBridgeManager {
         val dir = File(base, id)
         if (!dir.mkdirs()) return PrepareResult.NoVault
         val header = File(vaultRoot, VAULT_HEADER_FILE)
-        if (header.isFile) runCatching { header.copyTo(File(dir, VAULT_HEADER_FILE), overwrite = true) }
+        if (header.isFile) copyFileAtomically(header, File(dir, VAULT_HEADER_FILE))
         val bridge = Bridge(dir, id, fingerprint, vaultRoot.absolutePath, active = false)
         writeMarker(bridge, active = false)
         return PrepareResult.Created(bridge)
@@ -249,9 +251,7 @@ object CliBridgeManager {
         val bridge = selectPrimaryBridge(context, matching, preferred) ?: return null
         val header = File(vaultRoot, VAULT_HEADER_FILE)
         if (header.isFile) {
-            val copied = runCatching {
-                header.copyTo(File(bridge.dir, VAULT_HEADER_FILE), overwrite = true)
-            }.isSuccess
+            val copied = copyFileAtomically(header, File(bridge.dir, VAULT_HEADER_FILE))
             if (!copied) return null
         }
         // An archived bridge keeps its original source path: restoreFromArchive() uses it
@@ -283,7 +283,7 @@ object CliBridgeManager {
                 continue
             }
             if (header.isFile) {
-                runCatching { header.copyTo(File(dup.dir, VAULT_HEADER_FILE), overwrite = true) }
+                copyFileAtomically(header, File(dup.dir, VAULT_HEADER_FILE))
             }
             val dupSource = if (dup.dir.parentFile == archiveDir) dup.sourcePath else vaultRoot.absolutePath
             writeMarker(dup.copy(sourcePath = dupSource), active = false)
@@ -435,14 +435,7 @@ object CliBridgeManager {
             "source_path=${bridge.sourcePath}",
             "active=${if (active) 1 else 0}",
         ).joinToString("\n", postfix = "\n")
-        val tmp = File(bridge.dir, CLI_BRIDGE_MARKER_FILE + ".tmp")
-        runCatching {
-            tmp.writeText(content, Charsets.UTF_8)
-            if (!tmp.renameTo(marker)) {
-                tmp.copyTo(marker, overwrite = true)
-                tmp.delete()
-            }
-        }
+        writeBytesAtomically(marker, content.toByteArray(Charsets.UTF_8))
     }
 
     private fun newId(base: File): String {

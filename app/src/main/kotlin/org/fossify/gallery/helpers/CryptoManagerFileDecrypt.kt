@@ -200,12 +200,15 @@ fun CryptoManager.decryptFileToDirectory(
                 }
             } ?: throw IOException("Could not open decrypted content stream")
 
+            verifyDecryptedFileLength(staging, meta.originalSize, "Decrypted staged size mismatch")
             AtomicStaging.commit(staging, outFile, alreadyFileSynced = true)
             committed = true
         }
-        if (outFile.length() != meta.originalSize) {
-            throw IOException("Decrypted output size does not match the container header")
-        }
+        verifyDecryptedFileLength(
+            outFile,
+            meta.originalSize,
+            "Decrypted output size does not match the container header"
+        )
         OperationJournal.markVerified(operation, MediaIdentity.computeFingerprint(outFile), outFile.absolutePath)
         CryptoByteProgressScope.reportTransferItemCompleted(encSourceLength)
 
@@ -416,4 +419,10 @@ fun CryptoManager.resolveSyncSourceRoot(selectedDir: File): File {
     }
 
     return selectedDir
+}
+
+private fun verifyDecryptedFileLength(file: File, expectedSize: Long, message: String) {
+    if (file.length() != expectedSize) {
+        throw IOException(message)
+    }
 }

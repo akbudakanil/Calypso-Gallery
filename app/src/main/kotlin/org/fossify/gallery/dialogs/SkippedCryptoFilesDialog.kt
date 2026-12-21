@@ -34,6 +34,9 @@ import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.SettingsCardUi
 import java.io.File
+import org.fossify.gallery.helpers.areEncryptedFilesIdenticalContent
+import org.fossify.gallery.helpers.arePlainAndEncryptedIdentical
+import org.fossify.gallery.helpers.arePlainFilesIdentical
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.clearAppImageCaches
 import org.fossify.gallery.helpers.deleteEncryptedFile
@@ -41,6 +44,7 @@ import org.fossify.gallery.helpers.isEncryptedFolder
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.helpers.secureWipeAndDeleteFile
+import org.fossify.gallery.helpers.verifyFileIntegrity
 
 fun resolveSkippedCryptoMessageRes(
     isEncrypt: Boolean,
@@ -132,8 +136,12 @@ internal fun deleteSkippedCryptoSourcesBlocking(
         file.parentFile?.let { sourceDirs.add(it) }
         val sourcePath = file.absolutePath
         val isEnc = CryptoManager.isEncryptedFile(file.name)
-        identicalTargetMap[sourcePath]?.let { target ->
-            updateSkippedIdenticalReferences(context, file, sourcePath, isEnc, target)
+        val identicalTarget = identicalTargetMap[sourcePath]
+        if (identicalTarget != null) {
+            if (!isVerifiedIdenticalTarget(file, isEnc, identicalTarget)) {
+                continue
+            }
+            updateSkippedIdenticalReferences(context, file, sourcePath, isEnc, identicalTarget)
         }
         val deleted = if (isEnc) {
             CryptoManager.deleteEncryptedFile(context, file)
@@ -160,6 +168,40 @@ internal fun deleteSkippedCryptoSourcesBlocking(
     }
     runCatching { CryptoManager.clearAppImageCaches(context) }
     return deletedCount
+}
+
+private fun isVerifiedIdenticalTarget(file: File, isEnc: Boolean, identicalTarget: File): Boolean {
+    if (!file.isFile || !identicalTarget.isFile) return false
+    val isTargetEnc = CryptoManager.isEncryptedFile(identicalTarget.name)
+    return when {
+        !isEnc && isTargetEnc -> CryptoManager.arePlainAndEncryptedIdentical(
+            plainFile = file,
+            encryptedFile = identicalTarget,
+            verifyIntegrity = true,
+            fastSampling = false
+        )
+        isEnc && !isTargetEnc -> CryptoManager.arePlainAndEncryptedIdentical(
+            plainFile = identicalTarget,
+            encryptedFile = file,
+            verifyIntegrity = true,
+            fastSampling = false
+        )
+        isEnc && isTargetEnc -> {
+            val metaA = CryptoManager.readMetadata(file, includeThumbnail = false, cacheResult = false)
+            val metaB = CryptoManager.readMetadata(identicalTarget, includeThumbnail = false, cacheResult = false)
+            metaA != null && metaB != null &&
+                CryptoManager.verifyFileIntegrity(file, metaA) &&
+                CryptoManager.verifyFileIntegrity(identicalTarget, metaB) &&
+                CryptoManager.areEncryptedFilesIdenticalContent(
+                    fileA = file,
+                    metaA = metaA,
+                    fileB = identicalTarget,
+                    metaB = metaB,
+                    fastSampling = false
+                )
+        }
+        else -> CryptoManager.arePlainFilesIdentical(file, identicalTarget, fastSampling = false)
+    }
 }
 
 private fun updateSkippedIdenticalReferences(

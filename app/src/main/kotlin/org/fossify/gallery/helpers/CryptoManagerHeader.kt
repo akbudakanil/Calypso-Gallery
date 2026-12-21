@@ -7,6 +7,9 @@ import org.fossify.gallery.helpers.vault.VaultContainer
 import org.fossify.gallery.helpers.vault.VaultContainer.GCM_IV_LENGTH
 import org.fossify.gallery.helpers.vault.VaultContainer.VAULT_HEADER_MAGIC
 import java.io.*
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Base64
 
 
@@ -99,10 +102,40 @@ internal fun parseVaultHeaderStream(dis: DataInputStream): ParsedVaultHeader? {
     }
 }
 
-internal fun readParsedVaultHeader(headerFile: File): ParsedVaultHeader? {
-    if (!headerFile.exists()) return null
+internal fun recoverStagedVaultHeaderIfNeeded(headerFile: File) {
+    val parentDir = headerFile.parentFile
+    val tmpFile = if (parentDir != null) {
+        File(parentDir, "${headerFile.name}.tmp")
+    } else {
+        File("${headerFile.path}.tmp")
+    }
+    if (!tmpFile.isFile || tmpFile.length() <= VAULT_HEADER_MAGIC.length) return
+    val mainValid = headerFile.isFile && parseHeaderOnce(headerFile)?.also { it.wipe() } != null
+    if (mainValid) {
+        runCatching { tmpFile.delete() }
+        return
+    }
+    val tmpValid = parseHeaderOnce(tmpFile)?.also { it.wipe() } != null
+    if (!tmpValid) return
+    runCatching {
+        try {
+            Files.move(
+                tmpFile.toPath(),
+                headerFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmpFile.toPath(), headerFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        CryptoManager.syncDir(parentDir)
+    }
+}
+
+private fun parseHeaderOnce(file: File): ParsedVaultHeader? {
+    if (!file.isFile) return null
     return try {
-        FileInputStream(headerFile).use { fis ->
+        FileInputStream(file).use { fis ->
             DataInputStream(BufferedInputStream(fis)).use { dis ->
                 parseVaultHeaderStream(dis)
             }
@@ -110,6 +143,11 @@ internal fun readParsedVaultHeader(headerFile: File): ParsedVaultHeader? {
     } catch (_: Exception) {
         null
     }
+}
+
+internal fun readParsedVaultHeader(headerFile: File): ParsedVaultHeader? {
+    recoverStagedVaultHeaderIfNeeded(headerFile)
+    return parseHeaderOnce(headerFile)
 }
 
 private fun applyUnlockConfigFromHeader(
@@ -196,6 +234,7 @@ internal fun CryptoManager.unlockFromHeaderFile(
 
 /** `.vault` başlığının kanonik formatta olduğunu doğrular. */
 internal fun readVaultHeaderVersion(file: File): Int {
+    recoverStagedVaultHeaderIfNeeded(file)
     if (!file.isFile) return -1
     return try {
         FileInputStream(file).use { fis ->
@@ -212,19 +251,42 @@ internal fun readVaultHeaderVersion(file: File): Int {
 
 internal fun writeVaultHeaderBytes(headerFile: File, headerBytes: ByteArray) {
     val parentDir = headerFile.parentFile
+    if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
+        throw IOException("Failed to create vault header parent directory")
+    }
     val tmpFile = if (parentDir != null) {
         File(parentDir, "${headerFile.name}.tmp")
     } else {
         File("${headerFile.path}.tmp")
     }
-    FileOutputStream(tmpFile).use { fos ->
-        fos.write(headerBytes)
-        fos.flush()
-        fos.fd.sync()
-    }
-    if (!tmpFile.renameTo(headerFile)) {
-        tmpFile.copyTo(headerFile, overwrite = true)
-        tmpFile.delete()
+    try {
+        FileOutputStream(tmpFile).use { fos ->
+            fos.write(headerBytes)
+            fos.flush()
+            fos.fd.sync()
+        }
+        if (tmpFile.length() != headerBytes.size.toLong()) {
+            throw IOException("Incomplete staged vault header write")
+        }
+        try {
+            Files.move(
+                tmpFile.toPath(),
+                headerFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                tmpFile.toPath(),
+                headerFile.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+        CryptoManager.syncDir(parentDir)
+    } finally {
+        if (tmpFile.exists() && headerFile.isFile && headerFile.length() == headerBytes.size.toLong()) {
+            runCatching { tmpFile.delete() }
+        }
     }
 }
 

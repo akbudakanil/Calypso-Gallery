@@ -6,6 +6,7 @@ import org.fossify.commons.helpers.*
 import org.fossify.gallery.extensions.deleteVirtualAlbumItemFromAllAlbums
 import org.fossify.gallery.extensions.updateVirtualAlbumItemPath
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.*
@@ -150,34 +151,12 @@ fun CryptoManager.saveVaultRecycleBinRestoreMap(context: Context, map: HashMap<S
         }
         return
     }
-    val tmpFile = File(binFolder, "$VAULT_RESTORE_INFO_FILE.tmp")
     try {
         val json = Gson().toJson(map)
         val encryptedContent = encryptStringForVault(context, json, "restore_info")
         val bytes = encryptedContent.toByteArray(Charsets.UTF_8)
-        FileOutputStream(tmpFile).use { fos ->
-            fos.write(bytes)
-            fos.flush()
-            fos.fd.sync()
-        }
-        val movedAtomically = runCatching {
-            Files.move(
-                tmpFile.toPath(),
-                restoreFile.toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING
-            )
-            true
-        }.getOrDefault(false)
-        if (!movedAtomically && !tmpFile.renameTo(restoreFile)) {
-            restoreFile.writeBytes(bytes)
-        }
-        syncDir(binFolder)
+        writeBytesAtomically(restoreFile, bytes)
     } catch (_: Exception) {
-    } finally {
-        if (tmpFile.exists()) {
-            runCatching { tmpFile.delete() }
-        }
     }
 }
 

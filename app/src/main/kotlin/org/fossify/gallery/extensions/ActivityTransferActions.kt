@@ -52,7 +52,10 @@ import org.fossify.gallery.helpers.operations.TransientOperationWaiter
 import org.fossify.gallery.helpers.secureWipeAndDeleteFile
 import org.fossify.gallery.helpers.showSkippedIdenticalToast
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+
+private const val PLAIN_COPY_BUFFER_BYTES = 256 * 1024
 
 fun BaseSimpleActivity.tryAddFilesToVirtualAlbum(
     fileDirItems: ArrayList<FileDirItem>,
@@ -539,16 +542,15 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
                                             sourceFingerprint = sourceFingerprint
                                         )
                                         try {
-                                            srcFile.copyTo(plainStaging, overwrite = true, bufferSize = 256 * 1024)
-                                            AtomicStaging.commit(plainStaging, targetFile)
-                                            val destFingerprint = MediaIdentity.computeFingerprint(targetFile)
-                                            if (sourceFingerprint.isEmpty() || destFingerprint.isEmpty() ||
-                                                targetFile.length() != sourceLength || destFingerprint != sourceFingerprint
-                                            ) {
-                                                // Read-back verification failed: keep the source, remove the
-                                                // unverified plaintext destination with a secure wipe.
-                                                CryptoManager.secureWipeAndDeleteFile(this, targetFile)
-                                                throw IOException("plain copy verification failed")
+                                            val destFingerprint = stageAndVerifyPlainCopy(
+                                                srcFile = srcFile,
+                                                plainStaging = plainStaging,
+                                                sourceLength = sourceLength,
+                                                sourceFingerprint = sourceFingerprint
+                                            )
+                                            AtomicStaging.commit(plainStaging, targetFile, alreadyFileSynced = true)
+                                            if (targetFile.length() != sourceLength) {
+                                                throw IOException("plain copy commit size mismatch")
                                             }
                                             OperationJournal.markVerified(
                                                 itemOperation,
@@ -715,4 +717,27 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(
             proceedWithCopyMove()
         }
     }
+}
+
+private fun stageAndVerifyPlainCopy(
+    srcFile: File,
+    plainStaging: File,
+    sourceLength: Long,
+    sourceFingerprint: String
+): String {
+    FileOutputStream(plainStaging).use { fos ->
+        srcFile.inputStream().use { input ->
+            input.copyTo(fos, PLAIN_COPY_BUFFER_BYTES)
+        }
+        fos.flush()
+        fos.fd.sync()
+    }
+    val stagingFingerprint = MediaIdentity.computeFingerprint(plainStaging)
+    val validLength = plainStaging.length() == sourceLength
+    val validFingerprint = sourceLength == 0L ||
+        (sourceFingerprint.isNotEmpty() && stagingFingerprint == sourceFingerprint)
+    if (!validLength || !validFingerprint) {
+        throw IOException("plain copy verification failed")
+    }
+    return stagingFingerprint
 }

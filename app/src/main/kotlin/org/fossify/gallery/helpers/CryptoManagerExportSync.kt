@@ -18,6 +18,8 @@ import org.fossify.gallery.helpers.operations.writeBytesAtomically
  * Extracted from [CryptoManager]. Feature group: CryptoManagerExportSync.
  */
 
+private const val SYNC_STREAM_BUFFER_BYTES = 262_144
+
 fun CryptoManager.resolveExportVaultTargetDir(targetDir: File): File {
     // Always export into <picked>/Calypso Gallery/Secrets so an unrelated "Secrets" folder
     // cannot be mistaken for a vault container.
@@ -331,8 +333,14 @@ fun CryptoManager.syncVaultFromExternalDirectory(
             val stagingDir = existingTarget ?: vaultRoot
             val tempFile = File(stagingDir, ".sync_tmp_${randomHex(8)}$ENCRYPTED_BIN_EXT")
             val copyVerified = try {
-                sourceBin.copyTo(tempFile, overwrite = true)
-                verifyFileIntegrity(tempFile)
+                FileInputStream(sourceBin).use { fis ->
+                    FileOutputStream(tempFile).use { fos ->
+                        fis.copyTo(fos, SYNC_STREAM_BUFFER_BYTES)
+                        fos.flush()
+                        fos.fd.sync()
+                    }
+                }
+                tempFile.length() == sourceBin.length() && verifyFileIntegrity(tempFile)
             } catch (_: Exception) {
                 false
             }
