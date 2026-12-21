@@ -32,6 +32,10 @@ internal object OperationDeleteResume {
         val path = item.sourcePath
         val useRecycleBin = batch?.recycleBin == true
         if (!sourceStillExists(context, path)) {
+            val inPlainRecycleBin = path.startsWith(context.recycleBinPath)
+            if (!inPlainRecycleBin && !isSourceConfirmedAbsent(File(path))) {
+                return false
+            }
             OperationJournal.markSourceDeleted(ctx)
             return true
         }
@@ -95,14 +99,13 @@ internal object OperationDeleteResume {
     private fun plainFileFallbackDelete(item: PendingOperation, useRecycleBin: Boolean): Boolean {
         val source = File(item.sourcePath)
         if (!source.exists()) return true
-        if (!useRecycleBin) {
-            return source.delete()
+        if (!useRecycleBin) return source.delete()
+        val dest = item.destPath.takeIf { it.isNotBlank() }?.let(::File) ?: return false
+        val copied = copyFileAtomically(source, dest) && dest.isFile && dest.length() == source.length()
+        val deleted = copied && (source.delete() || !source.exists())
+        if (copied && !deleted) {
+            runCatching { dest.delete() }
         }
-        if (item.destPath.isBlank()) return false
-        val dest = File(item.destPath)
-        dest.parentFile?.mkdirs()
-        source.copyTo(dest, overwrite = true)
-        val verified = dest.exists() && dest.length() == source.length()
-        return verified && source.delete()
+        return deleted
     }
 }

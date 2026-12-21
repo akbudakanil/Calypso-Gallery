@@ -19,6 +19,7 @@ import android.os.Build
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.extensions.favoritesDB
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.isSourceConfirmedAbsent
 
 /**
  * Extracted from [CryptoManager]. Feature group: CryptoManagerWipe.
@@ -105,9 +106,9 @@ internal fun CryptoManager.processPendingWipeJournalSync(context: Context): Int 
                     break
                 }
                 val target = File(trimmed)
-                if (!target.exists()) {
+                if (isSourceConfirmedAbsent(target)) {
                     removePendingWipe(context, trimmed)
-                } else if (secureWipeAndDeleteFile(target, context)) {
+                } else if (target.exists() && secureWipeAndDeleteFile(target, context)) {
                     wipedCount++
                 }
             }
