@@ -47,6 +47,7 @@ Release builds use the application ID `com.calypso.gallery`; the Kotlin namespac
 **Start here for the desktop CLI workflow:** [Windows & Linux (EN)](docs/manuals/windows-linux/user-manual-EN.md) · [macOS (EN)](docs/manuals/macos/user-manual-EN.md) · [Windows & Linux (TR)](docs/manuals/windows-linux/kullanim-kilavuzu-TR.md) · [macOS (TR)](docs/manuals/macos/kullanim-kilavuzu-TR.md). Read the manual for your platform before starting.
 
 - [DOCS.md](DOCS.md) — architecture, cryptography, vault design and user guide
+- [AI_POLICY.md](AI_POLICY.md) — AI usage policy, testing matrix, and known limits
 - [FORK_CHANGELOG.md](FORK_CHANGELOG.md) — fork changes, grouped by release
 - [CHANGELOG.md](CHANGELOG.md) — upstream Fossify Gallery release history
 - [docs/adr](docs/adr) — architecture decision records

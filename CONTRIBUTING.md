@@ -24,6 +24,7 @@ Use the repository's bug-report and feature-request templates when possible.
 4. Update [FORK_CHANGELOG.md](FORK_CHANGELOG.md) for user-visible or fork-specific changes. Do not add fork releases to the upstream-only [CHANGELOG.md](CHANGELOG.md).
 5. Keep the project under GPLv3. Document the license and source location of any new dependency and do not introduce incompatible code.
 6. Do not silently change the application ID, vault format, or compatibility behavior. Such changes require an explicit migration plan and documentation.
+7. AI-assisted contributions are allowed with disclosure, provided you understand and locally test your changes. See [AI_POLICY.md](AI_POLICY.md) for the full policy and project invariants.
 
 Useful build and test commands include:
 
