@@ -276,6 +276,8 @@ class VaultSecurityDialog(
                 if (!dialogSucceeded) {
                     cancelDialog()
                 }
+                inputHelper.clearInputs()
+                clearFirstStepSecret()
                 keyfileHelper.wipe()
             }
             window?.apply {

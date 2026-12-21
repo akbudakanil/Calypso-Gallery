@@ -406,7 +406,31 @@ class VaultAuthInputHelper(
         currentPin.fill('\u0000')
         pinLength = 0
         updatePinDots()
-        binding.vaultPasswordInput.text?.clear()
+        wipeEditableBuffer(binding.vaultPasswordInput.text)
+    }
+
+    private fun wipeEditableBuffer(editable: android.text.Editable?) {
+        if (editable == null) return
+        val len = editable.length
+        if (len > 0) {
+            val zeros = java.nio.CharBuffer.wrap(CharArray(len))
+            runCatching { editable.replace(0, len, zeros) }
+        }
+        editable.clear()
+        // SpannableStringBuilder / emoji2 SpannableBuilder retain characters inside their private
+        // char[] mText backing array even after clear(); zero that buffer directly when accessible.
+        runCatching {
+            var cls: Class<*>? = editable.javaClass
+            while (cls != null && cls != Any::class.java) {
+                val field = cls.declaredFields.firstOrNull { it.name == "mText" && it.type == CharArray::class.java }
+                if (field != null) {
+                    field.isAccessible = true
+                    (field.get(editable) as? CharArray)?.fill('\u0000')
+                    break
+                }
+                cls = cls.superclass
+            }
+        }
     }
 
     private fun updatePinDots() {
