@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import com.bumptech.glide.Glide
 import org.fossify.commons.extensions.beGone
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.vault.VaultLockAwarePlayer
 import org.fossify.gallery.helpers.vault.VaultPlaybackSessionRegistry
 
@@ -46,6 +47,7 @@ internal fun VideoFragment.handleVaultLockedTeardown() {
     }
     mReloadAfterVaultLock = true
     mPendingFrameCaptureOnIdle = false
+    stopAllRenderWatchdogs()
     scrubVideoPreviewBitmapOnVaultLock()
     releaseVaultDataSourceFactory()
     if (mUsingSharedPlayer) {
@@ -54,6 +56,9 @@ internal fun VideoFragment.handleVaultLockedTeardown() {
     } else {
         releaseExoPlayer(allowDefer = false)
     }
+    mFrameStallState.reset()
+    arguments?.remove(MEDIUM)
+    mMedium.name = ""
 }
 
 private fun VideoFragment.scrubVideoPreviewBitmapOnVaultLock() {

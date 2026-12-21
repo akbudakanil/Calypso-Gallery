@@ -17,13 +17,17 @@ import org.fossify.gallery.models.ThumbnailItem
 class GetMediaAsynctask(
     val context: Context, val mPath: String, val isPickImage: Boolean = false, val isPickVideo: Boolean = false,
     val showAll: Boolean, val isSecretVaultView: Boolean = false,
-    val cachedMediaSnapshot: List<ThumbnailItem> = emptyList(),
+    cachedMediaSnapshot: List<ThumbnailItem> = emptyList(),
     val callback: (media: ArrayList<ThumbnailItem>) -> Unit
 ) :
     AsyncTask<Void, Void, ArrayList<ThumbnailItem>>() {
     private val mediaFetcher = MediaFetcher(context, isSecretVaultView)
+    @Volatile
+    private var mCachedMediaSnapshot: List<ThumbnailItem> = cachedMediaSnapshot
 
     override fun doInBackground(vararg params: Void): ArrayList<ThumbnailItem> {
+        val snapshot = mCachedMediaSnapshot
+        mCachedMediaSnapshot = emptyList()
         val pathToUse = if (showAll) SHOW_ALL else mPath
         val getProperDateTaken = true
         val getProperLastModified = true
@@ -102,8 +106,8 @@ class GetMediaAsynctask(
                 media.addAll(newMedia)
             }
 
-            if (cachedMediaSnapshot.isNotEmpty()) {
-                MediaUpdatePolicy.mergeCachedMediaMetadata(media, cachedMediaSnapshot)
+            if (snapshot.isNotEmpty()) {
+                MediaUpdatePolicy.mergeCachedMediaMetadata(media, snapshot)
             }
             val scopeKey = if (isSecretVaultView) "vault_show_all" else SHOW_ALL
             mediaFetcher.sortMedia(media, context.config.filesSorting, enableRandom = true, scopeKey = scopeKey)
@@ -124,8 +128,8 @@ class GetMediaAsynctask(
                 enableRandom = true,
                 shouldSort = false
             )
-            if (cachedMediaSnapshot.isNotEmpty()) {
-                MediaUpdatePolicy.mergeCachedMediaMetadata(newMedia, cachedMediaSnapshot)
+            if (snapshot.isNotEmpty()) {
+                MediaUpdatePolicy.mergeCachedMediaMetadata(newMedia, snapshot)
             }
             mediaFetcher.sortMedia(
                 newMedia,
@@ -149,6 +153,7 @@ class GetMediaAsynctask(
     }
 
     fun stopFetching() {
+        mCachedMediaSnapshot = emptyList()
         mediaFetcher.shouldStop = true
         cancel(true)
     }

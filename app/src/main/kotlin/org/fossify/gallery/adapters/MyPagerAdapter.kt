@@ -16,10 +16,10 @@ import org.fossify.gallery.helpers.SHOULD_INIT_FRAGMENT
 import org.fossify.gallery.models.Medium
 
 class MyPagerAdapter(val activity: ViewPagerActivity, fm: FragmentManager, val media: MutableList<Medium>) : FragmentStatePagerAdapter(fm) {
-    private val fragments = HashMap<Int, ViewPagerFragment>()
+    internal val fragments = HashMap<Int, ViewPagerFragment>()
     var shouldInitFragment = true
-    private var preservedFragment: ViewPagerFragment? = null
-    private var preservedNewPosition: Int = PagerAdapter.POSITION_NONE
+    internal var preservedFragment: ViewPagerFragment? = null
+    internal var preservedNewPosition: Int = PagerAdapter.POSITION_NONE
 
     override fun getCount() = media.size
 

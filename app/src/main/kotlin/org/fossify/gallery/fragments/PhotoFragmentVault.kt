@@ -4,6 +4,7 @@ import android.graphics.drawable.BitmapDrawable
 import com.bumptech.glide.Glide
 import org.fossify.commons.extensions.beGone
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.vault.VaultLockAwareSurface
 import org.fossify.gallery.helpers.vault.VaultSurfaceLockRegistry
@@ -53,6 +54,8 @@ internal fun PhotoFragment.handleVaultLockedPhotoScrub() {
     binding.subsamplingView.beGone()
     binding.photoDetails.text = ""
     binding.photoDetails.beGone()
+    arguments?.remove(MEDIUM)
+    mMedium.name = ""
 }
 
 internal fun PhotoFragment.maybeReloadEncryptedPhotoOnResume() {

@@ -471,6 +471,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
         if (!mMedia.isEmpty()) {
             mCurrAsyncTask?.stopFetching()
+            mCurrAsyncTask = null
         }
     }
 
@@ -520,7 +521,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         mEncryptedVaultSearchQuery = null
         mLastSearchedText = ""
         clearToolbarSearchFieldText()
-        scrubRecyclerViewImageBitmaps(this, binding.mediaGrid)
+        mCurrAsyncTask?.stopFetching()
+        mCurrAsyncTask = null
+        scrubRecyclerViewVaultState(this, binding.mediaGrid)
         clearVaultGridMetadata()
     }
 
@@ -1290,7 +1293,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private fun startAsyncTask() {
         mCurrAsyncTask?.stopFetching()
         mLastScanStartedMs = android.os.SystemClock.elapsedRealtime()
-        mCurrAsyncTask = GetMediaAsynctask(
+        lateinit var task: GetMediaAsynctask
+        task = GetMediaAsynctask(
             context = applicationContext,
             mPath = mPath,
             isPickImage = mIsGetImageIntent && !mIsGetVideoIntent,
@@ -1299,6 +1303,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             isSecretVaultView = mIsVaultFilesView,
             cachedMediaSnapshot = mMedia.clone() as ArrayList<ThumbnailItem>
         ) {
+            if (mCurrAsyncTask === task) {
+                mCurrAsyncTask = null
+            }
             ensureBackgroundThread {
                 val oldMedia = mMedia.clone() as ArrayList<ThumbnailItem>
                 val newMedia = it
@@ -1323,7 +1330,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             }
         }
 
-        mCurrAsyncTask!!.execute()
+        mCurrAsyncTask = task
+        task.execute()
     }
 
     private fun isDirEmpty(): Boolean {

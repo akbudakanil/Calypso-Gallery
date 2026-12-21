@@ -82,7 +82,8 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         mLastSearchedText = ""
         clearToolbarSearchFieldText()
         mCurrAsyncTask?.stopFetching()
-        scrubRecyclerViewImageBitmaps(this, binding.searchGrid)
+        mCurrAsyncTask = null
+        scrubRecyclerViewVaultState(this, binding.searchGrid)
         mAllMedia = ArrayList()
         binding.searchGrid.adapter = null
     }
@@ -109,6 +110,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         scrubVaultSearchOnDestroy()
         super.onDestroy()
         mCurrAsyncTask?.stopFetching()
+        mCurrAsyncTask = null
     }
 
     private fun setupOptionsMenu() {
@@ -325,19 +327,24 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
 
     private fun startAsyncTask(updateItems: Boolean) {
         mCurrAsyncTask?.stopFetching()
-        mCurrAsyncTask = GetMediaAsynctask(
+        lateinit var task: GetMediaAsynctask
+        task = GetMediaAsynctask(
             context = applicationContext,
             mPath = "",
             showAll = true,
             isSecretVaultView = mIsVaultFilesView
         ) {
+            if (mCurrAsyncTask === task) {
+                mCurrAsyncTask = null
+            }
             mAllMedia = it.clone() as ArrayList<ThumbnailItem>
             if (updateItems) {
                 textChanged(mLastSearchedText)
             }
         }
 
-        mCurrAsyncTask!!.execute()
+        mCurrAsyncTask = task
+        task.execute()
     }
 
     override fun refreshItems() {

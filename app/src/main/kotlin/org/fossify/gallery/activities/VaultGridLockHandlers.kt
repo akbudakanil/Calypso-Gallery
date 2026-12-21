@@ -23,7 +23,7 @@ internal fun MainActivity.scrubVaultDirectoriesOnLock() {
     synchronized(mFetcherLock) {
         mLastMediaFetcher?.shouldStop = true
     }
-    scrubRecyclerViewImageBitmaps(this, binding.directoriesGrid)
+    scrubRecyclerViewVaultState(this, binding.directoriesGrid)
     mDirs.clear()
     mDirsIgnoringSearch.clear()
     mLoadedInitialPhotos = false
@@ -31,7 +31,6 @@ internal fun MainActivity.scrubVaultDirectoriesOnLock() {
         clearToolbarSearchFieldText()
         binding.directoriesSwitchSearching.beGone()
     }
-    binding.directoriesGrid.adapter = null
     mNeedsVaultReloadAfterLock = true
 }
 
@@ -80,7 +79,8 @@ internal fun MediaActivity.scrubVaultMediaGridOnLock() {
         mEncryptedVaultSearchQuery = null
     }
     mCurrAsyncTask?.stopFetching()
-    scrubRecyclerViewImageBitmaps(this, binding.mediaGrid)
+    mCurrAsyncTask = null
+    scrubRecyclerViewVaultState(this, binding.mediaGrid)
     clearVaultGridMetadata()
     mNeedsVaultReloadAfterLock = true
 }
@@ -128,9 +128,9 @@ internal fun SearchActivity.scrubVaultSearchOnLock() {
         mEncryptedVaultSearchQuery = null
     }
     mCurrAsyncTask?.stopFetching()
-    scrubRecyclerViewImageBitmaps(this, binding.searchGrid)
+    mCurrAsyncTask = null
+    scrubRecyclerViewVaultState(this, binding.searchGrid)
     mAllMedia = ArrayList()
-    binding.searchGrid.adapter = null
     mNeedsVaultReloadAfterLock = true
 }
 

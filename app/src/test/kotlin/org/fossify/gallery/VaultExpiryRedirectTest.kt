@@ -164,6 +164,34 @@ class VaultExpiryRedirectTest : VaultLockPolicyTestBase() {
         assertTrue(photoVideoText.contains("registerVaultSurfaceLockHook { scrubVaultSingleViewerOnLock() }"))
         assertTrue(photoVideoText.contains("maybeRestoreVaultSingleViewerTitleOnResume()"))
         assertTrue(photoVideoText.contains("scrubVaultSingleViewerOnDestroy()"))
+
+        val surfaceCleanupText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/VaultSurfaceLockCleanup.kt"
+        ).readText()
+        assertTrue(surfaceCleanupText.contains("is MediaAdapter -> adapter.media.clear()"))
+        assertTrue(surfaceCleanupText.contains("is DirectoryAdapter -> adapter.dirs.clear()"))
+        assertTrue(surfaceCleanupText.contains("GridLayoutManager.DefaultSpanSizeLookup()"))
+        assertTrue(surfaceCleanupText.contains("decoration.items = ArrayList()"))
+        assertTrue(surfaceCleanupText.contains("fragment.arguments?.remove(MEDIUM)"))
+
+        val viewerHandlersText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/activities/VaultViewerLockHandlers.kt"
+        ).readText()
+        assertTrue(viewerHandlersText.contains("fun MyPagerAdapter.scrubForVaultLock()"))
+        assertTrue(viewerHandlersText.contains("media.clear()"))
+
+        val frameMonitorText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/fragments/VideoFragmentFrameMonitor.kt"
+        ).readText()
+        assertTrue(
+            frameMonitorText.substringAfter("stopAllRenderWatchdogs()")
+                .contains("mFrameStallState.reset()")
+        )
+
+        val asyncTaskText = locateAppFile(
+            "src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt"
+        ).readText()
+        assertTrue(asyncTaskText.contains("mCachedMediaSnapshot = emptyList()"))
     }
 
     @Test

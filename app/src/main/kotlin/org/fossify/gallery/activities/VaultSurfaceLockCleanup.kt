@@ -7,14 +7,48 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
+import androidx.fragment.app.FragmentActivity
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import org.fossify.gallery.adapters.DirectoryAdapter
+import org.fossify.gallery.adapters.MediaAdapter
+import org.fossify.gallery.fragments.PhotoFragment
+import org.fossify.gallery.fragments.VideoFragment
+import org.fossify.gallery.fragments.ViewPagerFragment
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.GridSpacingItemDecoration
+import org.fossify.gallery.helpers.MEDIUM
 import org.fossify.gallery.helpers.decryptStringFromVault
 import org.fossify.gallery.helpers.encryptStringForVault
 import org.fossify.gallery.helpers.isEncryptedVaultString
 
 private const val VAULT_SEARCH_QUERY_PURPOSE = "vault_search_query"
+
+/**
+ * Scrubs live decoded bitmaps, adapter backing lists, [GridLayoutManager.SpanSizeLookup] adapter
+ * captures, and [GridSpacingItemDecoration.items] references held by a vault [RecyclerView] so no
+ * decrypted [org.fossify.gallery.models.Medium] or [org.fossify.gallery.models.Directory] objects
+ * stay reachable on the heap while locked or after destroy.
+ */
+internal fun scrubRecyclerViewVaultState(activity: Activity, recyclerView: RecyclerView) {
+    scrubRecyclerViewImageBitmaps(activity, recyclerView)
+    when (val adapter = recyclerView.adapter) {
+        is MediaAdapter -> adapter.media.clear()
+        is DirectoryAdapter -> adapter.dirs.clear()
+    }
+    (recyclerView.layoutManager as? GridLayoutManager)?.spanSizeLookup =
+        GridLayoutManager.DefaultSpanSizeLookup()
+    for (i in recyclerView.itemDecorationCount - 1 downTo 0) {
+        val decoration = recyclerView.getItemDecorationAt(i)
+        if (decoration is GridSpacingItemDecoration) {
+            decoration.items = ArrayList()
+        }
+        recyclerView.removeItemDecorationAt(i)
+    }
+    recyclerView.adapter = null
+    recyclerView.recycledViewPool.clear()
+}
 
 /**
  * Scrubs and zeroizes live decoded bitmaps held by attached [ImageView]s inside a [RecyclerView]
@@ -45,6 +79,48 @@ private fun scrubViewTreeImageBitmaps(view: View?, glide: com.bumptech.glide.Req
     if (view is ViewGroup) {
         for (i in 0 until view.childCount) {
             scrubViewTreeImageBitmaps(view.getChildAt(i), glide)
+        }
+    }
+}
+
+/**
+ * Clears decrypted [MEDIUM] argument bundles and plaintext names from any [ViewPagerFragment]
+ * retained by [FragmentActivity.getSupportFragmentManager], and optionally detaches/removes them.
+ */
+internal fun scrubSupportFragmentsForVaultLock(
+    activity: FragmentActivity,
+    removeFromManager: Boolean,
+) {
+    val fm = activity.supportFragmentManager
+    val viewerFragments = fm.fragments.filterIsInstance<ViewPagerFragment>()
+    if (viewerFragments.isEmpty()) {
+        return
+    }
+    for (fragment in viewerFragments) {
+        fragment.arguments?.remove(MEDIUM)
+        fragment.arguments?.clear()
+        if (removeFromManager) {
+            fragment.listener = null
+        }
+        when (fragment) {
+            is PhotoFragment -> if (fragment.isMediumInitialized()) {
+                fragment.mMedium.name = ""
+            }
+            is VideoFragment -> {
+                fragment.mFrameStallState.reset()
+                if (fragment.isBindingReady()) {
+                    fragment.mMedium.name = ""
+                }
+            }
+        }
+    }
+    if (removeFromManager && !fm.isStateSaved) {
+        runCatching {
+            val tx = fm.beginTransaction()
+            for (fragment in viewerFragments) {
+                tx.remove(fragment)
+            }
+            tx.commitNowAllowingStateLoss()
         }
     }
 }

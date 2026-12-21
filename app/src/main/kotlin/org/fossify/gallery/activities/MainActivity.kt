@@ -731,7 +731,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mPendingVaultScrollOffset = null
         mEncryptedVaultSearchQuery = null
         mPendingVaultSearchQueryToRestore = null
-        scrubRecyclerViewImageBitmaps(this, binding.directoriesGrid)
+        scrubRecyclerViewVaultState(this, binding.directoriesGrid)
         mDirs.clear()
         mDirsIgnoringSearch.clear()
         binding.directoriesGrid.adapter = null

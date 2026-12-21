@@ -36,6 +36,7 @@ internal fun VideoFragment.stopFrameProgressMonitor() {
 internal fun VideoFragment.stopAllRenderWatchdogs() {
     cancelRenderStallWatchdog()
     stopFrameProgressMonitor()
+    mFrameStallState.reset()
 }
 
 /**
