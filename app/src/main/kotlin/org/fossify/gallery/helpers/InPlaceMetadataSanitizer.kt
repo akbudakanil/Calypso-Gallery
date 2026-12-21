@@ -11,9 +11,13 @@ import org.fossify.commons.extensions.rescanPaths
 import org.fossify.commons.extensions.updateLastModified
 import org.fossify.gallery.extensions.dateTakensDB
 import org.fossify.gallery.helpers.media.IsolatedMetadataCache
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /** Outcome summary for an in-place Properties metadata sanitization batch. */
@@ -24,6 +28,8 @@ data class BatchSanitizeResult(
 )
 
 private const val STREAM_BUFFER_SIZE = 8192
+private const val BACKUP_PREFIX = ".calypso_meta_bak_"
+private const val TARGET_SIDECAR_EXT = ".target"
 
 /**
  * Orchestrates safe, fail-closed in-place metadata sanitization for plaintext media files from
@@ -34,11 +40,14 @@ private const val STREAM_BUFFER_SIZE = 8192
 object InPlaceMetadataSanitizer {
 
     internal const val STAGING_DIR_NAME = "metadata_sanitize_tmp"
+    internal const val OPERATION_OWNER = "metadata-sanitize"
 
     fun clearTemp(context: Context) {
+        if (ForegroundOperationRegistry.isActiveWithOwner(OPERATION_OWNER)) return
         val cacheRoot = runCatching { context.cacheDir }.getOrNull() ?: return
         val stagingDir = File(cacheRoot, STAGING_DIR_NAME)
         if (stagingDir.exists()) {
+            recoverInterruptedBackups(stagingDir)
             CryptoManager.secureWipeDirectoryContents(stagingDir, deleteRoot = true)
             runCatching { stagingDir.deleteRecursively() }
         }
@@ -69,29 +78,36 @@ object InPlaceMetadataSanitizer {
             return BatchSanitizeResult(succeeded = 0, skipped = skipped, failed = 0)
         }
 
-        val stagingDir = File(activity.cacheDir, STAGING_DIR_NAME).apply { mkdirs() }
-        var succeeded = 0
-        var failed = 0
-        val updatedPaths = ArrayList<String>()
+        return ForegroundOperationRegistry.withOperation(activity, OPERATION_OWNER) {
+            val stagingDir = File(activity.cacheDir, STAGING_DIR_NAME).apply { mkdirs() }
+            var succeeded = 0
+            var failed = 0
+            val updatedPaths = ArrayList<String>()
 
-        eligible.forEachIndexed { index, source ->
-            val ok = sanitizeSingleFile(activity, source, scope, stagingDir)
-            if (ok) {
-                succeeded++
-                updatedPaths.add(source.absolutePath)
-            } else {
-                failed++
+            for ((index, source) in eligible.withIndex()) {
+                if (ForegroundOperationRegistry.isCancelled) {
+                    failed += eligible.size - index
+                    break
+                }
+                ForegroundOperationRegistry.touchHeartbeat()
+                val ok = sanitizeSingleFile(activity, source, scope, stagingDir)
+                if (ok) {
+                    succeeded++
+                    updatedPaths.add(source.absolutePath)
+                } else {
+                    failed++
+                }
+                onProgress(index + 1, eligible.size)
             }
-            onProgress(index + 1, eligible.size)
-        }
 
-        if (updatedPaths.isNotEmpty()) {
-            runCatching { activity.rescanPaths(updatedPaths) }
-        }
-        if (stagingDir.listFiles().isNullOrEmpty()) {
-            runCatching { stagingDir.delete() }
-        }
-        return BatchSanitizeResult(succeeded = succeeded, skipped = skipped, failed = failed)
+            if (updatedPaths.isNotEmpty()) {
+                runCatching { activity.rescanPaths(updatedPaths) }
+            }
+            if (stagingDir.listFiles().isNullOrEmpty()) {
+                runCatching { stagingDir.delete() }
+            }
+            BatchSanitizeResult(succeeded = succeeded, skipped = skipped, failed = failed)
+        } ?: BatchSanitizeResult(succeeded = 0, skipped = skipped, failed = eligible.size)
     }
 
     private fun sanitizeSingleFile(
@@ -155,7 +171,19 @@ object InPlaceMetadataSanitizer {
         val siblingTemp = File(parent, ".calypso_meta_tmp_${UUID.randomUUID()}")
         return try {
             copyFileBytesVerified(stagedFile, siblingTemp)
-            siblingTemp.length() > 0L && siblingTemp.renameTo(source)
+            if (siblingTemp.length() <= 0L) return false
+            try {
+                Files.move(
+                    siblingTemp.toPath(),
+                    source.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(siblingTemp.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            CryptoManager.syncDir(parent)
+            true
         } catch (_: Throwable) {
             false
         } finally {
@@ -172,9 +200,13 @@ object InPlaceMetadataSanitizer {
         overwriteAction: (src: File, dst: File) -> Unit
     ): Boolean {
         stagingDir.mkdirs()
-        val backupFile = File(stagingDir, ".calypso_meta_bak_${UUID.randomUUID()}")
+        val id = UUID.randomUUID().toString()
+        val backupFile = File(stagingDir, "$BACKUP_PREFIX$id")
+        val sidecarFile = File(stagingDir, "$BACKUP_PREFIX$id$TARGET_SIDECAR_EXT")
         return try {
             copyFileBytesVerified(source, backupFile)
+            val expectedOutLen = stagedFile.length()
+            writeTargetSidecar(sidecarFile, source.absolutePath, expectedOutLen)
             try {
                 overwriteAction(stagedFile, source)
                 true
@@ -185,6 +217,7 @@ object InPlaceMetadataSanitizer {
         } catch (_: Throwable) {
             false
         } finally {
+            runCatching { sidecarFile.delete() }
             runCatching { backupFile.delete() }
         }
     }
@@ -201,6 +234,9 @@ object InPlaceMetadataSanitizer {
         val bytesCopied = output.use { out ->
             stagedFile.inputStream().use { input ->
                 input.copyTo(out, STREAM_BUFFER_SIZE)
+            }.also {
+                out.flush()
+                (out as? FileOutputStream)?.let { runCatching { it.fd.sync() } }
             }
         }
         if (bytesCopied != expectedLength) {
@@ -224,6 +260,38 @@ object InPlaceMetadataSanitizer {
         if (scope == MetadataRemovalScope.ALL_METADATA) {
             runCatching { activity.dateTakensDB.deleteDateTaken(source.absolutePath) }
         }
+    }
+}
+
+internal fun recoverInterruptedBackups(stagingDir: File) {
+    val sidecars = stagingDir.listFiles { f ->
+        f.isFile && f.name.startsWith(BACKUP_PREFIX) && f.name.endsWith(TARGET_SIDECAR_EXT)
+    } ?: return
+    for (sidecar in sidecars) {
+        runCatching {
+            val lines = sidecar.readLines(Charsets.UTF_8)
+            val targetPath = lines.getOrNull(0)?.trim().orEmpty()
+            val expectedSanitizedLen = lines.getOrNull(1)?.trim()?.toLongOrNull() ?: -1L
+            val backupName = sidecar.name.removeSuffix(TARGET_SIDECAR_EXT)
+            val backupFile = File(stagingDir, backupName)
+            if (targetPath.isNotEmpty() && backupFile.isFile && backupFile.length() > 0L) {
+                val target = File(targetPath)
+                val targetLooksIntact = target.isFile &&
+                    (target.length() == expectedSanitizedLen || target.length() == backupFile.length())
+                if (!targetLooksIntact) {
+                    copyFileBytesVerified(backupFile, target)
+                }
+            }
+            sidecar.delete()
+        }
+    }
+}
+
+private fun writeTargetSidecar(sidecarFile: File, targetPath: String, expectedLen: Long) {
+    FileOutputStream(sidecarFile, false).use { fos ->
+        fos.write("$targetPath\n$expectedLen\n".toByteArray(Charsets.UTF_8))
+        fos.flush()
+        fos.fd.sync()
     }
 }
 

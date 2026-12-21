@@ -24,6 +24,7 @@ import org.fossify.gallery.helpers.InPlaceMetadataSanitizer
 import org.fossify.gallery.helpers.MediaPropertiesLoader
 import org.fossify.gallery.helpers.MediaPropertiesSnapshot
 import org.fossify.gallery.helpers.MetadataRemovalScope
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import java.io.File
 
 /**
@@ -163,6 +164,9 @@ class MediaPropertiesDialog(
     }
 
     private fun runSanitization(scope: MetadataRemovalScope) {
+        if (ForegroundOperationRegistry.warnIfOperationActive(activity)) {
+            return
+        }
         if (isRPlus() && !activity.canManageMedia() && !isExternalStorageManager()) {
             val eligibleItems = paths
                 .filter { InPlaceMetadataSanitizer.isEligibleForScope(it, scope) }
@@ -186,6 +190,9 @@ class MediaPropertiesDialog(
     }
 
     private fun executeSanitization(scope: MetadataRemovalScope) {
+        if (ForegroundOperationRegistry.warnIfOperationActive(activity)) {
+            return
+        }
         val snapshot = latestSnapshot
         val eligibleCount = if (snapshot != null) {
             when (scope) {

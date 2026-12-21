@@ -36,6 +36,7 @@ internal fun CryptoManager.canAccessSharedStorage(context: Context): Boolean {
 
 
 internal fun CryptoManager.isValidVaultHeader(headerFile: File): Boolean {
+    recoverStagedVaultHeaderIfNeeded(headerFile)
     if (!headerFile.isFile || headerFile.length() <= VAULT_HEADER_MAGIC.length) return false
     return try {
         FileInputStream(headerFile).use { fis ->

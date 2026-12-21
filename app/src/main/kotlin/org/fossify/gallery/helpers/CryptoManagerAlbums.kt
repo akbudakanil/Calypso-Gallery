@@ -6,6 +6,7 @@ import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.CryptoManager.FOLDER_ORIGIN_PURPOSE
+import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import org.fossify.gallery.helpers.vault.VaultContainer.FOLDER_META_MAGIC
 import org.fossify.gallery.helpers.vault.VaultContainer.GCM_IV_LENGTH
 import java.io.*
@@ -39,15 +40,18 @@ internal fun CryptoManager.writeEncryptedFolderMeta(context: Context, folder: Fi
     val iv = packed.copyOfRange(0, GCM_IV_LENGTH)
     val encryptedName = packed.copyOfRange(GCM_IV_LENGTH, packed.size)
 
-    FileOutputStream(metaFile).use { fos ->
-        DataOutputStream(fos).use { dos ->
+    val payload = ByteArrayOutputStream().use { baos ->
+        DataOutputStream(baos).use { dos ->
             dos.write(FOLDER_META_MAGIC.toByteArray(Charsets.US_ASCII))
             dos.write(iv)
             dos.writeInt(encryptedName.size)
             dos.write(encryptedName)
             dos.flush()
-            fos.fd.sync()
         }
+        baos.toByteArray()
+    }
+    if (!writeBytesAtomically(metaFile, payload)) {
+        throw IOException("Failed to atomically write folder metadata for ${folder.name}")
     }
     folderNameCache[folder.absolutePath] = originalName
 }
@@ -424,10 +428,8 @@ internal fun CryptoManager.writeEncryptedFolderOrigin(
     if (!isEncryptedVaultString(encrypted)) return
 
     val originFile = File(encryptedFolder, VAULT_SUBFOLDER_ORIGIN_FILE)
-    FileOutputStream(originFile).use { fos ->
-        fos.write(encrypted.toByteArray(Charsets.UTF_8))
-        fos.flush()
-        fos.fd.sync()
+    if (!writeBytesAtomically(originFile, encrypted.toByteArray(Charsets.UTF_8))) {
+        throw IOException("Failed to atomically write folder origin metadata")
     }
 }
 

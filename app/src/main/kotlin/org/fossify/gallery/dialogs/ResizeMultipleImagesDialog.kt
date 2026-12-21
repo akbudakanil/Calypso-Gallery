@@ -11,6 +11,7 @@ import org.fossify.gallery.extensions.ensureWriteAccess
 import org.fossify.gallery.extensions.rescanPathsAndUpdateLastModified
 import org.fossify.gallery.extensions.applyPaletteCursors
 import org.fossify.gallery.extensions.resizeImage
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -53,6 +54,9 @@ class ResizeMultipleImagesDialog(
                             return@setOnClickListener
                         }
 
+                        if (ForegroundOperationRegistry.warnIfOperationActive(activity)) {
+                            return@setOnClickListener
+                        }
                         val resizeFactor = resizeFactorText.toFloat().div(100)
 
                         alertDialog.setCanceledOnTouchOutside(false)
@@ -81,26 +85,35 @@ class ResizeMultipleImagesDialog(
 
             ensureWriteAccess(parentPath) {
                 ensureBackgroundThread {
-                    for (i in imagePaths.indices) {
-                        val path = imagePaths[i]
-                        val size = newSizes[i]
-                        val lastModified = File(path).lastModified()
+                    val ran = ForegroundOperationRegistry.withOperation(this, "image-edit") {
+                        for (i in imagePaths.indices) {
+                            if (ForegroundOperationRegistry.isCancelled) break
+                            val path = imagePaths[i]
+                            val size = newSizes[i]
+                            val lastModified = File(path).lastModified()
 
-                        try {
-                            resizeImage(path, path, size) {
-                                if (it) {
-                                    pathsToRescan.add(path)
-                                    pathLastModifiedMap[path] = lastModified
-                                    runOnUiThread {
-                                        progressView.progress = i + 1
+                            try {
+                                ForegroundOperationRegistry.touchHeartbeat()
+                                resizeImage(path, path, size) {
+                                    if (it) {
+                                        pathsToRescan.add(path)
+                                        pathLastModifiedMap[path] = lastModified
+                                        runOnUiThread {
+                                            progressView.progress = i + 1
+                                        }
                                     }
                                 }
+                            } catch (_: OutOfMemoryError) {
+                                toast(org.fossify.commons.R.string.out_of_memory_error)
+                            } catch (e: Exception) {
+                                showErrorToast(e)
                             }
-                        } catch (e: OutOfMemoryError) {
-                            toast(org.fossify.commons.R.string.out_of_memory_error)
-                        } catch (e: Exception) {
-                            showErrorToast(e)
                         }
+                    }
+                    if (ran == null) {
+                        ForegroundOperationRegistry.showOperationInProgressWarning(this)
+                        activity.runOnUiThread { dialog?.dismiss() }
+                        return@ensureBackgroundThread
                     }
 
                     val failureCount = imagePaths.size - pathsToRescan.size

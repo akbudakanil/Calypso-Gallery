@@ -178,7 +178,7 @@ class CliBridgeCleanupTest {
         )
         assertTrue(
             "Non-empty duplicate bridges must have their .vault header refreshed",
-            consolidateBody.contains("header.copyTo(File(dup.dir, VAULT_HEADER_FILE), overwrite = true)")
+            consolidateBody.contains("copyFileAtomically(header, File(dup.dir, VAULT_HEADER_FILE))")
         )
     }
 

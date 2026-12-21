@@ -101,12 +101,15 @@ import org.fossify.gallery.dialogs.ResizeWithPathDialog
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EXTRA_ALBUM_PATH
 import org.fossify.gallery.helpers.SHOW_ALL
+import org.fossify.gallery.helpers.SafeImageWriteHelper
 import org.fossify.gallery.helpers.ShareMetadataSanitizationException
 import org.fossify.gallery.helpers.ShareMetadataSanitizer
 import org.fossify.gallery.helpers.ShareSanitizeProgress
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
 import org.fossify.gallery.helpers.applyEncryptedCachePolicy
 import org.fossify.gallery.helpers.clearAppImageCaches
+import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
+import org.fossify.gallery.helpers.operations.copyFileAtomically
 import org.fossify.gallery.helpers.secureWipeAndDeleteFile
 import org.fossify.gallery.models.DateTaken
 import java.io.ByteArrayOutputStream
@@ -447,7 +450,13 @@ fun AppCompatActivity.fixDateTaken(
     }
 }
 
-fun BaseSimpleActivity.saveRotatedImageToFile(oldPath: String, newPath: String, degrees: Int, showToasts: Boolean, callback: () -> Unit) {
+fun BaseSimpleActivity.saveRotatedImageToFile(
+    oldPath: String,
+    newPath: String,
+    degrees: Int,
+    showToasts: Boolean,
+    callback: () -> Unit
+) {
     var newDegrees = degrees
     if (newDegrees < 0) {
         newDegrees += 360
@@ -459,57 +468,19 @@ fun BaseSimpleActivity.saveRotatedImageToFile(oldPath: String, newPath: String, 
         }
     }
 
-    val tmpPath = "$recycleBinPath/.tmp_${newPath.getFilenameFromPath()}"
-    val tmpFileDirItem = FileDirItem(tmpPath, tmpPath.getFilenameFromPath())
     try {
-        getFileOutputStream(tmpFileDirItem) {
-            if (it == null) {
-                if (showToasts) {
-                    toast(org.fossify.commons.R.string.unknown_error_occurred)
-                }
-                return@getFileOutputStream
+        val oldLastModified = File(oldPath).lastModified()
+        val rotated = SafeImageWriteHelper.rotateImageAtomically(this, oldPath, newPath, newDegrees)
+        if (!rotated) {
+            if (showToasts) {
+                toast(org.fossify.commons.R.string.unknown_error_occurred)
             }
-
-            val oldLastModified = File(oldPath).lastModified()
-            if (oldPath.isJpg()) {
-                copyFile(oldPath, tmpPath)
-                saveExifRotation(ExifInterface(tmpPath), newDegrees)
-            } else {
-                val bitmap = if (oldPath.startsWith("content://") || isPathOnOTG(oldPath)) {
-                    IsolatedDecoderClient.decodeUri(
-                        context = this,
-                        uri = oldPath.toUri(),
-                        maxWidth = IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
-                        maxHeight = IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
-                        flags = IsolatedDecodeRequest.FLAG_NONE,
-                    )
-                } else {
-                    IsolatedDecoderClient.decodeFile(
-                        context = this,
-                        file = File(oldPath),
-                        maxWidth = IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
-                        maxHeight = IsolatedFormatSniffer.MAX_OUTPUT_DIMENSION,
-                        flags = IsolatedDecodeRequest.FLAG_NONE,
-                    )
-                }
-                if (bitmap == null) {
-                    if (showToasts) {
-                        toast(org.fossify.commons.R.string.unknown_error_occurred)
-                    }
-                    return@getFileOutputStream
-                }
-                saveFile(tmpPath, bitmap, it as FileOutputStream, newDegrees)
-            }
-
-            copyFile(tmpPath, newPath)
-            rescanPaths(arrayListOf(newPath))
-            fileRotatedSuccessfully(newPath, oldLastModified)
-
-            it.flush()
-            it.close()
-            callback.invoke()
+            return
         }
-    } catch (e: OutOfMemoryError) {
+        rescanPaths(arrayListOf(newPath))
+        fileRotatedSuccessfully(newPath, oldLastModified)
+        callback.invoke()
+    } catch (_: OutOfMemoryError) {
         if (showToasts) {
             toast(org.fossify.commons.R.string.out_of_memory_error)
         }
@@ -517,12 +488,6 @@ fun BaseSimpleActivity.saveRotatedImageToFile(oldPath: String, newPath: String, 
         if (showToasts) {
             showErrorToast(e)
         }
-    } finally {
-        val tmpFile = File(tmpPath)
-        if (tmpFile.exists() && (CryptoManager.isVaultUnlocked || CryptoManager.isEncryptedFile(oldPath))) {
-            CryptoManager.secureWipeAndDeleteFile(tmpFile, this)
-        }
-        tryDeleteFileDirItem(tmpFileDirItem, false, true)
     }
 }
 
@@ -560,12 +525,22 @@ fun Activity.fileRotatedSuccessfully(path: String, lastModified: Long) {
 }
 
 fun BaseSimpleActivity.copyFile(source: String, destination: String) {
+    val srcFile = File(source)
+    val dstFile = File(destination)
+    val isScopedDest = isRestrictedSAFOnlyRoot(destination) ||
+        isPathOnOTG(destination) ||
+        isAccessibleWithSAFSdk30(destination)
+    if (srcFile.isFile && !isScopedDest && copyFileAtomically(srcFile, dstFile)) {
+        return
+    }
     var inputStream: InputStream? = null
     var out: OutputStream? = null
     try {
         out = getFileOutputStreamSync(destination, source.getMimeType())
         inputStream = getFileInputStreamSync(source)
         inputStream!!.copyTo(out!!)
+        out.flush()
+        (out as? FileOutputStream)?.let { runCatching { it.fd.sync() } }
     } catch (e: Exception) {
         showErrorToast(e)
     } finally {
@@ -630,33 +605,37 @@ fun BaseSimpleActivity.launchResizeMultipleImagesDialog(paths: List<String>, cal
 }
 
 fun BaseSimpleActivity.launchResizeImageDialog(path: String, callback: (() -> Unit)? = null) {
+    if (ForegroundOperationRegistry.warnIfOperationActive(this)) return
     ensureBackgroundThread {
         val originalSize = probeIsolatedImageResolution(path) ?: return@ensureBackgroundThread
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             ResizeWithPathDialog(this, originalSize, path) { newSize, newPath ->
+                if (ForegroundOperationRegistry.warnIfOperationActive(this)) return@ResizeWithPathDialog
                 ensureBackgroundThread {
                     val file = File(newPath)
                     val pathLastModifiedMap = mapOf(file.absolutePath to file.lastModified())
-                    try {
-                        resizeImage(path, newPath, newSize) { success ->
-                            if (success) {
-                                toast(org.fossify.commons.R.string.file_saved)
-
-                                val paths = arrayListOf(file.absolutePath)
-                                rescanPathsAndUpdateLastModified(paths, pathLastModifiedMap) {
-                                    runOnUiThread {
-                                        callback?.invoke()
+                    val acquired = ForegroundOperationRegistry.withOperation(this, "image-edit") {
+                        try {
+                            resizeImage(path, newPath, newSize) { success ->
+                                if (success) {
+                                    toast(org.fossify.commons.R.string.file_saved)
+                                    val paths = arrayListOf(file.absolutePath)
+                                    rescanPathsAndUpdateLastModified(paths, pathLastModifiedMap) {
+                                        runOnUiThread { callback?.invoke() }
                                     }
+                                } else {
+                                    toast(R.string.image_editing_failed)
                                 }
-                            } else {
-                                toast(R.string.image_editing_failed)
                             }
+                        } catch (_: OutOfMemoryError) {
+                            toast(org.fossify.commons.R.string.out_of_memory_error)
+                        } catch (e: Exception) {
+                            showErrorToast(e)
                         }
-                    } catch (e: OutOfMemoryError) {
-                        toast(org.fossify.commons.R.string.out_of_memory_error)
-                    } catch (e: Exception) {
-                        showErrorToast(e)
+                    }
+                    if (acquired == null) {
+                        ForegroundOperationRegistry.showOperationInProgressWarning(this)
                     }
                 }
             }
@@ -665,39 +644,8 @@ fun BaseSimpleActivity.launchResizeImageDialog(path: String, callback: (() -> Un
 }
 
 fun BaseSimpleActivity.resizeImage(oldPath: String, newPath: String, size: Point, callback: (success: Boolean) -> Unit) {
-    var oldExif: ExifInterface?
-    val inputStream = contentResolver.openInputStream(Uri.fromFile(File(oldPath)))
-    oldExif = ExifInterface(inputStream!!)
-
-    val newBitmap = Glide.with(applicationContext)
-        .asBitmap()
-        .load(oldPath)
-        .apply(
-            RequestOptions()
-                .applyEncryptedCachePolicy(CryptoManager.isEncryptedFile(oldPath) || CryptoManager.isVaultUnlocked)
-        )
-        .submit(size.x, size.y)
-        .get()
-
-    val newFile = File(newPath)
-    val newFileDirItem = FileDirItem(newPath, newPath.getFilenameFromPath())
-    getFileOutputStream(newFileDirItem, true) { out ->
-        if (out != null) {
-            out.use {
-                try {
-                    newBitmap.compress(newFile.absolutePath.getCompressionFormat(), 90, out)
-
-                    val newExif = ExifInterface(newFile.absolutePath)
-                    oldExif.copyNonDimensionAttributesTo(newExif)
-                } catch (ignored: Exception) {
-                }
-
-                callback(true)
-            }
-        } else {
-            callback(false)
-        }
-    }
+    val succeeded = SafeImageWriteHelper.resizeImageAtomically(this, oldPath, newPath, size)
+    callback(succeeded)
 }
 
 fun BaseSimpleActivity.rescanPathsAndUpdateLastModified(paths: ArrayList<String>, pathLastModifiedMap: Map<String, Long>, callback: () -> Unit) {

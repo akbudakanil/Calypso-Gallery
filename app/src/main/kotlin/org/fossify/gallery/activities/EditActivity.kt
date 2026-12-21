@@ -76,6 +76,7 @@ import org.fossify.gallery.helpers.ASPECT_RATIO_SIXTEEN_NINE
 import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.FilterThumbnailsManager
+import org.fossify.gallery.helpers.SafeImageWriteHelper
 import org.fossify.gallery.helpers.filters.PhotoFilter
 import org.fossify.gallery.helpers.filters.PhotoFilterPack
 import org.fossify.gallery.helpers.getPermissionToRequest
@@ -913,47 +914,31 @@ class EditActivity : BaseCropActivity() {
     }
 
     private fun saveBitmapToPath(bitmap: Bitmap, path: String, showSavingToast: Boolean) {
-        try {
-            ensureBackgroundThread {
-                val file = File(path)
-                val fileDirItem = FileDirItem(path, path.getFilenameFromPath())
-                try {
-                    val out = FileOutputStream(file)
-                    saveBitmapToFile(file, bitmap, out, showSavingToast)
-                } catch (e: Exception) {
-                    getFileOutputStream(fileDirItem, true) {
-                        if (it != null) {
-                            saveBitmapToFile(file, bitmap, it, showSavingToast)
-                        } else {
-                            toast(R.string.image_editing_failed)
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            showErrorToast(e)
-        } catch (e: OutOfMemoryError) {
-            toast(org.fossify.commons.R.string.out_of_memory_error)
-        }
-    }
-
-    private fun saveBitmapToFile(file: File, bitmap: Bitmap, out: OutputStream, showSavingToast: Boolean) {
         if (showSavingToast) {
             toast(org.fossify.commons.R.string.saving)
         }
-
-        out.use {
-            if (resizeWidth > 0 && resizeHeight > 0) {
-                val resized = bitmap.scale(resizeWidth, resizeHeight, false)
-                resized.compress(file.absolutePath.getCompressionFormat(), 90, out)
-            } else {
-                bitmap.compress(file.absolutePath.getCompressionFormat(), 90, out)
+        ensureBackgroundThread {
+            try {
+                val saved = SafeImageWriteHelper.saveEditedBitmapAtomically(
+                    activity = this,
+                    bitmap = bitmap,
+                    path = path,
+                    resizeWidth = resizeWidth,
+                    resizeHeight = resizeHeight,
+                    oldExif = oldExif
+                )
+                if (saved) {
+                    setResult(RESULT_OK, intent)
+                    scanFinalPath(File(path).absolutePath)
+                } else {
+                    toast(R.string.image_editing_failed)
+                }
+            } catch (_: OutOfMemoryError) {
+                toast(org.fossify.commons.R.string.out_of_memory_error)
+            } catch (e: Exception) {
+                showErrorToast(e)
             }
         }
-
-        writeExif(oldExif, file.toUri())
-        setResult(RESULT_OK, intent)
-        scanFinalPath(file.absolutePath)
     }
 
     private fun saveBitmapToContentUri(
