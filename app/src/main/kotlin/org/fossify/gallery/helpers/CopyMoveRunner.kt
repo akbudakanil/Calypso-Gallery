@@ -42,6 +42,7 @@ import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.helpers.operations.TransientOperationWaiter
 import java.io.Closeable
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -510,7 +511,7 @@ internal class CopyMoveRunner(
                     actualDestPath = dest.path,
                     sourceFingerprint = precomputedDirectFingerprint
                 )
-                val attemptDigest = if (safStaging != null) {
+                val attemptDigest = if (fileStaging != null || safStaging != null) {
                     runCatching { MessageDigest.getInstance("SHA-256") }.getOrNull()
                 } else {
                     null
@@ -545,11 +546,18 @@ internal class CopyMoveRunner(
                 // Verify the staged bytes BEFORE committing over any existing destination so a
                 // fingerprint mismatch on CONFLICT_OVERWRITE never destroys the intact target.
                 val preCommitFingerprint = when {
-                    fileStaging != null -> MediaIdentity.computeFingerprint(fileStaging)
+                    fileStaging != null -> runCatching {
+                        FileInputStream(fileStaging).use { AtomicStaging.streamFingerprint(it) }
+                    }.getOrDefault("")
                     safStaging != null -> AtomicStaging.safFingerprint(activity, safStaging.uri)
                     else -> MediaIdentity.computeFingerprint(File(dest.path))
                 }
-                if (sourceFingerprint.isNotEmpty() && preCommitFingerprint != sourceFingerprint) {
+                val isStagedCopy = fileStaging != null || safStaging != null
+                val stagedMismatch = isStagedCopy &&
+                    (sourceFingerprint.isEmpty() || preCommitFingerprint != sourceFingerprint)
+                val directMismatch = !isStagedCopy &&
+                    sourceFingerprint.isNotEmpty() && preCommitFingerprint != sourceFingerprint
+                if (stagedMismatch || directMismatch) {
                     OperationJournal.markFailed(itemContext, "copied fingerprint mismatch")
                 } else {
                     if (fileStaging != null) {
@@ -563,7 +571,12 @@ internal class CopyMoveRunner(
                         }
                         committed = true
                     }
-                    OperationJournal.markVerified(itemContext, preCommitFingerprint, dest.path)
+                    val journalFp = if (fileStaging != null) {
+                        MediaIdentity.computeFingerprint(File(dest.path))
+                    } else {
+                        preCommitFingerprint
+                    }
+                    OperationJournal.markVerified(itemContext, journalFp, dest.path)
                     transferSuccess = true
                 }
             } else {

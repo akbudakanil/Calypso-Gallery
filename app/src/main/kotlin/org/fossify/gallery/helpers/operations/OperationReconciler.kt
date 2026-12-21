@@ -186,7 +186,7 @@ internal object OperationReconciler {
                     completedSourceDeletes++
                     source.parent?.let { dirtyFolders.add(it) }
                     dest.parent?.let { dirtyFolders.add(it) }
-                } else if (!source.exists()) {
+                } else if (isSourceConfirmedAbsent(source) && (destVerified || isSourceConfirmedAbsent(dest))) {
                     OperationJournal.markSourceDeleted(ctx)
                 }
             }

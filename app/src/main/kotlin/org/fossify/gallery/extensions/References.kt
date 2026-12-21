@@ -22,6 +22,21 @@ import org.fossify.gallery.helpers.isVaultRecycleBinPath
 
 private const val MIN_REPAIR_INTERVAL_MS = 5_000L
 private const val MIN_FALLBACK_SCAN_INTERVAL_MS = 30_000L
+private const val MOUNT_PART_DEPTH_TWO = 2
+private const val MOUNT_PART_DEPTH_THREE = 3
+private const val MOUNT_PART_DEPTH_FOUR = 4
+private const val MAX_PARENT_PROBE_STEPS = 4
+private val SYSTEM_CONTAINER_DIRS = setOf("/", "/storage", "/mnt", "/Volumes")
+private val MOUNT_PREFIX_DEPTHS = listOf(
+    "/storage/emulated/" to MOUNT_PART_DEPTH_THREE,
+    "/storage/" to MOUNT_PART_DEPTH_TWO,
+    "/mnt/runtime/" to MOUNT_PART_DEPTH_FOUR,
+    "/mnt/pass_through/" to MOUNT_PART_DEPTH_FOUR,
+    "/mnt/media_rw/" to MOUNT_PART_DEPTH_THREE,
+    "/mnt/expand/" to MOUNT_PART_DEPTH_THREE,
+    "/mnt/user/" to MOUNT_PART_DEPTH_THREE,
+    "/mnt/" to MOUNT_PART_DEPTH_TWO
+)
 
 @Volatile
 private var lastRepairPassTs = 0L
@@ -207,30 +222,34 @@ fun Context.repairReferencesAfterExternalChange(force: Boolean = false): Int {
 
 internal fun isStorageVolumeMountedAndReadable(path: String): Boolean {
     val norm = path.replace('\\', '/')
-    val volumeRoot = when {
-        norm.startsWith("/storage/emulated/") -> {
-            val parts = norm.split('/').filter { it.isNotEmpty() }
-            if (parts.size >= 3) File("/${parts[0]}/${parts[1]}/${parts[2]}") else Environment.getExternalStorageDirectory()
-        }
-        norm.startsWith("/storage/") -> {
-            val parts = norm.split('/').filter { it.isNotEmpty() }
-            if (parts.size >= 2) File("/${parts[0]}/${parts[1]}") else return false
-        }
-        norm.startsWith("/mnt/media_rw/") -> {
-            val parts = norm.split('/').filter { it.isNotEmpty() }
-            if (parts.size >= 3) File("/${parts[0]}/${parts[1]}/${parts[2]}") else return false
-        }
-        else -> {
-            var candidate = File(path).parentFile
-            var steps = 0
-            while (candidate != null && !candidate.exists() && steps < 4) {
-                candidate = candidate.parentFile
-                steps++
-            }
-            candidate?.takeIf { it.exists() && it.parentFile != null } ?: return false
-        }
+    val volumeRoot = resolveVolumeRootForMountCheck(path, norm) ?: return false
+    val readableDir = volumeRoot.isDirectory && volumeRoot.canRead()
+    return readableDir && !volumeRoot.listFiles().isNullOrEmpty()
+}
+
+private fun resolveVolumeRootForMountCheck(path: String, norm: String): File? {
+    val parts = norm.split('/').filter { it.isNotEmpty() }
+    if (norm.startsWith("/storage/emulated/") && parts.size < MOUNT_PART_DEPTH_THREE) {
+        return Environment.getExternalStorageDirectory()
     }
-    return volumeRoot.isDirectory && volumeRoot.canRead() && !(volumeRoot.listFiles().isNullOrEmpty())
+    val matchedDepth = MOUNT_PREFIX_DEPTHS.firstOrNull { norm.startsWith(it.first) }?.second
+    return if (matchedDepth != null) {
+        if (parts.size >= matchedDepth) File("/" + parts.take(matchedDepth).joinToString("/")) else null
+    } else {
+        probeLocalAncestorRoot(path)
+    }
+}
+
+private fun probeLocalAncestorRoot(path: String): File? {
+    var candidate = File(path).parentFile
+    var steps = 0
+    while (candidate != null && !candidate.exists() && steps < MAX_PARENT_PROBE_STEPS) {
+        candidate = candidate.parentFile
+        steps++
+    }
+    val found = candidate?.takeIf { it.exists() && it.parentFile != null } ?: return null
+    val normalizedFound = found.path.replace('\\', '/').trimEnd('/').ifEmpty { "/" }
+    return if (normalizedFound in SYSTEM_CONTAINER_DIRS) null else found
 }
 
 /**

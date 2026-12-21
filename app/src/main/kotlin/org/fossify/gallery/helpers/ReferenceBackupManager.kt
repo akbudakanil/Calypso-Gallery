@@ -9,6 +9,7 @@ import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getParentPath
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.favoritesDB
+import org.fossify.gallery.extensions.isStorageVolumeMountedAndReadable
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.helpers.operations.writeBytesAtomically
 import org.fossify.gallery.interfaces.FavoritesDao
@@ -249,82 +250,15 @@ object ReferenceBackupManager {
                 val folderCaptureSession = FolderIdentity.CaptureSession()
                 var restored = 0
                 for (entry in entries) {
-                    val path = entry.fullPath ?: continue
-                    val isEncryptedDormant = entry.state == ITEM_STATE_ENCRYPTED
-                    val targetFile = File(path)
-                    if (!isEncryptedDormant && !targetFile.isFile) {
-                        continue
-                    }
-
-                    try {
-                        val existing = favoritesDao.getFavorite(path)
-                        if (existing == null) {
-                            val identity = if (isEncryptedDormant) {
-                                MediaIdentity(
-                                    mediaStoreId = entry.mediaStoreId ?: 0L,
-                                    size = entry.fileSize ?: 0L,
-                                    lastModified = entry.lastModified ?: 0L,
-                                    fingerprint = entry.fingerprint ?: "",
-                                    folderInode = entry.folderInode ?: 0L,
-                                    folderSignature = entry.folderSignature ?: "",
-                                    capturedAtSec = entry.capturedAtSec ?: 0L
-                                )
-                            } else {
-                                resolveRestoredFavoriteIdentity(
-                                    entry = entry,
-                                    diskSize = targetFile.length(),
-                                    diskLastModified = targetFile.lastModified()
-                                ) {
-                                    MediaIdentity.ofWithFolder(
-                                        context = context,
-                                        file = targetFile,
-                                        mediaStoreId = entry.mediaStoreId ?: 0L,
-                                        captureSession = folderCaptureSession
-                                    )
-                                }
-                            }
-                            favoritesDao.insert(
-                                org.fossify.gallery.models.Favorite(
-                                    id = null,
-                                    fullPath = path,
-                                    filename = entry.filename ?: path.getFilenameFromPath(),
-                                    parentPath = entry.parentPath ?: path.getParentPath(),
-                                    mediaStoreId = identity.mediaStoreId,
-                                    fileSize = if (identity.size > 0) identity.size else entry.fileSize ?: 0L,
-                                    lastModified = if (identity.lastModified > 0) identity.lastModified else entry.lastModified ?: 0L,
-                                    fingerprint = if (identity.hasFingerprint) identity.fingerprint else entry.fingerprint ?: "",
-                                    folderInode = if (identity.folderInode > 0L) identity.folderInode else entry.folderInode ?: 0L,
-                                    folderSignature = identity.folderSignature.ifEmpty { entry.folderSignature ?: "" },
-                                    capturedAtSec = entry.capturedAtSec ?: identity.capturedAtSec,
-                                    state = if (isEncryptedDormant) ITEM_STATE_ENCRYPTED else ITEM_STATE_OK
-                                )
-                            )
-                            if (!isEncryptedDormant) {
-                                try {
-                                    updateMediaFavorite(context, path, true)
-                                } catch (_: Exception) {
-                                }
-                            }
-                            restored++
-                        } else {
-                            // The favorite exists, but the backup may know its identity better.
-                            if ((existing.fingerprint.isEmpty() && !entry.fingerprint.isNullOrEmpty()) ||
-                                (existing.folderSignature.isEmpty() && !entry.folderSignature.isNullOrEmpty()) ||
-                                (existing.folderInode == 0L && (entry.folderInode ?: 0L) > 0L)
-                            ) {
-                                favoritesDao.updateFavoriteIdentity(
-                                    path = path,
-                                    mediaStoreId = entry.mediaStoreId ?: existing.mediaStoreId,
-                                    fileSize = entry.fileSize ?: existing.fileSize,
-                                    lastModified = entry.lastModified ?: existing.lastModified,
-                                    fingerprint = entry.fingerprint?.ifEmpty { existing.fingerprint } ?: existing.fingerprint,
-                                    folderInode = entry.folderInode ?: existing.folderInode,
-                                    folderSignature = entry.folderSignature ?: existing.folderSignature,
-                                    capturedAtSec = entry.capturedAtSec ?: existing.capturedAtSec
-                                )
-                            }
-                        }
-                    } catch (_: Exception) {
+                    val didInsert = restoreSingleFavoriteEntry(
+                        context = context,
+                        entry = entry,
+                        favoritesDao = favoritesDao,
+                        folderCaptureSession = folderCaptureSession,
+                        updateMediaStoreFavorite = { targetPath -> updateMediaFavorite(context, targetPath, true) }
+                    )
+                    if (didInsert) {
+                        restored++
                     }
                 }
 
@@ -353,4 +287,141 @@ object ReferenceBackupManager {
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
+}
+
+private fun hasStoredBackupIdentity(entry: ReferenceBackupManager.FavoriteBackup): Boolean {
+    if ((entry.mediaStoreId ?: 0L) > 0L) return true
+    if (!entry.fingerprint.isNullOrEmpty()) return true
+    return (entry.fileSize ?: 0L) > 0L
+}
+
+private fun identityFromBackupEntry(entry: ReferenceBackupManager.FavoriteBackup): MediaIdentity =
+    MediaIdentity(
+        mediaStoreId = entry.mediaStoreId ?: 0L,
+        size = entry.fileSize ?: 0L,
+        lastModified = entry.lastModified ?: 0L,
+        fingerprint = entry.fingerprint ?: "",
+        folderInode = entry.folderInode ?: 0L,
+        folderSignature = entry.folderSignature ?: "",
+        capturedAtSec = entry.capturedAtSec ?: 0L
+    )
+
+private fun restoreSingleFavoriteEntry(
+    context: Context,
+    entry: ReferenceBackupManager.FavoriteBackup,
+    favoritesDao: FavoritesDao,
+    folderCaptureSession: FolderIdentity.CaptureSession,
+    updateMediaStoreFavorite: (String) -> Unit
+): Boolean {
+    val path = entry.fullPath ?: return false
+    val isEncryptedDormant = entry.state == ITEM_STATE_ENCRYPTED
+    val targetFile = File(path)
+    val fileOnDisk = targetFile.isFile
+    if (!shouldRestoreFavoriteEntry(path, entry, isEncryptedDormant, fileOnDisk)) {
+        return false
+    }
+    return runCatching {
+        val existing = favoritesDao.getFavorite(path)
+        if (existing != null) {
+            upgradeExistingFavoriteIfNeeded(favoritesDao, path, existing, entry)
+            false
+        } else {
+            val identity = resolveFavoriteEntryIdentity(
+                context = context,
+                entry = entry,
+                targetFile = targetFile,
+                useBackupOnly = isEncryptedDormant || !fileOnDisk,
+                folderCaptureSession = folderCaptureSession
+            )
+            favoritesDao.insert(buildRestoredFavoriteModel(path, entry, identity, isEncryptedDormant))
+            if (!isEncryptedDormant && fileOnDisk) {
+                runCatching { updateMediaStoreFavorite(path) }
+            }
+            true
+        }
+    }.getOrDefault(false)
+}
+
+private fun shouldRestoreFavoriteEntry(
+    path: String,
+    entry: ReferenceBackupManager.FavoriteBackup,
+    isEncryptedDormant: Boolean,
+    fileOnDisk: Boolean
+): Boolean {
+    if (isEncryptedDormant || fileOnDisk) return true
+    return hasStoredBackupIdentity(entry) && !isStorageVolumeMountedAndReadable(path)
+}
+
+private fun resolveFavoriteEntryIdentity(
+    context: Context,
+    entry: ReferenceBackupManager.FavoriteBackup,
+    targetFile: File,
+    useBackupOnly: Boolean,
+    folderCaptureSession: FolderIdentity.CaptureSession
+): MediaIdentity {
+    if (useBackupOnly) {
+        return identityFromBackupEntry(entry)
+    }
+    return ReferenceBackupManager.resolveRestoredFavoriteIdentity(
+        entry = entry,
+        diskSize = targetFile.length(),
+        diskLastModified = targetFile.lastModified()
+    ) {
+        MediaIdentity.ofWithFolder(
+            context = context,
+            file = targetFile,
+            mediaStoreId = entry.mediaStoreId ?: 0L,
+            captureSession = folderCaptureSession
+        )
+    }
+}
+
+private fun buildRestoredFavoriteModel(
+    path: String,
+    entry: ReferenceBackupManager.FavoriteBackup,
+    identity: MediaIdentity,
+    isEncryptedDormant: Boolean
+): org.fossify.gallery.models.Favorite {
+    val fallbackSize = entry.fileSize ?: 0L
+    val fallbackMtime = entry.lastModified ?: 0L
+    val fallbackFp = entry.fingerprint.orEmpty()
+    val fallbackInode = entry.folderInode ?: 0L
+    val fallbackSig = entry.folderSignature.orEmpty()
+    return org.fossify.gallery.models.Favorite(
+        id = null,
+        fullPath = path,
+        filename = entry.filename ?: path.getFilenameFromPath(),
+        parentPath = entry.parentPath ?: path.getParentPath(),
+        mediaStoreId = identity.mediaStoreId,
+        fileSize = if (identity.size > 0) identity.size else fallbackSize,
+        lastModified = if (identity.lastModified > 0) identity.lastModified else fallbackMtime,
+        fingerprint = if (identity.hasFingerprint) identity.fingerprint else fallbackFp,
+        folderInode = if (identity.folderInode > 0L) identity.folderInode else fallbackInode,
+        folderSignature = identity.folderSignature.ifEmpty { fallbackSig },
+        capturedAtSec = entry.capturedAtSec ?: identity.capturedAtSec,
+        state = if (isEncryptedDormant) ITEM_STATE_ENCRYPTED else ITEM_STATE_OK
+    )
+}
+
+private fun upgradeExistingFavoriteIfNeeded(
+    favoritesDao: FavoritesDao,
+    path: String,
+    existing: org.fossify.gallery.models.Favorite,
+    entry: ReferenceBackupManager.FavoriteBackup
+) {
+    val backupId = identityFromBackupEntry(entry)
+    val missingFp = existing.fingerprint.isEmpty() && backupId.hasFingerprint
+    val missingSig = existing.folderSignature.isEmpty() && backupId.folderSignature.isNotEmpty()
+    val missingInode = existing.folderInode == 0L && backupId.folderInode > 0L
+    if (!missingFp && !missingSig && !missingInode) return
+    favoritesDao.updateFavoriteIdentity(
+        path = path,
+        mediaStoreId = entry.mediaStoreId ?: existing.mediaStoreId,
+        fileSize = entry.fileSize ?: existing.fileSize,
+        lastModified = entry.lastModified ?: existing.lastModified,
+        fingerprint = backupId.fingerprint.ifEmpty { existing.fingerprint },
+        folderInode = entry.folderInode ?: existing.folderInode,
+        folderSignature = backupId.folderSignature.ifEmpty { existing.folderSignature },
+        capturedAtSec = entry.capturedAtSec ?: existing.capturedAtSec
+    )
 }

@@ -26,6 +26,7 @@ import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.directoryDB
 import org.fossify.gallery.extensions.ensureVaultUnlocked
+import org.fossify.gallery.extensions.isStorageVolumeMountedAndReadable
 import org.fossify.gallery.extensions.markReferencesOnDecrypt
 import org.fossify.gallery.extensions.markReferencesOnEncrypt
 import org.fossify.gallery.extensions.mediaDB
@@ -57,8 +58,12 @@ import org.fossify.gallery.helpers.verifyFileIntegrity
 import org.fossify.gallery.models.Medium
 import org.fossify.gallery.models.PendingOperation
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicBoolean
+
+private const val RESUME_COPY_BUFFER_BYTES = 262_144
 
 
 /**
@@ -405,6 +410,9 @@ internal object OperationResumeExecutor {
         ctx: OperationContext
     ): Boolean {
         if (!source.exists()) {
+            if (!isSourceConfirmedAbsent(source)) {
+                return false
+            }
             OperationJournal.markSourceDeleted(ctx)
             return true
         }
@@ -551,24 +559,27 @@ internal object OperationResumeExecutor {
         )
         return try {
             destDir.mkdirs()
-            source.copyTo(staging, overwrite = true, bufferSize = 256 * 1024)
-            AtomicStaging.commit(staging, dest)
-            val destFingerprint = MediaIdentity.computeFingerprint(dest)
-            if (sourceFingerprint.isEmpty() || destFingerprint.isEmpty() ||
-                dest.length() != sourceLength || destFingerprint != sourceFingerprint
-            ) {
-                runCatching { CryptoManager.secureWipeAndDeleteFile(file = dest, context = context) }
-                throw java.io.IOException("resume plain copy verification failed")
+            val destFingerprint = stageAndVerifyResumedPlainCopy(
+                source = source,
+                staging = staging,
+                sourceLength = sourceLength,
+                sourceFingerprint = sourceFingerprint
+            )
+            AtomicStaging.commit(staging, dest, alreadyFileSynced = true)
+            if (dest.length() != sourceLength) {
+                throw IOException("resume plain copy commit size mismatch")
             }
             OperationJournal.markVerified(ctx, destFingerprint, dest.absolutePath)
             if (item.kind == OperationJournal.KIND_RESTORE) {
                 runCatching { restoreRecycleBinDbEntry(context, source.absolutePath, dest.absolutePath) }
-                source.delete()
-                OperationJournal.markSourceDeleted(ctx)
+                if (source.delete() || isSourceConfirmedAbsent(source)) {
+                    OperationJournal.markSourceDeleted(ctx)
+                }
             } else if (batch?.isMove == true || item.kind == OperationJournal.KIND_MOVE) {
                 runCatching { context.updateDBMediaPath(source.absolutePath, dest.absolutePath) }
-                source.delete()
-                OperationJournal.markSourceDeleted(ctx)
+                if (source.delete() || isSourceConfirmedAbsent(source)) {
+                    OperationJournal.markSourceDeleted(ctx)
+                }
             }
             true
         } catch (e: Exception) {
@@ -616,7 +627,9 @@ internal object OperationResumeExecutor {
                         dest.parent?.let { dirtyFolders.add(it) }
                     }
                 } else if (!source.exists()) {
-                    OperationJournal.markFailed(ctx, "missing source and destination")
+                    if (isSourceConfirmedAbsent(source) && isSourceConfirmedAbsent(dest)) {
+                        OperationJournal.markFailed(ctx, "missing source and destination")
+                    }
                 } else {
                     OperationJournal.resetToPending(ctx)
                 }
@@ -641,4 +654,33 @@ internal object OperationResumeExecutor {
         }
         return completedCount
     }
+}
+
+internal fun isSourceConfirmedAbsent(source: File): Boolean {
+    if (source.exists()) return false
+    if (source.parentFile?.exists() == true) return true
+    return isStorageVolumeMountedAndReadable(source.absolutePath)
+}
+
+private fun stageAndVerifyResumedPlainCopy(
+    source: File,
+    staging: File,
+    sourceLength: Long,
+    sourceFingerprint: String
+): String {
+    FileOutputStream(staging).use { fos ->
+        source.inputStream().use { input ->
+            input.copyTo(fos, RESUME_COPY_BUFFER_BYTES)
+        }
+        fos.flush()
+        fos.fd.sync()
+    }
+    val stagingFp = MediaIdentity.computeFingerprint(staging)
+    val validLength = staging.length() == sourceLength
+    val validFingerprint = sourceLength == 0L ||
+        (sourceFingerprint.isNotEmpty() && stagingFp == sourceFingerprint)
+    if (!validLength || !validFingerprint) {
+        throw IOException("resume plain copy verification failed")
+    }
+    return stagingFp
 }
