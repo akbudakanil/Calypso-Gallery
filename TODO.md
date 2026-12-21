@@ -49,6 +49,17 @@
 - **Tradeoff:** Honoring the setting on the encrypted side too (no vault JSON while off) would leave encrypted virtual albums session-only — they would disappear permanently at the next vault lock. That may still be desirable as an extra-privacy option for high-threat users, but it needs an explicit warning at opt-out time and a deliberate decision, not a silent behavior change.
 - **Consider:** Apply the setting symmetrically with a clear warning ("encrypted virtual albums will not persist after the vault locks"), or keep the always-write behavior and document in the setting's description that it applies to plain albums only.
 
+### [ ] Document Android `Editor$EditOperation` residual password copy & recommend open-source keyboards
+
+- **Implemented & Verified (December 2026):**
+  - [VaultPasswordStrength.kt](app/src/main/kotlin/org/fossify/gallery/helpers/VaultPasswordStrength.kt) no longer allocates `String(secret)`; strength evaluation operates strictly on `CharArray` and zeroes `normalized` in `finally`.
+  - [VaultAuthInputHelper.kt](app/src/main/kotlin/org/fossify/gallery/helpers/VaultAuthInputHelper.kt) zeroes the backing `char[] mText` array directly before calling `clear()` (avoiding `replace()` snapshotting into `mOldText`) and invokes `forgetUndos` / `forgetRedos` on `Editor.mUndoManager`, while [VaultSecurityDialog.kt](app/src/main/kotlin/org/fossify/gallery/dialogs/VaultSecurityDialog.kt) invokes `clearInputs()` and `clearFirstStepSecret()` on dismiss.
+  - On-device `.hprof` verification (`57.7 MB`) confirmed `0` UTF-8/UTF-16 occurrences for both `CANARY_PASS_9999` and `CANARY_PASS_7777` after password change, and `0` `logcat` matches.
+- **Documented Residual OS Boundary (Intentional Stop):** During new-vault setup (`ÖrnekKasa`), `1` transient `UTF-16BE` `java.lang.String` remained inside Android's `android.widget.Editor$EditOperation.mNewText` (an in-flight framework Undo operation while typing). We deliberately stopped before adding deeper non-SDK reflection into `TextView.mEditor` / `mUndoInputFilter`:
+  - Mainstream password managers and encrypted apps (KeePassDX, Bitwarden, Proton Pass, 1Password, Signal) avoid reflecting into `Editor` internals because non-SDK fields are fragile across Android/OEM updates and system IMEs/kernel buffers already handle typed input outside the app's process.
+  - The app sandbox protects this transient string from other normal apps, and it is reclaimed once the dialog `EditText` is GC'd.
+- **User Guidance / Future Docs Note:** Recommend in vault documentation / FAQ / setup tips that users type passwords with an open-source, offline keyboard such as **Fossify Keyboard** (developed by the Fossify team) rather than closed-source/cloud keyboards.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
