@@ -14,6 +14,7 @@ from calypso_i18n import (
     CLI_DIR_NAME,
     CLI_WRITING_SENTINEL,
     DEFAULT_SECRET_ALBUM_NAME,
+    FIXED_PREFIX_LENGTH,
     INPUT_FOLDER_NAME,
     LOCAL_BRIDGE_DIR_NAME,
     OUTPUT_FOLDER_NAME,
@@ -342,6 +343,19 @@ def choose_encrypt_output_dir(
     print(t("enc_auto_target_vault", path=target_dir))
     return target_dir
 
+
+def is_temporary_mtp_bridge_output(output_dir: Path) -> bool:
+    """True when output_dir lies inside a temporary local MTP bridge workspace (CALYPSO_BRIDGE_ROOT)."""
+    raw_bridge = os.environ.get("CALYPSO_BRIDGE_ROOT", "").strip()
+    if not raw_bridge:
+        return False
+    try:
+        bridge_root = Path(raw_bridge).expanduser().resolve()
+        resolved_out = output_dir.expanduser().resolve()
+        return resolved_out == bridge_root or bridge_root in resolved_out.parents
+    except Exception:
+        return True
+
 def run_encrypt_mode(args, desktop: Path):
     platform_kind = _load_cv().get_platform_kind()
     if platform_kind in ("windows", "macos"):
@@ -463,9 +477,14 @@ def run_encrypt_mode(args, desktop: Path):
         print(t("out_dir_line", path=output_dir))
         print(t("enc_tip_staging"))
 
+        is_temp_mtp_bridge = is_temporary_mtp_bridge_output(output_dir)
         delete_source = args.delete_source
         shown_wipe_disclaimer = False
-        if not delete_source and sys.stdin.isatty():
+        if is_temp_mtp_bridge:
+            if delete_source or sys.stdin.isatty():
+                print(t("wipe_deferred_mtp_bridge", path=output_dir))
+            delete_source = False
+        elif not delete_source and sys.stdin.isatty():
             if platform_kind in ("windows", "macos"):
                 print("\n" + t("wipe_non_ram_disclaimer", os_name=_load_cv().get_platform_display_name()))
                 shown_wipe_disclaimer = True
@@ -476,7 +495,11 @@ def run_encrypt_mode(args, desktop: Path):
             except (KeyboardInterrupt, EOFError):
                 pass
 
-        if delete_source:
+        all_bins_verified = (
+            len(created_bins) == len(items_to_encrypt)
+            and all(b.is_file() and b.stat().st_size > FIXED_PREFIX_LENGTH for b in created_bins)
+        )
+        if delete_source and all_bins_verified:
             if platform_kind in ("windows", "macos") and not shown_wipe_disclaimer:
                 print("\n" + t("wipe_non_ram_disclaimer", os_name=_load_cv().get_platform_display_name()))
             print(t("wiping_start"))
@@ -497,6 +520,7 @@ def run_encrypt_mode(args, desktop: Path):
                                 wipe_f.write(zero_block[:to_write])
                                 remaining -= to_write
                             wipe_f.flush()
+                            os.fsync(wipe_f.fileno())
                     src_file.unlink()
                 except Exception as e:
                     print(t("wipe_err", name=src_file.name, err=e))

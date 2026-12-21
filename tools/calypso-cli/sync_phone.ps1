@@ -87,6 +87,40 @@ try {
                     $targetFolder.CopyHere($file.FullName, 0x14)
                 }
             }
+
+            # Shell.Application CopyHere can run asynchronously or drop files silently on MTP disconnect.
+            # Verify every local file under $bridgeDir actually exists on the phone before returning 0.
+            foreach ($expectedFile in Get-ChildItem -LiteralPath $bridgeDir.FullName -Recurse -File) {
+                $relPath = ($bridgeDir.Name + '\' + $expectedFile.FullName.Substring($bridgeDir.FullName.Length).TrimStart('\'))
+                $segments = $relPath.Split('\')
+                $verified = $false
+                for ($attempt = 0; $attempt -lt 30; $attempt++) {
+                    $cursor = $cliFolder
+                    $foundItem = $null
+                    for ($idx = 0; $idx -lt $segments.Length; $idx++) {
+                        $match = $null
+                        foreach ($child in $cursor.Items()) {
+                            if ($child.Name -eq $segments[$idx]) { $match = $child; break }
+                        }
+                        if ($null -eq $match) { break }
+                        if ($idx -eq $segments.Length - 1) {
+                            $foundItem = $match
+                        } elseif ($match.IsFolder) {
+                            $cursor = $match.GetFolder
+                        } else {
+                            break
+                        }
+                    }
+                    if ($null -ne $foundItem) {
+                        $verified = $true
+                        break
+                    }
+                    Start-Sleep -Milliseconds 300
+                }
+                if (-not $verified) {
+                    throw "MTP push verification failed for $relPath"
+                }
+            }
         }
     }
     exit 0

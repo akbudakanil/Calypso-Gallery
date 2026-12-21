@@ -323,14 +323,25 @@ def write_encrypted_folder_meta(
                 pass
 
     meta_file = folder / ".meta"
+    tmp_meta = folder / f".meta.{os.getpid()}.{secrets.token_hex(4)}.tmp"
     iv = secrets.token_bytes(12)
     enc_name = AESGCM(master_key).encrypt(iv, original_name.encode("utf-8"), b"")
 
-    with open(meta_file, "wb") as f:
-        f.write(FOLDER_META_MAGIC)                # 6B ("FGMETA")
-        f.write(iv)                               # 12B IV
-        f.write(struct.pack(">i", len(enc_name))) # 4B Big-Endian int
-        f.write(enc_name)                         # AES-256-GCM ciphertext + 16B tag
+    try:
+        with open(tmp_meta, "wb") as f:
+            f.write(FOLDER_META_MAGIC)                # 6B ("FGMETA")
+            f.write(iv)                               # 12B IV
+            f.write(struct.pack(">i", len(enc_name))) # 4B Big-Endian int
+            f.write(enc_name)                         # AES-256-GCM ciphertext + 16B tag
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_meta, meta_file)
+    except BaseException:
+        try:
+            tmp_meta.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
 
     if (
         original_name.startswith(".")

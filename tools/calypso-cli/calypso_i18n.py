@@ -116,6 +116,7 @@ MESSAGES = {
     "wiping_start": "\n\033[1;33m[*] Securely overwriting with zeros and deleting source files...\033[0m",
     "wipe_err": "    [-] Could not delete: {name} ({err})",
     "wiping_done": "\033[1;32m[✓] Plaintext files securely wiped.\033[0m",
+    "wipe_deferred_mtp_bridge": "\n\033[1;33m[WARNING] Source wipe skipped for safety:\033[0m Encrypted files were written to a temporary MTP workspace ({path}) that has not been synced back to the phone yet. Delete plaintext originals only after verifying the phone import.",
     "files_unit": "files",
     "skip_unsupported_fmt": "\033[1;33m[!] Skipping unsupported format (not a supported gallery media file):\033[0m {name}",
     "enc_skipped_summary": "\033[1;33m[i] Skipped {count} unsupported file(s).\033[0m",

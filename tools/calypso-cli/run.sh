@@ -291,6 +291,9 @@ if [ "$OS_NAME" = "Linux" ] && command -v gio >/dev/null 2>&1; then
             mkdir -p "$BRIDGE_TEMP/bridge"
             if gio copy -r "$PHONE_CLI" "$BRIDGE_TEMP/bridge/"; then
                 export CALYPSO_BRIDGE_ROOT="$BRIDGE_TEMP/bridge/CLI"
+                if [ "${#BWRAP_ARGS[@]}" -gt 0 ]; then
+                    BWRAP_ARGS+=(--bind "$BRIDGE_TEMP" "$BRIDGE_TEMP" --setenv CALYPSO_BRIDGE_ROOT "$CALYPSO_BRIDGE_ROOT")
+                fi
                 echo "[Phone] Bridge copied to temporary workspace."
             else
                 rm -rf "$BRIDGE_TEMP"
@@ -350,11 +353,12 @@ copy_bridge_tree() {
     return 0
 }
 if [ -n "$BRIDGE_TEMP" ] && [ -n "$PHONE_CLI" ] && [ "$CLI_RC" -eq 0 ] && [ -n "$CALYPSO_BRIDGE_ROOT" ]; then
-    if ! copy_bridge_tree "$CALYPSO_BRIDGE_ROOT" "$PHONE_CLI"; then
-        echo "[Phone] Could not copy a bridge back; copy it manually."
+    if copy_bridge_tree "$CALYPSO_BRIDGE_ROOT" "$PHONE_CLI"; then
+        rm -rf "$BRIDGE_TEMP"
+    else
+        echo "[Phone] Could not copy a bridge back; encrypted files preserved at: $BRIDGE_TEMP"
         CLI_RC=1
     fi
-    rm -rf "$BRIDGE_TEMP"
 elif [ -n "$BRIDGE_TEMP" ]; then
     echo "[Phone] Temporary workspace kept at $BRIDGE_TEMP (copy failed or CLI error)."
 fi
