@@ -78,7 +78,7 @@ fn file_header_encrypt_strip_dek_unwrap_and_zero_dek_rename() {
     lock_session();
     let vmk = [0x11u8; 32];
     let kek = [0x22u8; 32];
-    install_session_keys(vmk, kek, 7);
+    install_session_keys(&vmk, &kek, 7);
 
     let tail = b"sample-tail-meta";
     let out = encrypt_new_file_header(VAULT_FORMAT_VERSION, 7, 262_144, 512, tail).unwrap();
@@ -153,7 +153,7 @@ fn vault_string_double_prefix_folder_meta_and_fingerprint_parity() {
     lock_session();
     let vmk = [0x33u8; 32];
     let kek = [0x44u8; 32];
-    install_session_keys(vmk, kek, 1);
+    install_session_keys(&vmk, &kek, 1);
 
     let (key_id, iv, ct) = encrypt_vault_string("album", b"Secret Album").unwrap();
     assert_eq!(key_id, 1);

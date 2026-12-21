@@ -283,7 +283,7 @@ pub unsafe extern "system" fn Java_org_fossify_gallery_helpers_NativeVaultSessio
         let vmk_arr = read_jbyte_array_zeroizing_fixed::<KEY_LEN>(env, vmk, "vmk must be 32 bytes")?;
         let kek_arr = read_jbyte_array_zeroizing_fixed::<KEY_LEN>(env, kek, "kek must be 32 bytes")?;
         let kid = (key_id as i16) as u16;
-        install_session_keys(*vmk_arr, *kek_arr, kid);
+        install_session_keys(&vmk_arr, &kek_arr, kid);
         Ok(())
     }));
     match res {

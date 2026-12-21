@@ -44,15 +44,21 @@ pub(crate) fn is_unlocked() -> bool {
 
 pub(crate) fn lock_session() {
     let mut guard = SESSION.write().unwrap_or_else(|e| e.into_inner());
-    guard.take();
+    if let Some(session) = guard.as_mut() {
+        session.zeroize();
+    }
+    *guard = None;
 }
 
-pub(crate) fn install_session_keys(vmk: [u8; KEY_LEN], kek: [u8; KEY_LEN], active_key_id: u16) {
+pub(crate) fn install_session_keys(vmk: &[u8; KEY_LEN], kek: &[u8; KEY_LEN], active_key_id: u16) {
     let mut guard = SESSION.write().unwrap_or_else(|e| e.into_inner());
-    guard.take();
+    if let Some(session) = guard.as_mut() {
+        session.zeroize();
+    }
+    *guard = None;
     *guard = Some(VaultSession {
-        vmk,
-        kek,
+        vmk: *vmk,
+        kek: *kek,
         active_key_id,
     });
 }
@@ -164,7 +170,7 @@ pub(crate) fn create_or_update_vault_header(
         parallelism,
         protection_type,
     )?;
-    install_session_keys(*vmk, *kek, key_id);
+    install_session_keys(&vmk, &kek, key_id);
     Ok(header)
 }
 
@@ -175,7 +181,7 @@ pub(crate) fn unlock_with_password(
 ) -> Result<bool, VaultError> {
     match unwrap_ephemeral_from_password(header_bytes, password, keyfile_material) {
         Ok((vmk, kek, key_id)) => {
-            install_session_keys(*vmk, *kek, key_id);
+            install_session_keys(&vmk, &kek, key_id);
             Ok(true)
         }
         Err(VaultError::AuthFailed) | Err(VaultError::FormatInvalid(_)) => Ok(false),
@@ -246,7 +252,7 @@ pub(crate) fn unlock_with_vmk(header_bytes: &[u8], vmk_slice: &[u8]) -> Result<b
     let Some((key_id, kek)) = unpack_keyring(&keyring_plain) else {
         return Ok(false);
     };
-    install_session_keys(*vmk, *kek, key_id);
+    install_session_keys(&vmk, &kek, key_id);
     Ok(true)
 }
 
