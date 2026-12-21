@@ -255,6 +255,9 @@ object CryptoManager {
         try {
             org.fossify.gallery.helpers.media.VaultBitmapPool.clearAndZeroize()
         } catch (_: Throwable) {}
+        try {
+            org.fossify.gallery.helpers.vault.VaultSortingPrefs.clearRamCache()
+        } catch (_: Throwable) {}
         if (context != null) {
             runCatching { clearMemoryImageCaches(context) }
         }

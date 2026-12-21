@@ -45,7 +45,7 @@ class ChangeSortingDialog(
         currSorting = when (scope) {
             SortingPolicy.Scope.DIRECTORY_LIST -> config.directorySorting
             SortingPolicy.Scope.FILES_VIEW -> config.filesSorting
-            SortingPolicy.Scope.ALBUM_CONTENT -> config.getFolderSorting(pathToUse)
+            SortingPolicy.Scope.ALBUM_CONTENT -> config.getEffectiveFolderSorting(pathToUse)
         }
 
         binding = DialogChangeSortingBinding.inflate(activity.layoutInflater).apply {
@@ -151,7 +151,7 @@ class ChangeSortingDialog(
             SortingPolicy.Scope.ALBUM_CONTENT -> {
                 if (canShowAlbumCheckbox && binding.sortingDialogUseForThisFolder.isChecked) {
                     config.setAlbumCustomSortingEnabled(pathToUse, true)
-                    config.saveCustomSorting(pathToUse, sorting)
+                    config.saveEffectiveCustomSorting(pathToUse, sorting)
                 } else {
                     config.setAlbumCustomSortingEnabled(pathToUse, false)
                     config.sorting = sorting

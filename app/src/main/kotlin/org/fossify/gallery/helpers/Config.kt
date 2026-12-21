@@ -179,7 +179,22 @@ class Config(context: Context) : BaseConfig(context) {
     fun getEffectiveMediaSorting(path: String, showAll: Boolean = false): Int {
         return when (SortingPolicy.resolveScope(isDirectorySorting = false, path = path, showAll = showAll)) {
             SortingPolicy.Scope.FILES_VIEW -> filesSorting
-            else -> getFolderSorting(path)
+            else -> getEffectiveFolderSorting(path)
+        }
+    }
+
+    fun getEffectiveFolderSorting(path: String): Int {
+        if (org.fossify.gallery.helpers.vault.VaultSortingPrefs.isVaultSortingPath(context, path)) {
+            return org.fossify.gallery.helpers.vault.VaultSortingPrefs.getCustomSorting(context, path) ?: sorting
+        }
+        return getFolderSorting(path)
+    }
+
+    fun saveEffectiveCustomSorting(path: String, value: Int) {
+        if (org.fossify.gallery.helpers.vault.VaultSortingPrefs.isVaultSortingPath(context, path)) {
+            org.fossify.gallery.helpers.vault.VaultSortingPrefs.saveCustomSorting(context, path, value)
+        } else {
+            saveCustomSorting(path, value)
         }
     }
 
@@ -189,6 +204,14 @@ class Config(context: Context) : BaseConfig(context) {
             return false
         }
         val normalized = path.lowercase(Locale.getDefault())
+        if (org.fossify.gallery.helpers.vault.VaultSortingPrefs.isVaultSortingPath(context, path)) {
+            return SortingPolicy.resolveInitialAlbumOnlyChecked(
+                scope = scope,
+                hasCustomSorting = org.fossify.gallery.helpers.vault.VaultSortingPrefs.hasCustomSorting(context, path),
+                isCustomSortingDisabled =
+                    org.fossify.gallery.helpers.vault.VaultSortingPrefs.isCustomSortingDisabled(context, path),
+            )
+        }
         return SortingPolicy.resolveInitialAlbumOnlyChecked(
             scope = scope,
             hasCustomSorting = hasCustomSorting(path),
@@ -198,6 +221,10 @@ class Config(context: Context) : BaseConfig(context) {
 
     fun setAlbumCustomSortingEnabled(path: String, enabled: Boolean) {
         if (SortingPolicy.resolveScope(isDirectorySorting = false, path = path) != SortingPolicy.Scope.ALBUM_CONTENT) {
+            return
+        }
+        if (org.fossify.gallery.helpers.vault.VaultSortingPrefs.isVaultSortingPath(context, path)) {
+            org.fossify.gallery.helpers.vault.VaultSortingPrefs.setCustomSortingDisabled(context, path, !enabled)
             return
         }
         val normalized = path.lowercase(Locale.getDefault())

@@ -407,29 +407,53 @@ class VaultAuthInputHelper(
         pinLength = 0
         updatePinDots()
         wipeEditableBuffer(binding.vaultPasswordInput.text)
+        clearEditorUndoHistory(binding.vaultPasswordInput)
     }
 
     private fun wipeEditableBuffer(editable: android.text.Editable?) {
         if (editable == null) return
-        val len = editable.length
-        if (len > 0) {
+        // Zero the backing char[] mText directly FIRST so Editor's UndoManager never snapshots the
+        // old plaintext into EditOperation.mOldText via editable.replace(...).
+        val wipedBacking = zeroBackingCharArray(editable)
+        if (!wipedBacking && editable.isNotEmpty()) {
+            val len = editable.length
             val zeros = java.nio.CharBuffer.wrap(CharArray(len))
             runCatching { editable.replace(0, len, zeros) }
         }
         editable.clear()
-        // SpannableStringBuilder / emoji2 SpannableBuilder retain characters inside their private
-        // char[] mText backing array even after clear(); zero that buffer directly when accessible.
-        runCatching {
-            var cls: Class<*>? = editable.javaClass
-            while (cls != null && cls != Any::class.java) {
-                val field = cls.declaredFields.firstOrNull { it.name == "mText" && it.type == CharArray::class.java }
-                if (field != null) {
-                    field.isAccessible = true
-                    (field.get(editable) as? CharArray)?.fill('\u0000')
-                    break
-                }
-                cls = cls.superclass
+    }
+
+    private fun zeroBackingCharArray(target: Any): Boolean = runCatching {
+        var cls: Class<*>? = target.javaClass
+        while (cls != null && cls != Any::class.java) {
+            val field = cls.declaredFields.firstOrNull { it.name == "mText" && it.type == CharArray::class.java }
+            if (field != null) {
+                field.isAccessible = true
+                val buffer = field.get(target) as? CharArray ?: return@runCatching false
+                buffer.fill('\u0000')
+                return@runCatching true
             }
+            cls = cls.superclass
+        }
+        false
+    }.getOrDefault(false)
+
+    private fun clearEditorUndoHistory(textView: TextView) {
+        // Android's EditText records EditOperation.mOldText / mNewText inside Editor.mUndoManager
+        // while typing; forget all undo/redo entries so plaintext Strings are released immediately.
+        runCatching {
+            val editorField = TextView::class.java.getDeclaredField("mEditor").apply { isAccessible = true }
+            val editor = editorField.get(textView) ?: return@runCatching
+            val undoField = editor.javaClass.getDeclaredField("mUndoManager").apply { isAccessible = true }
+            val undoManager = undoField.get(editor) ?: return@runCatching
+            val forget = undoManager.javaClass.methods.firstOrNull {
+                it.name == "forgetUndos" && it.parameterTypes.size == 2
+            }
+            forget?.invoke(undoManager, null, -1)
+            val forgetRedos = undoManager.javaClass.methods.firstOrNull {
+                it.name == "forgetRedos" && it.parameterTypes.size == 2
+            }
+            forgetRedos?.invoke(undoManager, null, -1)
         }
     }
 
