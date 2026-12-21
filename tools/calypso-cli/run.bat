@@ -97,6 +97,19 @@ echo [Sandbox] Python audit hook active ^(OS-level bwrap sandbox is Linux-only^)
 REM Automatic phone bridge sync (best effort; manual steps remain as fallback).
 set "PHONE_SYNC=0"
 set "BRIDGE_TEMP=%TEMP%\calypso-cli-bridge"
+if exist "%BRIDGE_TEMP%" (
+    set "HAS_UNSYNCED_PAYLOAD=0"
+    for /r "%BRIDGE_TEMP%" %%F in (*.bin pending_sync) do (
+        if exist "%%~fF" set "HAS_UNSYNCED_PAYLOAD=1"
+    )
+    if "!HAS_UNSYNCED_PAYLOAD!"=="1" (
+        set "BRIDGE_RESCUE=%BRIDGE_TEMP%-recovery-!RANDOM!!RANDOM!"
+        move "%BRIDGE_TEMP%" "!BRIDGE_RESCUE!" >nul 2>&1
+        if exist "!BRIDGE_RESCUE!" (
+            echo [WARNING] Preserved unsynced CLI bridge files from an earlier session at: !BRIDGE_RESCUE!
+        )
+    )
+)
 if exist "%BRIDGE_TEMP%" rmdir /s /q "%BRIDGE_TEMP%" >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\sync_phone.ps1" -Action pull -LocalRoot "%BRIDGE_TEMP%" >nul 2>&1
 if !errorlevel! equ 0 (

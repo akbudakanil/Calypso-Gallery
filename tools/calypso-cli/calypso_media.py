@@ -9,7 +9,7 @@ import secrets
 import struct
 from datetime import datetime
 from pathlib import Path
-from io import BytesIO
+from io import BufferedIOBase, BytesIO
 
 try:
     from PIL import Image
@@ -170,9 +170,20 @@ def append_pending_sync_entries(output_dir: Path, created_bins: list[Path]) -> P
             existing.append(rel)
             seen.add(rel)
 
-    temp_file = manifest_file.with_name(manifest_file.name + f".{os.getpid()}.tmp")
-    temp_file.write_text("\n".join(existing) + "\n", encoding="utf-8")
-    os.replace(temp_file, manifest_file)
+    temp_file = manifest_file.with_name(manifest_file.name + f".{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    payload = ("\n".join(existing) + "\n").encode("utf-8")
+    try:
+        with open(temp_file, "wb") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_file, manifest_file)
+    except BaseException:
+        try:
+            temp_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
     return manifest_file
 
 
@@ -215,6 +226,30 @@ def extract_date_taken_ms(source_path: Path, fallback_ms: int) -> int:
             return ms if ms > 0 else fallback_ms
     except Exception:
         return fallback_ms
+
+
+class _CountingUnclosedFileSink(BufferedIOBase):
+    """Forwards Tink ciphertext segments directly to an open staging file without closing its fd."""
+
+    def __init__(self, raw_file):
+        self._file = raw_file
+        self.bytes_written = 0
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b) -> int:
+        written = self._file.write(b)
+        if written is None:
+            written = len(b)
+        self.bytes_written += written
+        return written
+
+    def flush(self):
+        self._file.flush()
+
+    def close(self):
+        self._file.flush()
 
 
 def encrypt_file(
@@ -289,38 +324,51 @@ def encrypt_file(
         if not output_file.exists():
             break
 
-    # 4. Real Tink AES256_GCM_HKDF streaming-AEAD payload (AAD = fileId).
+    # 4. Stream Tink AES256_GCM_HKDF payload (AAD = fileId) directly to a sibling
+    #    staging file on disk (O(1) RAM, fsynced, then atomically renamed).
+    staging_file = target_dir / f".stage_{bin_name}.{os.getpid()}.tmp"
     stream_primitive = _tink_stream_primitive(dek)
-    stream_buffer = _KeepOpenBytesIO()
-    with stream_primitive.new_encrypting_stream(stream_buffer, file_id) as encrypting:
-        with open(source_path, "rb") as fin:
-            while True:
-                chunk = fin.read(64 * 1024)
-                if not chunk:
-                    break
-                encrypting.write(chunk)
-                if on_chunk_processed:
-                    on_chunk_processed(len(chunk))
-    tink_stream = stream_buffer.getvalue()
+    try:
+        with open(staging_file, "wb") as fout:
+            fout.write(CONTAINER_MAGIC)                    # 8B "FGVLTENC"
+            fout.write(bytes([CONTAINER_VERSION]))         # 1B (0x01)
+            fout.write(struct.pack(">H", ACTIVE_KEY_ID))   # 2B
+            fout.write(file_id)                            # 16B
+            fout.write(header_iv)                          # 12B
+            fout.write(struct.pack(">I", len(enc_header))) # 4B N
+            fout.write(enc_header)                         # ciphertext header + tag
 
-    with open(output_file, "wb") as fout:
-        fout.write(CONTAINER_MAGIC)                    # 8B "FGVLTENC"
-        fout.write(bytes([CONTAINER_VERSION]))         # 1B (0x01)
-        fout.write(struct.pack(">H", ACTIVE_KEY_ID))   # 2B
-        fout.write(file_id)                            # 16B
-        fout.write(header_iv)                          # 12B
-        fout.write(struct.pack(">I", len(enc_header))) # 4B N
-        fout.write(enc_header)                         # ciphertext header + tag
-        fout.write(tink_stream)                        # Tink stream header + ciphertext
+            sink = _CountingUnclosedFileSink(fout)
+            with stream_primitive.new_encrypting_stream(sink, file_id) as encrypting:
+                with open(source_path, "rb") as fin:
+                    while True:
+                        chunk = fin.read(64 * 1024)
+                        if not chunk:
+                            break
+                        encrypting.write(chunk)
+                        if on_chunk_processed:
+                            on_chunk_processed(len(chunk))
 
-    written_stream = len(tink_stream)
-    if written_stream != ciphertext_length:
-        raise ValueError(
-            f"Tink stream size mismatch: wrote {written_stream}, expected {ciphertext_length}"
-        )
+            if sink.bytes_written != ciphertext_length:
+                raise ValueError(
+                    f"Tink stream size mismatch: wrote {sink.bytes_written}, expected {ciphertext_length}"
+                )
+            fout.flush()
+            os.fsync(fout.fileno())
 
-    header_key = bytearray(len(header_key))
-    dek = bytearray(len(dek))
+        expected_total_size = 43 + len(enc_header) + ciphertext_length
+        if staging_file.stat().st_size != expected_total_size:
+            raise ValueError("Staged container size does not match expected total length.")
+        os.replace(staging_file, output_file)
+    except BaseException:
+        try:
+            staging_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
+    finally:
+        header_key = bytearray(len(header_key))
+        dek = bytearray(len(dek))
 
     try:
         os.utime(output_file, (stat.st_atime, stat.st_mtime))
