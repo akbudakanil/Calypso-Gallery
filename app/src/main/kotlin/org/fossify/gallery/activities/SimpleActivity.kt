@@ -24,6 +24,8 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isPiePlus
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.gallery.App
+import org.fossify.gallery.onActivityTopResumedChanged
+import org.fossify.gallery.onActivityWindowFocusChanged
 import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.LiveProgressReattacher
 import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
@@ -183,6 +185,16 @@ open class SimpleActivity : BaseSimpleActivity() {
         // OperationRecovery itself skips while an app/vault lock gate is pending, so the lock
         // screens never show it; the underlying screen re-triggers it once unlocked.
         OperationRecovery.maybePromptResume(this)
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        (application as? App)?.onActivityTopResumedChanged(this, isTopResumedActivity)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        (application as? App)?.onActivityWindowFocusChanged(this, hasFocus)
     }
 
     override fun onStop() {
@@ -556,6 +568,9 @@ open class SimpleActivity : BaseSimpleActivity() {
             val replacement = Intent(intent).setClass(this, AppUnlockActivity::class.java)
             super.startActivityForResult(replacement, requestCode, options)
             return
+        }
+        if (intent.component?.packageName == packageName) {
+            (application as? App)?.recentsLockController?.markInternalTransition()
         }
         super.startActivityForResult(intent, requestCode, options)
     }

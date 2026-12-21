@@ -16,7 +16,6 @@ import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import org.fossify.commons.FossifyApp
 import org.fossify.commons.extensions.appLockManager
-import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.helpers.IS_FROM_GALLERY
 import org.fossify.gallery.activities.AppUnlockActivity
 import org.fossify.gallery.activities.BaseViewerActivity
@@ -27,6 +26,7 @@ import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.isExpiredVaultHomeRedirectNeeded
 import org.fossify.gallery.extensions.redirectExpiredVaultToGalleryHome
 import org.fossify.gallery.helpers.AppearanceManager
+import org.fossify.gallery.helpers.AppRecentsLockController
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.InPlaceMetadataSanitizer
 import org.fossify.gallery.helpers.MediaIndexCoordinator
@@ -59,9 +59,10 @@ class App : FossifyApp() {
     private val pendingWipeJournalScheduled = AtomicBoolean(false)
     private val trackedActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
     private val operationKeepScreenOnActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+    internal val recentsLockController = AppRecentsLockController()
 
     companion object {
-        private const val PRIVACY_CURTAIN_TAG = "vault_privacy_curtain"
+        internal const val PRIVACY_CURTAIN_TAG = "vault_privacy_curtain"
 
         /**
          * Elapsed-realtime stamp taken when the app last went to background.
@@ -245,6 +246,7 @@ class App : FossifyApp() {
                 if (startedActivities <= 0) {
                     startedActivities = 0
                     isAppInForeground = false
+                    recentsLockController.cancelPendingRecentsLock()
                     ForegroundOperationRegistry.onAppVisibilityChanged(this@App)
                     if (!activity.isChangingConfigurations) {
                         if (config.isAppPasswordProtectionOn) {
@@ -266,6 +268,7 @@ class App : FossifyApp() {
             override fun onActivityDestroyed(activity: Activity) {
                 trackedActivities.remove(activity)
                 operationKeepScreenOnActivities.remove(activity)
+                recentsLockController.onActivityDestroyed(activity)
             }
         })
     }
@@ -297,7 +300,7 @@ class App : FossifyApp() {
         }
     }
 
-    private fun syncPrivacyCurtainForTrackedActivities() {
+    internal fun syncPrivacyCurtainForTrackedActivities() {
         for (activity in trackedActivities.toList()) {
             syncPrivacyCurtain(activity)
         }
@@ -307,10 +310,8 @@ class App : FossifyApp() {
      * Synchronously hides the underlying activity content and overlays an opaque curtain whenever
      * vault re-authentication is pending so no frame of vault media leaks before VaultLockActivity draws.
      */
-    private fun syncPrivacyCurtain(activity: Activity) {
-        if (activity.isFinishing || activity.isDestroyed) return
-        if (activity is VaultLockActivity || activity is AppUnlockActivity || activity is SplashActivity) return
-        if (activity.isExternalContentIntent()) return
+    internal fun syncPrivacyCurtain(activity: Activity) {
+        if (activity.shouldSkipPrivacyCurtain()) return
 
         val decorView = activity.window?.decorView as? ViewGroup ?: return
         val contentView = activity.findViewById<View>(android.R.id.content)
@@ -319,24 +320,7 @@ class App : FossifyApp() {
         if (VaultSessionManager.isReauthPending() || isAppPasswordLockExpired() ||
             activity.isExpiredVaultHomeRedirectNeeded()
         ) {
-            if (contentView != null && contentView.visibility != View.INVISIBLE) {
-                contentView.visibility = View.INVISIBLE
-            }
-            if (existingCurtain == null) {
-                val curtain = View(activity).apply {
-                    tag = PRIVACY_CURTAIN_TAG
-                    setBackgroundColor(activity.getProperBackgroundColor())
-                    isClickable = true
-                    isFocusable = true
-                }
-                decorView.addView(
-                    curtain,
-                    ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
-            }
+            activity.applyPrivacyCurtain(decorView, contentView, existingCurtain)
         } else {
             if (existingCurtain != null) {
                 decorView.removeView(existingCurtain)
@@ -354,7 +338,7 @@ class App : FossifyApp() {
         return true
     }
 
-    private fun maybeLaunchVaultLockScreen(activity: Activity) {
+    internal fun maybeLaunchVaultLockScreen(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
         if (activity.isExternalContentIntent()) return
         if (VaultSessionManager.shouldShowLockScreen(
