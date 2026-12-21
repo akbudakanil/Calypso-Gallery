@@ -3,6 +3,8 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+## [1.4.1] - 2026-12-22
 ### Fixed
 
 - **Hardened recycle-bin restore and atomic copy/move staging (PR #66)** — recycle-bin restores keep their journal rows when paused early for SAF/SDK 30 permission dialogs, flush and `fsync` staged output before commit, and strictly use `AtomicStaging.commit` without delete-before-rename or direct-copy fallbacks; `CopyMoveRunner` flushes/`fsync`s staged copies and verifies the staged fingerprint before committing over existing files on `CONFLICT_OVERWRITE`; `DeleteOperationEngine.copyToRecycleBinAtomically` replaces targets via `Files.move` (`ATOMIC_MOVE`, `REPLACE_EXISTING` fallback) without pre-deleting targets and `fsync`s temp writes; and `OperationResumeExecutor` no longer treats a `null` directory listing (such as an unmounted SD card) as empty before deleting a moved source directory.
@@ -388,7 +390,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.4.0...HEAD
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.4.1...HEAD
 [1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -408,3 +410,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.3.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.0...1.3.1
 [1.3.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.1...1.3.2
 [1.4.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.2...1.4.0
+[1.4.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.4.0...1.4.1

@@ -1,0 +1,7 @@
+Fixed:
+
+• **Hardened recycle-bin restore and atomic copy/move staging (PR #66)** — recycle-bin restores keep their journal rows…
+• **Hardened in-place image writes, vault header durability, and duplicate cleanup (PR #67)** — routed photo editor…
+
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.4.1
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.4.1.tar.gz
