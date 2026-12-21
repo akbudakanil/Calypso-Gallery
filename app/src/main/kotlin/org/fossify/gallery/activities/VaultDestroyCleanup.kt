@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.adapters.MyPagerAdapter
 import org.fossify.gallery.helpers.CryptoManager
 
 internal fun ViewPagerActivity.scrubVaultPagerOnDestroy() {
@@ -7,8 +8,17 @@ internal fun ViewPagerActivity.scrubVaultPagerOnDestroy() {
     if (!isVaultSessionSurface() && !hasEncryptedItems) {
         return
     }
+    mCurrMediaTask?.stopFetching()
+    mCurrMediaTask = null
+    mSlideshowHandler.removeCallbacksAndMessages(null)
+    mOrientationCallbacks.clear()
+    mOngoingOrientationRequests.clear()
+    mDeferredPlayerReleases.clear()
     binding.viewPager.removeOnPageChangeListener(this)
+    val previousAdapter = binding.viewPager.adapter as? MyPagerAdapter
     binding.viewPager.adapter = null
+    previousAdapter?.scrubForVaultLock()
+    scrubSupportFragmentsForVaultLock(this, removeFromManager = true)
     binding.mediumViewerToolbar.title = ""
     mMediaFiles.clear()
     mSlideshowMedia.clear()
@@ -22,8 +32,8 @@ internal fun MediaActivity.scrubVaultMediaGridOnDestroy() {
         return
     }
     mCurrAsyncTask?.stopFetching()
-    scrubRecyclerViewImageBitmaps(this, binding.mediaGrid)
-    binding.mediaGrid.adapter = null
+    mCurrAsyncTask = null
+    scrubRecyclerViewVaultState(this, binding.mediaGrid)
     mCurrentAlbumDisplayName = ""
     mLastSearchedText = ""
     mEncryptedVaultSearchQuery = null
@@ -38,10 +48,9 @@ internal fun MainActivity.scrubVaultDirectoriesOnDestroy() {
     if (!isVaultSessionSurface()) {
         return
     }
-    scrubRecyclerViewImageBitmaps(this, binding.directoriesGrid)
+    scrubRecyclerViewVaultState(this, binding.directoriesGrid)
     mDirs.clear()
     mDirsIgnoringSearch.clear()
-    binding.directoriesGrid.adapter = null
     mEncryptedVaultSearchQuery = null
     mPendingVaultSearchQueryToRestore = null
     mPendingVaultScrollOffset = null
@@ -53,9 +62,9 @@ internal fun SearchActivity.scrubVaultSearchOnDestroy() {
         return
     }
     mCurrAsyncTask?.stopFetching()
-    scrubRecyclerViewImageBitmaps(this, binding.searchGrid)
+    mCurrAsyncTask = null
+    scrubRecyclerViewVaultState(this, binding.searchGrid)
     mAllMedia.clear()
-    binding.searchGrid.adapter = null
     mLastSearchedText = ""
     mEncryptedVaultSearchQuery = null
     mPendingVaultScrollOffset = null
@@ -67,6 +76,8 @@ internal fun PhotoVideoActivity.scrubVaultSingleViewerOnDestroy() {
         return
     }
     binding.fragmentViewerToolbar.title = ""
+    mMedium?.name = ""
     mMedium = null
+    scrubSupportFragmentsForVaultLock(this, removeFromManager = false)
     mNeedsVaultTitleRestore = false
 }

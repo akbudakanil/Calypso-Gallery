@@ -269,7 +269,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mIsSlideshowActive = false
     private var mPrevHashcode = 0
 
-    private var mSlideshowHandler = Handler()
+    internal var mSlideshowHandler = Handler()
     private var mSlideshowInterval = SLIDESHOW_DEFAULT_INTERVAL
     private var mSlideshowMoveBackwards = false
     internal var mSlideshowMedia = mutableListOf<Medium>()
@@ -281,9 +281,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     // The screen orientation that was applied last, so that the media is not rotated twice.
     private var mAppliedScreenOrientation = 0
     // The callbacks waiting for the orientation of the media with the given path.
-    private val mOrientationCallbacks = mutableMapOf<String, MutableList<() -> Unit>>()
+    internal val mOrientationCallbacks = mutableMapOf<String, MutableList<() -> Unit>>()
     // The paths whose orientation is currently being resolved in the background.
-    private val mOngoingOrientationRequests = mutableSetOf<String>()
+    internal val mOngoingOrientationRequests = mutableSetOf<String>()
 
     internal var mMediaFiles = ArrayList<Medium>()
     // MediaActivity keeps the album in a process-local cache. After Android reclaims the
@@ -295,7 +295,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     // Only a real back exit drops the last-frame thumbnails. Swipes, backgrounding and
     // screen-off/on keep the in-memory cache so returning to a video is seamless.
     private var mExitingViaBack = false
-    private val mDeferredPlayerReleases = ArrayList<() -> Unit>()
+    internal val mDeferredPlayerReleases = ArrayList<() -> Unit>()
+    internal var mCurrMediaTask: GetMediaAsynctask? = null
     private var mSharedExoPlayer: ExoPlayer? = null
     private var mSharedPlayerOwner: VideoFragment? = null
     private var mSharedExoPlayerIsVault = false
@@ -722,14 +723,24 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             mPath = currentPath
         }
         stopSlideshow()
+        mCurrMediaTask?.stopFetching()
+        mCurrMediaTask = null
+        mSlideshowHandler.removeCallbacksAndMessages(null)
+        mOrientationCallbacks.clear()
+        mOngoingOrientationRequests.clear()
         mPagerScrollState = ViewPager.SCROLL_STATE_IDLE
         flushDeferredPlayerReleases()
+        mDeferredPlayerReleases.clear()
         destroySharedExoPlayer()
         binding.viewPager.removeOnPageChangeListener(this)
+        val previousAdapter = binding.viewPager.adapter as? MyPagerAdapter
         binding.viewPager.adapter = null
+        previousAdapter?.scrubForVaultLock()
+        scrubSupportFragmentsForVaultLock(this, removeFromManager = true)
         binding.viewPager.visibility = View.INVISIBLE
         binding.mediumViewerToolbar.title = ""
         mMediaFiles = ArrayList()
+        mSlideshowMedia.clear()
         mHasCachedAlbumMedia = false
         mPrevHashcode = 0
     }
@@ -2074,12 +2085,19 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     internal fun refreshViewPager(refetchPosition: Boolean = false) {
         val isRandomSorting = config.getEffectiveMediaSorting(mDirectory, mShowAll) and SORT_BY_RANDOM != 0
         if (!isRandomSorting || isExternalIntent() || !mHasCachedAlbumMedia) {
-            GetMediaAsynctask(
+            mCurrMediaTask?.stopFetching()
+            lateinit var task: GetMediaAsynctask
+            task = GetMediaAsynctask(
                 applicationContext, mDirectory, isPickImage = false, isPickVideo = false,
                 showAll = mShowAll, isSecretVaultView = mIsVaultFilesView
             ) {
+                if (mCurrMediaTask === task) {
+                    mCurrMediaTask = null
+                }
                 gotMedia(it, refetchViewPagerPosition = refetchPosition)
-            }.execute()
+            }
+            mCurrMediaTask = task
+            task.execute()
         }
     }
 
