@@ -251,8 +251,9 @@ internal object OperationResumeExecutor {
                     return false
                 }
                 OperationJournal.markVerified(ctx, "", dest.absolutePath)
-                if ((batch?.isMove == true || item.kind == OperationJournal.KIND_MOVE) && source.list().isNullOrEmpty()) {
-                    source.delete()
+                val isMoveOp = batch?.isMove == true || item.kind == OperationJournal.KIND_MOVE
+                val isEmptyDir = source.list()?.isEmpty() == true
+                if (isMoveOp && isEmptyDir && source.delete()) {
                     OperationJournal.markSourceDeleted(ctx)
                 }
                 return true

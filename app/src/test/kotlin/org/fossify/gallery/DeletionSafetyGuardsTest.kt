@@ -547,6 +547,70 @@ class DeletionSafetyGuardsTest : VaultTestBase() {
         assertTrue(phoneVault.exists())
     }
 
+    @Test
+    fun copyToRecycleBinAtomically_preservesExistingTargetOnShortWriteAndReplacesSafely() {
+        val binDir = File(tempRoot, "bin_atomic_replace").apply { mkdirs() }
+        val existingBin = File(binDir, "item.jpg").apply {
+            writeBytes("existing-intact-bin".toByteArray(Charsets.UTF_8))
+        }
+
+        val failed = org.fossify.gallery.helpers.DeleteOperationEngine.copyToRecycleBinAtomically(
+            expectedSize = 100L,
+            lastModified = 0L,
+            destFile = existingBin,
+            keepLastModified = false,
+            openInput = { "short".toByteArray(Charsets.UTF_8).inputStream() }
+        )
+        assertFalse(failed)
+        assertArrayEquals(
+            "existing-intact-bin".toByteArray(Charsets.UTF_8),
+            existingBin.readBytes()
+        )
+        assertTrue(binDir.listFiles().orEmpty().none { it.name.contains(".tmp_") })
+
+        val fresh = "fresh-complete-bin".toByteArray(Charsets.UTF_8)
+        val replaced = org.fossify.gallery.helpers.DeleteOperationEngine.copyToRecycleBinAtomically(
+            expectedSize = fresh.size.toLong(),
+            lastModified = 0L,
+            destFile = existingBin,
+            keepLastModified = false,
+            openInput = { fresh.inputStream() }
+        )
+        assertTrue(replaced)
+        assertArrayEquals(fresh, existingBin.readBytes())
+        assertTrue(binDir.listFiles().orEmpty().none { it.name.contains(".tmp_") })
+    }
+
+    @Test
+    fun externalStorageSafetyInvariants_noUnsafeRestoreFallbackAndVerifyBeforeCommit() {
+        val recycleBinSrc = locate("src/main/kotlin/org/fossify/gallery/extensions/ActivityRecycleBin.kt").readText()
+        assertFalse(
+            "Recycle-bin restore must not delete destination before staging rename",
+            recycleBinSrc.contains("File(destination).delete()")
+        )
+        assertFalse(
+            "Recycle-bin restore must not fall back to direct copy from staging to final destination",
+            recycleBinSrc.contains("copyRecycleFileToDestination(staging.absolutePath, destination")
+        )
+        assertTrue(
+            "Recycle-bin restore must fsync FileOutputStream before commit",
+            recycleBinSrc.contains("out.fd.sync()")
+        )
+
+        val copyMoveSrc = locate("src/main/kotlin/org/fossify/gallery/helpers/CopyMoveRunner.kt").readText()
+        val verifyIdx = copyMoveSrc.indexOf("val preCommitFingerprint")
+        val commitIdx = copyMoveSrc.indexOf("AtomicStaging.commit(fileStaging, File(dest.path))")
+        assertTrue("CopyMoveRunner must verify staging fingerprint before commit", verifyIdx in 0 until commitIdx)
+
+        val resumeSrc = locate(
+            "src/main/kotlin/org/fossify/gallery/helpers/operations/OperationResumeExecutor.kt"
+        ).readText()
+        assertFalse(
+            "Resume must not treat null directory listing (unmounted SD card) as empty",
+            resumeSrc.contains("source.list().isNullOrEmpty()")
+        )
+    }
+
     private companion object {
         const val KEY_LENGTH_BYTES = 32
         const val SAMPLE_MEDIA_BYTES = 1024
