@@ -43,6 +43,7 @@ import org.fossify.gallery.helpers.operations.OperationJournal
 import org.fossify.gallery.helpers.resolvePlainMediaType
 import org.fossify.gallery.models.Medium
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
@@ -98,6 +99,7 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
         ensureBackgroundThread {
             ForegroundOperationRegistry.withOperation(this, "recycle-restore") {
                 val (restoreOpId, restoreBatch) = beginRestoreJournal(paths, plannedDestinations)
+                var abortedForSaf = false
                 try {
                     val newPaths = ArrayList<String>()
                     val restoredPairs = ArrayList<Pair<String, String>>()
@@ -122,12 +124,14 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
 
                         val isShowingSAF = handleSAFDialog(destination) {}
                         if (isShowingSAF) {
+                            abortedForSaf = true
                             runOnUiThread { progressDialog?.dismiss() }
                             return@withOperation
                         }
 
                         val isShowingSAFSdk30 = handleSAFDialogSdk30(destination) {}
                         if (isShowingSAFSdk30) {
+                            abortedForSaf = true
                             runOnUiThread { progressDialog?.dismiss() }
                             return@withOperation
                         }
@@ -173,8 +177,10 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
                     }
                 } finally {
                     // Reached only when the process stayed alive to this point. A process death
-                    // mid-restore leaves the rows behind for the resume prompt instead.
-                    OperationJournal.clear(restoreOpId)
+                    // mid-restore or an early SAF permission pause leaves the rows for resume.
+                    if (!abortedForSaf) {
+                        OperationJournal.clear(restoreOpId)
+                    }
                 }
             } ?: runOnUiThread {
                 progressDialog?.dismiss()
@@ -255,17 +261,13 @@ private fun BaseSimpleActivity.restoreSingleBinFile(
         binFile = sourceFile,
         recycleBinRoot = binRoot,
         copyToDest = {
-            // Stage first, then atomically commit: a process death mid-copy can only leave a
-            // hidden .stage_* orphan, never a corrupt file under the final destination name.
+            // Stage first, then atomically commit: a process death or SD-card pull mid-copy can
+            // only leave a hidden .stage_* orphan, never a corrupt file under the final name.
+            // Deliberately no delete-before-rename or direct-write fallback (ADR 0003 §3a).
             val copiedToStaging = copyRecycleFileToDestination(source, staging.absolutePath, expectedSize, lastModified)
-            val committed = copiedToStaging && (
-                runCatching { AtomicStaging.commit(staging, File(destination)) }.isSuccess ||
-                    runCatching {
-                        File(destination).delete()
-                        staging.renameTo(File(destination))
-                    }.getOrDefault(false) ||
-                    copyRecycleFileToDestination(staging.absolutePath, destination, expectedSize, lastModified)
-                )
+            val committed = copiedToStaging && runCatching {
+                AtomicStaging.commit(staging, File(destination))
+            }.isSuccess
             if (!committed) {
                 AtomicStaging.discard(staging, containsPlaintext = true, context = applicationContext)
             }
@@ -334,6 +336,9 @@ private fun BaseSimpleActivity.copyRecycleFileToDestination(
             bytes = inputStream.read(buffer)
         }
         out.flush()
+        if (out is FileOutputStream) {
+            runCatching { out.fd.sync() }
+        }
 
         if (expectedSize != copiedSize) {
             return false

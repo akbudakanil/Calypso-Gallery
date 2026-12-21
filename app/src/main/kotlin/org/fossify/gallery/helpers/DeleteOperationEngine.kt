@@ -3,6 +3,9 @@ package org.fossify.gallery.helpers
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 const val SDK30_DELETE_CHUNK_SIZE = 250
 const val MEDIASTORE_DELETE_CHUNK_SIZE = 400
@@ -45,8 +48,7 @@ object DeleteOperationEngine {
         var succeeded = false
         try {
             val copiedOk = streamCopyToTempFile(tmpFile, expectedSize, openInput)
-            val replaced = copiedOk && (!destFile.exists() || destFile.delete())
-            if (replaced && tmpFile.renameTo(destFile) && destFile.exists()) {
+            if (copiedOk && replaceFileWithoutPreDelete(tmpFile, destFile) && destFile.exists()) {
                 if (keepLastModified && lastModified > 0L) {
                     destFile.setLastModified(lastModified)
                 }
@@ -79,6 +81,7 @@ object DeleteOperationEngine {
                     read = inStream.read(buffer)
                 }
                 outStream.flush()
+                runCatching { outStream.fd.sync() }
             }
         }
         return expectedSize < 0L || copiedSize == expectedSize
@@ -404,6 +407,23 @@ object DeleteOperationEngine {
             runCatching { destFile.delete() }
             cleanupEmptyRecycleBinParents(destFile.parentFile, recycleBinRoot)
         }
+    }
+
+    private fun replaceFileWithoutPreDelete(source: File, target: File): Boolean = try {
+        Files.move(
+            source.toPath(),
+            target.toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING
+        )
+        true
+    } catch (_: AtomicMoveNotSupportedException) {
+        runCatching {
+            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            true
+        }.getOrDefault(false)
+    } catch (_: Exception) {
+        false
     }
 
     private fun normalizeDirPath(dir: File): String {

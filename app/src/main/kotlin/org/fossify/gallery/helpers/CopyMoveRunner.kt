@@ -525,6 +525,8 @@ internal class CopyMoveRunner(
                     transferredBytes += delta
                     publishProgress(forceUi = false, filename = source.name)
                 }
+                runCatching { outputStream?.flush() }
+                (outputStream as? FileOutputStream)?.let { runCatching { it.fd.sync() } }
                 closeQuietly(inputStream)
                 closeQuietly(outputStream)
                 inputStream = null
@@ -540,27 +542,29 @@ internal class CopyMoveRunner(
                 else -> activity.getDoesFilePathExist(dest.path)
             }
             if (source.size == bytesCopied && landed) {
-                if (fileStaging != null) {
-                    AtomicStaging.commit(fileStaging, File(dest.path))
-                    committed = true
-                } else if (safStaging != null) {
-                    // DocumentFile.renameTo is a directory-entry operation. No copy+delete fallback:
-                    // on failure the item is FAILED and the source stays intact (ADR 0003 §3a).
-                    if (!AtomicStaging.commitSaf(safStaging, File(dest.path).name)) {
-                        throw IOException("SAF atomic rename failed")
-                    }
-                    committed = true
+                // Verify the staged bytes BEFORE committing over any existing destination so a
+                // fingerprint mismatch on CONFLICT_OVERWRITE never destroys the intact target.
+                val preCommitFingerprint = when {
+                    fileStaging != null -> MediaIdentity.computeFingerprint(fileStaging)
+                    safStaging != null -> AtomicStaging.safFingerprint(activity, safStaging.uri)
+                    else -> MediaIdentity.computeFingerprint(File(dest.path))
                 }
-                val destFingerprint = if (safStaging != null) {
-                    AtomicStaging.safFingerprint(activity, safStaging.uri)
-                } else {
-                    MediaIdentity.computeFingerprint(File(dest.path))
-                }
-                if (sourceFingerprint.isEmpty() || destFingerprint == sourceFingerprint) {
-                    OperationJournal.markVerified(itemContext, destFingerprint, dest.path)
-                    transferSuccess = true
-                } else {
+                if (sourceFingerprint.isNotEmpty() && preCommitFingerprint != sourceFingerprint) {
                     OperationJournal.markFailed(itemContext, "copied fingerprint mismatch")
+                } else {
+                    if (fileStaging != null) {
+                        AtomicStaging.commit(fileStaging, File(dest.path))
+                        committed = true
+                    } else if (safStaging != null) {
+                        // DocumentFile.renameTo is a directory-entry operation. No copy+delete fallback:
+                        // on failure the item is FAILED and the source stays intact (ADR 0003 §3a).
+                        if (!AtomicStaging.commitSaf(safStaging, File(dest.path).name)) {
+                            throw IOException("SAF atomic rename failed")
+                        }
+                        committed = true
+                    }
+                    OperationJournal.markVerified(itemContext, preCommitFingerprint, dest.path)
+                    transferSuccess = true
                 }
             } else {
                 OperationJournal.markFailed(itemContext, "incomplete copy")
