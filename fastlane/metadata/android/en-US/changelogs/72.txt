@@ -1,0 +1,7 @@
+IMPORTANT SECURITY HARDENING:
+
+• **In-place zeroization of native Rust vault session keys (`.bss`)** — fixed a root-verified memory retention bug in…
+• **Android 15+ and Android 17+ live Recents privacy curtain and debounced vault locking** — added…
+
+Complete GitHub release notes: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.4.0
+Corresponding source archive: https://github.com/akbudakanil/Calypso-Gallery/archive/refs/tags/1.4.0.tar.gz

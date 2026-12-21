@@ -3,6 +3,8 @@
 User-facing release notes for Calypso Gallery. The original Fossify Gallery release history is kept in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-21
 ### IMPORTANT SECURITY HARDENING
 
 - **In-place zeroization of native Rust vault session keys (`.bss`)** — fixed a root-verified memory retention bug in `rust/calypso-argon2` (`session.rs`) where `Option::take()` moved `VaultSession` out before `ZeroizeOnDrop` ran, leaving `VMK`, `KEK`, and `active_key_id` intact inside static `.bss` memory after locking. Both `lock_session()` and `install_session_keys()` now zeroize the active session in place via `guard.as_mut()` before setting `*guard = None`, and `install_session_keys()` takes key references (`&[u8; KEY_LEN]`) instead of copying key arrays by value (re-verified via `/proc/$PID/mem` on `Pixel_8` API 35 `fossRelease` with `VMK=0` and `KEK=0` after `HOME`, `SLEEP`, `Recents`, and explicit vault exit; ADR 0019 Check 4).
@@ -376,7 +378,7 @@ The first public release. The entries below summarize, by concept rather than by
 - **Overflow menu icon tint** — `CalypsoOverflowMenuPopup` now tints all row icons consistently with `palette.secondary`, including the Settings row.
 - **Font changes on already open screens** — changing the app font now refreshes the search bar and other text on the main, media and settings screens immediately, without restarting the app or switching between folder and file view.
 
-[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.2...HEAD
+[Unreleased]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.4.0...HEAD
 [1.0.0]: https://github.com/akbudakanil/Calypso-Gallery/releases/tag/1.0.0
 [1.0.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.0...1.0.1
 [1.0.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.0.1...1.0.2
@@ -395,3 +397,4 @@ The first public release. The entries below summarize, by concept rather than by
 [1.3.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.2.6...1.3.0
 [1.3.1]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.0...1.3.1
 [1.3.2]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.1...1.3.2
+[1.4.0]: https://github.com/akbudakanil/Calypso-Gallery/compare/1.3.2...1.4.0
