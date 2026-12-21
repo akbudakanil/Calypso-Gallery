@@ -44,7 +44,7 @@ import com.bumptech.glide.request.target.Target
 import com.google.android.material.appbar.AppBarLayout
 import org.fossify.gallery.dialogs.MediaPropertiesDialog
 import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
-import org.fossify.commons.dialogs.RenameItemDialog
+import org.fossify.gallery.dialogs.TrackedRenameItemDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
@@ -1992,7 +1992,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        RenameItemDialog(this, oldPath) {
+        TrackedRenameItemDialog(this, oldPath) {
             getCurrentMedia().getOrNull(mPos)?.apply {
                 path = it
                 name = it.getFilenameFromPath()

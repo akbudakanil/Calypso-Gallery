@@ -27,7 +27,7 @@ import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.ConfirmationDialog
+import org.fossify.gallery.dialogs.TrackedConfirmationDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.canManageMedia
 import org.fossify.commons.extensions.deleteFromMediaStore
@@ -67,7 +67,7 @@ import org.fossify.commons.extensions.rescanPaths
 import org.fossify.commons.extensions.saveExifRotation
 import org.fossify.commons.extensions.saveImageRotation
 import org.fossify.commons.extensions.setAsIntent
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.sharePathIntent
 import org.fossify.commons.extensions.sharePathsIntent
 import org.fossify.commons.extensions.showBars
@@ -848,7 +848,7 @@ fun BaseSimpleActivity.ensureWritablePath(
             getString(org.fossify.commons.R.string.file_already_exists_overwrite),
             targetPath.getFilenameFromPath()
         )
-        ConfirmationDialog(this, title) {
+        TrackedConfirmationDialog(this, title) {
             requestGrantsThenProceed()
         }
     } else {
@@ -925,6 +925,6 @@ fun Activity.showSettingInfoDialog(
     getAlertDialogBuilder()
         .setPositiveButton(org.fossify.commons.R.string.ok, null)
         .apply {
-            setupDialogStuff(scrollView, this, titleResId)
+            setupTrackedDialogStuff(scrollView, this, titleResId)
         }
 }

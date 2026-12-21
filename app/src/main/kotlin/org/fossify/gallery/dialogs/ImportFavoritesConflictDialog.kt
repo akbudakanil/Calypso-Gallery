@@ -3,7 +3,7 @@ package org.fossify.gallery.dialogs
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogImportFavoritesConflictBinding
 import org.fossify.gallery.helpers.FavoritesImportMode
@@ -30,7 +30,7 @@ class ImportFavoritesConflictDialog(
                 onCancel()
             }
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.favorites_already_exist) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.favorites_already_exist) { alertDialog ->
                     val confirmButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)
                     confirmButton.isEnabled = false
 

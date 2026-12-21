@@ -15,7 +15,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
@@ -95,7 +95,7 @@ class PickVaultAlbumDialog(
                 }
             }
             .apply {
-                activity.setupDialogStuff(listView, this, R.string.select_hidden_album) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(listView, this, R.string.select_hidden_album) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     dialog = alertDialog
                     vaultLockReg = alertDialog.registerVaultLockAutoDismiss()
                     alertDialog.setOnDismissListener {

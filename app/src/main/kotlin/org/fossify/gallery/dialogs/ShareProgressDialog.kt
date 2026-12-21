@@ -11,7 +11,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
@@ -138,12 +138,12 @@ internal fun showShareProgressDialog(
         .setCancelable(true)
         .setOnCancelListener { dispatchCancel() }
 
-    activity.setupDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
+    activity.setupTrackedDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
         root.normalizeCustomFontLineHeightRecursively()
         handle.dialog = alertDialog
         if (handle.isDismissed) {
             runCatching { alertDialog.dismiss() }
-            return@setupDialogStuff
+            return@setupTrackedDialogStuff
         }
         alertDialog.setCancelable(true)
         alertDialog.setCanceledOnTouchOutside(false)

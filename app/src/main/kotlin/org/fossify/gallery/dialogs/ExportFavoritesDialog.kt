@@ -1,9 +1,10 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.gallery.dialogs.TrackedConfirmationDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
 import org.fossify.commons.extensions.*
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogExportFavoritesBinding
@@ -32,7 +33,7 @@ class ExportFavoritesDialog(
             } else {
                 exportFavoritesPath.text = activity.humanizePath(folder)
                 exportFavoritesPath.setOnClickListener {
-                    FilePickerDialog(activity, folder, false, showFAB = true) {
+                    TrackedFilePickerDialog(activity, folder, false, showFAB = true) {
                         exportFavoritesPath.text = activity.humanizePath(it)
                         folder = it
                     }.normalizeCustomFontMetrics()
@@ -45,7 +46,7 @@ class ExportFavoritesDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.export_favorite_paths) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.export_favorite_paths) { alertDialog ->
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         var filename = binding.exportFavoritesFilename.value
                         if (filename.isEmpty()) {
@@ -66,7 +67,7 @@ class ExportFavoritesDialog(
                                 activity.getString(org.fossify.commons.R.string.file_already_exists_overwrite),
                                 newPath.getFilenameFromPath()
                             )
-                            ConfirmationDialog(activity, title) {
+                            TrackedConfirmationDialog(activity, title) {
                                 callback(newPath, filename)
                                 alertDialog.dismiss()
                             }

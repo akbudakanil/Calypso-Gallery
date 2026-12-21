@@ -6,7 +6,7 @@ import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperSize
 import org.fossify.commons.extensions.recycleBinPath
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.sumByLong
@@ -125,7 +125,7 @@ internal fun SettingsActivity.setupConflictHandlingMode() {
             }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                setupDialogStuff(dialogBinding.root, this, R.string.conflict_handling_explanation_title) {
+                setupTrackedDialogStuff(dialogBinding.root, this, R.string.conflict_handling_explanation_title) {
                     dialogBinding.root.normalizeCustomFontLineHeightRecursively()
                 }
             }

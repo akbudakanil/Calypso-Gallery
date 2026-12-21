@@ -13,7 +13,7 @@ import org.fossify.commons.extensions.formatDate
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getFormattedDuration
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
@@ -173,7 +173,7 @@ class EncryptedPropertiesDialog(
             .setView(root)
             .setCancelable(true)
 
-        activity.setupDialogStuff(root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(root, builder) { alertDialog ->
             // After setupDialogStuff applied the user font: bounds rows and action box.
             root.normalizeCustomFontLineHeightRecursively()
             alertDialog.applyScreenCapturePolicy()

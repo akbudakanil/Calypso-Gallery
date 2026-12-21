@@ -7,7 +7,7 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.databinding.DialogDeleteWithRememberBinding
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
 
@@ -43,7 +43,7 @@ class DeleteWithRememberDialog(
             .setPositiveButton(org.fossify.commons.R.string.yes) { dialog, which -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.no, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this) { alertDialog ->
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     dialog = alertDialog
                 }

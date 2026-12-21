@@ -13,7 +13,10 @@ import java.util.WeakHashMap
  */
 internal class AppRecentsLockController {
     private val topResumedActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
-    private val recentsLockHandler = Handler(Looper.getMainLooper())
+    private val focusedActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+    private val recentsLockHandler by lazy(LazyThreadSafetyMode.NONE) {
+        Handler(Looper.getMainLooper())
+    }
     private var pendingRecentsLockRunnable: Runnable? = null
     private var internalTransitionUntilElapsedMs = 0L
 
@@ -34,22 +37,46 @@ internal class AppRecentsLockController {
         topResumedActivities.remove(activity)
     }
 
+    fun onActivityWindowFocusChanged(activity: Activity, hasFocus: Boolean) {
+        if (hasFocus) {
+            focusedActivities.add(activity)
+            internalTransitionUntilElapsedMs = 0L
+            cancelPendingRecentsLock()
+        } else {
+            focusedActivities.remove(activity)
+        }
+    }
+
     fun onActivityDestroyed(activity: Activity) {
         topResumedActivities.remove(activity)
+        focusedActivities.remove(activity)
     }
 
     fun cancelPendingRecentsLock() {
-        pendingRecentsLockRunnable?.let { recentsLockHandler.removeCallbacks(it) }
+        val pending = pendingRecentsLockRunnable ?: return
+        recentsLockHandler.removeCallbacks(pending)
         pendingRecentsLockRunnable = null
     }
 
-    fun scheduleRecentsLockIfNeeded(onLock: () -> Unit) {
+    fun shouldSkipPendingLock(requireNoTopResumed: Boolean): Boolean {
+        val blockedByActivityState = if (requireNoTopResumed) {
+            topResumedActivities.isNotEmpty()
+        } else {
+            focusedActivities.isNotEmpty() || InAppDialogTracker.hasActiveWindow()
+        }
+        return blockedByActivityState ||
+            VaultSessionManager.isExternalSafPickerActive() ||
+            !CryptoManager.isVaultUnlocked
+    }
+
+    fun scheduleRecentsLockIfNeeded(
+        requireNoTopResumed: Boolean = true,
+        onLock: () -> Unit,
+    ) {
         cancelPendingRecentsLock()
         val runnable = Runnable {
             pendingRecentsLockRunnable = null
-            if (topResumedActivities.isNotEmpty()) return@Runnable
-            if (VaultSessionManager.isExternalSafPickerActive()) return@Runnable
-            if (!CryptoManager.isVaultUnlocked) return@Runnable
+            if (shouldSkipPendingLock(requireNoTopResumed)) return@Runnable
             onLock()
         }
         pendingRecentsLockRunnable = runnable
@@ -57,7 +84,7 @@ internal class AppRecentsLockController {
     }
 
     companion object {
-        private const val RECENTS_LOCK_DELAY_MS = 2000L
+        internal const val RECENTS_LOCK_DELAY_MS = 2000L
         private const val INTERNAL_TRANSITION_GRACE_MS = 350L
     }
 }

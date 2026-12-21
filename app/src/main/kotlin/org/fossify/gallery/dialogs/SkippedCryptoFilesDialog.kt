@@ -9,7 +9,7 @@ import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
@@ -99,7 +99,7 @@ fun showDeleteSkippedFilesConfirmation(
             }
         }
         .apply {
-            activity.setupDialogStuff(
+            activity.setupTrackedDialogStuff(
                 view = messageView,
                 dialog = this,
                 titleId = R.string.delete_skipped_files_confirm_title
@@ -219,7 +219,7 @@ fun showSkippedCryptoFilesSettingsDialog(
     val titleResId = R.string.skipped_encrypt_files_mode_label
     val infoMessageResId = R.string.skipped_encrypt_files_info_message
 
-    // Keep the title and info icon inside the dialog content: setupDialogStuff() replaces the
+    // Keep the title and info icon inside the dialog content: setupTrackedDialogStuff() replaces the
     // AlertDialog custom title (with null when titleId is 0), which would hide a header set via
     // setCustomTitle(). Rendering it in the content view works in both themed and plain dialogs.
     binding.dialogSkippedFilesModeTitle.apply {
@@ -235,7 +235,7 @@ fun showSkippedCryptoFilesSettingsDialog(
     activity.getAlertDialogBuilder()
         .setNegativeButton(org.fossify.commons.R.string.cancel, null)
         .apply {
-            activity.setupDialogStuff(
+            activity.setupTrackedDialogStuff(
                 view = binding.root,
                 dialog = this,
                 titleId = 0
@@ -415,7 +415,7 @@ private fun BaseSimpleActivity.showSkippedCryptoFilesConfirmDialog(
             }
         }
         .apply {
-            setupDialogStuff(binding.root, this) { alertDialog ->
+            setupTrackedDialogStuff(binding.root, this) { alertDialog ->
                 binding.root.normalizeCustomFontLineHeightRecursively()
                 alertDialog.applyScreenCapturePolicy()
                 val deleteBtn = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)

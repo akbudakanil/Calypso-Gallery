@@ -20,7 +20,8 @@ import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
 import org.fossify.gallery.dialogs.MediaPropertiesDialog
 import org.fossify.commons.dialogs.RenameDialog
-import org.fossify.commons.dialogs.RenameItemDialog
+import org.fossify.gallery.dialogs.TrackedRenameItemDialog
+import org.fossify.gallery.helpers.trackAsInAppWindow
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
@@ -663,7 +664,7 @@ class MediaAdapter(
         }
 
         if (selectedKeys.size == 1) {
-            RenameItemDialog(activity, firstPath) {
+            TrackedRenameItemDialog(activity, firstPath) {
                 ensureBackgroundThread {
                     activity.updateDBMediaPath(firstPath, it)
 
@@ -696,6 +697,7 @@ class MediaAdapter(
                     listener?.refreshItems()
                     finishActMode()
                 }
+                renameDialog.dialog?.trackAsInAppWindow()
                 renameDialog.normalizeCustomFontMetrics()
             }
         }

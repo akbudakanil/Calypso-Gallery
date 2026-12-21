@@ -1,5 +1,6 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import android.graphics.Point
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
@@ -40,7 +41,7 @@ class ResizeMultipleImagesDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.resize_multiple_images) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.resize_multiple_images) { alertDialog ->
                     dialog = alertDialog
                     alertDialog.showKeyboard(resizeFactorEditText)
 

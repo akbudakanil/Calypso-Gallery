@@ -10,7 +10,7 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beInvisible
 import org.fossify.commons.extensions.beVisibleIf
@@ -28,7 +28,7 @@ import org.fossify.commons.extensions.isMediaFile
 import org.fossify.commons.extensions.isRestrictedWithSAFSdk30
 import org.fossify.commons.helpers.FAVORITES
 import org.fossify.commons.helpers.ensureBackgroundThread
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.VIEW_TYPE_GRID
 import org.fossify.commons.views.MyGridLayoutManager
@@ -127,7 +127,7 @@ class PickDirectoryDialog(
         }
 
         builder.apply {
-            activity.setupDialogStuff(binding.root, this, titleRes) { alertDialog ->
+            activity.setupTrackedDialogStuff(binding.root, this, titleRes) { alertDialog ->
                 alertDialog.applyScreenCapturePolicy()
                 dialog = alertDialog
                 if (CopyMovePolicy.isEncryptedTargetMode(effectiveMode)) {
@@ -529,7 +529,7 @@ class PickDirectoryDialog(
         } else {
             rawDefaultPath
         }
-        FilePickerDialog(
+        TrackedFilePickerDialog(
             activity,
             defaultPath,
             !isPickingCopyMoveDestination && !isPickingFolderForWidget,
@@ -541,11 +541,11 @@ class PickDirectoryDialog(
                 (CryptoManager.isEncryptedFolderPath(activity, it) || activity.isEncryptedVaultAlbum(it))
             ) {
                 activity.toast(R.string.cannot_target_encrypted_album)
-                return@FilePickerDialog
+                return@TrackedFilePickerDialog
             }
             if (excludedPath.isNotEmpty() && it.trimEnd('/').equals(excludedPath.trimEnd('/'), ignoreCase = true)) {
                 activity.toast(org.fossify.commons.R.string.source_and_destination_same)
-                return@FilePickerDialog
+                return@TrackedFilePickerDialog
             }
             config.lastCopyPath = it
             activity.handleLockedFolderOpening(it) { success ->

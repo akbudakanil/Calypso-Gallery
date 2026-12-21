@@ -215,6 +215,7 @@ fun Activity.applyScreenCapturePolicy(
 fun Dialog.applyScreenCapturePolicy(
     surface: ScreenCaptureSurface = ScreenCaptureSurface.ORDINARY,
 ) {
+    trackAsInAppWindow()
     val protection = ScreenCapturePolicy.evaluate(context = context, surface = surface)
     ScreenCapturePolicy.applyToWindow(window = window ?: return, protection = protection)
 }

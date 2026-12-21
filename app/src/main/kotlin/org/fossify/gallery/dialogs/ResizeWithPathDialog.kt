@@ -1,11 +1,12 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import android.graphics.Point
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.gallery.dialogs.TrackedConfirmationDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
 import org.fossify.commons.extensions.*
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogResizeImageWithPathBinding
@@ -31,7 +32,7 @@ class ResizeWithPathDialog(val activity: BaseSimpleActivity, val size: Point, va
 
             filenameValue.setText(name)
             folder.setOnClickListener {
-                FilePickerDialog(activity, realPath, false, activity.config.shouldShowHidden, true, true) {
+                TrackedFilePickerDialog(activity, realPath, false, activity.config.shouldShowHidden, true, true) {
                     folder.setText(activity.humanizePath(it))
                     realPath = it
                 }.normalizeCustomFontMetrics()
@@ -75,7 +76,7 @@ class ResizeWithPathDialog(val activity: BaseSimpleActivity, val size: Point, va
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this) { alertDialog ->
                     alertDialog.showKeyboard(binding.resizeImageWidth)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val width = getViewValue(widthView)
@@ -108,7 +109,7 @@ class ResizeWithPathDialog(val activity: BaseSimpleActivity, val size: Point, va
 
                         if (activity.getDoesFilePathExist(newPath)) {
                             val title = String.format(activity.getString(org.fossify.commons.R.string.file_already_exists_overwrite), newFilename)
-                            ConfirmationDialog(activity, title) {
+                            TrackedConfirmationDialog(activity, title) {
                                 callback(newSize, newPath)
                                 alertDialog.dismiss()
                             }
