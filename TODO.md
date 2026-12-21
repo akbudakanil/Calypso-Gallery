@@ -60,6 +60,22 @@
   - The app sandbox protects this transient string from other normal apps, and it is reclaimed once the dialog `EditText` is GC'd.
 - **User Guidance / Future Docs Note:** Recommend in vault documentation / FAQ / setup tips that users type passwords with an open-source, offline keyboard such as **Fossify Keyboard** (developed by the Fossify team) rather than closed-source/cloud keyboards.
 
+### [ ] Track in-app `AlertDialog` / popup windows to enable the `2000 ms` live-Recents lock on Android 17 (API 37+)
+
+- **Context (December 2026):** On Android 17 (`API 37`, `Small Phone` emulator), entering Recents left `MainActivity` at `mResumed=true mStopped=false` with `mHasWindowFocus=false` without triggering the `onTopResumedActivityChanged(false)` curtain/lock path. The API 37+ `onWindowFocusChanged(false)` fallback in `App.kt` / `SimpleActivity.kt` applies the visual-only opaque privacy curtain so that opening an in-app `AlertDialog` (sort, rename, delete, confirmations) never triggers a false vault lock; meanwhile `HOME`, app switching, screen-off, and explicit exit still wipe `VMK`/`KEK` via `onStop()` / `ACTION_SCREEN_OFF`.
+- **Gap:** While sitting idle on the Android 17 Recents screen without switching away or pressing `HOME`, `VMK`/`KEK` may remain in RAM until `onStop()` runs (unlike Android 13/15, where Recents wipes keys to `0/0` after `2000 ms`).
+- **Proposed Implementation (~20–30 min):**
+  1. Add a tiny `InAppDialogTracker` (e.g., `AtomicInteger activeDialogCount` with `onDialogShown()` / `onDialogDismissed()`).
+  2. Hook it into centralized dialog setup helpers (`setupDialogStuff` / `Dialog.applyScreenCapturePolicy(...)` or equivalent) so individual dialogs do not need manual wiring.
+  3. Inside `App.onActivityWindowFocusChanged(activity, false)` (API 37+), schedule the existing `2000 ms` `scheduleRecentsLockIfNeeded()` when `activeDialogCount == 0` and `activity !is SettingsActivity` (and cancel it on `hasFocus == true` or `onActivityStopped`).
+- **Caveats / Verification Needed:** `PopupMenu`, `Spinner`, and system pickers opened outside `setupDialogStuff` can also trigger `onWindowFocusChanged(false)`. Verify on Android 17 that leaving sort/overflow/confirmation/encryption dialogs open for `> 3 s` does **not** lock the vault, while sitting in Recents for `> 3 s` applies the curtain and triggers `VaultLockActivity` on return.
+
+### [ ] Polish thin Fossify-green top strip visible in Recents on Android 16/17 (cosmetic only)
+
+- **Context (December 2026):** After returning to the launcher and opening Recents on Android 17 (`Small Phone` emulator, `API 37`; likely also present on Android 16), a thin green strip matching the upstream Fossify Gallery theme/status-bar `primaryColor` remains visible at the top of the blanked Recents card.
+- **Security Impact:** **None.** Confirmed via `dumpsys` that `:vault_decoder` is stopped, `DecorView` / `android:id/content` / `privacyCurtain` span the full `0,0-720,1280` bounds, and `FLAG_SECURE` + `setRecentsScreenshotEnabled(false)` are active; zero media or vault content leaks.
+- **Optional Future Polish:** When revisiting edge-to-edge / Recents appearance on Android 16/17, align the Recents task/status-bar placeholder color with the neutral `privacyCurtain` background color.
+
 ## File Operations & Notifications
 
 ### [ ] Re-enable Android notifications for file operations
