@@ -15,6 +15,7 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.R
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.DeleteOperationEngine
 import org.fossify.gallery.helpers.FolderIdentity
 import org.fossify.gallery.helpers.LOCATION_INTERNAL
 import org.fossify.gallery.helpers.MediaFetcher
@@ -223,7 +224,9 @@ fun Context.getVirtualAlbumMedia(
         }
 
         val deletedOrigPaths = preloadedDeletedOrigPaths ?: try {
-            mediaDB.getDeletedMedia().mapTo(HashSet()) { it.path.removePrefix(RECYCLE_BIN).lowercase() }
+            mediaDB.getDeletedMedia().mapTo(HashSet()) {
+                DeleteOperationEngine.originalPathFromRecycleBinDbKey(it.path, RECYCLE_BIN).lowercase()
+            }
         } catch (_: Exception) {
             emptySet()
         }
@@ -724,7 +727,9 @@ fun Context.getVirtualAlbumDirectories(
     val canAccessHidden = canAccessHiddenVirtualAlbums()
     val filterMedia = config.filterMedia
     val deletedOrigPaths = try {
-        mediaDB.getDeletedMedia().mapTo(HashSet()) { it.path.removePrefix(RECYCLE_BIN).lowercase() }
+        mediaDB.getDeletedMedia().mapTo(HashSet()) {
+            DeleteOperationEngine.originalPathFromRecycleBinDbKey(it.path, RECYCLE_BIN).lowercase()
+        }
     } catch (_: Exception) {
         emptySet()
     }

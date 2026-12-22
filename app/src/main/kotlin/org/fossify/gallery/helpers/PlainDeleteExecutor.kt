@@ -112,7 +112,7 @@ private fun BaseSimpleActivity.runDirectPlainBatch(
         val ok = if (ctx.useRecycleBin) {
             DeleteOperationEngine.moveFileToRecycleBinTransactionally(
                 sourcePath = item.path,
-                destFile = File(recycleBinPath, item.path),
+                destFile = DeleteOperationEngine.resolveUniqueRecycleBinDest(recycleBinRoot, item.path),
                 recycleBinRoot = recycleBinRoot,
                 copyToBin = { destFile -> copyPlainToRecycleBinSync(item, destFile) },
                 deleteOriginal = { path -> deletePlainFileDirectlySync(itemMap[path] ?: item) },
@@ -154,10 +154,13 @@ private fun BaseSimpleActivity.runSdk30PlainBatch(
     val deletedTs = System.currentTimeMillis()
 
     return if (ctx.useRecycleBin) {
+        val reservedBinPaths = HashSet<String>()
         DeleteOperationEngine.moveBatchToRecycleBinChunked(
             sourcePaths = items.map { it.path },
             recycleBinRoot = recycleBinRoot,
-            destFileFor = { path -> File(recycleBinPath, path) },
+            destFileFor = { path ->
+                DeleteOperationEngine.resolveUniqueRecycleBinDest(recycleBinRoot, path, reservedBinPaths)
+            },
             isCancelled = { ForegroundOperationRegistry.isCancelled },
             copyToBin = { path, destFile ->
                 val item = itemMap[path] ?: FileDirItem(path, path.getFilenameFromPath())
@@ -184,14 +187,25 @@ private fun BaseSimpleActivity.runSdk30PlainBatch(
  * Resumes one journalled plain delete after process death, mirroring [runDirectPlainBatch]
  * for a single item (transactional recycle move, or direct delete with the SDK 30 fallback).
  */
-internal fun BaseSimpleActivity.resumePlainDeleteItemSync(path: String, useRecycleBin: Boolean): Boolean {
+internal fun BaseSimpleActivity.resumePlainDeleteItemSync(
+    path: String,
+    useRecycleBin: Boolean,
+    preferredDestPath: String = ""
+): Boolean {
     val item = FileDirItem(path, path.getFilenameFromPath())
     val itemMap = mapOf(path to item)
     val ok = if (useRecycleBin) {
+        val recycleBinRoot = File(recycleBinPath)
+        val preferred = preferredDestPath.takeIf { it.isNotBlank() }?.let(::File)
+        val destFile = if (preferred != null && !preferred.exists()) {
+            preferred
+        } else {
+            DeleteOperationEngine.resolveUniqueRecycleBinDest(recycleBinRoot, path)
+        }
         val moved = DeleteOperationEngine.moveFileToRecycleBinTransactionally(
             sourcePath = path,
-            destFile = File(recycleBinPath, path),
-            recycleBinRoot = File(recycleBinPath),
+            destFile = destFile,
+            recycleBinRoot = recycleBinRoot,
             copyToBin = { destFile -> copyPlainToRecycleBinSync(item, destFile) },
             deleteOriginal = { deletePlainFileDirectlySync(item) },
             doesOriginalExist = { doesPlainFileExistSync(it) },
@@ -283,40 +297,74 @@ private fun BaseSimpleActivity.copyPlainToRecycleBinSync(item: FileDirItem, dest
     }
 }
 
+internal fun canDeleteSafDocument(isDirectory: Boolean, allowDeleteFolder: Boolean): Boolean =
+    !isDirectory || allowDeleteFolder
+
 internal fun BaseSimpleActivity.deletePlainFileDirectlySync(
     item: FileDirItem,
     allowDeleteFolder: Boolean = false
 ): Boolean {
     val path = item.path
-    if (isRestrictedSAFOnlyRoot(path)) {
-        val docDeleted = runCatching { getAndroidSAFDocument(path)?.delete() == true }.getOrDefault(false)
-        if (docDeleted) return true
-        val latch = CountDownLatch(1)
-        val ok = AtomicBoolean(false)
-        deleteAndroidSAFDirectory(path, allowDeleteFolder) {
-            ok.set(it)
-            latch.countDown()
-        }
-        runCatching { latch.await() }
-        return ok.get()
-    }
-
-    if (isPathOnOTG(path)) {
-        return runCatching { getSomeDocumentFile(path)?.delete() == true }.getOrDefault(false)
-    }
-
     val file = File(path)
+    val isDirTarget = item.isDirectory || file.isDirectory
+    if (isRestrictedSAFOnlyRoot(path)) {
+        return deleteRestrictedSafTargetSync(path, isDirTarget, allowDeleteFolder)
+    }
+    if (isPathOnOTG(path)) {
+        val doc = runCatching { getSomeDocumentFile(path) }.getOrNull()
+        val canDelete = canDeleteSafDocument(isDirTarget || doc?.isDirectory == true, allowDeleteFolder)
+        return canDelete && runCatching { doc?.delete() == true }.getOrDefault(false)
+    }
+
     var deleted = (!file.exists() && file.length() == 0L) || runCatching { file.delete() }.getOrDefault(false)
     if (!deleted && allowDeleteFolder && file.isDirectory) {
         deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
     }
-    if (!deleted && needsStupidWritePermissions(path)) {
+    if (!deleted && canDeleteSafDocument(isDirTarget, allowDeleteFolder)) {
+        deleted = deletePlainViaSafFallbackSync(path, allowDeleteFolder)
+    }
+    return deleted
+}
+
+private fun BaseSimpleActivity.deleteRestrictedSafTargetSync(
+    path: String,
+    isDirTarget: Boolean,
+    allowDeleteFolder: Boolean
+): Boolean {
+    val doc = runCatching { getAndroidSAFDocument(path) }.getOrNull()
+    if (!canDeleteSafDocument(isDirTarget || doc?.isDirectory == true, allowDeleteFolder)) {
+        return false
+    }
+    if (runCatching { doc?.delete() == true }.getOrDefault(false)) {
+        return true
+    }
+    val latch = CountDownLatch(1)
+    val ok = AtomicBoolean(false)
+    deleteAndroidSAFDirectory(path, allowDeleteFolder) {
+        ok.set(it)
+        latch.countDown()
+    }
+    runCatching { latch.await() }
+    return ok.get()
+}
+
+private fun BaseSimpleActivity.deletePlainViaSafFallbackSync(
+    path: String,
+    allowDeleteFolder: Boolean
+): Boolean {
+    var deleted = false
+    if (needsStupidWritePermissions(path)) {
         deleted = runCatching {
-            tryFastDocumentDelete(path, allowDeleteFolder) || getDocumentFile(path)?.delete() == true
+            val doc = getDocumentFile(path)
+            val safeToDelete = canDeleteSafDocument(doc?.isDirectory == true, allowDeleteFolder)
+            safeToDelete && (tryFastDocumentDelete(path, allowDeleteFolder) || doc?.delete() == true)
         }.getOrDefault(false)
     }
     if (!deleted && isAccessibleWithSAFSdk30(path)) {
-        deleted = runCatching { getDocumentSdk30(path)?.delete() == true }.getOrDefault(false)
+        deleted = runCatching {
+            val doc = getDocumentSdk30(path)
+            canDeleteSafDocument(doc?.isDirectory == true, allowDeleteFolder) && doc?.delete() == true
+        }.getOrDefault(false)
     }
     return deleted
 }
@@ -331,7 +379,8 @@ internal fun BaseSimpleActivity.doesPlainFileExistSync(path: String): Boolean {
 }
 
 private fun BaseSimpleActivity.commitPlainRecycleBinDb(sourcePath: String, binFile: File, deletedTs: Long) {
-    val recycledKey = "$RECYCLE_BIN$sourcePath"
+    val binRelPath = DeleteOperationEngine.recycleBinRelativePath(binFile, File(recycleBinPath))
+    val recycledKey = "$RECYCLE_BIN$binRelPath"
     val updated = runCatching { mediaDB.updateDeleted(recycledKey, deletedTs, sourcePath) }.getOrDefault(0)
     if (updated > 0) {
         return

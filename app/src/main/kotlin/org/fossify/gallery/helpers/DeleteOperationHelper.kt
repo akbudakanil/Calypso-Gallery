@@ -123,9 +123,15 @@ private fun BaseSimpleActivity.beginDeleteJournal(
         payload = currentDirectoryPath,
         recycleBin = useRecycleBin
     )
+    val recycleBinRoot = File(recycleBinPath)
+    val reservedBinPaths = HashSet<String>()
     val journalItems = items.map { item ->
         val destPath = if (useRecycleBin && isPlainRecycleDestItem(item)) {
-            File(recycleBinPath, item.path).absolutePath
+            DeleteOperationEngine.resolveUniqueRecycleBinDest(
+                recycleBinRoot = recycleBinRoot,
+                sourcePath = item.path,
+                reservedPaths = reservedBinPaths
+            ).absolutePath
         } else {
             ""
         }

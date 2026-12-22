@@ -7,9 +7,15 @@ import java.util.Locale
  * Android scoped-storage system directories and encrypted vault paths.
  */
 object HiddenFoldersPolicy {
+    private val VOLUME_ANDROID_RESTRICTED_REGEX = Regex(
+        "^/(storage/[^/]+|mnt/media_rw/[^/]+)/Android/(data|obb)(/.*)?$",
+        RegexOption.IGNORE_CASE
+    )
+
     fun isAndroidRestrictedSubpath(path: String, internalStoragePath: String): Boolean {
-        val clean = path.trimEnd('/')
-        val root = internalStoragePath.trimEnd('/')
+        val clean = path.replace('\\', '/').trimEnd('/')
+        if (VOLUME_ANDROID_RESTRICTED_REGEX.matches(clean)) return true
+        val root = internalStoragePath.replace('\\', '/').trimEnd('/')
         if (root.isEmpty()) return false
         val androidData = "$root/Android/data"
         val androidObb = "$root/Android/obb"

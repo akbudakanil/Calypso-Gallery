@@ -92,6 +92,7 @@ import org.fossify.gallery.dialogs.FilterMediaDialog
 import org.fossify.gallery.dialogs.GrantAllFilesDialog
 import org.fossify.gallery.extensions.addTempFolderIfNeeded
 import org.fossify.gallery.extensions.applyCalypsoSearchBarStyle
+import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
 import org.fossify.gallery.extensions.keepHeaderPinned
 import org.fossify.gallery.extensions.refreshFontRecursively
 import org.fossify.gallery.extensions.normalizeCustomFontMetrics
@@ -1317,19 +1318,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (config.tempFolderPath.isNotEmpty()) {
             val newFolder = File(config.tempFolderPath)
             if (getDoesFilePathExist(newFolder.absolutePath) && newFolder.isDirectory) {
-                if (
-                    newFolder.getProperSize(true) == 0L
-                    && newFolder.getFileCount(true) == 0
-                    && newFolder.list()?.isEmpty() == true
-                ) {
-                    toast(
-                        String.format(
-                            getString(org.fossify.commons.R.string.deleting_folder),
-                            config.tempFolderPath
-                        ), Toast.LENGTH_LONG
-                    )
-                    tryDeleteFileDirItem(newFolder.toFileDirItem(applicationContext), true, true)
-                }
+                cleanupEmptyPlaintextAlbumIfNeeded(newFolder, forceIfEmpty = true)
             }
             config.tempFolderPath = ""
         }

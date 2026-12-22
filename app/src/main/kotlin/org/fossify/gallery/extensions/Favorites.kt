@@ -3,6 +3,7 @@ package org.fossify.gallery.extensions
 import android.content.Context
 import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getParentPath
+import org.fossify.gallery.helpers.DeleteOperationEngine
 import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.MediaIdentityResolver
 import org.fossify.gallery.helpers.RECYCLE_BIN
@@ -126,7 +127,9 @@ fun Context.repairFavorites(
 ): Int {
     val favorites = try {
         val deletedOrigPaths = try {
-            mediaDB.getDeletedMedia().mapTo(HashSet()) { it.path.removePrefix(RECYCLE_BIN) }
+            mediaDB.getDeletedMedia().mapTo(HashSet()) {
+                DeleteOperationEngine.originalPathFromRecycleBinDbKey(it.path, RECYCLE_BIN)
+            }
         } catch (_: Exception) {
             emptySet()
         }

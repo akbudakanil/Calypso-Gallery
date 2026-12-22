@@ -19,11 +19,7 @@ import org.fossify.gallery.extensions.bindSettingInfoIcon
 import org.fossify.gallery.extensions.cleanupEmptyPlaintextAlbumIfNeeded
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.deleteDBPaths
-import org.fossify.gallery.extensions.markReferencesOnDecrypt
-import org.fossify.gallery.extensions.markReferencesOnEncrypt
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
-import org.fossify.gallery.extensions.updateDBMediaPath
-import org.fossify.gallery.extensions.updateVirtualAlbumItemPath
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_AUTO
 import org.fossify.gallery.helpers.CONFLICT_HANDLING_STANDARD_DIALOG
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_ASK
@@ -31,20 +27,14 @@ import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_DELETE
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_KEEP
 import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.CryptoManager
-import org.fossify.gallery.helpers.MediaIdentity
 import org.fossify.gallery.helpers.SettingsCardUi
+import org.fossify.gallery.helpers.SkippedCryptoCleanupHelper
 import java.io.File
-import org.fossify.gallery.helpers.areEncryptedFilesIdenticalContent
-import org.fossify.gallery.helpers.arePlainAndEncryptedIdentical
-import org.fossify.gallery.helpers.arePlainFilesIdentical
 import org.fossify.gallery.helpers.cleanupEmptyEncryptedAlbumIfNeeded
 import org.fossify.gallery.helpers.clearAppImageCaches
-import org.fossify.gallery.helpers.deleteEncryptedFile
 import org.fossify.gallery.helpers.isEncryptedFolder
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.OperationJournal
-import org.fossify.gallery.helpers.secureWipeAndDeleteFile
-import org.fossify.gallery.helpers.verifyFileIntegrity
 
 fun resolveSkippedCryptoMessageRes(
     isEncrypt: Boolean,
@@ -123,7 +113,8 @@ internal fun deleteSkippedCryptoSourcesBlocking(
     skippedFiles: List<File>,
     identicalTargetMap: Map<String, File> = emptyMap(),
     forceCleanupEmptyAlbum: Boolean = false,
-    deleteEmptyAlbumOverride: Boolean? = null
+    deleteEmptyAlbumOverride: Boolean? = null,
+    allowUnverifiedNonIdentical: Boolean = false
 ): Int {
     val existingSkipped = skippedFiles.filter { it.exists() && it.isFile }
     if (existingSkipped.isEmpty()) return 0
@@ -136,19 +127,14 @@ internal fun deleteSkippedCryptoSourcesBlocking(
         file.parentFile?.let { sourceDirs.add(it) }
         val sourcePath = file.absolutePath
         val isEnc = CryptoManager.isEncryptedFile(file.name)
-        val identicalTarget = identicalTargetMap[sourcePath]
-        if (identicalTarget != null) {
-            if (!isVerifiedIdenticalTarget(file, isEnc, identicalTarget)) {
-                continue
-            }
-            updateSkippedIdenticalReferences(context, file, sourcePath, isEnc, identicalTarget)
-        }
-        val deleted = if (isEnc) {
-            CryptoManager.deleteEncryptedFile(context, file)
-        } else {
-            CryptoManager.secureWipeAndDeleteFile(context, file)
-        }
-        if (deleted || !file.exists()) {
+        val canDelete = SkippedCryptoCleanupHelper.canDeleteSource(
+            context = context,
+            file = file,
+            isEnc = isEnc,
+            identicalTarget = identicalTargetMap[sourcePath],
+            allowUnverifiedNonIdentical = allowUnverifiedNonIdentical
+        )
+        if (canDelete && SkippedCryptoCleanupHelper.deleteSourceFile(context, file, isEnc)) {
             deletedCount++
             deletedPaths.add(sourcePath)
         }
@@ -168,80 +154,6 @@ internal fun deleteSkippedCryptoSourcesBlocking(
     }
     runCatching { CryptoManager.clearAppImageCaches(context) }
     return deletedCount
-}
-
-private fun isVerifiedIdenticalTarget(file: File, isEnc: Boolean, identicalTarget: File): Boolean {
-    if (!file.isFile || !identicalTarget.isFile) return false
-    val isTargetEnc = CryptoManager.isEncryptedFile(identicalTarget.name)
-    return when {
-        !isEnc && isTargetEnc -> CryptoManager.arePlainAndEncryptedIdentical(
-            plainFile = file,
-            encryptedFile = identicalTarget,
-            verifyIntegrity = true,
-            fastSampling = false
-        )
-        isEnc && !isTargetEnc -> CryptoManager.arePlainAndEncryptedIdentical(
-            plainFile = identicalTarget,
-            encryptedFile = file,
-            verifyIntegrity = true,
-            fastSampling = false
-        )
-        isEnc && isTargetEnc -> {
-            val metaA = CryptoManager.readMetadata(file, includeThumbnail = false, cacheResult = false)
-            val metaB = CryptoManager.readMetadata(identicalTarget, includeThumbnail = false, cacheResult = false)
-            metaA != null && metaB != null &&
-                CryptoManager.verifyFileIntegrity(file, metaA) &&
-                CryptoManager.verifyFileIntegrity(identicalTarget, metaB) &&
-                CryptoManager.areEncryptedFilesIdenticalContent(
-                    fileA = file,
-                    metaA = metaA,
-                    fileB = identicalTarget,
-                    metaB = metaB,
-                    fastSampling = false
-                )
-        }
-        else -> CryptoManager.arePlainFilesIdentical(file, identicalTarget, fastSampling = false)
-    }
-}
-
-private fun updateSkippedIdenticalReferences(
-    context: Context,
-    file: File,
-    sourcePath: String,
-    isEnc: Boolean,
-    identicalTarget: File
-) {
-    val isTargetEnc = CryptoManager.isEncryptedFile(identicalTarget.name)
-    when {
-        !isEnc && isTargetEnc -> {
-            val plainIdentity = runCatching { MediaIdentity.ofWithFolder(context, file) }.getOrNull()
-            runCatching {
-                context.markReferencesOnEncrypt(
-                    sourcePath = sourcePath,
-                    encPath = identicalTarget.absolutePath,
-                    plaintextIdentity = plainIdentity,
-                    markPlaintextDormant = true
-                )
-            }
-        }
-        isEnc && !isTargetEnc -> {
-            runCatching {
-                context.markReferencesOnDecrypt(
-                    encPath = sourcePath,
-                    decryptedFile = identicalTarget,
-                    hideStealthReferences = true
-                )
-            }
-        }
-        isEnc && isTargetEnc -> {
-            runCatching {
-                context.updateVirtualAlbumItemPath(sourcePath, identicalTarget.absolutePath)
-            }
-        }
-        else -> {
-            runCatching { context.updateDBMediaPath(sourcePath, identicalTarget.absolutePath) }
-        }
-    }
 }
 
 fun showSkippedCryptoFilesSettingsDialog(
@@ -340,29 +252,30 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
         return
     }
 
+    val (identicalSkippedFiles, userSkippedFiles) = SkippedCryptoCleanupHelper.partitionSkippedFiles(
+        existingSkipped,
+        identicalTargetMap
+    )
     val skipOpId = existingSkipOpId?.takeIf { it.isNotEmpty() }
         ?: OperationJournal.registerSkippedCryptoDecisionBatch(
             isEncrypt = true,
             skippedFiles = existingSkipped,
             identicalTargetMap = identicalTargetMap,
-            approvedDelete = mode == CRYPTO_SKIPPED_FILES_DELETE,
+            approvedDelete = mode == CRYPTO_SKIPPED_FILES_DELETE && userSkippedFiles.isEmpty(),
             forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
             deleteEmptySourceFolder = deleteEmptyAlbumOverride
         )
 
-    val performDelete = {
-        runSkippedCryptoDeleteBatch(
+    if (mode == CRYPTO_SKIPPED_FILES_DELETE) {
+        handleAutoDeleteSkippedCryptoFiles(
             skipOpId = skipOpId,
-            skippedFiles = existingSkipped,
+            identicalSkippedFiles = identicalSkippedFiles,
+            userSkippedFiles = userSkippedFiles,
             identicalTargetMap = identicalTargetMap,
             forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
             deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
             onComplete = onComplete
         )
-    }
-
-    if (mode == CRYPTO_SKIPPED_FILES_DELETE) {
-        performDelete()
         return
     }
 
@@ -375,9 +288,66 @@ fun BaseSimpleActivity.resolveSkippedCryptoFiles(
         hasIdenticalSkipped = existingSkipped.any { it.absolutePath in identicalSkippedPaths },
         hasUserSkipped = existingSkipped.any { it.absolutePath !in identicalSkippedPaths },
         skipOpId = skipOpId,
-        onPerformDelete = performDelete,
+        onPerformDelete = {
+            runSkippedCryptoDeleteBatch(
+                skipOpId = skipOpId,
+                skippedFiles = existingSkipped,
+                identicalTargetMap = identicalTargetMap,
+                forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
+                allowUnverifiedNonIdentical = true,
+                onComplete = onComplete
+            )
+        },
         onKeepComplete = { onComplete(0) }
     )
+}
+
+private fun BaseSimpleActivity.handleAutoDeleteSkippedCryptoFiles(
+    skipOpId: String,
+    identicalSkippedFiles: List<File>,
+    userSkippedFiles: List<File>,
+    identicalTargetMap: Map<String, File>,
+    forceCleanupEmptyAlbum: Boolean,
+    deleteEmptyAlbumOverride: Boolean?,
+    onComplete: (deletedCount: Int) -> Unit
+) {
+    val promptUnverified: (Int) -> Unit = { autoDeleted ->
+        if (userSkippedFiles.isEmpty() || isFinishing || isDestroyed) {
+            onComplete(autoDeleted)
+        } else {
+            showSkippedCryptoFilesConfirmDialog(
+                hasIdenticalSkipped = false,
+                hasUserSkipped = true,
+                skipOpId = skipOpId,
+                onPerformDelete = {
+                    runSkippedCryptoDeleteBatch(
+                        skipOpId = skipOpId,
+                        skippedFiles = userSkippedFiles,
+                        identicalTargetMap = emptyMap(),
+                        forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+                        deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
+                        allowUnverifiedNonIdentical = true,
+                        onComplete = { confirmedDeleted -> onComplete(autoDeleted + confirmedDeleted) }
+                    )
+                },
+                onKeepComplete = { onComplete(autoDeleted) }
+            )
+        }
+    }
+    if (identicalSkippedFiles.isEmpty()) {
+        promptUnverified(0)
+    } else {
+        runSkippedCryptoDeleteBatch(
+            skipOpId = if (userSkippedFiles.isEmpty()) skipOpId else "",
+            skippedFiles = identicalSkippedFiles,
+            identicalTargetMap = identicalTargetMap,
+            forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
+            deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
+            allowUnverifiedNonIdentical = false,
+            onComplete = promptUnverified
+        )
+    }
 }
 
 private fun BaseSimpleActivity.runSkippedCryptoDeleteBatch(
@@ -386,6 +356,7 @@ private fun BaseSimpleActivity.runSkippedCryptoDeleteBatch(
     identicalTargetMap: Map<String, File>,
     forceCleanupEmptyAlbum: Boolean,
     deleteEmptyAlbumOverride: Boolean?,
+    allowUnverifiedNonIdentical: Boolean,
     onComplete: (deletedCount: Int) -> Unit
 ) {
     ensureBackgroundThread {
@@ -398,7 +369,8 @@ private fun BaseSimpleActivity.runSkippedCryptoDeleteBatch(
                 skippedFiles = skippedFiles,
                 identicalTargetMap = identicalTargetMap,
                 forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
-                deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
+                deleteEmptyAlbumOverride = deleteEmptyAlbumOverride,
+                allowUnverifiedNonIdentical = allowUnverifiedNonIdentical
             )
         }
         if (deletedCount == null) {

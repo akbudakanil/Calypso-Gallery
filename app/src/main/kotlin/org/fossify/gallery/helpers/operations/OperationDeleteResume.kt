@@ -6,6 +6,7 @@ import org.fossify.commons.extensions.recycleBinPath
 import org.fossify.gallery.extensions.deleteDBPath
 import org.fossify.gallery.extensions.deleteVirtualAlbumItemFromAllAlbums
 import org.fossify.gallery.helpers.CryptoManager
+import org.fossify.gallery.helpers.DeleteOperationEngine
 import org.fossify.gallery.helpers.doesPlainFileExistSync
 import org.fossify.gallery.helpers.isVaultRecycleBinPath
 import org.fossify.gallery.helpers.moveEncryptedFilesToVaultRecycleBinDetailed
@@ -91,16 +92,25 @@ internal object OperationDeleteResume {
     private fun deletePlainItem(context: Context, item: PendingOperation, useRecycleBin: Boolean): Boolean {
         val activity = context as? BaseSimpleActivity
         if (activity != null) {
-            return activity.resumePlainDeleteItemSync(item.sourcePath, useRecycleBin)
+            return activity.resumePlainDeleteItemSync(item.sourcePath, useRecycleBin, item.destPath)
         }
-        return plainFileFallbackDelete(item, useRecycleBin)
+        return plainFileFallbackDelete(context, item, useRecycleBin)
     }
 
-    private fun plainFileFallbackDelete(item: PendingOperation, useRecycleBin: Boolean): Boolean {
+    private fun plainFileFallbackDelete(
+        context: Context,
+        item: PendingOperation,
+        useRecycleBin: Boolean
+    ): Boolean {
         val source = File(item.sourcePath)
         if (!source.exists()) return true
         if (!useRecycleBin) return source.delete()
-        val dest = item.destPath.takeIf { it.isNotBlank() }?.let(::File) ?: return false
+        val preferred = item.destPath.takeIf { it.isNotBlank() }?.let(::File) ?: return false
+        val dest = if (preferred.exists()) {
+            DeleteOperationEngine.resolveUniqueRecycleBinDest(File(context.recycleBinPath), item.sourcePath)
+        } else {
+            preferred
+        }
         val copied = copyFileAtomically(source, dest) && dest.isFile && dest.length() == source.length()
         val deleted = copied && (source.delete() || !source.exists())
         if (copied && !deleted) {
