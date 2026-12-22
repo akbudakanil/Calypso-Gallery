@@ -2,7 +2,7 @@
 
 **Last updated:** December 22, 2026
 
-Calypso Gallery (`com.calypso.gallery`) is a free, open-source, offline-first gallery application. It does not collect, store on remote servers, sell, or share any personal data.
+Calypso Gallery (`com.calypso.gallery`) is a free, open-source, offline gallery application. It does not collect, store on remote servers, sell, or share any personal data.
 
 ## Scope
 

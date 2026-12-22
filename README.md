@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/store-screenshots/out/github-banner.png" alt="Calypso Gallery — private, offline-first photo management" width="100%" />
+  <img src="docs/store-screenshots/out/github-banner.png" alt="Calypso Gallery — private, offline photo management" width="100%" />
 </p>
 
 # Calypso Gallery
 
-A private, offline-first gallery with an encrypted vault and reference-based virtual albums.
+A private, offline gallery with an encrypted vault and reference-based virtual albums.
 
 ## Why this fork
 
@@ -30,7 +30,7 @@ The upstream project and its contributors retain their copyright in the inherite
 | Network  | Network permissions removed; the app runs offline only                                                                                                                                                             |
 | Storage  | Vault data under `Secrets`; automatic favorites and album backups in device storage                                                                                                                                |
 | Albums   | Stable file identity survives folder renames and moves; hidden/public vault isolation                                                                                                                              |
-| Security | Tink AEAD vault, Argon2id KDF, `FLAG_SECURE`, RAM zeroization, clipboard/overlay leak hardening, and configurable EXIF scrubbing on share (off by default; optionally GPS-only or all non-dimension tags; originals untouched) |
+| Security | Tink AEAD vault, Argon2id KDF, `FLAG_SECURE`, RAM zeroization, clipboard/overlay leak hardening, and configurable metadata scrubbing on share (off by default; optionally GPS-only or comprehensive metadata cleanup; originals untouched) |
 
 ## Quick start
 

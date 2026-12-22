@@ -30,7 +30,7 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ### Added
 
 - **Cancelable share-sanitization progress dialog and 10-minute reuse cache** — slower metadata-stripped shares now show a cancelable progress dialog after 250 ms (deleting any incomplete temporary output on cancel), and re-sharing the same unmodified file in the same mode within 10 minutes reuses the existing verified cleaned copy so large videos are not remuxed twice before automatic 30-minute cleanup.
-- **Metadata removal FAQ entry** — added a dedicated FAQ entry in About explaining **Clear metadata before sharing** vs **Properties › Remove metadata**, supported container formats (`JPG`/`JPEG`, `PNG`, `WebP`, `MP4`, `MOV`), **Location only** vs **All metadata** behavior, and temporary copy cleanup.
+- **Metadata removal FAQ entry** — added a dedicated FAQ entry in About explaining **Clear metadata before sharing** vs **Properties › Remove metadata**, supported container formats (`JPG`/`JPEG`, `PNG`, `WebP`, `MP4`, `MOV`), **Location only** vs **Comprehensive metadata** behavior, and temporary copy cleanup.
 
 ### Changed
 
@@ -86,7 +86,7 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
   - Keyfiles can be paired with a password/PIN or used alone with an empty secret (with a dedicated confirmation warning; removing a keyfile requires a secret of at least 4 characters), warn on small low-entropy files, support an optional device-local **Remember location** toggle (off by default, cleared on replace or removal), allow hiding the keyfile field on the unlock screen when no keyfile is used, and add a **How can a keyfile make my vault more secure?** FAQ entry.
 - **Post-reboot biometric credential gate** — added a **Require credentials after reboot** setting under **Settings › Encrypted vault** (enabled by default), backed by an Android Keystore/StrongBox boot-bound key (`VaultBootGate` + `VaultBootReceiver`) so biometric unlock requires one manual credential unlock after each device restart.
 - **Desktop CLI keyfile support** — added `-f` / `--keyfile` (and interactive keyfile prompting) to `tools/calypso-cli` with `.keyx` XML parsing and arbitrary-file SHA-256 normalization, composite KDF parity with Rust `calypso-argon2`, keyfile-only (empty secret) vaults, strict non-persistence of the keyfile path, and cloud-sync path warnings.
-- **Info card in the Clear metadata before sharing dialog** — added an info icon to the **Clear metadata before sharing** dialog explaining the temporary cleaned-copy mechanism, supported formats (`JPG`/`JPEG`, `PNG`, `WebP`, `MP4`, `MOV` in both **Location only** and **All metadata** modes), pass-through formats, and automatic cleanup.
+- **Info card in the Clear metadata before sharing dialog** — added an info icon to the **Clear metadata before sharing** dialog explaining the temporary cleaned-copy mechanism, supported formats (`JPG`/`JPEG`, `PNG`, `WebP`, `MP4`, `MOV` in both **Location only** and **Comprehensive metadata** modes), pass-through formats, and automatic cleanup.
 - **Per-batch empty source folder toggle when encrypting** — added a **Delete source folder if it becomes empty** checkbox (pre-populated from **Delete empty folders after deleting their content**) to the album encryption confirmation dialog, and updated the encryption and decryption info cards to reflect subfolder and non-media preservation.
 - **Global screen-capture protection** — added a **Block screenshots throughout the app** toggle under **Settings › Security** (ADR 0015), backed by a centralized `ScreenCapturePolicy` across activities and dialogs; enabling it hides the vault-only screenshot toggle while preserving its saved value, displays the *"Also covers the encrypted vault"* note whenever a vault exists, and keeps credential-entry surfaces protected regardless of preference.
 - **Non-destructive vault disconnect** — added **Disconnect encrypted vault** under **Settings › Vault management** (gated by device-owner verification and a confirmation dialog, positioned above **Archive encrypted vault** and **Delete encrypted vault**) to clear in-memory keys, biometric bindings, and active vault configuration without deleting or decrypting files on disk — including when an external vault drive is unplugged — until reconnected via **Create or choose encrypted vault**.
@@ -146,7 +146,7 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ## [1.2.5] - 2026-12-07
 ### Added
 
-- **In-place metadata removal from Properties** — the media Properties dialog now offers **Remove GPS metadata** and **Remove all metadata** actions that sanitize the original file in place using the same fail-closed rules as secure sharing: EXIF and XMP location tags for location-only, and EXIF, IPTC, XMP, comments, a minimal-EXIF JPEG rewrite (keeping only orientation, so MakerNotes and embedded thumbnails are dropped) and a lossless MP4/MOV container remux for all metadata, behind a confirmation with progress and per-file results (ADR 0013, phase 1).
+- **In-place metadata removal from Properties** — the media Properties dialog now offers **Remove GPS metadata** and **Comprehensive metadata removal** actions that sanitize the original file in place using the same fail-closed rules as secure sharing: EXIF and XMP location tags for location-only, and EXIF, IPTC, XMP, comments, a minimal-EXIF JPEG rewrite (keeping only orientation, so MakerNotes and embedded thumbnails are dropped) and a lossless MP4/MOV container remux for comprehensive metadata, behind a confirmation with progress and per-file results (ADR 0013, phase 1).
 - **Fallback when Android blocks `.nomedia`** — hiding a folder at the storage root or a top-level system folder on Android 11+ now explains the system restriction and offers to exclude the folder inside Calypso Gallery instead, pointing to the encrypted vault for hiding media from other apps as well.
 
 ### Changed
@@ -246,11 +246,11 @@ User-facing release notes for Calypso Gallery. The original Fossify Gallery rele
 ### Added
 
 - **MP4/MOV video metadata stripping on share** — remuxes outgoing `.mp4` and `.mov` videos without re-encoding via `MediaExtractor` and `MediaMuxer` (`Movies/Calypso/Shared` with `.nomedia` protection), preserving orientation while stripping location (`©xyz`), device, and container metadata.
-- **JPEG/PNG/WebP container-level metadata stripping** — in **All metadata** mode, removes JPEG `APP13` (IPTC) and `COM` segments, PNG `tEXt`/`iTXt`/`zTXt` chunks, and WebP `EXIF`/`XMP ` RIFF chunks (clearing `VP8X` flags) while preserving color profiles (`ICC`/`sRGB`/`gAMA`) and pixel data.
+- **JPEG/PNG/WebP container-level metadata stripping** — in **Comprehensive metadata** mode, removes JPEG `APP13` (IPTC) and `COM` segments, PNG `tEXt`/`iTXt`/`zTXt` chunks, and WebP `EXIF`/`XMP ` RIFF chunks (clearing `VP8X` flags) while preserving color profiles (`ICC`/`sRGB`/`gAMA`) and pixel data.
 
 ### Fixed
 
-- **Anonymized and brand-free shared filenames** — **All metadata** mode now generates a random 8-character hex filename (`<hex>.<ext>`) without original timestamps or app names; **Location only** mode now uses `<original>_<hex>.<ext>` instead of the `calypso_shared_` prefix.
+- **Anonymized and brand-free shared filenames** — **Comprehensive metadata** mode now generates a random 8-character hex filename (`<hex>.<ext>`) without original timestamps or app names; **Location only** mode now uses `<original>_<hex>.<ext>` instead of the `calypso_shared_` prefix.
 
 ## [1.1.0] - 2026-11-27
 ### Added

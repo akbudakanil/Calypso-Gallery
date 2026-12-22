@@ -781,8 +781,8 @@
     <string name="settings_share_metadata_title">分享前清除中繼資料</string>
     <string name="share_metadata_off">關閉</string>
     <string name="share_metadata_location_only">僅位置資訊</string>
-    <string name="share_metadata_all">所有中繼資料</string>
-    <string name="share_metadata_info_message">啟用此設定後，Calypso 圖庫會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「所有中繼資料」兩種模式下的 JPG/JPEG、PNG 和 WebP 圖片。對於 MP4/MOV 影片，兩種模式都會進行無損重新封裝，這會移除所有容器中繼資料（位置、裝置與建立標籤）。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。</string>
+    <string name="share_metadata_all">廣泛的中繼資料</string>
+    <string name="share_metadata_info_message">啟用此設定後，Calypso 圖庫會分享檔案的清除後副本，原檔案不會被修改。清除後的副本是透過在不含所選中繼資料的情況下重寫圖片容器（或重新混流影片）所建立，並保留像素、尺寸、方向和色彩設定檔。此功能適用於「僅位置」和「廣泛的中繼資料」兩種模式下的 JPG/JPEG、PNG 和 WebP 圖片。對於 MP4/MOV 影片，兩種模式都會進行無損重新封裝，這會移除標準容器中繼資料（位置、裝置與建立標籤）。其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW 等）無法安全地重寫，因此會原樣分享。臨時的清除後副本會在分享完成後自動刪除。</string>
     <string name="share_metadata_failed">已取消分享：無法建立不含中繼資料的副本。</string>
     <string name="share_preparing_title">正在準備分享</string>
     <string name="share_preparing_single">正在準備媒體…</string>
@@ -852,7 +852,7 @@
     <string name="faq_vault_timeout_title">在加密保險箱中切換到其他應用程式或關閉螢幕時會發生什麼事？</string>
     <string name="faq_vault_timeout_text">只要您在加密保險箱內離開應用程式或關閉螢幕，加密金鑰與瀏覽快取就會立即從記憶體中清除。（若當時正在執行保險箱檔案傳輸，僅會保留完成該作業所需的金鑰直到結束，但瀏覽快取仍會立即清除。）\n\n• 30 分鐘內返回：在全螢幕鎖定畫面透過密碼、PIN 碼或生物辨識解鎖後，即可從原本的位置繼續瀏覽。\n\n• 超過 30 分鐘後返回（或系統在背景終止處理程序後）：基於安全與隱私考量，保險箱工作階段會完全結束，並直接回到一般相簿主畫面，甚至不會顯示保險箱解鎖畫面。需要時可再從一般相簿重新開啟加密保險箱。</string>
     <string name="faq_metadata_removal_title">移除中繼資料的運作方式為何？</string>
-    <string name="faq_metadata_removal_text">Calypso 圖庫提供兩種獨立的移除中繼資料方式：\n\n• 設定 → 分享前清除中繼資料：建立已清除的臨時副本，原檔案不會被修改。如果清除失敗或您取消操作，分享會中止並刪除未完成的臨時副本。較耗時的操作會在 250 毫秒後顯示可取消的進度對話方塊。\n• 內容 → 移除中繼資料：直接永久修改原檔案，無法復原。\n\n支援的格式：\n• 圖片（JPG/JPEG、PNG、WebP）：重寫容器並保留像素、尺寸、方向和色彩設定檔。\n• 影片（MP4/MOV）：進行無損重新封裝並保留影片/音訊品質與方向。\n• 其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW、MKV 等）無法安全地重寫，因此分享時會原樣傳送，在「內容」中則會略過。\n\n「僅位置」與「所有中繼資料」的差異：\n• 對於圖片，「僅位置」會移除 GPS 標籤（EXIF 與 XMP GPS）並保留相機資訊與拍攝日期；「所有中繼資料」會移除所有非尺寸類的 EXIF、IPTC、XMP 與容器中繼資料，並匿名化分享的檔案名稱。\n• 對於影片，重新封裝一律會移除所有容器中繼資料（位置、裝置與建立標籤）。分享時為了防止 GPS 外洩，「僅位置」模式也會對 MP4/MOV 影片重新封裝（檔案名稱會保留原名並加上隨機後綴）。在「內容」中，「僅移除 GPS」會略過影片，以免永久清除原檔案的拍攝日期與裝置資訊。\n\n臨時分享副本與 10 分鐘快取：\n• 清除後的分享副本會存放在 Pictures/Calypso/Shared（圖片）與 Movies/Calypso/Shared（影片），透過 .nomedia 檔案在相簿中隱藏，並在 30 分鐘後自動刪除。\n• 若在 10 分鐘內以相同模式重新分享完全相同且未修改的檔案，會重用已驗證的現有副本，避免大型影片被重複封裝（刪除前至少會保留 20 分鐘，且該 10 分鐘內會沿用相同的臨時隨機檔案名稱後綴）。</string>
+    <string name="faq_metadata_removal_text">Calypso 圖庫提供兩種獨立的移除中繼資料方式：\n\n• 設定 → 分享前清除中繼資料：建立已清除的臨時副本，原檔案不會被修改。如果清除失敗或您取消操作，分享會中止並刪除未完成的臨時副本。較耗時的操作會在 250 毫秒後顯示可取消的進度對話方塊。\n• 內容 → 移除中繼資料：直接永久修改原檔案，無法復原。\n\n支援的格式：\n• 圖片（JPG/JPEG、PNG、WebP）：重寫容器並保留像素、尺寸、方向和色彩設定檔。\n• 影片（MP4/MOV）：進行無損重新封裝並保留影片/音訊品質與方向。\n• 其他格式（GIF、HEIC、AVIF、JPEG XL、SVG、RAW、MKV 等）無法安全地重寫，因此分享時會原樣傳送，在「內容」中則會略過。\n\n「僅位置」與「廣泛的中繼資料」的差異：\n• 對於圖片，「僅位置」會移除 GPS 標籤（EXIF 與 XMP GPS）並保留相機資訊與拍攝日期；「廣泛的中繼資料」會移除非尺寸類的標準 EXIF、IPTC、XMP 與支援的容器中繼資料，並匿名化分享的檔案名稱。尺寸、方向、色彩設定檔、檔尾附加資料（例如 Motion Photo）或編碼串流中繼資料（例如影片 SEI）可能會保留。\n• 對於影片，重新封裝會移除標準容器中繼資料（位置、裝置與建立標籤）。分享時為了防止 GPS 外洩，「僅位置」模式也會對 MP4/MOV 影片重新封裝（檔案名稱會保留原名並加上隨機後綴）。在「內容」中，「僅移除 GPS」會略過影片，以免永久清除原檔案的拍攝日期與裝置資訊。\n\n臨時分享副本與 10 分鐘快取：\n• 清除後的分享副本會存放在 Pictures/Calypso/Shared（圖片）與 Movies/Calypso/Shared（影片），透過 .nomedia 檔案在相簿中隱藏，並在 30 分鐘後自動刪除。\n• 若在 10 分鐘內以相同模式重新分享完全相同且未修改的檔案，會重用已驗證的現有副本，避免大型影片被重複封裝（刪除前至少會保留 20 分鐘，且該 10 分鐘內會沿用相同的臨時隨機檔案名稱後綴）。</string>
 
     <!-- Media security & SVG toggle strings (this revision) -->
     <string name="media_security">媒體安全性</string>
@@ -875,10 +875,10 @@
     <!-- Properties metadata removal (ADR 0013 Phase 1) -->
     <string name="remove_metadata">移除中繼資料</string>
     <string name="remove_gps_metadata">移除 GPS 中繼資料</string>
-    <string name="remove_all_metadata">移除所有中繼資料</string>
+    <string name="remove_all_metadata">廣泛移除中繼資料</string>
     <string name="remove_gps_metadata_desc">移除位置座標（EXIF 與 XMP GPS），同時保留相機資訊與拍攝日期。</string>
     <string name="remove_all_metadata_desc">移除 EXIF、IPTC、XMP、註解與影片容器中繼資料，同時保留畫質與方向。</string>
-    <string name="remove_metadata_video_all_note">影片檔案會進行無損重新封裝，這會移除所有容器中繼資料（位置、裝置與建立標籤）。</string>
+    <string name="remove_metadata_video_all_note">影片檔案會進行無損重新封裝，這會移除標準容器中繼資料（位置、裝置與建立標籤）。</string>
     <string name="remove_metadata_mixed_gps_note">僅套用於支援的圖片；影片與不支援的檔案將略過。</string>
     <string name="remove_metadata_confirm_title">要永久移除中繼資料嗎？</string>
     <string name="remove_metadata_confirm_message">這會直接修改原始檔案，且無法復原。</string>

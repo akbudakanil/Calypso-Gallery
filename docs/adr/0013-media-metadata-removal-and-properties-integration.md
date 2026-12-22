@@ -11,11 +11,11 @@ Calypso Gallery currently strips metadata from outgoing shared copies across **6
 
 This ADR serves two purposes:
 1. **As-built documentation:** Records the exact behavior, supported formats, container-level mechanics, lifecycle guarantees, and edge cases of the existing share metadata sanitizer introduced in `v1.1.1`.
-2. **Architecture & research for `TODO.md`:** Evaluates excluded media formats and defines the design and open decisions required to expose both **Remove GPS metadata** and **Remove all metadata** directly in **Properties** using the same canonical sanitization rules.
+2. **Architecture & research for `TODO.md`:** Evaluates excluded media formats and defines the design and open decisions required to expose both **Remove GPS metadata** and **Comprehensive metadata removal** directly in **Properties** using the same canonical sanitization rules.
 
 ## 1. Context & Motivation
 
-When sharing photos or videos from Calypso Gallery, users can configure **Settings → Secure sharing → Clear metadata before sharing** (`share_metadata_mode`) to **Off**, **Location only** (default), or **All metadata**. However, in the **Properties** dialog:
+When sharing photos or videos from Calypso Gallery, users can configure **Settings → Secure sharing → Clear metadata before sharing** (`share_metadata_mode`) to **Off**, **Location only** (default), or **Comprehensive metadata**. However, in the **Properties** dialog:
 - Plaintext media currently delegates to upstream `org.fossify.commons.dialogs.PropertiesDialog` (`fossify-commons:7.1.3`), which only exposes a legacy EXIF removal action (image-only, no GPS-only vs. all-metadata distinction, no PNG/WebP container chunk stripping, and no video support).
 - Encrypted vault media uses `EncryptedPropertiesDialog` (`RenameEncryptedDialog.kt`), which is currently read-only.
 
@@ -29,7 +29,7 @@ Before unifying Properties with the share flow's metadata removal scope, the rep
 | :--- | :--- | :--- | :--- |
 | `SHARE_METADATA_MODE_OFF` | `0` | Off | No |
 | `SHARE_METADATA_MODE_LOCATION` | `1` | Location only | **Yes** |
-| `SHARE_METADATA_MODE_ALL` | `2` | All metadata | No |
+| `SHARE_METADATA_MODE_ALL` | `2` | Comprehensive metadata | No |
 
 - **Config persistence:** `Config.shareMetadataMode` (`Config.kt`, `Constants.kt`), configured in `SettingsActivityVault.kt` (`setupShareMetadata()`).
 - **Share entry points:** `Activity.sharePath`, `Activity.sharePaths`, `Activity.shareMediumPath`, and `Activity.shareMediaPaths` (`Activity.kt`) all execute on a background thread and route paths through `sanitizeForSharing()` → `ShareMetadataSanitizer.sanitizedPaths(context, paths)`.
@@ -45,7 +45,7 @@ Any path starting with `content://` or `file://`, any non-file path, and any ext
 
 ### 2.3 Format-by-Format Stripping Pipeline
 
-| Format | `Location only` (`MODE_LOCATION`) | `All metadata` (`MODE_ALL`) | Preserved |
+| Format | `Location only` (`MODE_LOCATION`) | `Comprehensive metadata` (`MODE_ALL`) | Preserved |
 | :--- | :--- | :--- | :--- |
 | **JPEG** (`.jpg`, `.jpeg`) | Raw byte copy + `ExifInterface` nullifies 32 `GPS*` tags. Filename: `<base>_<8hex>.jpg`. | **Pass 1 (`ImageContainerMetadataStripper`):** Drops `APP13` (`0xFFED`, IPTC/Photoshop IRB) and `COM` (`0xFFFE`, comments). **Pass 2 (`ExifInterface`):** Nullifies all 120 tags in `AllNonDimensionExifAttributes` (camera, lens, dates, serials, software, artist, copyright, 32 GPS tags, `TAG_XMP`, `TAG_INTEROPERABILITY_INDEX`). Filename: `<8hex>.jpg`. | Pixel/scan data (`SOS`..`EOI`), `APP0` (JFIF), `APP2` (ICC profile), image dimensions, `TAG_ORIENTATION`. |
 | **PNG** (`.png`) | Raw byte copy + `ExifInterface` nullifies 32 `GPS*` tags in `eXIf` chunk. Filename: `<base>_<8hex>.png`. | **Pass 1 (`ImageContainerMetadataStripper`):** Drops `tEXt`, `iTXt` (including XMP XML), and `zTXt` text chunks. **Pass 2 (`ExifInterface`):** Nullifies all 120 `AllNonDimensionExifAttributes`. Filename: `<8hex>.png`. | `IHDR`, `IDAT`, `IEND`, `iCCP`, `sRGB`, `gAMA`, pixel data, dimensions, orientation. |
@@ -65,7 +65,7 @@ Inspecting the current codebase reveals five important behaviors that directly a
 
 1. **Videos have no true "GPS-only" mode today:** `VideoMetadataSanitizer.remuxWithoutMetadata()` always rebuilds the container via `MediaMuxer`, stripping *all* container metadata (`©xyz`, creation date, camera model, encoder tags, chapters/timecode tracks) in both `SHARE_METADATA_MODE_LOCATION` and `SHARE_METADATA_MODE_ALL`. Only the filename differs between the two modes for `.mp4`/`.mov`.
 2. **XMP GPS leakage in `Location only` mode:** `SHARE_METADATA_MODE_LOCATION` clears only the 32 `GPS*` EXIF attributes via `ExifInterface`. If an image stores GPS coordinates inside an XMP packet (`APP1` XMP in JPEG, `iTXt` in PNG, or `XMP ` in WebP), `Location only` does not parse or scrub XMP GPS fields.
-3. **Residual JPEG metadata in `All metadata` mode:** `AllNonDimensionExifAttributes` clears 120 standard EXIF tags + `TAG_XMP`, and `ImageContainerMetadataStripper` drops `APP13` and `COM`. However, `ExifInterface.saveAttributes()` can retain proprietary camera **MakerNotes**, embedded **EXIF thumbnails** (`ThumbnailImage`), or non-standard segments (`APP12` Ducky, `APP14` Adobe) inside JPEG files.
+3. **Residual JPEG metadata in `Comprehensive metadata` mode:** `AllNonDimensionExifAttributes` clears 120 standard EXIF tags + `TAG_XMP`, and `ImageContainerMetadataStripper` drops `APP13` and `COM`. However, `ExifInterface.saveAttributes()` can retain proprietary camera **MakerNotes**, embedded **EXIF thumbnails** (`ThumbnailImage`), or non-standard segments (`APP12` Ducky, `APP14` Adobe) inside JPEG files.
 4. **`.mov` output container format:** `VideoMetadataSanitizer` remuxes `.mov` inputs using `MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4` while preserving the `.mov` extension and `video/quicktime` MIME type. While broadly playable (QuickTime and MP4 share ISO-BMFF ancestry), non-standard QuickTime codecs or PCM audio tracks unsupported by `MUXER_OUTPUT_MPEG_4` will fail remuxing and trigger the fail-closed abort.
 5. **Redundant WebP Pass 2 & defensive catch:** On WebP in `MODE_ALL`, Pass 1 already removes the `EXIF` chunk, making Pass 2 (`stripExif()`) redundant. Separately, `Activity.kt`'s `sanitizeForSharing()` has a trailing `catch (_: Throwable) { paths }` after `catch (_: ShareMetadataSanitizationException)`; tightening this to fail closed for any unexpected error prevents accidental bypasses if an exception occurs outside `sanitizeOne()`.
 
@@ -100,17 +100,17 @@ Currently, `ShareMetadataSanitizer` couples **metadata stripping logic** with **
 3. Introduce an **in-place mutation orchestrator** (e.g., `InPlaceMetadataSanitizer`) for **Properties** that:
    - **Never anonymizes or changes the filename.**
    - Writes the sanitized output to a sibling/app-private temporary file first, verifies non-zero size and successful completion, and only then replaces the original file atomically (via `rename` / `FileOutputStream` / `ContentResolver.openOutputStream` / Android 11+ `MediaStore.createWriteRequest` or SAF `DocumentFile` when required).
-   - Preserves or intentionally updates filesystem `lastModified` according to scope (in **Remove GPS metadata**, preserve `lastModified` and `dateTaken` so gallery chronological sorting does not jump; in **Remove all metadata**, decide whether `lastModified` is preserved or reset — see `O3`).
+   - Preserves or intentionally updates filesystem `lastModified` according to scope (in **Remove GPS metadata**, preserve `lastModified` and `dateTaken` so gallery chronological sorting does not jump; in **Comprehensive metadata removal**, decide whether `lastModified` is preserved or reset — see `O3`).
    - Triggers a MediaStore rescan (`MediaScannerConnection` / `DateTakensDao` refresh) and invalidates cached metadata (`IsolatedMetadataCache`) so Properties and the viewer immediately reflect the stripped state.
 
 ### 4.2 Properties UI Integration
 
-Because `org.fossify.commons.dialogs.PropertiesDialog` is an external library class (`fossify-commons:7.1.3`), Calypso Gallery cannot add custom dual-mode metadata actions inside it directly. To support **Remove GPS metadata** and **Remove all metadata** for both single and multi-file selections:
+Because `org.fossify.commons.dialogs.PropertiesDialog` is an external library class (`fossify-commons:7.1.3`), Calypso Gallery cannot add custom dual-mode metadata actions inside it directly. To support **Remove GPS metadata** and **Comprehensive metadata removal** for both single and multi-file selections:
 - Introduce a Calypso-owned `MediaPropertiesDialog` (wrapping or replacing the upstream dialog layout for media items in `ViewPagerActivity`, `PhotoVideoActivity`, and `MediaAdapter`) that:
   - Inspects whether the selected file(s) fall within the supported format set.
   - Exposes two explicit actions (or a single **"Remove metadata"** action opening a 2-option choice dialog):
     1. **Remove GPS metadata** — removes location coordinates only, preserving capture date, camera info, and orientation.
-    2. **Remove all metadata** — removes all EXIF, container text/IPTC/XMP/comment segments, and video container metadata while preserving pixel quality, color profiles, and orientation.
+    2. **Comprehensive metadata removal** — removes standard EXIF, container text/IPTC/XMP/comment segments, and standard video container metadata while preserving pixel quality, color profiles, and orientation.
   - Requires an explicit confirmation warning that the change modifies the original file in place and cannot be undone.
   - Shows a progress indicator for videos or multi-file batches (never blocking the main thread) and reports per-file failures cleanly without leaving corrupted originals.
 
@@ -123,7 +123,7 @@ The following four architectural decisions have been finalized and implemented i
 Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a separate **Remove GPS metadata** button on `.mp4`/`.mov` files without selective atom editing would silently strip creation dates, device info, and chapters.
 
 - **Option A (Recommended for Phase 1) — Honest Scope Separation:**
-  - For `.mp4`/`.mov` videos in Properties, expose **Remove all metadata** (powered by `VideoMetadataSanitizer`), and either hide **Remove GPS metadata** or clearly inform the user that video sanitization removes all container metadata (location, device, and creation tags) via lossless remuxing.
+  - For `.mp4`/`.mov` videos in Properties, expose **Comprehensive metadata removal** (powered by `VideoMetadataSanitizer`), and either hide **Remove GPS metadata** or clearly inform the user that video sanitization removes standard container metadata (location, device, and creation tags) via lossless remuxing.
   - **Pros:** Zero risk of corrupting complex MP4/MOV atom trees (`stco`/`co64` chunk offset tables); fast to ship; completely transparent to the user.
   - **Cons:** Users cannot strip only GPS from a video while keeping its internal creation date atom.
 - **Option B — Pure-Kotlin ISO-BMFF GPS Atom Patcher:**
@@ -134,7 +134,7 @@ Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a 
 ### O2 — Supported Format Scope for Phase 1 vs. Phase 2 — **Selected: Option A**
 
 - **Option A (Recommended for Phase 1) — Exact Parity with Current Share Flow (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `mov`):**
-  - Ship Properties support for the exact 6 extensions currently supported by `ShareMetadataSanitizer`, plus optional `tIME` stripping for PNG in `All metadata` mode.
+  - Ship Properties support for the exact 6 extensions currently supported by `ShareMetadataSanitizer`, plus optional `tIME` stripping for PNG in `Comprehensive metadata` mode.
   - **Pros:** 100% parity with `TODO.md`'s stated goal; minimal regression surface.
 - **Option B — Add Low-Risk Formats (`gif`, `3gp`, `m4v`, `webm`):**
   - Add a pure-Kotlin GIF block stripper (Comment `0x21 0xFE` + `XMP DataXMP` Application Extension) and extend `VideoMetadataSanitizer` to `.3gp`/`.m4v` (and `.webm` with VP8/VP9+Vorbis/Opus validation).
@@ -147,12 +147,12 @@ Because `MediaMuxer` strips *all* container metadata atoms on remux, offering a 
 ### O3 — Hardening `Location only` (XMP GPS) & `lastModified` Handling in Properties — **Selected: XMP GPS Stripping + Option B (`lastModified` Preserved in Both Modes)**
 
 - **XMP GPS in `Location only` (Implemented):** Both outgoing Share and in-place Properties use `ContainerStripMode.LOCATION_ONLY_XMP`, which drops `APP1` XMP (JPEG), `iTXt` `XML:com.adobe.xmp` (PNG, including bounded zlib decompression with fail-closed fallback on unreadable compressed XMP), and `XMP ` + `VP8X_XMP_FLAG` (WebP) whenever GPS markers are present, while preserving non-GPS XMP.
-- **Filesystem `lastModified` in Properties (Implemented — Option B):** `InPlaceMetadataSanitizer` preserves filesystem `lastModified` in **both** `Remove GPS metadata` and `Remove all metadata` so gallery chronological sorting never unexpectedly jumps, while invalidating `IsolatedMetadataCache` and clearing `dateTakensDB` in `ALL_METADATA` mode.
+- **Filesystem `lastModified` in Properties (Implemented — Option B):** `InPlaceMetadataSanitizer` preserves filesystem `lastModified` in **both** `Remove GPS metadata` and **Comprehensive metadata removal** so gallery chronological sorting never unexpectedly jumps, while invalidating `IsolatedMetadataCache` and clearing `dateTakensDB` in `ALL_METADATA` mode.
 
 ### O4 — Encrypted Vault (`EncryptedPropertiesDialog`) Support — **Selected: Option A (Phase 1 Plaintext First)**
 
 - **Option A (Selected & Implemented for Phase 1) — Plaintext Media First:**
-  - Plaintext media Properties (`MediaPropertiesDialog`) exposes **Remove GPS metadata** and **Remove all metadata**; `EncryptedPropertiesDialog` remains untouched and read-only in Phase 1.
+  - Plaintext media Properties (`MediaPropertiesDialog`) exposes **Remove GPS metadata** and **Comprehensive metadata removal**; `EncryptedPropertiesDialog` remains untouched and read-only in Phase 1.
 - **Option B (Deferred to Phase 2 — Zero-Plaintext-on-Disk Invariant):**
   - Any future Phase 2 vault metadata removal **MUST** uphold Calypso Gallery's **zero-plaintext-on-disk invariant**: decrypted vault media MUST NEVER be written to disk in plaintext (including app-private cache/temp files).
   - **Images:** Decrypt and strip container/EXIF metadata purely in RAM via in-memory stream / `ByteArray` processing before re-encrypting directly into `VaultContainerWriter` with a fresh `DEK`, zeroizing buffers in `finally`.
