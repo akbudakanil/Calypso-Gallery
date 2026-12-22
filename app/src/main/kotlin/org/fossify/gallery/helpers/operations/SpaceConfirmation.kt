@@ -7,7 +7,7 @@ import android.os.Looper
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import java.util.concurrent.CountDownLatch
@@ -107,7 +107,7 @@ object SpaceConfirmation {
                 .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ -> onRejected() }
                 .setOnCancelListener { onRejected() }
                 .apply {
-                    activity.setupDialogStuff(messageView, this, titleId = R.string.space_unverified_title)
+                    activity.setupTrackedDialogStuff(messageView, this, titleId = R.string.space_unverified_title)
                 }
         } else {
             AlertDialog.Builder(context)

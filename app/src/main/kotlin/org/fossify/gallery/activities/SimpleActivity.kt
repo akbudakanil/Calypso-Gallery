@@ -30,6 +30,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.dialogs.LiveProgressReattacher
 import org.fossify.gallery.dialogs.StoragePermissionRequiredDialog
 import org.fossify.gallery.extensions.addPathToDB
+import org.fossify.gallery.helpers.applyRecentsTaskDescription
 import org.fossify.gallery.helpers.applyScreenCapturePolicy
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontMetrics
@@ -41,6 +42,7 @@ import org.fossify.gallery.helpers.AppearanceManager
 import org.fossify.gallery.helpers.AppearancePalette
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.EXTRA_EXITED_FROM_VAULT
+import org.fossify.gallery.helpers.InAppDialogTracker
 import org.fossify.gallery.isExternalContentIntent
 import org.fossify.gallery.isGalleryShortcutRoot
 import org.fossify.gallery.helpers.ScreenshotFolderObserver
@@ -52,10 +54,12 @@ import org.fossify.gallery.helpers.getPermissionsToRequest
 open class SimpleActivity : BaseSimpleActivity() {
 
     private var dialog: Dialog? = null
+    private val sdk30DeleteDialogToken = Any()
     private var pendingSdk30DeleteCallback: ((Boolean) -> Unit)? = null
     private val sdk30DeleteLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
+        InAppDialogTracker.untrack(sdk30DeleteDialogToken)
         val callback = pendingSdk30DeleteCallback
         pendingSdk30DeleteCallback = null
         callback?.invoke(result.resultCode == Activity.RESULT_OK)
@@ -113,6 +117,7 @@ open class SimpleActivity : BaseSimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureConfigSnapshot(resources.configuration)
+        applyRecentsTaskDescription()
     }
 
     private var storedUiMode = -1
@@ -171,6 +176,7 @@ open class SimpleActivity : BaseSimpleActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyRecentsTaskDescription()
         applyScreenCapturePolicy()
         // The progress dialog belongs to the Activity that started the operation; if that Activity
         // was recreated while the process (and the operation thread) stayed alive, re-attach a
@@ -268,6 +274,7 @@ open class SimpleActivity : BaseSimpleActivity() {
         ForegroundOperationRegistry.removeIdleListener(configRecreateIdleListener)
         val pendingCallback = pendingSdk30DeleteCallback
         pendingSdk30DeleteCallback = null
+        InAppDialogTracker.untrack(sdk30DeleteDialogToken)
         pendingCallback?.invoke(false)
         val pendingKeyfileCallback = pendingKeyfileSafCallback
         pendingKeyfileSafCallback = null
@@ -318,8 +325,10 @@ open class SimpleActivity : BaseSimpleActivity() {
                 hideKeyboard()
                 val pendingIntent = MediaStore.createDeleteRequest(contentResolver, uris)
                 pendingSdk30DeleteCallback = callback
+                InAppDialogTracker.track(sdk30DeleteDialogToken)
                 sdk30DeleteLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
             } catch (e: Exception) {
+                InAppDialogTracker.untrack(sdk30DeleteDialogToken)
                 pendingSdk30DeleteCallback = null
                 showErrorToast(e)
                 callback(false)

@@ -7,7 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.showKeyboard
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -67,7 +67,11 @@ class CreateEncryptedAlbumDialog(
                 }
             }
             .apply {
-                activity.setupDialogStuff(container, this, titleId = R.string.create_new_hidden_album) { alertDialog ->
+                activity.setupTrackedDialogStuff(
+                    container,
+                    this,
+                    titleId = R.string.create_new_hidden_album,
+                ) { alertDialog ->
                     alertDialog.applyScreenCapturePolicy()
                     vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
                         onBeforeDismiss = { editText.text?.clear() }

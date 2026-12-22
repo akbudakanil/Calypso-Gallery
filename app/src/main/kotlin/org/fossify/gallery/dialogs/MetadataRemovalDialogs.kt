@@ -18,7 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
@@ -141,7 +141,7 @@ internal fun showMetadataScopeChoiceDialog(
         .setView(root)
         .setCancelable(true)
 
-    activity.setupDialogStuff(root, builder) { alertDialog ->
+    activity.setupTrackedDialogStuff(root, builder) { alertDialog ->
         // After setupDialogStuff applied the user font: bounds action/option boxes.
         root.normalizeCustomFontLineHeightRecursively()
         dialog = alertDialog
@@ -226,7 +226,7 @@ internal fun showMetadataRemovalConfirmDialog(
         .setView(root)
         .setCancelable(true)
 
-    activity.setupDialogStuff(root, builder) { alertDialog ->
+    activity.setupTrackedDialogStuff(root, builder) { alertDialog ->
         // After setupDialogStuff applied the user font: bounds action/option boxes.
         root.normalizeCustomFontLineHeightRecursively()
         dialog = alertDialog
@@ -281,7 +281,7 @@ internal fun showMetadataRemovalProgressDialog(
         .setView(root)
         .setCancelable(false)
 
-    activity.setupDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
+    activity.setupTrackedDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
         root.normalizeCustomFontLineHeightRecursively()
         handle.dialog = alertDialog
         alertDialog.setCancelable(false)

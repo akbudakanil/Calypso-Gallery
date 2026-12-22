@@ -2,59 +2,84 @@
 
     <style name="CalypsoThemeOverrides">
         <!-- BaseSimpleActivity.setTheme(getThemeId()) resolves non-Material Calypso palettes to
-             Commons' AppTheme.Green_900_core (#106D1F). Re-apply Calypso's accent/control tokens
-             without replacing the platform's native cursor or selection-handle shapes. -->
+             Commons' AppTheme.Green_900_core (#106D1F / #113E15). Re-apply Calypso's accent,
+             primary, and primaryDark tokens without replacing native cursor/selection handles. -->
         <item name="colorPrimary">@color/color_primary</item>
+        <item name="android:colorPrimary">@color/color_primary</item>
         <item name="colorPrimaryDark">@color/color_primary_dark</item>
+        <item name="android:colorPrimaryDark">@color/color_primary_dark</item>
         <item name="colorAccent">@color/color_primary</item>
         <item name="colorControlActivated">@color/color_primary</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Light">
         <item name="colorPrimary">#FF27272A</item>
+        <item name="android:colorPrimary">#FF27272A</item>
+        <item name="colorPrimaryDark">#FFFAFAFA</item>
+        <item name="android:colorPrimaryDark">#FFFAFAFA</item>
         <item name="colorAccent">#FF27272A</item>
         <item name="colorControlActivated">#FF27272A</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Dark">
         <item name="colorPrimary">#FFE4E4E7</item>
+        <item name="android:colorPrimary">#FFE4E4E7</item>
+        <item name="colorPrimaryDark">#FF000000</item>
+        <item name="android:colorPrimaryDark">#FF000000</item>
         <item name="colorAccent">#FFE4E4E7</item>
         <item name="colorControlActivated">#FFE4E4E7</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Navy">
         <item name="colorPrimary">#FF7EACD8</item>
+        <item name="android:colorPrimary">#FF7EACD8</item>
+        <item name="colorPrimaryDark">#FF0C111B</item>
+        <item name="android:colorPrimaryDark">#FF0C111B</item>
         <item name="colorAccent">#FF7EACD8</item>
         <item name="colorControlActivated">#FF7EACD8</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Paper">
         <item name="colorPrimary">#FF7C5438</item>
+        <item name="android:colorPrimary">#FF7C5438</item>
+        <item name="colorPrimaryDark">#FFF4EFE6</item>
+        <item name="android:colorPrimaryDark">#FFF4EFE6</item>
         <item name="colorAccent">#FF7C5438</item>
         <item name="colorControlActivated">#FF7C5438</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Forest">
         <item name="colorPrimary">#FF79C4A7</item>
+        <item name="android:colorPrimary">#FF79C4A7</item>
+        <item name="colorPrimaryDark">#FF0C1511</item>
+        <item name="android:colorPrimaryDark">#FF0C1511</item>
         <item name="colorAccent">#FF79C4A7</item>
         <item name="colorControlActivated">#FF79C4A7</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Violet">
         <item name="colorPrimary">#FFB19BD9</item>
+        <item name="android:colorPrimary">#FFB19BD9</item>
+        <item name="colorPrimaryDark">#FF100C18</item>
+        <item name="android:colorPrimaryDark">#FF100C18</item>
         <item name="colorAccent">#FFB19BD9</item>
         <item name="colorControlActivated">#FFB19BD9</item>
     </style>
 
     <style name="CalypsoThemeOverrides.Coral">
         <item name="colorPrimary">#FFC44047</item>
+        <item name="android:colorPrimary">#FFC44047</item>
+        <item name="colorPrimaryDark">#FFFFF7F5</item>
+        <item name="android:colorPrimaryDark">#FFFFF7F5</item>
         <item name="colorAccent">#FFC44047</item>
         <item name="colorControlActivated">#FFC44047</item>
     </style>
 
     <style name="AppTheme" parent="AppTheme.Base">
         <item name="colorPrimary">@color/color_primary</item>
+        <item name="android:colorPrimary">@color/color_primary</item>
         <item name="colorPrimaryDark">@color/color_primary_dark</item>
+        <item name="android:colorPrimaryDark">@color/color_primary_dark</item>
         <item name="colorAccent">@color/color_primary</item>
         <item name="colorControlActivated">@color/color_primary</item>
     </style>

@@ -10,7 +10,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogCryptoProgressBinding
 import org.fossify.gallery.helpers.CryptoDualProgressSnapshot
@@ -148,7 +148,7 @@ class CryptoProgressDialog(
 
         activity.getAlertDialogBuilder().apply {
             setCancelable(false)
-            activity.setupDialogStuff(
+            activity.setupTrackedDialogStuff(
                 view = binding.root,
                 dialog = this,
                 titleId = titleId,

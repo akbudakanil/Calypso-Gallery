@@ -18,7 +18,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.os.LocaleListCompat
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogSelectLanguageBinding
 import org.fossify.gallery.extensions.applyPaletteCursors
@@ -288,7 +288,7 @@ class ChangeLanguageDialog(
         val builder = activity.getAlertDialogBuilder()
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
 
-        activity.setupDialogStuff(binding.root, builder, R.string.language) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder, R.string.language) { alertDialog ->
             dialog = alertDialog
         }
     }

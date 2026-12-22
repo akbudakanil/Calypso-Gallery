@@ -15,7 +15,7 @@ import androidx.core.graphics.drawable.DrawableCompat
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogVaultNoticeBinding
 import org.fossify.gallery.extensions.config
@@ -206,7 +206,7 @@ class VaultNoticeDialog(
             .setView(binding.root)
             .setCancelable(cancelable)
 
-        activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder) { alertDialog ->
             // Runs after setupDialogStuff applied the user font: bounds the filled/plain
             // action boxes for API 26-27 and any programmatically sized labels.
             binding.root.normalizeCustomFontLineHeightRecursively()

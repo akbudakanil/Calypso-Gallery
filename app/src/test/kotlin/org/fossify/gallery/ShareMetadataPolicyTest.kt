@@ -281,12 +281,12 @@ class ShareMetadataPolicyTest {
         assertFalse("EncryptedPropertiesDialog must not call raw .show()", encryptedProps.contains(".show()"))
 
         assertTrue(removalDialogs.contains("AppearanceManager.resolve("))
-        assertTrue(removalDialogs.contains("setupDialogStuff("))
+        assertTrue(removalDialogs.contains("setupTrackedDialogStuff("))
         assertTrue(removalDialogs.contains("CompactDialogSizing.applyResponsiveWidth("))
         assertTrue(removalDialogs.contains("R.drawable.ic_settings_chevron"))
 
         assertTrue(encryptedProps.contains("AppearanceManager.resolve("))
-        assertTrue(encryptedProps.contains("setupDialogStuff("))
+        assertTrue(encryptedProps.contains("setupTrackedDialogStuff("))
         assertTrue(encryptedProps.contains("CompactDialogSizing.applyResponsiveWidth("))
         assertTrue(encryptedProps.contains("applyScreenCapturePolicy()"))
     }
@@ -300,7 +300,7 @@ class ShareMetadataPolicyTest {
 
         assertFalse("ShareProgressDialog must not call raw .show()", progressDialog.contains(".show()"))
         assertTrue(progressDialog.contains("AppearanceManager.resolve("))
-        assertTrue(progressDialog.contains("setupDialogStuff("))
+        assertTrue(progressDialog.contains("setupTrackedDialogStuff("))
         assertTrue(progressDialog.contains("CompactDialogSizing.applyResponsiveWidth("))
         assertTrue(progressDialog.contains("setCanceledOnTouchOutside(false)"))
 

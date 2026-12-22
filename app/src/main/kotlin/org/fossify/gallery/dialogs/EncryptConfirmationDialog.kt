@@ -12,7 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.CompoundButtonCompat
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogCryptoConfirmationBinding
 import org.fossify.gallery.extensions.config
@@ -123,7 +123,7 @@ class EncryptConfirmationDialog(
 
         // Commons' AlertDialog theme still uses the pre-fork green colorPrimary for its
         // buttons. Override them with the active palette so all answers match the app.
-        activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder) { alertDialog ->
             binding.root.normalizeCustomFontLineHeightRecursively()
             listOf(
                 AlertDialog.BUTTON_POSITIVE,
@@ -172,7 +172,7 @@ class EncryptConfirmationDialog(
         activity.getAlertDialogBuilder()
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .apply {
-                activity.setupDialogStuff(scrollView, this, infoTitleResId) { alertDialog ->
+                activity.setupTrackedDialogStuff(scrollView, this, infoTitleResId) { alertDialog ->
                     scrollView.normalizeCustomFontLineHeightRecursively()
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(palette.primary)
                 }

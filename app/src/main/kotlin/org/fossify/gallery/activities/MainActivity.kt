@@ -18,9 +18,9 @@ import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.RecyclerView
-import org.fossify.commons.dialogs.CreateNewFolderDialog
-import org.fossify.commons.dialogs.FilePickerDialog
-import org.fossify.commons.dialogs.RadioGroupDialog
+import org.fossify.gallery.dialogs.TrackedCreateNewFolderDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
+import org.fossify.gallery.dialogs.TrackedRadioGroupDialog
 import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.areSystemAnimationsEnabled
 import org.fossify.commons.extensions.beGone
@@ -1962,8 +1962,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     private fun createNewFolder() {
-        FilePickerDialog(this, internalStoragePath, false, config.shouldShowHidden, false, true) {
-            CreateNewFolderDialog(this, it) {
+        TrackedFilePickerDialog(this, internalStoragePath, false, config.shouldShowHidden, false, true) {
+            TrackedCreateNewFolderDialog(this, it) {
                 config.tempFolderPath = it
                 ensureBackgroundThread {
                     gotDirectories(addTempFolderIfNeeded(getCurrentlyDisplayedDirs()))
@@ -1987,7 +1987,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         val currentColumnCount =
             (binding.directoriesGrid.layoutManager as MyGridLayoutManager).spanCount
-        RadioGroupDialog(this, items, currentColumnCount) {
+        TrackedRadioGroupDialog(this, items, currentColumnCount) {
             val newColumnCount = it as Int
             if (currentColumnCount != newColumnCount) {
                 config.setDirColumnCount(newColumnCount, resources)

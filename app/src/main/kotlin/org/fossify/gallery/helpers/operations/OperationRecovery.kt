@@ -10,7 +10,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MyTextView
@@ -645,7 +645,7 @@ object OperationRecovery {
                                         .setCancelable(false)
                                         .setPositiveButton(org.fossify.commons.R.string.ok, null)
                                         .apply {
-                                            activity.setupDialogStuff(
+                                            activity.setupTrackedDialogStuff(
                                                 abortedView,
                                                 this,
                                                 titleId = R.string.resume_operations_title,
@@ -659,7 +659,7 @@ object OperationRecovery {
                         }
                         .apply {
                             val shown = runCatching {
-                                activity.setupDialogStuff(
+                                activity.setupTrackedDialogStuff(
                                     promptView,
                                     this,
                                     titleId = R.string.resume_operations_title,

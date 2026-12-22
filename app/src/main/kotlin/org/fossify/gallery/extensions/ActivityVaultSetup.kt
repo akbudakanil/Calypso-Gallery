@@ -7,7 +7,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.extensions.isExternalStorageManager
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.commons.helpers.SHOW_ALL_TABS
@@ -192,7 +192,7 @@ fun BaseSimpleActivity.promptUnavailableExternalVault(
             onCancelled()
         }
         .apply {
-            setupDialogStuff(messageView, this, R.string.external_vault_unavailable_title)
+            setupTrackedDialogStuff(messageView, this, R.string.external_vault_unavailable_title)
         }
 }
 

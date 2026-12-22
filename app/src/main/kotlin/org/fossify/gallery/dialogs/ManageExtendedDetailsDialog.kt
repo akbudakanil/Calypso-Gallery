@@ -2,7 +2,7 @@ package org.fossify.gallery.dialogs
 
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.databinding.DialogManageExtendedDetailsBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
@@ -29,7 +29,7 @@ class ManageExtendedDetailsDialog(val activity: BaseSimpleActivity, val callback
             .setPositiveButton(org.fossify.commons.R.string.ok) { dialog, which -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) {
+                activity.setupTrackedDialogStuff(binding.root, this) {
                     binding.root.normalizeCustomFontLineHeightRecursively()
                 }
             }

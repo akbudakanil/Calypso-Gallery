@@ -2,7 +2,7 @@ package org.fossify.gallery.dialogs
 
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getParentPath
@@ -12,7 +12,7 @@ import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.isAValidFilename
 import org.fossify.commons.extensions.isInDownloadDir
 import org.fossify.commons.extensions.isRestrictedWithSAFSdk30
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.showKeyboard
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.value
@@ -58,7 +58,7 @@ class SaveAsDialog(
             filenameValue.setText(name)
             folderValue.setOnClickListener {
                 activity.hideKeyboard(folderValue)
-                FilePickerDialog(
+                TrackedFilePickerDialog(
                     activity = activity,
                     currPath = realPath,
                     pickFile = false,
@@ -78,7 +78,7 @@ class SaveAsDialog(
             .setNegativeButton(org.fossify.commons.R.string.cancel) { dialog, which -> cancelCallback?.invoke() }
             .setOnCancelListener { cancelCallback?.invoke() }
             .apply {
-                activity.setupDialogStuff(
+                activity.setupTrackedDialogStuff(
                     view = binding.root,
                     dialog = this,
                     titleId = org.fossify.commons.R.string.save_as
