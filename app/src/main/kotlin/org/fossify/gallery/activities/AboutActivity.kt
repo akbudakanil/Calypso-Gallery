@@ -101,6 +101,7 @@ class AboutActivity : SimpleActivity() {
             binding.aboutUpstreamProject,
             binding.aboutFaq,
             binding.aboutThirdPartyLicenses,
+            binding.aboutPrivacyPolicy,
         ).forEach { it.setTextColor(palette.text) }
 
         val chevronTint = ColorStateList.valueOf(mutedColor)
@@ -113,6 +114,7 @@ class AboutActivity : SimpleActivity() {
             binding.aboutUpstreamProjectChevron,
             binding.aboutFaqChevron,
             binding.aboutThirdPartyLicensesChevron,
+            binding.aboutPrivacyPolicyChevron,
         ).forEach { it.imageTintList = chevronTint }
 
         SettingsCardUi.styleCardGroup(binding.aboutLicenseCard, palette, eyebrow = binding.aboutLicenseHeading)
@@ -144,6 +146,9 @@ class AboutActivity : SimpleActivity() {
         }
         binding.aboutThirdPartyLicensesRow.setOnClickListener {
             launchThirdPartyLicensesActivity()
+        }
+        binding.aboutPrivacyPolicyRow.setOnClickListener {
+            startActivity(Intent(this, PrivacyPolicyActivity::class.java))
         }
     }
 

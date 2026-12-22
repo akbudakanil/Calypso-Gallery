@@ -218,6 +218,13 @@
             android:parentActivityName=".activities.AboutActivity" />
 
         <activity
+            android:name=".activities.PrivacyPolicyActivity"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:exported="false"
+            android:label="@string/privacy_policy"
+            android:parentActivityName=".activities.AboutActivity" />
+
+        <activity
             android:name=".activities.FaqActivity"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:exported="false"

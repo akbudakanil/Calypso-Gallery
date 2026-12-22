@@ -13,6 +13,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
@@ -188,6 +189,17 @@ android {
 
 androidComponents {
     onVariants { variant ->
+        val variantSuffix = variant.name.replaceFirstChar { it.uppercase() }
+        val privacyResTask = tasks.register<GeneratePrivacyPolicyResTask>(
+            "generate${variantSuffix}PrivacyPolicyRes"
+        ) {
+            sourceFile.set(rootProject.layout.projectDirectory.file("PRIVACY.md"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            privacyResTask,
+            GeneratePrivacyPolicyResTask::outputDir,
+        )
+
         variant.instrumentation.transformClassesWith(
             NeutralizeCommonsFakeChecksVisitorFactory::class.java,
             InstrumentationScope.ALL
@@ -195,6 +207,22 @@ androidComponents {
         variant.instrumentation.setAsmFramesComputationMode(
             FramesComputationMode.COPY_FRAMES
         )
+    }
+}
+
+abstract class GeneratePrivacyPolicyResTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sourceFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val rawDir = outputDir.get().asFile.resolve("raw")
+        rawDir.mkdirs()
+        sourceFile.get().asFile.copyTo(rawDir.resolve("privacy_policy.txt"), overwrite = true)
     }
 }
 
