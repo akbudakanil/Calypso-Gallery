@@ -125,7 +125,15 @@ private fun CryptoManager.decryptFolderRegistered(
         return null
     }
 
-    finalizeDecryptedTargetAndSource(context, folder, targetFolder, hadNoMedia, state, options)
+    finalizeDecryptedTargetAndSource(
+        context = context,
+        folder = folder,
+        targetFolder = targetFolder,
+        hadNoMedia = hadNoMedia,
+        targetExistedBefore = targetExistedBefore,
+        state = state,
+        options = options
+    )
     finishDecryptJournal(operation, batchOperation, options, targetExistedBefore, folderPath, state.failed)
     MediaIndexCoordinator.markFoldersDirty(listOf(folder.absolutePath, targetFolder.absolutePath))
     return if (state.failed) null else targetFolder.absolutePath
@@ -401,6 +409,7 @@ private fun CryptoManager.finalizeDecryptedTargetAndSource(
     folder: File,
     targetFolder: File,
     hadNoMedia: Boolean,
+    targetExistedBefore: Boolean,
     state: FolderDecryptRunState,
     options: AlbumCryptoOptions
 ) {
@@ -420,7 +429,8 @@ private fun CryptoManager.finalizeDecryptedTargetAndSource(
     )
     encryptedFolderCache[targetFolder.absolutePath] = false
 
-    if (hadNoMedia) {
+    val shouldCreateNoMedia = hadNoMedia && !targetExistedBefore
+    if (shouldCreateNoMedia) {
         val targetNoMedia = File(targetFolder, NOMEDIA)
         runCatching {
             targetNoMedia.createNewFile()

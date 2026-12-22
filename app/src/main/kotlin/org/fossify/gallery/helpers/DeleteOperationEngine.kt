@@ -11,6 +11,7 @@ const val SDK30_DELETE_CHUNK_SIZE = 250
 const val MEDIASTORE_DELETE_CHUNK_SIZE = 400
 const val DELETE_COPY_BUFFER_SIZE = 256 * 1024
 const val DELETE_UI_PROGRESS_INTERVAL_MS = 80L
+private val RECYCLE_BIN_COLLISION_REGEX = Regex("\\.__bin_\\d+__(?=(\\.[^./\\\\]+)?$)")
 
 data class DeleteBatchResult(
     val deletedPaths: List<String>,
@@ -31,6 +32,57 @@ data class RecycleBinReconcileResult(
  * cleaning empty recycle-bin parent folders, and restoring files without leaving duplicates.
  */
 object DeleteOperationEngine {
+
+    fun resolveUniqueRecycleBinDest(
+        recycleBinRoot: File,
+        sourcePath: String,
+        reservedPaths: MutableSet<String>? = null
+    ): File {
+        val primary = File(recycleBinRoot, sourcePath)
+        if (!isRecycleBinSlotTaken(primary, reservedPaths)) {
+            reservedPaths?.add(primary.absolutePath)
+            return primary
+        }
+        val parent = primary.parentFile ?: recycleBinRoot
+        val name = primary.name
+        val dotIdx = name.lastIndexOf('.')
+        val hasExt = dotIdx > 0 && dotIdx < name.length - 1
+        val stem = if (hasExt) name.substring(0, dotIdx) else name
+        val ext = if (hasExt) name.substring(dotIdx) else ""
+        var counter = 1
+        var candidate = File(parent, "$stem.__bin_${counter}__$ext")
+        while (isRecycleBinSlotTaken(candidate, reservedPaths)) {
+            counter++
+            candidate = File(parent, "$stem.__bin_${counter}__$ext")
+        }
+        reservedPaths?.add(candidate.absolutePath)
+        return candidate
+    }
+
+    private fun isRecycleBinSlotTaken(candidate: File, reservedPaths: Set<String>?): Boolean =
+        candidate.exists() || (reservedPaths != null && candidate.absolutePath in reservedPaths)
+
+    fun stripRecycleBinCollisionSuffix(path: String): String =
+        RECYCLE_BIN_COLLISION_REGEX.replace(path, "")
+
+    fun recycleBinRelativePath(binFile: File, recycleBinRoot: File): String {
+        val rootNorm = normalizeDirPath(recycleBinRoot)
+        val fileNorm = normalizeDirPath(binFile)
+        return if (fileNorm.startsWith("$rootNorm/")) {
+            fileNorm.removePrefix(rootNorm)
+        } else {
+            binFile.absolutePath.removePrefix(recycleBinRoot.absolutePath)
+        }
+    }
+
+    fun resolveOriginalPathFromRecycleBin(binFilePath: String, recycleBinPath: String): String {
+        val stripped = binFilePath.removePrefix(recycleBinPath.trimEnd('/'))
+        val withSlash = if (stripped.startsWith("/")) stripped else "/$stripped"
+        return stripRecycleBinCollisionSuffix(withSlash)
+    }
+
+    fun originalPathFromRecycleBinDbKey(dbPath: String, recycleBinPrefix: String): String =
+        stripRecycleBinCollisionSuffix(dbPath.removePrefix(recycleBinPrefix))
 
     fun copyToRecycleBinAtomically(
         expectedSize: Long,
@@ -385,8 +437,9 @@ object DeleteOperationEngine {
                 }
                 val fileNorm = normalizeDirPath(file)
                 if (!fileNorm.startsWith("$rootNorm/")) continue
-                val origPath = fileNorm.removePrefix(rootNorm)
-                if (origPath.trimEnd('/').lowercase() in registeredLower) continue
+                val binRelPath = fileNorm.removePrefix(rootNorm)
+                if (binRelPath.trimEnd('/').lowercase() in registeredLower) continue
+                val origPath = stripRecycleBinCollisionSuffix(binRelPath)
 
                 if (runCatching { doesOriginalExist(origPath) }.getOrDefault(true)) {
                     if (runCatching { file.delete() }.getOrDefault(false) || !file.exists()) {
@@ -394,7 +447,7 @@ object DeleteOperationEngine {
                         rolledBack++
                     }
                 } else {
-                    runCatching { adoptMissingDbEntry(origPath, file) }
+                    runCatching { adoptMissingDbEntry(binRelPath, file) }
                     adopted++
                 }
             }

@@ -26,6 +26,7 @@ import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_DELETE
 import org.fossify.gallery.helpers.CRYPTO_SKIPPED_FILES_KEEP
 import org.fossify.gallery.helpers.CryptoManager
 import org.fossify.gallery.helpers.OperationNotificationCategory
+import org.fossify.gallery.helpers.SkippedCryptoCleanupHelper
 import org.fossify.gallery.helpers.VaultSessionManager
 import org.fossify.gallery.helpers.ensureNotificationPermissionThenRun
 import org.fossify.gallery.models.PendingOperation
@@ -282,65 +283,72 @@ object OperationRecovery {
         val isEncrypt = first.kind == OperationJournal.KIND_ENCRYPT
         val batch = OperationJournal.decodeBatch(first.batchPayload)
         val deleteEmptyAlbumOverride = batch?.deleteEmptySourceFolder
-        val forceCleanupEmptyAlbum = if (deleteEmptyAlbumOverride == null) {
-            batch?.wipeSource == true
-        } else {
-            false
-        }
+        val forceCleanupEmptyAlbum = deleteEmptyAlbumOverride == null && batch?.wipeSource == true
 
         val skippedFiles = rows.map { File(it.sourcePath) }.filter { it.exists() && it.isFile }
         if (skippedFiles.isEmpty()) {
             OperationJournal.clear(opId)
             return null
         }
-        val identicalTargetMap = LinkedHashMap<String, File>()
-        rows.forEach { row ->
-            if (row.destPath.isNotBlank()) {
-                identicalTargetMap[File(row.sourcePath).absolutePath] = File(row.destPath)
-            }
-        }
+        val identicalTargetMap = rows.mapNotNull { row ->
+            row.destPath.takeIf { it.isNotBlank() }?.let { File(row.sourcePath).absolutePath to File(it) }
+        }.toMap(LinkedHashMap())
 
         val allApproved = rows.all { it.state == OperationJournal.STATE_DELETE_SKIPPED_APPROVED }
-        val mode = if (isEncrypt) {
-            runCatching { context.getSkippedEncryptFilesMode() }.getOrDefault(-1)
-        } else {
-            -1
-        }
+        val mode = if (isEncrypt) runCatching { context.getSkippedEncryptFilesMode() }.getOrDefault(-1) else -1
         return when {
-            !isEncrypt -> {
+            !isEncrypt || mode == CRYPTO_SKIPPED_FILES_KEEP -> {
                 OperationJournal.clear(opId)
                 null
             }
-            allApproved || mode == CRYPTO_SKIPPED_FILES_DELETE -> {
-                // Only clear the journal when the wipe actually ran; if another operation
-                // owns the registry the rows stay put so a later pass can retry the delete.
-                val wipeRan = ForegroundOperationRegistry.withOperation(context, "skipped-crypto-wipe") {
-                    deleteSkippedCryptoSourcesBlocking(
-                        context = context,
-                        skippedFiles = skippedFiles,
-                        identicalTargetMap = identicalTargetMap,
-                        forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
-                        deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
-                    )
-                } != null
-                if (wipeRan) {
-                    OperationJournal.clear(opId)
-                }
-                null
-            }
-            mode == CRYPTO_SKIPPED_FILES_KEEP -> {
-                OperationJournal.clear(opId)
-                null
-            }
-            else -> PendingSkippedDialog(
-                operationId = opId,
-                isEncrypt = isEncrypt,
+            allApproved || mode == CRYPTO_SKIPPED_FILES_DELETE -> settleAutoDeleteSkippedBatch(
+                context = context,
+                opId = opId,
                 skippedFiles = skippedFiles,
                 identicalTargetMap = identicalTargetMap,
+                allApproved = allApproved,
                 forceCleanupEmptyAlbum = forceCleanupEmptyAlbum,
                 deleteEmptyAlbumOverride = deleteEmptyAlbumOverride
             )
+            else -> PendingSkippedDialog(
+                opId, isEncrypt, skippedFiles, identicalTargetMap,
+                forceCleanupEmptyAlbum, deleteEmptyAlbumOverride
+            )
         }
+    }
+
+    private fun settleAutoDeleteSkippedBatch(
+        context: Context,
+        opId: String,
+        skippedFiles: List<File>,
+        identicalTargetMap: Map<String, File>,
+        allApproved: Boolean,
+        forceCleanupEmptyAlbum: Boolean,
+        deleteEmptyAlbumOverride: Boolean?
+    ): PendingSkippedDialog? {
+        val (identicalFiles, nonIdenticalFiles) = SkippedCryptoCleanupHelper.partitionSkippedFiles(
+            skippedFiles,
+            identicalTargetMap
+        )
+        val targetFiles = if (allApproved) skippedFiles else identicalFiles
+        // Clear journal only when wipe runs; if busy, keep rows for a later pass.
+        val wipeRan = targetFiles.isEmpty() || ForegroundOperationRegistry.withOperation(
+            context,
+            "skipped-crypto-wipe"
+        ) {
+            deleteSkippedCryptoSourcesBlocking(
+                context, targetFiles, identicalTargetMap,
+                forceCleanupEmptyAlbum, deleteEmptyAlbumOverride, allApproved
+            )
+        } != null
+        if (!allApproved && nonIdenticalFiles.isNotEmpty()) {
+            return PendingSkippedDialog(
+                opId, true, nonIdenticalFiles, emptyMap(),
+                forceCleanupEmptyAlbum, deleteEmptyAlbumOverride
+            )
+        }
+        if (wipeRan) OperationJournal.clear(opId)
+        return null
     }
 
     private fun promptedOperationIdsSnapshot(): Set<String> =
