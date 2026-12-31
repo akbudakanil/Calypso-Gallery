@@ -83,11 +83,12 @@ internal object OperationReconciler {
             recycleBinRoot = binRoot,
             registeredDeletedOrigPaths = registeredOrigPaths,
             doesOriginalExist = { origPath -> File(origPath).exists() },
-            adoptMissingDbEntry = { origPath, binFile ->
+            adoptMissingDbEntry = { binRelPath, binFile ->
+                val origPath = DeleteOperationEngine.stripRecycleBinCollisionSuffix(binRelPath)
                 val medium = Medium(
                     id = null,
                     name = origPath.getFilenameFromPath(),
-                    path = "$RECYCLE_BIN$origPath",
+                    path = "$RECYCLE_BIN$binRelPath",
                     parentPath = origPath.getParentPath(),
                     modified = binFile.lastModified(),
                     taken = binFile.lastModified(),

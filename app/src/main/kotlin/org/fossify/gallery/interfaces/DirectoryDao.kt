@@ -22,7 +22,11 @@ interface DirectoryDao {
     @Query("DELETE FROM directories WHERE path = :path COLLATE NOCASE")
     fun deleteDirPath(path: String)
 
-    @Query("DELETE FROM directories WHERE path LIKE :pathPrefix || '%' COLLATE NOCASE")
+    @Query(
+        "DELETE FROM directories WHERE path = RTRIM(:pathPrefix, '/') COLLATE NOCASE " +
+            "OR SUBSTR(path, 1, LENGTH(RTRIM(:pathPrefix, '/')) + 1) = " +
+            "RTRIM(:pathPrefix, '/') || '/' COLLATE NOCASE"
+    )
     fun deleteDirPrefix(pathPrefix: String)
 
     @Query("UPDATE OR REPLACE directories SET thumbnail = :thumbnail, media_count = :mediaCnt, last_modified = :lastModified, date_taken = :dateTaken, size = :size, media_types = :mediaTypes, sort_value = :sortValue WHERE path = :path COLLATE NOCASE")

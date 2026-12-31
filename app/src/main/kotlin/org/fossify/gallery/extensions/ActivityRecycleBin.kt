@@ -118,7 +118,7 @@ fun BaseSimpleActivity.restoreRecycleBinPaths(paths: ArrayList<String>, callback
                             continue
                         }
 
-                        val origPath = source.removePrefix(recycleBinPath)
+                        val origPath = DeleteOperationEngine.resolveOriginalPathFromRecycleBin(source, recycleBinPath)
                         val destination = plannedDestinations[index]
                         val lastModified = sourceFile.lastModified()
 
@@ -195,7 +195,7 @@ private fun BaseSimpleActivity.planRecycleRestoreDestinations(paths: List<String
     val plannedSet = HashSet<String>()
     var shownRestoringToPictures = false
     for (source in paths) {
-        var destination = source.removePrefix(recycleBinPath)
+        var destination = DeleteOperationEngine.resolveOriginalPathFromRecycleBin(source, recycleBinPath)
         val destinationParent = destination.getParentPath()
         if (isRestrictedWithSAFSdk30(destinationParent) && !isInDownloadDir(destinationParent)) {
             val picturesDirectory = getPicturesDirectoryPath(destination)

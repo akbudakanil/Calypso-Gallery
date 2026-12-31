@@ -607,6 +607,41 @@ fun CryptoManager.previewEncryptAlbumConflict(context: Context, folderPath: Stri
     return AlbumConflictPreview(existingName = existingName, renamedPreview = renamedPreview)
 }
 
+fun CryptoManager.previewEncryptAlbumConflicts(
+    context: Context,
+    folderPaths: List<String>
+): List<AlbumConflictPreview> {
+    val vaultRoot = findVaultRoot(context)
+    val conflicts = ArrayList<AlbumConflictPreview>()
+    val seenLowerNames = HashSet<String>()
+    for (folderPath in folderPaths) {
+        val folder = File(folderPath)
+        if (!folder.exists() || !folder.isDirectory) continue
+        val rawFolderName = getDecryptedFolderName(folder) ?: folder.name
+        val existingConflict = previewEncryptAlbumConflict(context, folderPath)
+        if (existingConflict != null) {
+            conflicts.add(existingConflict)
+            seenLowerNames.add(existingConflict.existingName.lowercase())
+            continue
+        }
+        val key = rawFolderName.lowercase()
+        if (!seenLowerNames.add(key)) {
+            val baseRenamed = if (vaultRoot != null) {
+                resolveUniqueEncryptedAlbumName(vaultRoot, rawFolderName)
+            } else {
+                "$rawFolderName(1)"
+            }
+            val renamedPreview = if (baseRenamed.equals(rawFolderName, ignoreCase = true)) {
+                "$rawFolderName(1)"
+            } else {
+                baseRenamed
+            }
+            conflicts.add(AlbumConflictPreview(existingName = rawFolderName, renamedPreview = renamedPreview))
+        }
+    }
+    return conflicts
+}
+
 
 fun CryptoManager.previewDecryptAlbumConflict(
     context: Context,

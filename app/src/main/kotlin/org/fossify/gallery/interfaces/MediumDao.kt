@@ -41,7 +41,11 @@ interface MediumDao {
     @Query("DELETE FROM media WHERE parent_path = :path COLLATE NOCASE")
     fun deleteMediaFromPath(path: String)
 
-    @Query("DELETE FROM media WHERE full_path LIKE :pathPrefix || '%' COLLATE NOCASE")
+    @Query(
+        "DELETE FROM media WHERE full_path = RTRIM(:pathPrefix, '/') COLLATE NOCASE " +
+            "OR SUBSTR(full_path, 1, LENGTH(RTRIM(:pathPrefix, '/')) + 1) = " +
+            "RTRIM(:pathPrefix, '/') || '/' COLLATE NOCASE"
+    )
     fun deleteMediaByPrefix(pathPrefix: String)
 
     @Query("UPDATE OR REPLACE media SET filename = :newFilename, full_path = :newFullPath, parent_path = :newParentPath WHERE full_path = :oldPath COLLATE NOCASE")

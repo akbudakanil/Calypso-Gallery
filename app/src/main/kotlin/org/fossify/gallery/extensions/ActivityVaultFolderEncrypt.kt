@@ -21,7 +21,7 @@ import org.fossify.gallery.helpers.getVaultProtectionType
 import org.fossify.gallery.helpers.isEncryptableMediaFile
 import org.fossify.gallery.helpers.operations.ForegroundOperationRegistry
 import org.fossify.gallery.helpers.operations.OperationFaults
-import org.fossify.gallery.helpers.previewEncryptAlbumConflict
+import org.fossify.gallery.helpers.previewEncryptAlbumConflicts
 import org.fossify.gallery.helpers.showSkippedIdenticalToast
 import java.io.File
 import java.util.Collections
@@ -41,7 +41,7 @@ internal fun BaseSimpleActivity.encryptVaultFolders(
         promptUnlockForFolderEncrypt { encryptVaultFolders(paths, deleteEmptyFolder, onFinished) }
         return
     }
-    val conflicts = paths.mapNotNull { CryptoManager.previewEncryptAlbumConflict(this, it) }
+    val conflicts = CryptoManager.previewEncryptAlbumConflicts(this, paths)
     resolveAlbumCryptoOptions(
         activity = this,
         conflicts = conflicts,
