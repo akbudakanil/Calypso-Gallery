@@ -5,7 +5,7 @@ import android.widget.TextView
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.internalStoragePath
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
@@ -187,7 +187,7 @@ fun BaseSimpleActivity.promptSyncVaultFromExternal(
                                 getAlertDialogBuilder()
                                     .setPositiveButton(org.fossify.commons.R.string.ok, null)
                                     .apply {
-                                        setupDialogStuff(
+                                        setupTrackedDialogStuff(
                                             summaryView,
                                             this,
                                             titleId = R.string.sync_vault_from_external

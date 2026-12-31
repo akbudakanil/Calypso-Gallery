@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Looper
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.ConfirmationDialog
+import org.fossify.gallery.dialogs.TrackedConfirmationDialog
 import org.fossify.commons.extensions.deleteFile
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getFileInputStreamSync
@@ -498,7 +498,7 @@ fun BaseSimpleActivity.emptyAndDisableTheRecycleBin(callback: () -> Unit) {
 }
 
 fun BaseSimpleActivity.showRecycleBinEmptyingDialog(callback: () -> Unit) {
-    ConfirmationDialog(
+    TrackedConfirmationDialog(
         this,
         "",
         org.fossify.commons.R.string.empty_recycle_bin_confirmation,
@@ -510,7 +510,7 @@ fun BaseSimpleActivity.showRecycleBinEmptyingDialog(callback: () -> Unit) {
 }
 
 fun BaseSimpleActivity.showRestoreConfirmationDialog(count: Int, callback: () -> Unit) {
-    ConfirmationDialog(
+    TrackedConfirmationDialog(
         activity = this,
         message = resources.getQuantityString(R.plurals.restore_confirmation, count, count),
         positive = org.fossify.commons.R.string.yes,

@@ -1,5 +1,6 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import android.app.Activity
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
@@ -100,7 +101,7 @@ class AppSecurityDialog(
 
         updateDialogDimensions()
 
-        activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder) { alertDialog ->
             dialog = alertDialog
             alertDialog.applyScreenCapturePolicy(ScreenCaptureSurface.CREDENTIAL)
             alertDialog.setCanceledOnTouchOutside(false)

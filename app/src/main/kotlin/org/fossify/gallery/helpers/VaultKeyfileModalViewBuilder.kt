@@ -22,7 +22,7 @@ import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
@@ -88,7 +88,7 @@ internal class VaultKeyfileModalViewBuilder(val activity: BaseSimpleActivity) {
         val builder = activity.getAlertDialogBuilder()
             .setView(scroll)
             .setCancelable(true)
-        activity.setupDialogStuff(scroll, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(scroll, builder) { alertDialog ->
             // After setupDialogStuff applied the user font: bounds modal boxes/buttons.
             scroll.normalizeCustomFontLineHeightRecursively()
             alertDialog.applyScreenCapturePolicy()

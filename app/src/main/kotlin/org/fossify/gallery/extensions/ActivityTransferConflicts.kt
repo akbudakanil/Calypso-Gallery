@@ -3,6 +3,7 @@ package org.fossify.gallery.extensions
 import android.app.Activity
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.FileConflictDialog
+import org.fossify.gallery.helpers.trackAsInAppWindow
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
@@ -111,7 +112,7 @@ fun BaseSimpleActivity.resolveStandardFilenameConflicts(
             return
         }
         val conflict = conflicts[index]
-        FileConflictDialog(
+        val conflictDialog = FileConflictDialog(
             activity = this,
             fileDirItem = conflict.fileDirItem,
             showApplyToAllCheckbox = conflicts.size > 1
@@ -126,6 +127,7 @@ fun BaseSimpleActivity.resolveStandardFilenameConflicts(
                 askNext(index + 1)
             }
         }
+        conflictDialog.view.root.trackAsInAppWindow()
     }
 
     runOnUiThread {

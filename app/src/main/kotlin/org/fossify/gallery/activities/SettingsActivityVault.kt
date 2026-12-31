@@ -11,7 +11,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.isExternalStorageManager
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.commons.helpers.SHOW_ALL_TABS
@@ -420,7 +420,7 @@ internal fun SettingsActivity.setupShareMetadata() {
 
     binding.settingsShareMetadataHolder.setOnClickListener {
         // Title + info icon live inside the content view (mirrors the skipped-files settings
-        // dialog): setupDialogStuff() would replace a custom dialog title, hiding the icon.
+        // dialog): setupTrackedDialogStuff() would replace a custom dialog title, hiding the icon.
         val dialogBinding = DialogShareMetadataModeBinding.inflate(layoutInflater)
         when (config.shareMetadataMode) {
             SHARE_METADATA_MODE_OFF -> dialogBinding.shareMetadataModeOff.isChecked = true
@@ -440,7 +440,7 @@ internal fun SettingsActivity.setupShareMetadata() {
         getAlertDialogBuilder()
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                setupDialogStuff(dialogBinding.root, this, 0) { alertDialog ->
+                setupTrackedDialogStuff(dialogBinding.root, this, 0) { alertDialog ->
                     alertDialog.applyScreenCapturePolicy()
                     fun selectMode(mode: Int) {
                         config.shareMetadataMode = mode
@@ -613,7 +613,7 @@ private fun SettingsActivity.setupExportVault() {
             }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                setupDialogStuff(dialogBinding.root, this, R.string.export_encrypted_vault)
+                setupTrackedDialogStuff(dialogBinding.root, this, R.string.export_encrypted_vault)
             }
     }
 }

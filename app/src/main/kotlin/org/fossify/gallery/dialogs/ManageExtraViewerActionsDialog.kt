@@ -2,7 +2,7 @@ package org.fossify.gallery.dialogs
 
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogManageExtraViewerActionsBinding
 import org.fossify.gallery.extensions.config
@@ -31,7 +31,7 @@ class ManageExtraViewerActionsDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.manage_extra_viewer_actions) {
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.manage_extra_viewer_actions) {
                     binding.root.normalizeCustomFontLineHeightRecursively()
                 }
             }

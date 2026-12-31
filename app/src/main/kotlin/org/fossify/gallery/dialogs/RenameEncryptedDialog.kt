@@ -13,7 +13,7 @@ import androidx.appcompat.widget.AppCompatEditText
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.isAValidFilename
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.showKeyboard
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.value
@@ -54,7 +54,7 @@ class RenameEncryptedItemDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(binding.root, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     alertDialog.showKeyboard(binding.renameEncryptedFilenameValue)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val newBase = binding.renameEncryptedFilenameValue.value.trim()
@@ -127,7 +127,7 @@ class RenameEncryptedItemsDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(container, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(container, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     alertDialog.showKeyboard(editText)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val baseName = editText.text.toString().trim()
@@ -204,7 +204,7 @@ class RenameEncryptedFolderDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(binding.root, this, org.fossify.commons.R.string.rename) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     alertDialog.showKeyboard(editText)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val newName = editText.text.toString().trim()

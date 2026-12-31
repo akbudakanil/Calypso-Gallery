@@ -17,7 +17,7 @@ import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.views.MySeekBar
 import org.fossify.commons.views.MyTextView
@@ -127,7 +127,7 @@ object BruteForceDialog {
         activity.getAlertDialogBuilder()
             .setCancelable(false)
             .apply {
-                activity.setupDialogStuff(messageView, this, cancelOnTouchOutside = false) { dialog ->
+                activity.setupTrackedDialogStuff(messageView, this, cancelOnTouchOutside = false) { dialog ->
                     progressDialog = dialog
                 }
             }
@@ -447,7 +447,7 @@ object BruteForceDialog {
                 dialog.dismiss()
             }
             .apply {
-                activity.setupDialogStuff(view, this, titleId = R.string.brute_force_time_title)
+                activity.setupTrackedDialogStuff(view, this, titleId = R.string.brute_force_time_title)
             }
     }
 }

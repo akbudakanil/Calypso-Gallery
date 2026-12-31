@@ -318,6 +318,7 @@ class CalypsoOverflowMenuPopup(private val activity: Activity) {
         cardContainer.scaleY = 0.90f
         cardContainer.translationY = -8f * density
 
+        cardContainer.trackAsInAppWindow()
         popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, popupX, popupY)
 
         cardContainer.animate()

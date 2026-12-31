@@ -16,6 +16,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.databinding.FragmentPlaybackSpeedBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.Config
+import org.fossify.gallery.helpers.trackAsInAppWindow
 import org.fossify.gallery.interfaces.PlaybackSpeedListener
 
 class PlaybackSpeedFragment : BottomSheetDialogFragment() {
@@ -52,6 +53,7 @@ class PlaybackSpeedFragment : BottomSheetDialogFragment() {
         }
 
         (dialog as? BottomSheetDialog)?.behavior?.state = BottomSheetBehavior.STATE_EXPANDED
+        binding.root.trackAsInAppWindow()
         return binding.root
     }
 

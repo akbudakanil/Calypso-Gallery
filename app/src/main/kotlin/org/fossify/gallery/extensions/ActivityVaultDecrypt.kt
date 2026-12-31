@@ -2,7 +2,7 @@ package org.fossify.gallery.extensions
 
 import android.os.Environment
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.gallery.dialogs.TrackedFilePickerDialog
 import org.fossify.commons.extensions.getDefaultCopyDestinationPath
 import org.fossify.commons.extensions.getParentPath
 import org.fossify.commons.extensions.humanizePath
@@ -437,7 +437,7 @@ private fun BaseSimpleActivity.openPhysicalDecryptParentPicker(
     } else {
         rawDefaultPath
     }
-    FilePickerDialog(
+    TrackedFilePickerDialog(
         this,
         defaultPath,
         false,
@@ -447,7 +447,7 @@ private fun BaseSimpleActivity.openPhysicalDecryptParentPicker(
     ) { picked ->
         if (CryptoManager.isEncryptedFolderPath(this, picked) || isEncryptedVaultAlbum(picked)) {
             toast(R.string.cannot_target_encrypted_album)
-            return@FilePickerDialog
+            return@TrackedFilePickerDialog
         }
         config.lastCopyPath = picked
         handleLockedFolderOpening(picked) { success ->

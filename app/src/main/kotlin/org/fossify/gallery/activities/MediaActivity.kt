@@ -26,7 +26,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.SimpleTarget
 import com.bumptech.glide.request.transition.Transition
-import org.fossify.commons.dialogs.CreateNewFolderDialog
+import org.fossify.gallery.dialogs.TrackedCreateNewFolderDialog
 import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.areSystemAnimationsEnabled
 import org.fossify.commons.extensions.beGone
@@ -1381,7 +1381,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun createNewFolder() {
-        CreateNewFolderDialog(this, mPath) {
+        TrackedCreateNewFolderDialog(this, mPath) {
             config.tempFolderPath = it
         }
     }

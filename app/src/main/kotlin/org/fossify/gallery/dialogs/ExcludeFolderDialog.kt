@@ -7,7 +7,7 @@ import org.fossify.commons.databinding.RadioButtonBinding
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getBasePath
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.databinding.DialogExcludeFolderBinding
 import org.fossify.gallery.extensions.config
 
@@ -36,7 +36,7 @@ class ExcludeFolderDialog(val activity: BaseSimpleActivity, val selectedPaths: L
             .setPositiveButton(org.fossify.commons.R.string.ok) { dialog, which -> dialogConfirmed() }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this)
+                activity.setupTrackedDialogStuff(binding.root, this)
             }
     }
 

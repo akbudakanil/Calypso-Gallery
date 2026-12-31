@@ -30,7 +30,7 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.isSvg
 import org.fossify.commons.extensions.isVideoFast
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
@@ -163,7 +163,7 @@ class SmartFileConflictDialog(
                 previewDialog?.dismiss()
             }
             .apply {
-                activity.setupDialogStuff(binding.root, this) {
+                activity.setupTrackedDialogStuff(binding.root, this) {
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     val dangerText = SettingsCardUi.dangerTextColor(
                         AppearanceManager.resolve(activity, activity.config)
@@ -470,7 +470,7 @@ class SmartFileConflictDialog(
         activity.getAlertDialogBuilder()
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .apply {
-                activity.setupDialogStuff(container, this, titleText = title) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(container, this, titleText = title) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     previewDialog = alertDialog
                 }
             }

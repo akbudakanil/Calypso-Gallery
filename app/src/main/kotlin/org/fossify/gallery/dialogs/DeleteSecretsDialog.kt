@@ -7,7 +7,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogDeleteSecretsBinding
 import org.fossify.gallery.extensions.config
@@ -101,7 +101,7 @@ class DeleteSecretsDialog(
                 countDownTimer?.cancel()
             }
 
-        activity.setupDialogStuff(binding.root, builder, titleId = titleId) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder, titleId = titleId) { alertDialog ->
             // Runs after setupDialogStuff applied the user font: keeps the filled/outlined
             // confirm buttons at their designed height on API 26-27 as well.
             binding.root.normalizeCustomFontLineHeightRecursively()

@@ -7,7 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.helpers.VIEW_TYPE_GRID
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.gallery.R
@@ -43,7 +43,7 @@ class PickMediumDialog(val activity: BaseSimpleActivity, val path: String, val c
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .setNeutralButton(R.string.other_folder) { dialogInterface, i -> showOtherFolder() }
             .apply {
-                activity.setupDialogStuff(binding.root, this, org.fossify.commons.R.string.select_photo) { alertDialog -> alertDialog.applyScreenCapturePolicy()
+                activity.setupTrackedDialogStuff(binding.root, this, org.fossify.commons.R.string.select_photo) { alertDialog -> alertDialog.applyScreenCapturePolicy()
                     dialog = alertDialog
                 }
             }

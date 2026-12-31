@@ -17,7 +17,7 @@ import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.isGone
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.showKeyboard
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.VIEW_TYPE_GRID
@@ -74,7 +74,7 @@ class CreateVirtualAlbumDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(container, this, titleId = titleId) { alertDialog ->
+                activity.setupTrackedDialogStuff(container, this, titleId = titleId) { alertDialog ->
                     if (isHidden) {
                         alertDialog.applyScreenCapturePolicy()
                         vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
@@ -138,7 +138,7 @@ class RenameVirtualAlbumDialog(
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(container, this, R.string.rename_virtual_album) { alertDialog ->
+                activity.setupTrackedDialogStuff(container, this, R.string.rename_virtual_album) { alertDialog ->
                     if (activity.config.temporarilyShowHidden) {
                         alertDialog.applyScreenCapturePolicy()
                         vaultLockReg = alertDialog.registerVaultLockAutoDismiss(
@@ -217,7 +217,7 @@ class PickVirtualAlbumDialog(
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .setNeutralButton(R.string.new_album) { _, _ -> openCreateVirtualAlbum() }
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.add_to_virtual_album) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.add_to_virtual_album) { alertDialog ->
                     dialog = alertDialog
                     if (isHiddenSource) {
                         alertDialog.applyScreenCapturePolicy()

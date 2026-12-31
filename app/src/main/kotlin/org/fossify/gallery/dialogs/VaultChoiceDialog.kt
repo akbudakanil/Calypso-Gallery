@@ -18,7 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.models.RadioItem
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
@@ -199,7 +199,7 @@ class VaultChoiceDialog(
             }
         }
 
-        // Plain TextView so setupDialogStuff()'s updateTextColors() keeps palette.primary.
+        // Plain TextView so setupTrackedDialogStuff()'s updateTextColors() keeps palette.primary.
         val cancelBtn = TextView(activity).apply {
             text = activity.getString(org.fossify.commons.R.string.cancel)
             gravity = Gravity.CENTER
@@ -241,7 +241,7 @@ class VaultChoiceDialog(
             .setView(root)
             .setCancelable(true)
 
-        activity.setupDialogStuff(root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(root, builder) { alertDialog ->
             // After setupDialogStuff applied the user font: bounds rows and cancel box.
             root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog

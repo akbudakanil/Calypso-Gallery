@@ -2,10 +2,10 @@ package org.fossify.gallery.dialogs
 
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.RadioGroupDialog
+import org.fossify.gallery.dialogs.TrackedRadioGroupDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.hideKeyboard
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.value
 import org.fossify.commons.models.RadioItem
 import org.fossify.gallery.R
@@ -40,7 +40,7 @@ class SlideshowDialog(val activity: BaseSimpleActivity, val callback: () -> Unit
                     RadioItem(SLIDESHOW_ANIMATION_FADE, activity.getString(R.string.fade))
                 )
 
-                RadioGroupDialog(activity, items, activity.config.slideshowAnimation) {
+                TrackedRadioGroupDialog(activity, items, activity.config.slideshowAnimation) {
                     activity.config.slideshowAnimation = it as Int
                     animationValue.text = getAnimationText()
                 }
@@ -78,7 +78,7 @@ class SlideshowDialog(val activity: BaseSimpleActivity, val callback: () -> Unit
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this) { alertDialog ->
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     alertDialog.hideKeyboard()
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

@@ -3,7 +3,7 @@ package org.fossify.gallery.dialogs
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.databinding.DialogOtherAspectRatioBinding
 
 class OtherAspectRatioDialog(
@@ -60,7 +60,7 @@ class OtherAspectRatioDialog(
         activity.getAlertDialogBuilder()
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this) { alertDialog ->
                     dialog = alertDialog
                 }
             }

@@ -24,11 +24,11 @@ import com.google.gson.Gson
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
-import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.dialogs.FolderLockingNoticeDialog
-import org.fossify.commons.dialogs.PropertiesDialog
-import org.fossify.commons.dialogs.RenameItemDialog
-import org.fossify.commons.dialogs.RenameItemsDialog
+import org.fossify.gallery.dialogs.TrackedConfirmationDialog
+import org.fossify.gallery.dialogs.TrackedFolderLockingNoticeDialog
+import org.fossify.gallery.dialogs.TrackedFolderPropertiesDialog
+import org.fossify.gallery.dialogs.TrackedRenameItemDialog
+import org.fossify.gallery.dialogs.TrackedRenameItemsDialog
 import org.fossify.gallery.dialogs.AppSecurityDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
@@ -557,14 +557,14 @@ class DirectoryAdapter(
             if (path != FAVORITES && path != RECYCLE_BIN) {
                 activity.handleLockedFolderOpening(path) { success ->
                     if (success) {
-                        PropertiesDialog(activity, path, config.shouldShowHidden)
+                        TrackedFolderPropertiesDialog(activity, path)
                     }
                 }
             }
         } else {
-            PropertiesDialog(activity, getSelectedPaths().filter {
+            TrackedFolderPropertiesDialog(activity, getSelectedPaths().filter {
                 it != FAVORITES && it != RECYCLE_BIN && !config.isFolderProtected(it)
-            }.toMutableList(), config.shouldShowHidden)
+            }.toMutableList())
         }
     }
 
@@ -602,7 +602,7 @@ class DirectoryAdapter(
 
             activity.handleLockedFolderOpening(sourcePath) { success ->
                 if (success) {
-                    RenameItemDialog(activity, dir.absolutePath) { newPath ->
+                    TrackedRenameItemDialog(activity, dir.absolutePath) { newPath ->
                         activity.runOnUiThread {
                             firstDir.apply {
                                 path = newPath
@@ -626,7 +626,7 @@ class DirectoryAdapter(
             }
         } else {
             val paths = getSelectedPaths().filter { !activity.isAStorageRootFolder(it) && !config.isFolderProtected(it) } as ArrayList<String>
-            RenameItemsDialog(activity, paths) {
+            TrackedRenameItemsDialog(activity, paths) {
                 ensureBackgroundThread {
                     activity.repairReferencesAfterExternalChange(force = true)
                     activity.runOnUiThread {
@@ -1012,7 +1012,7 @@ class DirectoryAdapter(
             return
         }
         if (paths.any { HiddenFoldersPolicy.isDotHiddenPath(it) || it.isThisOrParentFolderHidden() }) {
-            ConfirmationDialog(activity, "", R.string.cant_unhide_folder, org.fossify.commons.R.string.ok, 0) {}
+            TrackedConfirmationDialog(activity, "", R.string.cant_unhide_folder, org.fossify.commons.R.string.ok, 0) {}
             return
         }
         if (isRPlus() && !isExternalStorageManager()) {
@@ -1034,7 +1034,7 @@ class DirectoryAdapter(
         if (config.wasFolderLockingNoticeShown) {
             lockFolder()
         } else {
-            FolderLockingNoticeDialog(activity) {
+            TrackedFolderLockingNoticeDialog(activity) {
                 lockFolder()
             }
         }
@@ -1370,7 +1370,7 @@ class DirectoryAdapter(
             else -> {
                 val itemsCnt = selectedKeys.size
                 if (itemsCnt == 1 && getSelectedItems().first().isRecycleBin()) {
-                    ConfirmationDialog(
+                    TrackedConfirmationDialog(
                         activity,
                         "",
                         org.fossify.commons.R.string.empty_recycle_bin_confirmation,
@@ -1413,7 +1413,7 @@ class DirectoryAdapter(
         }
 
         val question = String.format(resources.getString(R.string.delete_virtual_album_confirmation), items)
-        ConfirmationDialog(
+        TrackedConfirmationDialog(
             activity,
             question,
             0,

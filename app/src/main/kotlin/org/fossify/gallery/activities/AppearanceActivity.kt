@@ -24,7 +24,7 @@ import org.fossify.commons.dialogs.ColorPickerDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.isSystemInDarkMode
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
@@ -445,7 +445,7 @@ class AppearanceActivity : SimpleActivity() {
                 action()
             }
             .apply {
-                setupDialogStuff(messageView, this)
+                setupTrackedDialogStuff(messageView, this)
             }
     }
 
@@ -499,7 +499,7 @@ class AppearanceActivity : SimpleActivity() {
         getAlertDialogBuilder()
             .setPositiveButton(R.string.save_theme) { _, _ -> saveCurrentTheme() }
             .apply {
-                setupDialogStuff(contentView, this, R.string.saved_themes) { alertDialog ->
+                setupTrackedDialogStuff(contentView, this, R.string.saved_themes) { alertDialog ->
                     dialog = alertDialog
                 }
             }
@@ -603,7 +603,7 @@ class AppearanceActivity : SimpleActivity() {
             }
         }
         getAlertDialogBuilder().apply {
-            setupDialogStuff(listView, this, org.fossify.commons.R.string.app_font) { alertDialog ->
+            setupTrackedDialogStuff(listView, this, org.fossify.commons.R.string.app_font) { alertDialog ->
                 dialog = alertDialog
             }
         }

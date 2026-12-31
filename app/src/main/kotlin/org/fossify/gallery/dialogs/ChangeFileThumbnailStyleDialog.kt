@@ -2,9 +2,9 @@ package org.fossify.gallery.dialogs
 
 import android.content.DialogInterface
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.RadioGroupDialog
+import org.fossify.gallery.dialogs.TrackedRadioGroupDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.models.RadioItem
 import org.fossify.gallery.databinding.DialogChangeFileThumbnailStyleBinding
 import org.fossify.gallery.extensions.config
@@ -39,7 +39,7 @@ class ChangeFileThumbnailStyleDialog(val activity: BaseSimpleActivity) : DialogI
                     RadioItem(64, "64x")
                 )
 
-                RadioGroupDialog(activity, items, thumbnailSpacing) {
+                TrackedRadioGroupDialog(activity, items, thumbnailSpacing) {
                     thumbnailSpacing = it as Int
                     updateThumbnailSpacingText()
                 }
@@ -52,7 +52,7 @@ class ChangeFileThumbnailStyleDialog(val activity: BaseSimpleActivity) : DialogI
             .setPositiveButton(org.fossify.commons.R.string.ok, this)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) {
+                activity.setupTrackedDialogStuff(binding.root, this) {
                     binding.root.normalizeCustomFontLineHeightRecursively()
                 }
             }

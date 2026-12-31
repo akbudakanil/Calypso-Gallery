@@ -1,5 +1,6 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import android.graphics.Point
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
@@ -54,7 +55,7 @@ class ResizeDialog(val activity: BaseSimpleActivity, val size: Point, val callba
             .setPositiveButton(org.fossify.commons.R.string.ok, null)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.resize_and_save) { alertDialog ->
+                activity.setupTrackedDialogStuff(binding.root, this, R.string.resize_and_save) { alertDialog ->
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     alertDialog.showKeyboard(binding.resizeImageWidth)
                     alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

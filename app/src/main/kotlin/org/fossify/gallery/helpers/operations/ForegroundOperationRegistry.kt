@@ -8,7 +8,7 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.views.MyTextView
 import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
@@ -178,7 +178,7 @@ object ForegroundOperationRegistry {
                 .setCancelable(true)
                 .setPositiveButton(org.fossify.commons.R.string.ok, null)
                 .apply {
-                    activity.setupDialogStuff(
+                    activity.setupTrackedDialogStuff(
                         messageView,
                         this,
                         titleId = R.string.file_operation_generic,

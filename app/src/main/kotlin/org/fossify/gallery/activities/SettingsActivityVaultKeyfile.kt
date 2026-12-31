@@ -12,7 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.isExternalStorageManager
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PROTECTION_PIN
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -346,7 +346,7 @@ private fun SettingsActivity.showKeyfileUpdatingDialog(): () -> Unit {
         .setView(root)
         .setCancelable(false)
 
-    setupDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
+    setupTrackedDialogStuff(root, builder, cancelOnTouchOutside = false) { alertDialog ->
         root.normalizeCustomFontLineHeightRecursively()
         alertDialog.applyScreenCapturePolicy()
         alertDialog.setCancelable(false)

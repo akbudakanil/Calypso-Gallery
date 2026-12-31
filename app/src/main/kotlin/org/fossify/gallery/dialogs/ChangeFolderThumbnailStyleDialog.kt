@@ -1,5 +1,6 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import android.content.DialogInterface
 import android.widget.RelativeLayout
 import com.bumptech.glide.Glide
@@ -28,7 +29,7 @@ class ChangeFolderThumbnailStyleDialog(val activity: BaseSimpleActivity, val cal
             .setPositiveButton(org.fossify.commons.R.string.ok, this)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
-                activity.setupDialogStuff(binding.root, this) {
+                activity.setupTrackedDialogStuff(binding.root, this) {
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     setupStyle()
                     setupMediaCount()

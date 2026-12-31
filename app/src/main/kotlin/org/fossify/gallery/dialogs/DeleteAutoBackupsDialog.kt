@@ -6,7 +6,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.databinding.DialogDeleteAutoBackupsBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.normalizeCustomFontLineHeightRecursively
@@ -52,7 +52,7 @@ class DeleteAutoBackupsDialog(
         }
 
         val builder = activity.getAlertDialogBuilder()
-        activity.setupDialogStuff(binding.root, builder) { alertDialog ->
+        activity.setupTrackedDialogStuff(binding.root, builder) { alertDialog ->
             binding.root.normalizeCustomFontLineHeightRecursively()
             dialog = alertDialog
         }

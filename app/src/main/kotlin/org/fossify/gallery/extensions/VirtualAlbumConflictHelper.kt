@@ -2,6 +2,7 @@ package org.fossify.gallery.extensions
 
 import android.app.Activity
 import org.fossify.commons.dialogs.FileConflictDialog
+import org.fossify.gallery.helpers.trackAsInAppWindow
 import org.fossify.commons.extensions.recycleBinPath
 import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
@@ -195,7 +196,7 @@ object VirtualAlbumConflictHelper {
             return
         }
         val pending = items[index]
-        FileConflictDialog(
+        val conflictDialog = FileConflictDialog(
             activity = activity,
             fileDirItem = FileDirItem(
                 path = pending.item.path,
@@ -214,6 +215,7 @@ object VirtualAlbumConflictHelper {
                 askStandard(activity, items, index + 1, resolutions, done)
             }
         }
+        conflictDialog.view.root.trackAsInAppWindow()
     }
 
     private fun askSmart(

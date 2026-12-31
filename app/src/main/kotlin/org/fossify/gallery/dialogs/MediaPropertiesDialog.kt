@@ -8,7 +8,7 @@ import org.fossify.commons.extensions.copyToClipboard
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getFileUrisFromFileDirItems
 import org.fossify.commons.extensions.isExternalStorageManager
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.commons.extensions.showLocationOnMap
 import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
@@ -105,7 +105,7 @@ class MediaPropertiesDialog(
             builder.setNeutralButton(R.string.remove_metadata, null)
         }
 
-        activity.setupDialogStuff(
+        activity.setupTrackedDialogStuff(
             view = binding.root,
             dialog = builder,
             titleId = org.fossify.commons.R.string.properties

@@ -8,7 +8,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.CompoundButtonCompat
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.humanizePath
-import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.gallery.extensions.setupTrackedDialogStuff
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.DialogAlbumCryptoConflictBinding
 import org.fossify.gallery.extensions.config
@@ -185,7 +185,11 @@ class AlbumCryptoConflictDialog(
                 }
             }
             .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.album_crypto_conflict_title) { alertDialog ->
+                activity.setupTrackedDialogStuff(
+                    binding.root,
+                    this,
+                    R.string.album_crypto_conflict_title,
+                ) { alertDialog ->
                     binding.root.normalizeCustomFontLineHeightRecursively()
                     listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { which ->
                         alertDialog.getButton(which)?.setTextColor(palette.primary)
